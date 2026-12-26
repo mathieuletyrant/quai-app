@@ -5,7 +5,7 @@
  * no title's. Pure: the caller reads the download client, the queues and the disk; this decides.
  * Unsure, nothing is listed.
  */
-import type { SeedingOnlyTitle, SeedingTorrent } from "@quai/api"
+import { say, type SeedingOnlyTitle, type SeedingTorrent } from "@quai/api"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import { type Copies, onlyTorrents } from "./Copies.ts"
 
@@ -55,7 +55,7 @@ export const shownTitle = (release: string): string => {
   if (season === null) return titled
   const episodes = season[2]!.toUpperCase()
   return episodes === ""
-    ? `${titled} · Season ${Number(season[1])}`
+    ? `${titled} · ${say({ en: `Season ${Number(season[1])}`, fr: `Saison ${Number(season[1])}` })}`
     : `${titled} · S${season[1]!.padStart(2, "0")}${episodes}`
 }
 

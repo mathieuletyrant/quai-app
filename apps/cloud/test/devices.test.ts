@@ -1,5 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
-import { appReads, appReadsHeader, defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
+import {
+  appReads,
+  appReadsHeader,
+  defaultAlertSettings,
+  DeviceAuth,
+  type Flow,
+  inLanguage,
+  inLanguageDeep,
+  QuaiApi
+} from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
@@ -179,9 +188,13 @@ describe("pairing", () => {
       expect(yield* keys).toEqual([playing, asked])
       // The other iPhone still follows it.
       expect([...(yield* engine.snapshot).activities.keys()]).toContain(`${other.deviceId}:download|movie:tmdb:1`)
-      expect((yield* (yield* Journal).since(undefined)).entries.map((entry) => entry.text)).toContain(
-        "Dune removed from Live now on iPhone de Mathieu"
+      const removals = (yield* (yield* Journal).since(undefined)).entries.filter((entry) =>
+        entry.kind === "activity.removed"
       )
+      expect(removals.map((entry) => entry.text)).toEqual(["Dune removed from Live now on iPhone de Mathieu"])
+      expect(removals.map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Dune retiré d'En direct sur iPhone de Mathieu"
+      ])
       // Removed again: it is no longer there.
       expect(yield* refused(key)).toBe("NotFound")
 
@@ -1159,6 +1172,18 @@ describe("quiet", () => {
         headline: "iPhone de Mathieu",
         subline: "Quiet"
       })
+      const french = (kind: string) => {
+        const entry = inLanguageDeep(page.entries.find((each) => each.kind === kind)!, "fr")
+        return [entry.text, entry.subline]
+      }
+      expect(french("quiet.on")).toEqual([
+        "iPhone de Mathieu est silencieux\u00a0: les téléchargements préviennent une fois prêts, sans Activité en direct",
+        "Silencieux"
+      ])
+      expect(french("quiet.off")).toEqual([
+        "iPhone de Mathieu n'est plus silencieux\u00a0: les téléchargements affichent leur Activité en direct",
+        "Plus silencieux"
+      ])
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -1206,12 +1231,31 @@ describe("test notification", () => {
     }).pipe(Effect.provide(testAppPushingTo(sent)))
   })
 
+  it.effect("is written in French for an iPhone in French", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      const phone = yield* paired("ntf-1")
+      yield* phone.devices.update({ payload: { language: "fr-FR" } })
+      yield* phone.devices.testNotification()
+      expect(sent.map((request) => (request.body as { aps: { alert: unknown } }).aps.alert)).toStrictEqual([{
+        title: "Les notifications de Quai fonctionnent",
+        body: "Les alertes et ce qui est parti arriveront sur cet iPhone."
+      }])
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  })
+
   it.effect("says Quai Home has no token for an iPhone that never sent one, and sends nothing", () => {
     const sent: Array<ApnsRequest> = []
     return Effect.gen(function*() {
       const phone = yield* paired()
       const error = yield* Effect.flip(phone.devices.testNotification())
-      expect(error).toMatchObject({ _tag: "NoNotificationToken" })
+      expect(error).toMatchObject({
+        _tag: "NoNotificationToken",
+        message: "Quai Home has no notification token for this iPhone yet: allow notifications, then open Quai again."
+      })
+      expect(inLanguage(error.message, "fr")).toBe(
+        "Quai Home n'a pas encore de jeton de notification pour cet iPhone\u00a0: autorisez les notifications, puis ouvrez Quai de nouveau."
+      )
       expect(sent).toEqual([])
     }).pipe(Effect.provide(testAppPushingTo(sent)))
   })
@@ -1226,10 +1270,15 @@ describe("test notification", () => {
         _tag: "NotificationRefused",
         message: "Apple refused it: Unregistered"
       })
+      expect(inLanguage(error.message, "fr")).toBe("Apple l'a refusée\u00a0: Unregistered")
       const journal = yield* Journal
-      expect((yield* journal.history({ limit: 5 })).entries.map((entry) => entry.text)).toContain(
+      const refusals = (yield* journal.history({ limit: 5 })).entries.filter((entry) => entry.kind === "push.refused")
+      expect(refusals.map((entry) => entry.text)).toEqual([
         "Apple refused the notification for iPhone de Mathieu: Unregistered"
-      )
+      ])
+      expect(refusals.map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Apple a refusé la notification pour iPhone de Mathieu\u00a0: Unregistered"
+      ])
       expect(yield* Effect.flip(phone.devices.testNotification())).toMatchObject({ _tag: "NoNotificationToken" })
     }).pipe(Effect.provide(testAppPushingTo(sent, () => gone)))
   })
@@ -1238,13 +1287,15 @@ describe("test notification", () => {
     Effect.gen(function*() {
       const phone = yield* paired("ntf-1")
       const error = yield* Effect.flip(phone.devices.testNotification())
-      expect(error).toMatchObject({
-        _tag: "NotificationRefused",
-        message: expect.stringMatching(/^Quai Cloud didn't send it: /)
-      })
+      expect(error).toMatchObject({ _tag: "NotificationRefused" })
+      expect(inLanguage(error.message, "en")).toMatch(/^Quai Cloud didn't send it: /)
+      expect(inLanguage(error.message, "fr")).toMatch(/^Quai Cloud ne l'a pas envoyée\u00a0: /)
       // Quai Cloud's refusal, journaled as its own: not Apple's.
       const [entry] = (yield* (yield* Journal).history({ limit: 1 })).entries
       expect(entry).toMatchObject({ source: "cloud", kind: "push.refused" })
-      expect(entry?.text).toMatch(/^Quai Cloud didn't send the notification for iPhone de Mathieu: /)
+      expect(inLanguage(entry!.text, "en")).toMatch(/^Quai Cloud didn't send the notification for iPhone de Mathieu: /)
+      expect(inLanguage(entry!.text, "fr")).toMatch(
+        /^Quai Cloud n'a pas envoyé la notification pour iPhone de Mathieu\u00a0: /
+      )
     }).pipe(Effect.provide(TestApp)))
 })

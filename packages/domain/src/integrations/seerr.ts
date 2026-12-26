@@ -4,10 +4,12 @@ import {
   type Credit,
   type FilmographyEntry,
   type HomeOffline,
+  inLanguage,
   InvalidAction,
   type MediaRequest,
   type Person,
   RequestFailed,
+  say,
   type SearchResult,
   type SeasonChoice,
   type SeerrUser,
@@ -153,7 +155,10 @@ const userName = (user: typeof User.Type | null | undefined) =>
   [user?.displayName, user?.username, user?.jellyfinUsername, user?.plexUsername, user?.email]
     .find((name): name is string => typeof name === "string" && name !== "")
 
-export const requesterOf = (request: SeerrRequest) => userName(request.requestedBy) ?? "Someone"
+/** Who asks, when Seerr names no one. */
+const someone = say({ en: "Someone", fr: "Quelqu'un" })
+
+export const requesterOf = (request: SeerrRequest) => userName(request.requestedBy) ?? someone
 
 export const titleDetails = (body: typeof SeerrTitle.Type): TitleDetails | undefined => {
   const title = body.title ?? body.name
@@ -176,10 +181,10 @@ export const requestDetail = (requester: string, kind: TitleKind, options: {
     ? `S${seasons[0]}`
     : seasons.every((season, index) => index === 0 || season === seasons[index - 1]! + 1)
     ? `S${seasons[0]}–${seasons[seasons.length - 1]}`
-    : `${seasons.length} seasons`
+    : say({ en: `${seasons.length} seasons`, fr: `${seasons.length} saisons` })
   return [
     requester,
-    kind === "movie" ? "Movie" : "Series",
+    kind === "movie" ? say({ en: "Movie", fr: "Film" }) : say({ en: "Series", fr: "Série" }),
     options.year,
     range,
     options.is4k === true ? "4K" : undefined
@@ -260,7 +265,7 @@ export const seerrEvents = (payload: SeerrWebhook): ReadonlyArray<FlowEvent> => 
   if (!Number.isInteger(id) || id <= 0 || payload.subject === undefined || payload.subject === "") return []
   const { title, year } = splitSubject(payload.subject)
   const kind = payload.media?.media_type === "tv" ? "series" as const : "movie" as const
-  const requester = payload.request?.requestedBy_username || "Someone"
+  const requester = payload.request?.requestedBy_username || someone
   const subject = subjectOf({ id, title, kind, requester })
   switch (type) {
     case "MEDIA_PENDING":
@@ -268,7 +273,7 @@ export const seerrEvents = (payload: SeerrWebhook): ReadonlyArray<FlowEvent> => 
     case "MEDIA_APPROVED":
       return [{ type: "request.approved", subject, values: { detail: requester } }]
     case "MEDIA_DECLINED":
-      return [{ type: "request.declined", subject, values: { detail: "Declined" } }]
+      return [{ type: "request.declined", subject, values: { detail: say({ en: "Declined", fr: "Refusée" }) } }]
   }
 }
 
@@ -509,7 +514,9 @@ const credit = (person: typeof PersonRef.Type, role: string | undefined): Credit
 
 /** One credit per person, their jobs joined in the order `crewJobs` gives: "Director, Screenplay". */
 const crewOf = (page: SeerrTitlePage): ReadonlyArray<Credit> => {
-  if ((page.createdBy ?? []).length > 0) return page.createdBy!.map((person) => credit(person, "Creator"))
+  if ((page.createdBy ?? []).length > 0) {
+    return page.createdBy!.map((person) => credit(person, say({ en: "Creator", fr: "Création" })))
+  }
   const jobs = new Map<number, { person: typeof PersonRef.Type; jobs: Array<string> }>()
   const named = (page.credits?.crew ?? [])
     .filter((member) => crewJobs.includes(member.job ?? ""))
@@ -679,7 +686,10 @@ export const SeerrUserPage = Schema.Struct({
 })
 
 export const seerrUsers = (page: typeof SeerrUserPage.Type): ReadonlyArray<SeerrUser> =>
-  page.results.map((user) => ({ id: user.id, name: userName(user) ?? `User ${user.id}` }))
+  page.results.map((user) => ({
+    id: user.id,
+    name: userName(user) ?? say({ en: `User ${user.id}`, fr: `Utilisateur ${user.id}` })
+  }))
 
 /** Seerr's body for a new request: a movie, or a series' seasons; for a user, or as its admin. */
 export const createBody = (request: CreateRequest, userId: number | undefined) => ({
@@ -693,6 +703,8 @@ export const createBody = (request: CreateRequest, userId: number | undefined) =
 
 /** What `POST /api/v1/request` answers: the new request, approved at once or waiting. */
 export const CreatedRequest = Schema.Struct({ status: Schema.Number })
+
+const didNotAnswer = say({ en: "Seerr didn't answer", fr: "Seerr n'a pas répondu" })
 
 /** A decision on a request that no longer waits: approved, declined or deleted meanwhile. */
 export class NotPending extends Data.TaggedError("NotPending")<{ readonly id: number }> {}
@@ -812,7 +824,7 @@ export class Seerr extends Context.Service<Seerr, {
         decide: (id, decision) =>
           Effect.gen(function*() {
             const now = yield* current(id)
-            if (Option.isNone(now)) return yield* Effect.fail(new RequestFailed({ message: "Seerr didn't answer" }))
+            if (Option.isNone(now)) return yield* Effect.fail(new RequestFailed({ message: didNotAnswer }))
             if (now.value === "gone" || now.value.status !== RequestStatus.pending) {
               return yield* Effect.fail(new NotPending({ id }))
             }
@@ -878,7 +890,7 @@ export class Seerr extends Context.Service<Seerr, {
         heldAs: (kind, tmdbId) =>
           Effect.gen(function*() {
             const page = yield* tmdbPage(titlePath(kind, tmdbId), SeerrHeld)
-            if (Option.isNone(page)) return yield* new RequestFailed({ message: "Seerr didn't answer" })
+            if (Option.isNone(page)) return yield* new RequestFailed({ message: didNotAnswer })
             return page.value === "unknown" ? undefined : page.value.mediaInfo?.id
           }),
         drop: (heldId) =>
@@ -919,7 +931,7 @@ export const outcome = (activity: Activity, request: SeerrRequest | "gone"): Rea
     return TitleKind.literals.map((mediaType) => ({
       type: "request.declined" as const,
       subject: { kind: "request" as const, key: activity.subjectKey, title: activity.title, mediaType, requester: "" },
-      values: { detail: "Removed" }
+      values: { detail: say({ en: "Removed", fr: "Retirée" }) }
     }))
   }
   if (request.status === RequestStatus.pending) return []
@@ -932,9 +944,12 @@ export const outcome = (activity: Activity, request: SeerrRequest | "gone"): Rea
     requester
   }
   return request.status === RequestStatus.declined
-    ? [{ type: "request.declined", subject, values: { detail: "Declined" } }]
+    ? [{ type: "request.declined", subject, values: { detail: say({ en: "Declined", fr: "Refusée" }) } }]
     : [{ type: "request.approved", subject, values: { detail: requester } }]
 }
+
+/** "Seerr: HTTP 500": why Seerr or Quai Home refused a button, after its name. */
+const seerrSaid = (why: string) => say({ en: `Seerr: ${why}`, fr: `Seerr\u00a0: ${why}` })
 
 export const seerr = Effect.gen(function*() {
   const requests = yield* Seerr
@@ -943,13 +958,22 @@ export const seerr = Effect.gen(function*() {
   // The same decision as the Requests screen's: only on a request that still waits.
   const decide = (decision: "approve" | "decline"): ActionHandler => (activity) => {
     const id = requestIdOf(activity.subjectKey)
-    if (id === null) return Effect.fail(new InvalidAction({ message: "Not a request." }))
+    if (id === null) {
+      return Effect.fail(new InvalidAction({ message: say({ en: "Not a request.", fr: "Ce n'est pas une demande." }) }))
+    }
     return changes.changing("requestDecided", requests.decide(id, decision)).pipe(
       Effect.catchTags({
         NotPending: () =>
-          Effect.fail(new InvalidAction({ message: "This request was already approved, declined or removed." })),
-        RequestFailed: (error) => Effect.fail(new InvalidAction({ message: `Seerr: ${error.message}` })),
-        HomeOffline: (error) => Effect.fail(new InvalidAction({ message: `Seerr: ${error.message}` }))
+          Effect.fail(
+            new InvalidAction({
+              message: say({
+                en: "This request was already approved, declined or removed.",
+                fr: "Cette demande a déjà été approuvée, refusée ou retirée."
+              })
+            })
+          ),
+        RequestFailed: (error) => Effect.fail(new InvalidAction({ message: seerrSaid(error.message) })),
+        HomeOffline: (error) => Effect.fail(new InvalidAction({ message: seerrSaid(error.message) }))
       })
     )
   }
@@ -992,7 +1016,8 @@ export const seerr = Effect.gen(function*() {
               )
           }, { concurrency: 4 })
           return [...started, ...ended.flat()]
-        }).pipe(Effect.catchTag("HomeOffline", (error) => Effect.as(Effect.logDebug(`seerr: ${error.message}`), [])))
+        }).pipe(Effect.catchTag("HomeOffline", (error) =>
+          Effect.as(Effect.logDebug(`seerr: ${inLanguage(error.message, "en")}`), [])))
     },
     actions
   }

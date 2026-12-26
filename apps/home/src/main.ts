@@ -1,4 +1,5 @@
 import { NodeFileSystem, NodeHttpClient, NodeHttpServer, NodeRuntime, NodeSocket } from "@effect/platform-node"
+import { AnswersInLanguage } from "@quai/domain/http/AnswersInLanguage.ts"
 import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { Socket } from "effect/socket"
@@ -63,7 +64,10 @@ const Services = LocalHome.layer.pipe(
 
 // Quai Home runs Quai for its home (the domain): its own port serves the webhooks and the console.
 const App = Layer.mergeAll(
-  HttpRouter.serve(Layer.mergeAll(WebhooksLive, HomeApiLive, OpenApiLive, ConsoleRelayLive, ConsoleFilesLive)),
+  // `AnswersInLanguage`: what `/home-api` answers holds the domain's texts too (a tracker's check).
+  HttpRouter.serve(
+    Layer.mergeAll(WebhooksLive, HomeApiLive, OpenApiLive, ConsoleRelayLive, ConsoleFilesLive, AnswersInLanguage)
+  ),
   WebhookSetupLive,
   DomainLive
 ).pipe(

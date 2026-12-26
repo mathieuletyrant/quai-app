@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import type { DeviceId } from "@quai/api"
+import { type DeviceId, inLanguage } from "@quai/api"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { TestRunner } from "@quai/domain/flows/TestRunner.ts"
@@ -36,10 +36,11 @@ describe("Live Activity buttons", () => {
   })
   const layer = ActionRunner.layer.pipe(
     Layer.provideMerge(engineWith([download, playback])),
+    // The journal is the tests' too: what a press wrote in it is read there.
+    Layer.provideMerge(Journal.layer.pipe(Layer.provide(testLink))),
     Layer.provide([
       fixedFlows([download, playback]),
       Layer.succeed(Integrations, [jellyfin, plex]),
-      Journal.layer.pipe(Layer.provide(testLink)),
       noTest,
       Layer.succeed(Hub, {
         apply: () => Effect.void,
@@ -58,6 +59,10 @@ describe("Live Activity buttons", () => {
       yield* (yield* ActionRunner).run(anyIphone, "playback|playback:s1:i1", "playback.playPause")
       expect(ran).toEqual(["playPause playback:s1:i1"])
       expect(refreshed).toEqual(["jellyfin"])
+      // The journal's line names the button, in each language.
+      const [pressed] = (yield* (yield* Journal).since(undefined)).entries
+      expect(pressed).toMatchObject({ kind: "action.playback.playPause", text: "Play / Pause pressed on Dune" })
+      expect(inLanguage(pressed!.text, "fr")).toBe("Bouton Lecture / Pause pressé sur Dune")
     }).pipe(Effect.provide(layer)))
 
   it.effect("a playback's button goes to the media server it plays on: Plex's to Plex, whatever the catalog names", () =>
@@ -77,12 +82,15 @@ describe("Live Activity buttons", () => {
       yield* engine.handle(ev.added())
       yield* engine.handle({ type: "playback.started", subject: tv })
       const runner = yield* ActionRunner
-      expect((yield* Effect.flip(runner.run(anyIphone, "download|movie:tmdb:1", "playback.stop")))._tag).toBe(
-        "InvalidAction"
-      )
-      expect((yield* Effect.flip(runner.run(anyIphone, "playback|playback:s1:i1", "playback.stop")))._tag).toBe(
-        "InvalidAction"
-      )
+      const notOffered = yield* Effect.flip(runner.run(anyIphone, "download|movie:tmdb:1", "playback.stop"))
+      expect(notOffered).toMatchObject({
+        _tag: "InvalidAction",
+        message: "This activity doesn't offer that button now."
+      })
+      expect(inLanguage(notOffered.message, "fr")).toBe("Cette activité ne propose pas ce bouton pour le moment.")
+      const notRun = yield* Effect.flip(runner.run(anyIphone, "playback|playback:s1:i1", "playback.stop"))
+      expect(notRun).toMatchObject({ _tag: "InvalidAction", message: "jellyfin can't do that." })
+      expect(inLanguage(notRun.message, "fr")).toBe("jellyfin ne peut pas faire ça.")
       expect((yield* Effect.flip(runner.run(anyIphone, "nope", "playback.stop")))._tag).toBe("NotFound")
     }).pipe(Effect.provide(layer)))
 

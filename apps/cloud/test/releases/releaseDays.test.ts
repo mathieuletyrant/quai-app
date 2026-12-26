@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import { dayOf, dayRange, instantOf, minuteOfDay } from "@quai/domain/home/Day.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { QueuePage } from "@quai/domain/integrations/arr.ts"
@@ -62,6 +63,19 @@ describe("today's releases", () => {
     expect(dayReleases("2026-11-20", "America/New_York", inputs()).map((release) => release.id)).toContain(
       "episode:505"
     )
+  })
+
+  it("an episode Sonarr names no series for: an unknown series, in English and in French, in its place", () => {
+    const all = inputs()
+    const nameless = { ...all, episodes: all.episodes.map(({ series: _, ...episode }) => episode) }
+    const releases = dayReleases("2026-11-20", paris, nameless)
+    expect(releases.map((release) => [release.id, release.title])).toEqual([
+      ["episode:501", "Unknown series"],
+      ["episode:502", "Unknown series"],
+      ["episode:503", "Unknown series"],
+      ["movie:60", "The Wild Robot"]
+    ])
+    expect(inLanguage(releases[0]!.title, "fr")).toBe("Série inconnue")
   })
 })
 

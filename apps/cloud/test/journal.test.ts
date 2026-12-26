@@ -3,11 +3,14 @@ import {
   CurrentDevice,
   DeviceAuth,
   type DeviceId,
+  inLanguage,
+  inLanguageDeep,
   InvalidAction,
   type JournalEntry,
   journalId,
   metadataBesideText,
-  QuaiApi
+  QuaiApi,
+  say
 } from "@quai/api"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
@@ -188,6 +191,33 @@ describe("Cloud journal", () => {
         ["Dune", "Request approved: failed"]
       ])
       expect(lines.map((entry) => entry.metadata)).toEqual([undefined, [{ label: "Reason", value: "Seerr: HTTP 500" }]])
+      // In French: the failure and its reason's label, around the line and the service's words as they came.
+      expect(inLanguageDeep(lines[1]!, "fr")).toMatchObject({
+        text: "Approved Julie's request for Dune\u00a0: échec, Seerr: HTTP 500",
+        subline: "Request approved\u00a0: échec",
+        metadata: [{ label: "Raison", value: "Seerr: HTTP 500" }]
+      })
+    }).pipe(Effect.provide(journalOnly)))
+
+  it.effect("a failure with no words of its own is said in each language: what is gone, or just failed", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      yield* home.connect
+      const journal = yield* Journal
+      const note = { level: "info", source: "seerr", kind: "request.approve", text: "Approved" } as const
+      yield* Effect.flip(journal.outcome(note, Effect.fail({ _tag: "NotFound" })))
+      yield* Effect.flip(journal.outcome(note, Effect.fail({})))
+      const lines = (yield* journal.since(undefined)).entries
+      expect(lines.map((entry) => entry.text)).toEqual([
+        "Approved: failed, it's no longer there",
+        "Approved: failed, failed"
+      ])
+      expect(lines.map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Approved\u00a0: échec, cela n'existe plus",
+        "Approved\u00a0: échec, échec"
+      ])
+      // No subline to say failed after: none is made up.
+      expect(lines.map((entry) => entry.subline)).toEqual([undefined, undefined])
     }).pipe(Effect.provide(journalOnly)))
 
   it.effect("a service that stops answering the reads is logged once, and once when it's back; a 404 isn't", () =>
@@ -213,6 +243,10 @@ describe("Cloud journal", () => {
       expect(texts((yield* journal.since(undefined)).entries)).toEqual([
         "warn radarr Radarr didn't answer Quai: unreachable (/api/v3/queue)",
         "info radarr Radarr answers Quai again"
+      ])
+      expect((yield* journal.since(undefined)).entries.map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Radarr n'a pas répondu à Quai\u00a0: unreachable (/api/v3/queue)",
+        "Radarr répond de nouveau à Quai"
       ])
     }).pipe(Effect.provide(HomeReads.layer.pipe(Layer.provideMerge(journalOnly)))))
 })
@@ -367,7 +401,7 @@ describe("what an event means", () => {
       subject: "request:12",
       title: "Paddington in Peru"
     })
-    expect(eventNote({ type: "playback.started", subject: tv }, "jellyfin")?.text).toBe(
+    expect(eventNote({ type: "playback.started", subject: tv }, "jellyfin")?.text).toEqual(
       "Dune started playing on Living room TV"
     )
     // The app's two lines: what it is about, then what happened, without the title said again.
@@ -394,6 +428,49 @@ describe("what an event means", () => {
       .toEqual(["Paddington in Peru", "Request removed"])
     expect(eventNote({ type: "playback.progress", subject: tv }, "jellyfin")).toBeNull()
     expect(eventNote({ type: "download.progress", downloadId: "h" }, "qbittorrent")).toBeNull()
+  })
+
+  it("each line reads in French too: its text, the app's second line and its metadata's labels", () => {
+    const movie = { kind: "media" as const, key: "movie:tmdb:1", title: "Dune", mediaType: "movie" as const }
+    const tv = { kind: "playback" as const, key: "playback:s:i", title: "Dune", player: "TV du salon" }
+    const request = {
+      kind: "request" as const,
+      key: "request:12",
+      title: "Paddington",
+      mediaType: "movie" as const,
+      requester: "Julie"
+    }
+    const french = (event: Parameters<typeof eventNote>[0], from: Parameters<typeof eventNote>[1]) => {
+      const note = inLanguageDeep(eventNote(event, from), "fr")
+      return [note?.text, note?.subline]
+    }
+    expect(french({ type: "media.added", subject: movie }, "radarr")).toEqual(["Dune ajouté à Radarr", "Ajouté"])
+    expect(french({ type: "media.grabbed", subject: movie }, "radarr"))
+      .toEqual(["Radarr a récupéré une release de Dune", "Récupéré"])
+    expect(french({ type: "media.imported", subject: movie }, "radarr")).toEqual(["Radarr a importé Dune", "Importé"])
+    expect(french({ type: "media.available", subject: movie }, "jellyfin"))
+      .toEqual(["Dune est disponible dans Jellyfin", "Disponible"])
+    expect(french({ type: "playback.started", subject: tv }, "jellyfin"))
+      .toEqual(["La lecture de Dune a commencé sur TV du salon", "Lecture lancée"])
+    expect(french({ type: "playback.stopped", subject: tv }, "jellyfin"))
+      .toEqual(["La lecture de Dune s'est arrêtée sur TV du salon", "Lecture arrêtée"])
+    expect(french({ type: "request.pending", subject: request }, "seerr"))
+      .toEqual(["Julie a demandé Paddington\u00a0: en attente d'approbation", "En attente d'approbation"])
+    expect(french({ type: "request.approved", subject: request }, "seerr"))
+      .toEqual(["La demande de Paddington a été approuvée", "Demande approuvée"])
+    expect(french({ type: "request.declined", subject: request }, "seerr"))
+      .toEqual(["La demande de Paddington a été refusée", "Demande refusée"])
+    expect(french({ type: "request.declined", subject: request, values: { detail: "Removed" } }, "seerr"))
+      .toEqual(["La demande de Paddington a été retirée", "Demande retirée"])
+    // Seerr's integration may say it in every language: it is still the removal.
+    const removed = say({ en: "Removed", fr: "Retirée" })
+    expect(french({ type: "request.declined", subject: request, values: { detail: removed } }, "seerr"))
+      .toEqual(["La demande de Paddington a été retirée", "Demande retirée"])
+    const labels = (event: Parameters<typeof eventNote>[0], from: Parameters<typeof eventNote>[1]) =>
+      inLanguageDeep(eventNote(event, from)?.metadata, "fr")
+    expect(labels({ type: "playback.started", subject: tv }, "jellyfin"))
+      .toEqual([{ label: "Lecteur", value: "TV du salon" }])
+    expect(labels({ type: "request.pending", subject: request }, "seerr")).toEqual([{ label: "Pour", value: "Julie" }])
   })
 
   it.effect("a grab's line stays short: its indexer, release and quality go in the metadata, raw; none when not said", () =>

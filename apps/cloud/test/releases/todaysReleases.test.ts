@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import type { DeviceId } from "@quai/api"
+import { type DeviceId, inLanguageDeep } from "@quai/api"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -40,7 +40,7 @@ describe("what the notification of today's releases says", () => {
     })
     expect(
       todaysReleasesPlain([episode(1, 3, "Severance", "S02E07"), episode(2, 3, "Severance", "S02E08")])?.title
-    ).toBe("Severance S02E07–E08 is out today")
+    ).toEqual("Severance S02E07–E08 is out today")
   })
 
   it("several titles: how many, their names under it, those past 5 counted", () => {
@@ -52,6 +52,20 @@ describe("what the notification of today's releases says", () => {
     expect(todaysReleasesPlain(seven.slice(0, 5))?.body).toBe("A, B, C, D, E")
     expect(todaysReleasesPlain(seven)).toMatchObject({ title: "7 titles out today", body: "A, B, C, D, E and 2 more" })
   })
+
+  it("in French: one title, several, and those past 5 counted", () => {
+    const french = (releases: ReadonlyArray<DayRelease>) => inLanguageDeep(todaysReleasesPlain(releases), "fr")
+    expect(french([movie(1, "Sinners")])).toMatchObject({ title: "Sinners sort aujourd'hui" })
+    expect(french([episode(1, 3, "Severance", "S02E07"), movie(1, "Sinners")])).toMatchObject({
+      title: "2 titres sortent aujourd'hui",
+      body: "Severance S02E07, Sinners"
+    })
+    const seven = ["A", "B", "C", "D", "E", "F", "G"].map((title, index) => movie(index, title))
+    expect(french(seven)).toMatchObject({
+      title: "7 titres sortent aujourd'hui",
+      body: "A, B, C, D, E et 2 de plus"
+    })
+  })
 })
 
 describe("the journal's line of today's releases", () => {
@@ -59,8 +73,18 @@ describe("the journal's line of today's releases", () => {
     const several = releasesNote(todaysReleasesPlain([movie(1, "Sinners"), movie(2, "Up")])!)
     expect(several).toMatchObject({ headline: "2 titles out today", subline: "Sinners, Up" })
     const one = releasesNote(todaysReleasesPlain([movie(1, "Sinners")])!)
-    expect(one.headline).toBe("Sinners is out today")
+    expect(one.headline).toEqual("Sinners is out today")
     expect(one).not.toHaveProperty("subline")
+  })
+
+  it("in French: Sorties du jour, then the notification's title", () => {
+    const several = releasesNote(todaysReleasesPlain([movie(1, "Sinners"), movie(2, "Up")])!)
+    expect(several).toMatchObject({ text: "Today's releases · 2 titles out today" })
+    expect(inLanguageDeep(several, "fr")).toMatchObject({
+      text: "Sorties du jour · 2 titres sortent aujourd'hui",
+      headline: "2 titres sortent aujourd'hui",
+      subline: "Sinners, Up"
+    })
   })
 })
 

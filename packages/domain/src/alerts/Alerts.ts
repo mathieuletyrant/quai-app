@@ -11,10 +11,13 @@ import {
   defaultAlertSettings,
   type HomeAlertSettings,
   type HomeOffline,
+  inLanguage,
   isAlertKind,
+  isSaid,
   type JournalSource,
   journalSourceNames,
-  journalSources
+  journalSources,
+  say
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { Devices } from "../home/Devices.ts"
@@ -132,8 +135,16 @@ const overText = ({ over, overDetail }: StoredAlert) => overDetail === undefined
  * isn't answering" is "Isn't answering", "Radarr: fixed" is "Fixed". One about something else stays whole.
  */
 export const headlineOf = (text: string, source: JournalSource): string => {
+  // A text in both languages is cut in each: the service's name is looked for in the words, not in the marks.
+  if (isSaid(text)) {
+    return say({
+      en: headlineOf(inLanguage(text, "en"), source),
+      fr: headlineOf(inLanguage(text, "fr"), source)
+    })
+  }
   const name = journalSourceNames[source]
-  const said = [`${name}: `, `${name}'s `, `${name} `].find((start) => text.startsWith(start))
+  // "Radarr\u00a0: " is how French writes "Radarr: ".
+  const said = [`${name}: `, `${name}\u00a0: `, `${name}'s `, `${name} `].find((start) => text.startsWith(start))
   const rest = said === undefined ? text : text.slice(said.length)
   return rest === "" ? text : rest.charAt(0).toUpperCase() + rest.slice(1)
 }
@@ -253,7 +264,9 @@ export class Alerts extends Context.Service<Alerts, {
           level: "warn",
           source: sourceOf(serviceOf(alert) ?? alert.scope),
           kind: "alert.raised",
-          text: detail === undefined ? alert.title : `${alert.title}: ${detail}`,
+          text: detail === undefined
+            ? alert.title
+            : say({ en: `${alert.title}: ${detail}`, fr: `${alert.title}\u00a0: ${detail}` }),
           headline: headlineOf(alert.title, sourceOf(serviceOf(alert) ?? alert.scope)),
           ...(detail === undefined ? {} : { subline: detail })
         })

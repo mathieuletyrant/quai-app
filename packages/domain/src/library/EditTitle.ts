@@ -1,4 +1,4 @@
-import { type EditChoices, type EditTitle, type JournalMetadatum, SeriesType } from "@quai/api"
+import { type EditChoices, type EditTitle, type JournalMetadatum, say, SeriesType } from "@quai/api"
 import { Schema } from "effect"
 import type { QualityProfiles, Tags } from "../integrations/arr.ts"
 import { amongListed, byLabel, sameFolder, tagSet, unlistedTag } from "./AddTitle.ts"
@@ -62,11 +62,11 @@ const profileChange = (asked: number | undefined, has: EditChoices, service: str
   if (asked === undefined || asked === has.qualityProfileId) return undefined
   const profile = has.profiles.find((listed) => listed.id === asked)
   return profile === undefined
-    ? `${service} no longer has that quality profile`
+    ? say({ en: `${service} no longer has that quality profile`, fr: `${service} n'a plus ce profil de qualité` })
     : {
       changes: { qualityProfileId: profile.id },
-      said: `quality profile ${profile.name}`,
-      label: "Profile",
+      said: say({ en: `quality profile ${profile.name}`, fr: `profil de qualité ${profile.name}` }),
+      label: say({ en: "Profile", fr: "Profil" }),
       value: profile.name
     }
 }
@@ -76,28 +76,46 @@ const folderChange = (asked: string | undefined, has: EditChoices, service: stri
   if (asked === undefined || sameFolder(asked, has.rootFolderPath)) return undefined
   const folder = has.folders.find((listed) => sameFolder(listed, asked))
   return folder === undefined
-    ? `${service} no longer has that folder`
-    : { changes: { rootFolderPath: folder }, said: `moved to ${folder}`, label: "Folder", value: folder }
+    ? say({ en: `${service} no longer has that folder`, fr: `${service} n'a plus ce dossier` })
+    : {
+      changes: { rootFolderPath: folder },
+      said: say({ en: `moved to ${folder}`, fr: `déplacé vers ${folder}` }),
+      label: say({ en: "Folder", fr: "Dossier" }),
+      value: folder
+    }
 }
 
 /** The type asked, when the series doesn't have it already; refused for a movie. */
 const typeChange = (asked: SeriesType | undefined, has: EditChoices, kind: "movie" | "series") => {
   if (asked === undefined) return undefined
-  if (kind === "movie") return "A movie has no series type"
+  if (kind === "movie") return say({ en: "A movie has no series type", fr: "Un film n'a pas de type de série" })
   return asked === has.seriesType
     ? undefined
-    : { changes: { seriesType: asked }, said: `series type ${asked}`, label: "Type", value: asked }
+    : {
+      changes: { seriesType: asked },
+      // The type as Sonarr names it: standard, daily, anime.
+      said: say({ en: `series type ${asked}`, fr: `type de série ${asked}` }),
+      label: "Type",
+      value: asked
+    }
 }
 
 /** The tags asked, when they aren't the title's already; refused when its service lists one of them no more. */
 const tagsChange = (asked: ReadonlyArray<number> | undefined, has: EditChoices, service: string) => {
   if (asked === undefined) return undefined
-  if (unlistedTag(asked, has.tags)) return `${service} no longer has that tag`
+  if (unlistedTag(asked, has.tags)) {
+    return say({ en: `${service} no longer has that tag`, fr: `${service} n'a plus ce tag` })
+  }
   const tags = tagSet(asked)
   if (tags.join() === has.tagIds.join()) return undefined
   const labels = has.tags.filter((tag) => tags.includes(tag.id)).map((tag) => tag.label)
   return labels.length === 0
-    ? { changes: { tags }, said: "no tags", label: "Tags", value: "No tags" }
+    ? {
+      changes: { tags },
+      said: say({ en: "no tags", fr: "aucun tag" }),
+      label: "Tags",
+      value: say({ en: "No tags", fr: "Aucun tag" })
+    }
     : { changes: { tags }, said: `tags ${labels.join(", ")}`, label: "Tags", value: labels.join(", ") }
 }
 
@@ -129,4 +147,7 @@ export const editPlan = (
 }
 
 /** The journal's line: "Edited Dune: quality profile 2160p, moved to /movies-4k". */
-export const editedText = (title: string, plan: EditPlan) => `Edited ${title}: ${plan.said.join(", ")}`
+export const editedText = (title: string, plan: EditPlan) => {
+  const changes = plan.said.join(", ")
+  return say({ en: `Edited ${title}: ${changes}`, fr: `Modifié\u00a0: ${title} (${changes})` })
+}

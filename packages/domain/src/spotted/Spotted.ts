@@ -4,6 +4,7 @@ import {
   type LibraryService,
   type NewShare,
   type RetryIdentification,
+  say,
   type Share,
   type Spotted as SpottedList,
   SpottedFailed,
@@ -146,7 +147,14 @@ export class Spotted extends Context.Service<Spotted, {
         Effect.gen(function*() {
           const decoded = decodeShare(body)
           if (Option.isNone(decoded)) {
-            return yield* Effect.fail(new SpottedFailed({ message: "Spotarr answered what Quai can't read" }))
+            return yield* Effect.fail(
+              new SpottedFailed({
+                message: say({
+                  en: "Spotarr answered what Quai can't read",
+                  fr: "Spotarr a répondu quelque chose que Quai ne sait pas lire"
+                })
+              })
+            )
           }
           const hasTitlesToPlace = (decoded.value.share.candidates ?? []).length > 0
           if (!hasTitlesToPlace) return shareOf(decoded.value, () => false)
@@ -166,7 +174,11 @@ export class Spotted extends Context.Service<Spotted, {
             yield* reached
             const answer = yield* fresh(reads.read(shareRead(id)))
             if (Option.isNone(answer)) {
-              return yield* Effect.fail(new SpottedFailed({ message: "Spotarr didn't answer" }))
+              return yield* Effect.fail(
+                new SpottedFailed({
+                  message: say({ en: "Spotarr didn't answer", fr: "Spotarr n'a pas répondu" })
+                })
+              )
             }
             if (answer.value === "unknown") return yield* Effect.fail(new HttpApiError.NotFound())
             const share = shareOf(answer.value, (yield* inLibrary).held)

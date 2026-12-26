@@ -22,7 +22,8 @@ struct WhatsNew {
             id: "french",
             systemImage: "globe",
             title: String(localized: "Quai in French"),
-            line: String(localized: "Quai follows your iPhone's language, English or French. For Quai alone: iPhone Settings → Apps → Quai → Language.")
+            line: String(localized: "Quai follows your iPhone's language, English or French. For Quai alone: iPhone Settings → Apps → Quai → Language."),
+            needsHome: languageHome
         ),
         Novelty(
             id: "shareSheet",
@@ -286,6 +287,8 @@ struct WhatsNew {
     static let todaysReleasesHome = "3.50.0"
     /// The first Quai Home that reads what Spotarr spotted.
     static let spottedHome = "3.53.0"
+    /// The first Quai Home that writes its notifications, its Live Activities and its answers in an iPhone's language.
+    static let languageHome = "3.55.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
     static func home(_ version: String?, has needed: String?) -> Bool {

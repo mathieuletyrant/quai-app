@@ -1,3 +1,4 @@
+import { inLanguage, say } from "@quai/api"
 import { dayOf, dayRange, nextDay } from "../home/Day.ts"
 import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds, posterOf, QueuePage, type QueueRecord } from "../integrations/arr.ts"
@@ -138,7 +139,7 @@ export const rangeReleases = (
         id: `episode:${episode.id}`,
         kind: "episode",
         libraryId: LibraryId.series(episode.seriesId),
-        title: episode.series?.title ?? "Unknown series",
+        title: episode.series?.title ?? say({ en: "Unknown series", fr: "Série inconnue" }),
         episode: episodeCode(episode.seasonNumber, episode.episodeNumber),
         ...(episode.title === undefined || episode.title === "" || episode.title === "TBA"
           ? {}
@@ -173,7 +174,8 @@ export const rangeReleases = (
   return [...episodes, ...movies].sort((left, right) =>
     left.day.localeCompare(right.day) ||
     (left.release.airsAt ?? Infinity) - (right.release.airsAt ?? Infinity) ||
-    left.release.title.localeCompare(right.release.title) ||
+    // "Unknown series" is ours: ordered by its English, as before.
+    inLanguage(left.release.title, "en").localeCompare(inLanguage(right.release.title, "en")) ||
     (left.release.episode ?? "").localeCompare(right.release.episode ?? "")
   )
 }

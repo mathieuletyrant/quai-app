@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -125,12 +125,14 @@ describe("what a title is added with", () => {
 
   it("nothing without a profile or a folder; the ones chosen only when the service lists them", () => {
     expect(chosenSettings(choicesOf(movies, [], ["/downloads/movies"]), {}, "Radarr"))
-      .toBe("Radarr has no quality profile or root folder")
+      .toEqual("Radarr has no quality profile or root folder")
     const choices = choicesOf(movies, profiles, ["/downloads/movies", "/downloads/4k"])
     expect(chosenSettings(choices, { qualityProfileId: 1, rootFolderPath: "/downloads/4k/" }, "Radarr"))
       .toMatchObject({ qualityProfileId: 1, rootFolderPath: "/downloads/4k", tags: [2] })
-    expect(chosenSettings(choices, { qualityProfileId: 9 }, "Radarr")).toBe("Radarr no longer has that quality profile")
-    expect(chosenSettings(choices, { rootFolderPath: "/gone" }, "Radarr")).toBe("Radarr no longer has that folder")
+    expect(chosenSettings(choices, { qualityProfileId: 9 }, "Radarr")).toEqual(
+      "Radarr no longer has that quality profile"
+    )
+    expect(chosenSettings(choices, { rootFolderPath: "/gone" }, "Radarr")).toEqual("Radarr no longer has that folder")
   })
 
   it("the tags chosen in their place, each once; none chosen: without any; one not listed: refused", () => {
@@ -141,11 +143,25 @@ describe("what a title is added with", () => {
     expect(chosenSettings(choices, { tags: [] }, "Radarr")).toMatchObject({ tags: [] })
     // Not chosen: those of the title last added, as before.
     expect(chosenSettings(choices, {}, "Radarr")).toEqual(last)
-    expect(chosenSettings(choices, { tags: [9] }, "Radarr")).toBe("Radarr no longer has that tag")
+    expect(chosenSettings(choices, { tags: [9] }, "Radarr")).toEqual("Radarr no longer has that tag")
     // Radarr didn't list its tags: none can be chosen, and the last title's are kept.
     const unlisted = choicesOf(movies, profiles, ["/downloads/movies"])
-    expect(chosenSettings(unlisted, { tags: [] }, "Radarr")).toBe("Radarr didn't list its tags")
+    expect(chosenSettings(unlisted, { tags: [] }, "Radarr")).toEqual("Radarr didn't list its tags")
     expect(chosenSettings(unlisted, {}, "Radarr")).toMatchObject({ tags: [2] })
+  })
+
+  it("what it can't be added with, in French", () => {
+    const french = (settings: ReturnType<typeof chosenSettings>) =>
+      typeof settings === "string" ? inLanguage(settings, "fr") : settings
+    expect(french(chosenSettings(choicesOf(movies, [], ["/downloads/movies"]), {}, "Radarr")))
+      .toBe("Radarr n'a ni profil de qualité ni dossier racine")
+    const choices = choicesOf(movies, profiles, ["/downloads/movies"], [{ id: 1, label: "fr" }])
+    expect(french(chosenSettings(choices, { qualityProfileId: 9 }, "Radarr")))
+      .toBe("Radarr n'a plus ce profil de qualité")
+    expect(french(chosenSettings(choices, { rootFolderPath: "/gone" }, "Radarr"))).toBe("Radarr n'a plus ce dossier")
+    expect(french(chosenSettings(choices, { tags: [9] }, "Radarr"))).toBe("Radarr n'a plus ce tag")
+    const unlisted = choicesOf(movies, profiles, ["/downloads/movies"])
+    expect(french(chosenSettings(unlisted, { tags: [] }, "Radarr"))).toBe("Radarr n'a pas listé ses tags")
   })
 })
 
@@ -279,14 +295,35 @@ describe("what Radarr and Sonarr are sent", () => {
     const movie = { kind: "movie", tmdbId: 1, mode: "now" } as const
     const text = (monitor: boolean, search: "now" | "interactive" | "none") =>
       addedText({ ...movie, monitor, search }, "Dune", "iPhone de Julie", false)
-    expect(text(true, "now")).toBe("Added Dune from iPhone de Julie")
-    expect(text(true, "none")).toBe("Added Dune from iPhone de Julie, nothing searched")
-    expect(text(false, "interactive")).toBe("Added Dune from iPhone de Julie, not monitored, its release to pick")
-    expect(text(false, "none")).toBe("Added Dune from iPhone de Julie, not monitored, nothing searched")
+    expect(text(true, "now")).toEqual("Added Dune from iPhone de Julie")
+    expect(text(true, "none")).toEqual("Added Dune from iPhone de Julie, nothing searched")
+    expect(text(false, "interactive")).toEqual("Added Dune from iPhone de Julie, not monitored, its release to pick")
+    expect(text(false, "none")).toEqual("Added Dune from iPhone de Julie, not monitored, nothing searched")
     expect(addedText({ ...movie, monitor: true, search: "none" }, "Dune", "iPhone de Julie", true))
-      .toBe("Monitored Dune from iPhone de Julie, nothing searched")
+      .toEqual("Monitored Dune from iPhone de Julie, nothing searched")
     expect(addedText({ kind: "series", tvdbId: 1, mode: "nextSeasons" }, "Severance", "iPhone de Julie", false))
-      .toBe("Added Severance for its next seasons from iPhone de Julie")
+      .toEqual("Added Severance for its next seasons from iPhone de Julie")
+  })
+
+  it("the journal's line in French: the title last, its seasons by one, a run or a list", () => {
+    const french = (request: Parameters<typeof addedText>[0], title: string, held: boolean) =>
+      inLanguage(addedText(request, title, "iPhone de Julie", held), "fr")
+    const movie = { kind: "movie", tmdbId: 1, mode: "now" } as const
+    expect(french({ ...movie, monitor: true, search: "now" }, "Dune", false))
+      .toBe("Ajouté depuis iPhone de Julie\u00a0: Dune")
+    expect(french({ ...movie, monitor: false, search: "interactive" }, "Dune", false))
+      .toBe("Ajouté depuis iPhone de Julie\u00a0: Dune, non surveillé, sa release reste à choisir")
+    expect(french({ ...movie, monitor: true, search: "none" }, "Dune", true))
+      .toBe("Surveillé depuis iPhone de Julie\u00a0: Dune, rien de recherché")
+    const series = { kind: "series", tvdbId: 1, mode: "now" } as const
+    expect(french({ kind: "series", tvdbId: 1, mode: "nextSeasons" }, "Severance", false))
+      .toBe("Ajouté depuis iPhone de Julie\u00a0: Severance pour ses prochaines saisons")
+    expect(french({ ...series, seasons: [2] }, "Severance", true))
+      .toBe("Surveillé depuis iPhone de Julie\u00a0: Severance (saison 2)")
+    expect(french({ ...series, seasons: [3, 1, 2] }, "Severance", false))
+      .toBe("Ajouté depuis iPhone de Julie\u00a0: Severance (saisons 1–3)")
+    expect(french({ ...series, seasons: [1, 3] }, "Severance", false))
+      .toBe("Ajouté depuis iPhone de Julie\u00a0: Severance (saisons 1, 3)")
   })
 
   it("a lookup names the title, its id once Radarr or Sonarr holds it, and a movie's file", () => {
@@ -296,12 +333,12 @@ describe("what Radarr and Sonarr are sent", () => {
   })
 
   it("what doesn't fit the title is refused: a movie's seasons, a series now without one, a title without its id", () => {
-    expect(misasked({ kind: "movie", tvdbId: 1, mode: "now" })).toBe("A movie is added by its TMDB id")
-    expect(misasked({ kind: "series", mode: "later" })).toBe("A series is added by its TVDB id")
+    expect(misasked({ kind: "movie", tvdbId: 1, mode: "now" })).toEqual("A movie is added by its TMDB id")
+    expect(misasked({ kind: "series", mode: "later" })).toEqual("A series is added by its TVDB id")
     expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1] })).toBeUndefined()
-    expect(misasked({ kind: "movie", tmdbId: 1, mode: "nextSeasons" })).toBe("A movie has no seasons")
-    expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", seasons: [1] })).toBe("A movie has no seasons")
-    expect(misasked({ kind: "series", tmdbId: 1, mode: "now" })).toBe("Choose at least one season")
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "nextSeasons" })).toEqual("A movie has no seasons")
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", seasons: [1] })).toEqual("A movie has no seasons")
+    expect(misasked({ kind: "series", tmdbId: 1, mode: "now" })).toEqual("Choose at least one season")
     expect(misasked({ kind: "series", tmdbId: 1, mode: "later", seasons: [1] })).toBeDefined()
     expect(misasked({ kind: "series", tmdbId: 1, mode: "now", seasons: [1] })).toBeUndefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now" })).toBeUndefined()
@@ -309,23 +346,39 @@ describe("what Radarr and Sonarr are sent", () => {
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", interactiveSearch: false })).toBeUndefined()
     // Neither Radarr nor Sonarr searches a title it doesn't monitor.
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", monitor: false, search: "now" }))
-      .toBe("Search now is for a monitored title")
+      .toEqual("Search now is for a monitored title")
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", monitor: false, search: "interactive" })).toBeUndefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", monitor: true, search: "none" })).toBeUndefined()
     // Sonarr's releases are for the seasons it monitors.
     expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1], monitor: false, search: "interactive" }))
-      .toBe("An interactive search of a series is for the seasons Sonarr monitors")
+      .toEqual("An interactive search of a series is for the seasons Sonarr monitors")
     expect(misasked({ kind: "series", tvdbId: 1, mode: "now", monitor: true, search: "none" }))
-      .toBe("Choose at least one season")
+      .toEqual("Choose at least one season")
     expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1], monitor: true, search: "none" }))
       .toBeUndefined()
     expect(misasked({ kind: "series", tvdbId: 1, mode: "now", monitor: false, search: "none" })).toBeUndefined()
     expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1], monitor: false, search: "none" }))
       .toBeDefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "later", interactiveSearch: true }))
-      .toBe("An interactive search is for a title added now")
+      .toEqual("An interactive search is for a title added now")
     expect(misasked({ kind: "series", tvdbId: 1, mode: "nextSeasons", interactiveSearch: true }))
-      .toBe("An interactive search is for a title added now")
+      .toEqual("An interactive search is for a title added now")
+  })
+
+  it("what doesn't fit the title, in French", () => {
+    const french = (request: Parameters<typeof misasked>[0]) => inLanguage(misasked(request) ?? "", "fr")
+    expect(french({ kind: "movie", tvdbId: 1, mode: "now" })).toBe("Un film s'ajoute par son id TMDB")
+    expect(french({ kind: "series", mode: "later" })).toBe("Une série s'ajoute par son id TVDB")
+    expect(french({ kind: "movie", tmdbId: 1, mode: "nextSeasons" })).toBe("Un film n'a pas de saisons")
+    expect(french({ kind: "series", tmdbId: 1, mode: "now" })).toBe("Choisissez au moins une saison")
+    expect(french({ kind: "series", tmdbId: 1, mode: "later", seasons: [1] }))
+      .toBe("Les saisons ne se choisissent que pour les surveiller ou les rechercher")
+    expect(french({ kind: "movie", tmdbId: 1, mode: "now", monitor: false, search: "now" }))
+      .toBe("Rechercher maintenant est réservé à un titre surveillé")
+    expect(french({ kind: "series", tvdbId: 1, mode: "now", monitor: false, search: "interactive", seasons: [1] }))
+      .toBe("La recherche interactive d'une série porte sur les saisons que Sonarr surveille")
+    expect(french({ kind: "movie", tmdbId: 1, mode: "later", interactiveSearch: true }))
+      .toBe("Une recherche interactive est réservée à un titre ajouté maintenant")
   })
 })
 
@@ -345,6 +398,27 @@ describe("a title Radarr or Sonarr already holds", () => {
       .toEqual({ _tag: "Refused", message: "It's already on disk" })
     expect(addPlan({ ...arrival(), id: 500 }, defaults, { kind: "movie", tmdbId: 1, mode: "later" }))
       .toEqual({ _tag: "Refused", message: "Radarr already has it" })
+  })
+
+  it("a title Radarr or Sonarr holds, refused in French", () => {
+    const refusal = (plan: ReturnType<typeof addPlan>) => plan._tag === "Refused" ? inLanguage(plan.message, "fr") : ""
+    expect(
+      refusal(addPlan({ ...arrival(), id: 500, hasFile: true }, defaults, { kind: "movie", tmdbId: 1, mode: "now" }))
+    )
+      .toBe("Il est déjà sur le disque")
+    expect(refusal(addPlan({ ...arrival(), id: 500 }, defaults, { kind: "movie", tmdbId: 1, mode: "later" })))
+      .toBe("Radarr l'a déjà")
+    expect(refusal(addPlan({ ...arrival(), id: 500 }, defaults, { kind: "movie", tmdbId: 1, mode: "nextSeasons" })))
+      .toBe("Un film n'a pas de saisons")
+    expect(
+      refusal(addPlan({ ...severance(), id: 7 }, defaults, {
+        kind: "series",
+        tvdbId: 371980,
+        mode: "now",
+        monitor: false,
+        search: "none"
+      }))
+    ).toBe("Sonarr l'a déjà")
   })
 
   it("a movie Radarr holds: only what is asked; not monitored, its release to pick: nothing to change", () => {
@@ -482,7 +556,7 @@ describe("POST /api/library", () => {
       expect(list.items.map((fix) => fix.id)).not.toContain("unmonitored-movie-500")
       expect(list.hidden).toBe(1)
       const { entries } = yield* (yield* Journal).since(undefined)
-      expect(entries.map((entry) => entry.text)).toContain(
+      expect(entries.map((entry) => entry.text)).toContainEqual(
         "Added Arrival from iPhone de Julie, not monitored, nothing searched"
       )
     }).pipe(Effect.provide(TestApp)))
@@ -520,7 +594,7 @@ describe("POST /api/library", () => {
       }])
       expect(home.documents.has("fixes/dismissed/unmonitored-movie-500")).toBe(false)
       const { entries } = yield* (yield* Journal).since(undefined)
-      expect(entries.map((entry) => entry.text)).toContain("Added Arrival from iPhone de Julie")
+      expect(entries.map((entry) => entry.text)).toContainEqual("Added Arrival from iPhone de Julie")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("now, for an interactive search: monitored, nothing searched, no fix let go; later with one: refused", () =>
@@ -534,7 +608,9 @@ describe("POST /api/library", () => {
       }])
       expect(home.documents.has("fixes/dismissed/unmonitored-movie-500")).toBe(false)
       const { entries } = yield* (yield* Journal).since(undefined)
-      expect(entries.map((entry) => entry.text)).toContain("Added Arrival from iPhone de Julie, its release to pick")
+      expect(entries.map((entry) => entry.text)).toContainEqual(
+        "Added Arrival from iPhone de Julie, its release to pick"
+      )
       const refused = yield* Effect.flip(
         api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later", interactiveSearch: true } })
       )
@@ -571,7 +647,7 @@ describe("POST /api/library", () => {
       expect(home.documents.get("fixes/dismissed/unmonitored-movie-500")).toEqual({ at: now })
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.map((entry) => entry.text))
-        .toContain("Added Arrival from iPhone de Julie, not monitored, its release to pick")
+        .toContainEqual("Added Arrival from iPhone de Julie, not monitored, its release to pick")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie Radarr holds, not monitored, its release to pick: nothing written, nothing in the journal", () =>
@@ -628,7 +704,7 @@ describe("POST /api/library", () => {
       })
       expect(writes(home).map((call) => call.path)).toEqual(["/api/v3/seasonpass", "/api/v3/command"])
       const { entries } = yield* (yield* Journal).since(undefined)
-      expect(entries.map((entry) => entry.text)).toContain("Monitored Severance (season 2) from iPhone de Julie")
+      expect(entries.map((entry) => entry.text)).toContainEqual("Monitored Severance (season 2) from iPhone de Julie")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a series not monitored, nothing searched: its fix let go too", () =>
@@ -712,6 +788,10 @@ describe("POST /api/library", () => {
       })
       expect(yield* Effect.flip(silent.api.add({ payload: { kind: "series", tvdbId: 371980, mode: "later" } })))
         .toMatchObject({ _tag: "LibraryFailed", message: "Sonarr didn't answer" })
+      const refused = yield* Effect.flip(
+        silent.api.add({ payload: { kind: "series", tvdbId: 371980, mode: "later" } })
+      )
+      expect(inLanguage(refused.message, "fr")).toBe("Sonarr n'a pas répondu")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Radarr refusing the movie: in its words", () =>
@@ -935,6 +1015,7 @@ describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => 
         kind: "library.monitor",
         text: "Stopped monitoring: Runner"
       })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe("Plus surveillé\u00a0: Runner")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie added for later turned on: monitored, nothing searched, no fix let go", () =>
@@ -996,6 +1077,10 @@ describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => 
         { source: "sonarr", kind: "library.monitor", text: "Next seasons no longer monitored: Severance" },
         { source: "sonarr", kind: "library.monitor", text: "Next seasons monitored: Severance" }
       ])
+      expect(entries.slice(-2).map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Prochaines saisons désormais non surveillées\u00a0: Severance",
+        "Prochaines saisons surveillées\u00a0: Severance"
+      ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a series Sonarr follows no further, or that doesn't say: its next seasons are off", () =>
@@ -1054,6 +1139,10 @@ describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => 
       expect(entries.slice(-2)).toMatchObject([
         { source: "sonarr", kind: "library.monitor", text: "Stopped monitoring: Severance · Season 2" },
         { source: "sonarr", kind: "library.monitor", text: "Monitored: Severance · Season 2" }
+      ])
+      expect(entries.slice(-2).map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Plus surveillé\u00a0: Severance · Saison 2",
+        "Surveillé\u00a0: Severance · Saison 2"
       ])
     }).pipe(Effect.provide(TestApp)))
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { builtInFlows, defaultAlertSettings, DeviceAuth, QuaiApi } from "@quai/api"
+import { builtInFlows, defaultAlertSettings, DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import type { DeviceId } from "@quai/api"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
@@ -10,12 +10,15 @@ import {
   decodeSeerrWebhook,
   pendingWatchId,
   requestDetail,
+  requesterOf,
   seerrEvents,
   SeerrRequestPage,
+  seerrUsers,
   splitSubject,
   toMediaRequest,
   waiting
 } from "@quai/domain/integrations/seerr.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { Requests, requestsWorkedOutEveryMs } from "@quai/domain/requests/Requests.ts"
 import { Effect, Exit, Layer, Schema } from "effect"
@@ -104,10 +107,33 @@ describe("Seerr requests", () => {
       seasons: [1, 2],
       is4k: false
     })
-    expect(requestDetail("Julie", "series", { seasons: [1, 2, 3], is4k: true })).toBe("Julie · Series · S1–3 · 4K")
+    expect(requestDetail("Julie", "series", { seasons: [1, 2, 3], is4k: true })).toEqual("Julie · Series · S1–3 · 4K")
+    expect(requestDetail("Julie", "series", { seasons: [1, 3] })).toEqual("Julie · Series · 2 seasons")
     expect(splitSubject("Paddington in Peru (2024)")).toEqual({ title: "Paddington in Peru", year: 2024 })
     expect(splitSubject("Severance")).toEqual({ title: "Severance" })
   })
+
+  it("a request in French: a movie or a series, its seasons, and someone when Seerr names no one", () => {
+    const french = (detail: string) => inLanguage(detail, "fr")
+    expect(french(requestDetail("Julie", "movie", { year: 2024 }))).toBe("Julie · Film · 2024")
+    expect(french(requestDetail("Julie", "series", { seasons: [1, 2, 3], is4k: true }))).toBe(
+      "Julie · Série · S1–3 · 4K"
+    )
+    expect(french(requestDetail("Julie", "series", { seasons: [1, 3] }))).toBe("Julie · Série · 2 saisons")
+    const unnamed = requesterOf({ id: 1, status: 1, media: { tmdbId: 1 } })
+    expect(inLanguage(unnamed, "en")).toBe("Someone")
+    expect(french(unnamed)).toBe("Quelqu'un")
+    expect(inLanguageDeep(seerrUsers({ results: [{ id: 7 }, { id: 8, displayName: "Sam" }] }), "fr")).toEqual([
+      { id: 7, name: "Utilisateur 7" },
+      { id: 8, name: "Sam" }
+    ])
+  })
+
+  it.effect("a request declined, in French", () =>
+    Effect.gen(function*() {
+      const [declined] = yield* webhookEvents("webhook-declined")
+      expect(inLanguage(declined?.values?.detail ?? "", "fr")).toBe("Refusée")
+    }))
 
   it.effect("a pending request starts one activity with Approve and Decline; an auto-approved one starts nothing", () =>
     Effect.gen(function*() {
@@ -181,6 +207,10 @@ describe("Seerr requests", () => {
         ["request:12", 1, true, "Julie"],
         ["request:13", 0, true, "Removed"]
       ])
+      expect((yield* running).map((activity) => inLanguage(activity.values.detail ?? "", "fr"))).toEqual([
+        "Julie",
+        "Retirée"
+      ])
     }).pipe(Effect.provide(engine)))
 
   it.effect("a request pending for days keeps its one activity: never forgotten, never started again", () =>
@@ -247,7 +277,11 @@ describe("Seerr requests", () => {
       // Approved on Seerr's own page, its notification not here yet: the activity still offers Approve.
       state.request12 = "approved"
       const approved = yield* Effect.flip((yield* ActionRunner).run(anyIphone, "request|request:12", "request.approve"))
-      expect(approved).toMatchObject({ _tag: "InvalidAction" })
+      expect(approved).toMatchObject({
+        _tag: "InvalidAction",
+        message: "This request was already approved, declined or removed."
+      })
+      expect(inLanguage(approved.message, "fr")).toBe("Cette demande a déjà été approuvée, refusée ou retirée.")
       state.request12 = "gone"
       const deleted = yield* Effect.flip((yield* ActionRunner).run(anyIphone, "request|request:12", "request.decline"))
       expect(deleted).toMatchObject({ _tag: "InvalidAction" })
@@ -302,6 +336,33 @@ describe("requests routes", () => {
       expect(home.calls.filter((call) => call.method === "POST")).toHaveLength(2)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("the journal names a request decided by what the list said of it, by its number without it", () =>
+    Effect.gen(function*() {
+      const state = { request12: "pending" as "pending" | "approved" | "gone", pending: [12] as ReadonlyArray<number> }
+      const { api } = yield* setUp({ services, answer: seerrAnswers(state) })
+      yield* api.approve({ params: { id: "12" } })
+      yield* api.decline({ params: { id: "12" } })
+      const [listed] = (yield* api.list({ query: { read: "now" } })).items
+      const { requester, title } = listed!
+      yield* api.approve({ params: { id: "12" } })
+      yield* api.decline({ params: { id: "12" } })
+      const decided = (yield* (yield* Journal).since(undefined)).entries
+        .filter((entry) => entry.kind === "request.approve" || entry.kind === "request.decline")
+        .map((entry) => entry.text)
+      expect(decided).toEqual([
+        "Approved Seerr request #12",
+        "Declined Seerr request #12",
+        `Approved ${requester}'s request for ${title}`,
+        `Declined ${requester}'s request for ${title}`
+      ])
+      expect(decided.map((text) => inLanguage(text, "fr"))).toEqual([
+        "Demande Seerr #12 approuvée",
+        "Demande Seerr #12 refusée",
+        `Demande approuvée\u00a0: ${title}, demandé par ${requester}`,
+        `Demande refusée\u00a0: ${title}, demandé par ${requester}`
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("says when Quai Home has no Seerr, or Seerr doesn't answer", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ services: ["radarr"] })
@@ -349,6 +410,10 @@ describe("requests routes", () => {
       state.pending = [13]
       yield* seerr.actions["request.approve"]!(activity)
       expect(yield* ids).toEqual([13])
+      // A button pressed on what isn't a request is refused in words, in each language.
+      const refused = yield* Effect.flip(seerr.actions["request.approve"]!({ ...activity, subjectKey: "movie:tmdb:1" }))
+      expect(refused.message).toEqual("Not a request.")
+      expect(inLanguage(refused.message, "fr")).toBe("Ce n'est pas une demande.")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Seerr silent keeps the requests it listed, with since when; without Seerr, nothing waits", () =>

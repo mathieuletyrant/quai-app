@@ -4,7 +4,8 @@ import {
   type ActionType,
   type DeviceId,
   type HomeOffline,
-  InvalidAction
+  InvalidAction,
+  say
 } from "@quai/api"
 import { Context, Effect, Layer } from "effect"
 import { HttpApiError } from "effect/http-api"
@@ -51,20 +52,34 @@ export class ActionRunner extends Context.Service<ActionRunner, {
             }
             const flow = runningFlow(yield* flows.all, activity.flowId)
             if (!(flow?.steps[activity.stepIndex]?.actions ?? []).includes(action)) {
-              return yield* Effect.fail(new InvalidAction({ message: "This activity doesn't offer that button now." }))
+              return yield* Effect.fail(
+                new InvalidAction({
+                  message: say({
+                    en: "This activity doesn't offer that button now.",
+                    fr: "Cette activité ne propose pas ce bouton pour le moment."
+                  })
+                })
+              )
             }
             const { label, service: named } = actionCatalog.find((entry) => entry.type === action)!
             // A playback's buttons go to the media server it plays on, whichever the catalog names.
             const service = actionSubject(action) === "playback" ? playbackServer(activity.subjectKey) : named
             const handler = integrations.find((integration) => integration.service === service)?.actions[action]
             if (handler === undefined) {
-              return yield* Effect.fail(new InvalidAction({ message: `${service} can't do that.` }))
+              return yield* Effect.fail(
+                new InvalidAction({
+                  message: say({ en: `${service} can't do that.`, fr: `${service} ne peut pas faire ça.` })
+                })
+              )
             }
             yield* journal.outcome({
               level: "info",
               source: sourceOf(service),
               kind: `action.${action}`,
-              text: `${label} pressed on ${activity.title}`,
+              text: say({
+                en: `${label} pressed on ${activity.title}`,
+                fr: `Bouton ${label} pressé sur ${activity.title}`
+              }),
               subject: activity.subjectKey,
               title: activity.title,
               flowId: activity.flowId

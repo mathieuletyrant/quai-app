@@ -1,4 +1,4 @@
-import { type HomeOffline, type HomeProtocol, journalSourceNames } from "@quai/api"
+import { type HomeOffline, type HomeProtocol, inLanguage, journalSourceNames, say } from "@quai/api"
 import { Clock, Context, Deferred, Effect, Exit, Layer, Option, Schema } from "effect"
 import { readBody } from "../integrations/Integration.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -212,7 +212,9 @@ const valueOf = <A>(spec: Read<A>, outcome: Outcome): Option.Option<A> => {
 /** Why a read gave nothing, in words for the log and the service's health. */
 const whyUnread = (outcome: Outcome) => {
   if (outcome._tag === "Failed") return outcome.message
-  return isSuccess(outcome.status) ? "an answer Quai can't read" : `HTTP ${outcome.status}`
+  return isSuccess(outcome.status)
+    ? say({ en: "an answer Quai can't read", fr: "une réponse que Quai ne sait pas lire" })
+    : `HTTP ${outcome.status}`
 }
 
 /** A 4xx says the service is there: what was asked isn't. Anything else counts against its health. */
@@ -290,7 +292,7 @@ export class HomeReads extends Context.Service<HomeReads, {
                 level: "info",
                 source: service,
                 kind: "service.available",
-                text: `${name} answers Quai again`
+                text: say({ en: `${name} answers Quai again`, fr: `${name} répond de nouveau à Quai` })
               })
               : Effect.void
           }
@@ -300,7 +302,10 @@ export class HomeReads extends Context.Service<HomeReads, {
             level: "warn",
             source: service,
             kind: "service.unavailable",
-            text: `${name} didn't answer Quai: ${failed.why} (${failed.path})`
+            text: say({
+              en: `${name} didn't answer Quai: ${failed.why} (${failed.path})`,
+              fr: `${name} n'a pas répondu à Quai\u00a0: ${failed.why} (${failed.path})`
+            })
           })
         })
 
@@ -357,7 +362,7 @@ export class HomeReads extends Context.Service<HomeReads, {
           } else {
             const path = spec.path.split("?")[0]!
             const why = whyUnread(answer)
-            yield* Effect.logWarning(`${spec.service} ${path}: ${why}`)
+            yield* Effect.logWarning(`${spec.service} ${path}: ${inLanguage(why, "en")}`)
             if (countsAgainstService(answer) && spec.tolerated !== true) yield* observed(spec.service, { why, path })
           }
           return value

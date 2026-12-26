@@ -9,7 +9,7 @@ import { Integrations } from "@quai/domain/integrations/Integration.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns, ApnsError } from "@quai/domain/push/Apns.ts"
 import { Channels, isDue } from "@quai/domain/push/Channels.ts"
-import { Notifier } from "@quai/domain/push/Notifier.ts"
+import { activityNote, Notifier, type Reach, refusedPushText } from "@quai/domain/push/Notifier.ts"
 import { Effect, Fiber, Layer, Redacted } from "effect"
 import { TestClock } from "effect/testing"
 import { createPublicKey, generateKeyPairSync, verify } from "node:crypto"
@@ -803,5 +803,66 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
         expect(sent).toEqual(["ch-1"])
       })
     )
+  })
+})
+
+describe("what the journal says of an activity's change", () => {
+  const push = (tag: "Start" | "Update" | "End", stepIndex: number) => ({
+    _tag: tag,
+    activity: { ...testScript(download, 0, "t")[0]!.push.activity, title: "Dune", stepIndex }
+  })
+  const french = (tag: "Start" | "Update" | "End", stepIndex: number, previous: number | undefined, reach: Reach) =>
+    inLanguage(activityNote(push(tag, stepIndex), download, previous, reach)?.text ?? "", "fr")
+  const pushed = (count: number): Reach => ({ configured: true, pushed: count })
+
+  it("reads in French: the flow and its step by their French names, in French quotes", () => {
+    expect(french("Start", 0, undefined, pushed(1)))
+      .toBe("Téléchargement\u00a0: Dune a commencé, «\u00a0Recherche\u00a0» · envoyé à 1 iPhone")
+    expect(french("Update", 1, 0, pushed(1)))
+      .toBe("Téléchargement\u00a0: Dune en est à «\u00a0Téléchargement\u00a0» · envoyé à 1 iPhone")
+    expect(french("End", 3, 2, pushed(1)))
+      .toBe("Téléchargement\u00a0: Dune a pris fin, «\u00a0Prêt à regarder\u00a0» · envoyé à 1 iPhone")
+    // A progress within its step changes numbers only: no line, in any language.
+    expect(activityNote(push("Update", 1), download, 1, pushed(1))).toBeNull()
+  })
+
+  it("counts the iPhones as each language does: none, one, several", () => {
+    const where = (reach: Reach, language: "en" | "fr") =>
+      inLanguage(activityNote(push("Start", 0), download, undefined, reach)!.text, language).split(" · ").slice(1)
+    expect(where(pushed(0), "fr")).toEqual(["aucun iPhone à qui l'envoyer"])
+    expect(where(pushed(0), "en")).toEqual(["no iPhone to push to"])
+    expect(where(pushed(1), "fr")).toEqual(["envoyé à 1 iPhone"])
+    expect(where(pushed(2), "fr")).toEqual(["envoyé à 2 iPhones"])
+    expect(where(pushed(2), "en")).toEqual(["pushed to 2 iPhones"])
+    expect(where({ configured: true, pushed: 0, quiet: 1, notified: 1, held: 1 }, "fr")).toEqual([
+      "1 iPhone silencieux",
+      "1 iPhone prévenu que c'est prêt",
+      "retenu pour 1 iPhone\u00a0: Apple a demandé de ralentir"
+    ])
+    expect(where({ configured: true, pushed: 0, quiet: 2, notified: 2, held: 2 }, "fr")).toEqual([
+      "2 iPhones silencieux",
+      "2 iPhones prévenus que c'est prêt",
+      "retenu pour 2 iPhones\u00a0: Apple a demandé de ralentir"
+    ])
+    expect(where({ configured: true, pushed: 0, quiet: 2, notified: 2, held: 2 }, "en")).toEqual([
+      "2 iPhones quiet",
+      "2 iPhones notified it's ready",
+      "held back for 2 iPhones: Apple asked to slow down"
+    ])
+    expect(where({ configured: false, pushed: 0 }, "fr")).toEqual(["non envoyé\u00a0: aucune clé APNs"])
+    expect(where({ configured: false, pushed: 0 }, "en")).toEqual(["not pushed: no APNs key"])
+  })
+
+  it("a push Apple refused reads in French, Apple's own word as it came, with what was dropped", () => {
+    const gone = new ApnsError({ status: 410, reason: "Unregistered", tokenGone: true })
+    const busy = new ApnsError({ status: 429, reason: "TooManyRequests", tokenGone: false })
+    expect(inLanguage(refusedPushText("Julie", "Start", gone), "fr"))
+      .toBe("Apple a refusé le push vers Julie\u00a0: Unregistered (son jeton n'existe plus\u00a0: oublié)")
+    expect(inLanguage(refusedPushText("Julie", "End", gone), "fr"))
+      .toBe("Apple a refusé le push vers Julie\u00a0: Unregistered (son canal n'existe plus\u00a0: oublié)")
+    expect(inLanguage(refusedPushText("Julie", "Update", busy), "fr"))
+      .toBe("Apple a refusé le push vers Julie\u00a0: TooManyRequests")
+    expect(inLanguage(refusedPushText("Julie", "Update", busy), "en"))
+      .toBe("Apple refused the push to Julie: TooManyRequests")
   })
 })

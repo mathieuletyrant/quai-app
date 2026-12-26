@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import type { FlowEvent } from "@quai/domain/flows/Events.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { HomeTime } from "@quai/domain/home/HomeTime.ts"
+import { grabMetadata, importBlockedDetail } from "@quai/domain/integrations/arr.ts"
 import type { TitleDeleted } from "@quai/domain/integrations/Integration.ts"
 import { decodeRadarrWebhook, radarr, radarrEvents } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, episodeLabel, sonarr, sonarrEvents } from "@quai/domain/integrations/sonarr.ts"
@@ -74,6 +76,19 @@ describe("Radarr webhooks", () => {
         ]
       }])
     }))
+
+  it("a grab's metadata labels and Import blocked, in French: the release and its values as they are", () => {
+    const grab = grabMetadata({
+      release: { indexer: "C411 (Prowlarr)", releaseTitle: "Dune.2024", quality: "Bluray-1080p" }
+    })
+    expect(grab.metadata?.map(({ label, value }) => [inLanguage(label, "fr"), value])).toEqual([
+      ["Indexeur", "C411 (Prowlarr)"],
+      ["Release", "Dune.2024"],
+      ["Qualité", "Bluray-1080p"]
+    ])
+    expect(grabMetadata({})).toEqual({})
+    expect(inLanguage(importBlockedDetail, "fr")).toBe("Import bloqué · voir À corriger")
+  })
 
   it.effect("Download is the import, with how to find the movie in Jellyfin", () =>
     Effect.gen(function*() {
@@ -227,7 +242,15 @@ describe("Sonarr webhooks", () => {
     }))
 
   it("labels episodes", () => {
-    expect(episodeLabel("Show", [{ seasonNumber: 1, episodeNumber: 2 }, { seasonNumber: 3, episodeNumber: 1 }]))
-      .toBe("Show · 2 episodes")
+    const acrossSeasons = episodeLabel("Show", [
+      { seasonNumber: 1, episodeNumber: 2 },
+      { seasonNumber: 3, episodeNumber: 1 }
+    ])
+    expect(acrossSeasons).toEqual("Show · 2 episodes")
+    expect(inLanguage(acrossSeasons, "fr")).toBe("Show · 2 épisodes")
+    // One episode, or one season: the same in every language.
+    expect(episodeLabel("Show", [{ seasonNumber: 1, episodeNumber: 2 }])).toBe("Show · S01E02")
+    expect(episodeLabel("Show", [{ seasonNumber: 1, episodeNumber: 2 }, { seasonNumber: 1, episodeNumber: 3 }]))
+      .toBe("Show · S01")
   })
 })

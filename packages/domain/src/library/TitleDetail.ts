@@ -1,4 +1,4 @@
-import type { EpisodeRow, SeasonDetail, TitleDetail } from "@quai/api"
+import { type EpisodeRow, say, type SeasonDetail, type TitleDetail } from "@quai/api"
 import { type ArrFile, epochSeconds, mediaFile } from "../integrations/arr.ts"
 import type { RadarrMovie } from "../integrations/radarr.ts"
 import type { SonarrEpisode, SonarrSeries } from "../integrations/sonarr.ts"
@@ -64,7 +64,10 @@ export const missingEpisodes = (
   }).sort((left, right) => left.seasonNumber - right.seasonNumber || left.episodeNumber - right.episodeNumber)
 
 /** A season's name: the specials are Sonarr's season 0. */
-export const seasonName = (number: number) => number === 0 ? "Specials" : `Season ${number}`
+export const seasonName = (number: number) =>
+  number === 0
+    ? say({ en: "Specials", fr: "Épisodes spéciaux" })
+    : say({ en: `Season ${number}`, fr: `Saison ${number}` })
 
 /**
  * Whether Sonarr still has an episode of these to download as it airs: monitored, without its file,

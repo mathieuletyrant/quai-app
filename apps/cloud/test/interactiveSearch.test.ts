@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { offered } from "@quai/domain/releases/InteractiveSearch.ts"
 import { Effect } from "effect"
@@ -255,6 +255,8 @@ describe("GET /api/library/:id/releases", () => {
         _tag: "LibraryFailed",
         message: "Sonarr answered something Quai can't read"
       })
+      const unread = yield* Effect.flip(library.releases({ params: { id: "series:3:s2" } }))
+      expect(inLanguage(unread.message, "fr")).toBe("Sonarr a répondu quelque chose que Quai ne sait pas lire")
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -273,6 +275,8 @@ describe("POST /api/library/:id/grab", () => {
         { source: "radarr", text: "Grabbed a release: Runner" },
         { source: "sonarr", text: "Grabbed a release: Severance · S02E09" }
       ])
+      expect(entries.filter(({ kind }) => kind === "library.grab").map((entry) => inLanguage(entry.text, "fr")))
+        .toEqual(["Release récupérée\u00a0: Runner", "Release récupérée\u00a0: Severance · S02E09"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie not monitored: grabbed, and left not monitored", () =>

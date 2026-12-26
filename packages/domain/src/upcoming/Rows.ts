@@ -1,4 +1,4 @@
-import type { UpcomingItem } from "@quai/api"
+import { inLanguage, type UpcomingItem } from "@quai/api"
 import type { Detected } from "../fixes/Detected.ts"
 import { dayOf, instantOf } from "../home/Day.ts"
 import type { SeedCleanup } from "../integrations/cleanuparr.ts"
@@ -182,4 +182,5 @@ export const seedItems = (
 
 /** By date, a movie (its day's midnight) before the episodes of its day; undated last. */
 export const byDate = (left: UpcomingItem, right: UpcomingItem) =>
-  (left.at ?? Infinity) - (right.at ?? Infinity) || left.title.localeCompare(right.title)
+  (left.at ?? Infinity) - (right.at ?? Infinity) ||
+  inLanguage(left.title, "en").localeCompare(inLanguage(right.title, "en"))

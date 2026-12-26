@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -217,7 +218,8 @@ export const rtorrentClient = {
     pause: (hashes) => [each("d.stop", hashes)],
     resume: (hashes) => [each("d.start", hashes)],
     // A hash it doesn't have, or a call it doesn't know: a fault in its answer.
-    refusal: (body) => body.includes("faultCode") ? "rTorrent refused it" : undefined
+    refusal: (body) =>
+      body.includes("faultCode") ? say({ en: "rTorrent refused it", fr: "rTorrent l'a refusé" }) : undefined
   },
   notConnectable: {}
 } satisfies DownloadClient

@@ -1,8 +1,9 @@
-import { RequestSignature } from "@quai/api"
+import { inLanguage, RequestSignature } from "@quai/api"
 import {
   bodyHash,
   deviceKeyOf,
   makeNonces,
+  problemMessages,
   signatureHeadersOf,
   signatureProblem,
   signedBy,
@@ -129,5 +130,17 @@ describe("the nonces remembered", () => {
     expect(nonces.take("d", now)).toBe(false)
     expect(nonces.take("c", now)).toBe(false)
     expect(nonces.take("a", now)).toBe(true)
+  })
+})
+
+describe("what the iPhone is told", () => {
+  it("reads in English and in French, for each problem", () => {
+    expect(inLanguage(problemMessages.replayed, "en")).toBe("This request was already answered.")
+    expect(Object.values(problemMessages).map((message) => inLanguage(message, "fr"))).toEqual([
+      "Cet iPhone signe ses requêtes, et celle-ci ne l'était pas. Mettez l'app à jour, ou associez cet iPhone de nouveau.",
+      "L'horloge de cet iPhone et celle de votre serveur ont plus de 5 minutes d'écart. Réglez la date et l'heure, puis réessayez.",
+      "Cette requête n'a pas été signée par cet iPhone. Associez-le de nouveau si cela continue.",
+      "Cette requête a déjà reçu sa réponse."
+    ])
   })
 })

@@ -63,6 +63,30 @@ describe("an answer's language", () => {
       expect(names((yield* read(token, "/api/flows", "es-ES")).text)).toEqual(["Download", "Playback", "Requests"])
     }).pipe(Effect.provide(Server)))
 
+  it.effect("a refusal's message is in the language asked for too: a pairing code that is unknown", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const refusal = (acceptLanguage?: string) =>
+        Effect.gen(function*() {
+          const client = yield* HttpClient.HttpClient
+          const response = yield* client.execute(
+            HttpClientRequest.post("/api/devices").pipe(
+              HttpClientRequest.setHeaders(acceptLanguage === undefined ? {} : { "accept-language": acceptLanguage }),
+              HttpClientRequest.bodyJsonUnsafe({ code: "nope", name: "iPhone", apnsEnvironment: "development" })
+            )
+          )
+          return (yield* response.json) as { readonly _tag: string; readonly message: string }
+        })
+      expect(yield* refusal("fr-FR")).toStrictEqual({
+        _tag: "InvalidPairingCode",
+        message: "Ce code est inconnu, déjà utilisé ou expiré."
+      })
+      expect(yield* refusal()).toStrictEqual({
+        _tag: "InvalidPairingCode",
+        message: "This code is unknown, used or expired."
+      })
+    }).pipe(Effect.provide(Server)))
+
   it.effect("never leaves a text in both languages in an answer, a refusal's message included", () =>
     Effect.gen(function*() {
       yield* connectedHome

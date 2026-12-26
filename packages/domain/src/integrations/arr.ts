@@ -1,4 +1,4 @@
-import type { GrabRelease as AskedGrab, JournalMetadatum, MediaFile, Release } from "@quai/api"
+import { type GrabRelease as AskedGrab, type JournalMetadatum, type MediaFile, type Release, say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -225,7 +225,7 @@ export const grabbedSince = (latest: ReadonlyMap<number, number>, id: number, si
  * match), or waiting for a manual import with a warning ("name doesn't match any episode").
  */
 /** What a Live Activity says while Radarr or Sonarr waits for someone to import the download. */
-export const importBlockedDetail = "Import blocked · see To fix"
+export const importBlockedDetail = say({ en: "Import blocked · see To fix", fr: "Import bloqué · voir À corriger" })
 
 export const isImportBlocked = (record: QueueRecord) => {
   const state = record.trackedDownloadState
@@ -575,9 +575,10 @@ export const grabMetadata = (
 ): { readonly metadata?: ReadonlyArray<JournalMetadatum> } => {
   const release = payload.release
   const metadata = [
-    { label: "Indexer", value: release?.indexer },
+    { label: say({ en: "Indexer", fr: "Indexeur" }), value: release?.indexer },
+    // The same word in French.
     { label: "Release", value: release?.releaseTitle },
-    { label: "Quality", value: release?.quality }
+    { label: say({ en: "Quality", fr: "Qualité" }), value: release?.quality }
   ].flatMap(({ label, value }) => value === undefined || value === "" ? [] : [{ label, value }])
   return metadata.length === 0 ? {} : { metadata }
 }

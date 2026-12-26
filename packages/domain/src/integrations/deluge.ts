@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Option, Schema } from "effect"
 import type { Read } from "../home/HomeReads.ts"
 import {
@@ -204,6 +205,13 @@ const Refused = Schema.Struct({
   error: Schema.NullOr(Schema.Struct({ message: Schema.optional(Schema.String) }))
 })
 
+const unreadable = say({ en: "Deluge's answer can't be read", fr: "La réponse de Deluge est illisible" })
+
+const refused = say({ en: "refused", fr: "refusé" })
+
+/** "Deluge: Torrent ID does not exist.": why it refused, in its own words after its name. */
+const saidByDeluge = (why: string) => say({ en: `Deluge: ${why}`, fr: `Deluge\u00a0: ${why}` })
+
 const sessionRead = rpc("core.get_session_status", [sessionFields], TransferOfSession)
 
 /**
@@ -229,7 +237,10 @@ export const delugeClient = {
   connection: { read: rpc("core.get_session_status", [sessionFields], ConnectionOfSession), everySeconds: 60 },
   notConnectable: {
     [noIncoming]: {
-      detail: "No peer reaches it, so it hardly seeds. Check the port forwarded to it."
+      detail: say({
+        en: "No peer reaches it, so it hardly seeds. Check the port forwarded to it.",
+        fr: "Aucun pair ne l'atteint, il est donc à peine en seed. Vérifiez le port qui lui est redirigé."
+      })
     }
   },
   pausing: {
@@ -237,8 +248,8 @@ export const delugeClient = {
     resume: (hashes) => [{ service, method: "POST", path: rpcPath, body: rpcBody("core.resume_torrents", [hashes]) }],
     refusal: (body) =>
       Option.match(readJson(Refused, body), {
-        onNone: () => "Deluge's answer can't be read",
-        onSome: ({ error }) => error === null ? undefined : `Deluge: ${error.message ?? "refused"}`
+        onNone: () => unreadable,
+        onSome: ({ error }) => error === null ? undefined : saidByDeluge(error.message ?? refused)
       })
   },
   removal: {
@@ -250,8 +261,8 @@ export const delugeClient = {
     }),
     refusal: (body) =>
       Option.match(readJson(Removed, body), {
-        onNone: () => "Deluge's answer can't be read",
-        onSome: ({ result }) => result.length === 0 ? undefined : `Deluge: ${result[0]![1]}`
+        onNone: () => unreadable,
+        onSome: ({ result }) => result.length === 0 ? undefined : saidByDeluge(result[0]![1])
       })
   }
 } satisfies DownloadClient

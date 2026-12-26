@@ -1,7 +1,8 @@
 import {
   type DownloadClientService,
   DownloadClientService as DownloadClientServices,
-  journalSourceNames
+  journalSourceNames,
+  say
 } from "@quai/api"
 import { Clock, Effect, Option } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
@@ -56,7 +57,10 @@ const downloading = (context: WatchContext): ReadonlyArray<Activity> =>
 export const torrentsWatchId = (service: DownloadClientService) => `${service}:torrents`
 
 /** What a download gone from the client says on its Live Activity. */
-export const removedDetail = "Removed from the download client"
+export const removedDetail = say({
+  en: "Removed from the download client",
+  fr: "Retiré du client de téléchargement"
+})
 
 /**
  * What each download client last said of the downloads followed: which it was asked about, which it
@@ -181,12 +185,18 @@ export const makeConnectionState = (client: Pick<DownloadClient, "service" | "no
   const title = journalSourceNames[client.service]
   /** `silenced`: ending next without a notification, the client no longer answering (Service down's). */
   const notConnectable = (since: number, { status, why }: ConnectionSaid, silenced: boolean): AlertState => {
-    const detail = client.notConnectable[status]?.detail ?? `${title} says it is ${status}.`
+    const detail = client.notConnectable[status]?.detail ??
+      say({ en: `${title} says it is ${status}.`, fr: `${title} dit être «\u00a0${status}\u00a0».` })
     return alertState("notConnectable", client.service, [{
       what: "notConnectable",
-      title: `${title} isn't connectable`,
+      title: say({ en: `${title} isn't connectable`, fr: `${title} n'est pas connectable` }),
       detail: why === undefined ? detail : `${detail} ${why}`,
-      over: silenced ? `${title} no longer answers: its connection isn't read` : `${title} is connectable again`,
+      over: silenced
+        ? say({
+          en: `${title} no longer answers: its connection isn't read`,
+          fr: `${title} ne répond plus\u00a0: sa connexion n'est pas lue`
+        })
+        : say({ en: `${title} is connectable again`, fr: `${title} est de nouveau connectable` }),
       measure: { _tag: "NotConnectableSince", since },
       ...(silenced ? { silentOver: true } : {})
     }])

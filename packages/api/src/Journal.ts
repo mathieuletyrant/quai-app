@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth } from "./Devices.ts"
+import { inLanguage, Language } from "./Language.ts"
 import { Service } from "./Service.ts"
 
 /**
@@ -138,10 +139,15 @@ export type JournalQuery = typeof JournalQuery.Type
 const searchedText = (entry: JournalEntry) =>
   [entry.text, entry.title ?? "", entry.deviceName ?? "", ...(entry.metadata ?? []).map((item) => item.value)].join(" ")
 
+/** Whether a text holds these words (in lower case) as some language reads it: the journal is kept in every language. */
+const saysInSomeLanguage = (text: string, words: string) =>
+  Language.literals.some((language) => inLanguage(text, language).toLowerCase().includes(words))
+
 /** The metadata its sentence doesn't say already, for a page that shows the sentence (the console). */
 export const metadataBesideText = (entry: Pick<JournalEntry, "metadata" | "text">): ReadonlyArray<JournalMetadatum> => {
-  const text = entry.text.toLowerCase()
-  return (entry.metadata ?? []).filter((item) => !text.includes(item.value.toLowerCase()))
+  // An entry not read in one language yet is compared in English: a said text is not its words.
+  const text = inLanguage(entry.text, "en").toLowerCase()
+  return (entry.metadata ?? []).filter((item) => !text.includes(inLanguage(item.value, "en").toLowerCase()))
 }
 
 /** Whether an entry passes a query's filters (not its paging). */
@@ -151,10 +157,7 @@ export const journalMatches = (entry: JournalEntry, query: Omit<JournalQuery, "b
   if (query.subject !== undefined && entry.subject !== query.subject) return false
   if (query.kinds !== undefined && !query.kinds.includes(entry.kind)) return false
   const search = query.search?.trim().toLowerCase() ?? ""
-  if (search !== "" && !searchedText(entry).toLowerCase().includes(search)) {
-    return false
-  }
-  return true
+  return search === "" || saysInSomeLanguage(searchedText(entry), search)
 }
 
 /**

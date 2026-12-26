@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { searchResults } from "@quai/domain/integrations/seerr.ts"
 import {
   filmography,
@@ -70,6 +70,7 @@ describe("a title's info, read from Seerr", () => {
   it("a series: its creators as its crew, its networks before its studios", () => {
     const info = titleInfo(page("tv-prophecy-info"), [], "FR")
     expect(info.crew).toEqual([{ personId: 1229226, name: "Diane Ademu-John", role: "Creator" }])
+    expect(inLanguageDeep(info.crew, "fr").map((person) => person.role)).toEqual(["Création"])
     expect(info.studios).toEqual(["HBO", "Legendary Television"])
     expect(info.tagline).toBeUndefined()
     expect(info.streaming).toEqual([])
@@ -219,6 +220,7 @@ describe("title info and person routes", () => {
       const { api: silent } = yield* setUp({ services, answer: () => ({ failed: "unreachable" }) })
       const failed = yield* Effect.flip(silent.titleInfo({ params: { kind: "movie", tmdbId: "438631" }, query: {} }))
       expect(failed).toMatchObject({ _tag: "RequestFailed", message: "Seerr didn't answer" })
+      expect(inLanguage(failed.message, "fr")).toBe("Seerr n'a pas répondu")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home without Seerr: NotFound, and Seerr isn't asked", () =>

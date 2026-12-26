@@ -1,5 +1,5 @@
-import type { HomeLogLine } from "@quai/api"
-import { Cause, Logger } from "effect"
+import { type HomeLogLine, inLanguage, inLanguageDeep, isSaid } from "@quai/api"
+import { Cause, Console, Layer, Logger } from "effect"
 
 /** How many lines Quai Home keeps for a report: enough for the hours before a bug, a few MB at most. */
 export const keptLogLines = 2000
@@ -21,11 +21,34 @@ const partText = (part: unknown): string => {
   }
 }
 
+/**
+ * A logged part as the logs print it: in English. A text of Quai Home's is in every language until it leaves
+ * for someone (`say`), and a log line can hold one: an error's message, a journal line. Anything else is as it was.
+ */
+export const englishPart = (part: unknown): unknown => {
+  if (typeof part === "string") return inLanguage(part, "en")
+  if (!isSaid(partText(part)) && !partText(part).includes("\\u0001")) return part
+  return part instanceof Error ? inLanguage(partText(part), "en") : inLanguageDeep(part, "en")
+}
+
+const printed = (print: (...parts: Array<unknown>) => void) => (...parts: ReadonlyArray<unknown>) =>
+  print(...parts.map(englishPart))
+
+/** What Quai Home prints (`docker logs`), every line in English: Effect's loggers print through this console. */
+export const EnglishLogs = Layer.succeed(Console.Console, {
+  ...globalThis.console,
+  debug: printed(globalThis.console.debug),
+  error: printed(globalThis.console.error),
+  info: printed(globalThis.console.info),
+  log: printed(globalThis.console.log),
+  warn: printed(globalThis.console.warn)
+})
+
 /** A logged message (Effect passes its parts as an array) and its cause, as one text. */
 export const logText = (message: unknown, cause: Cause.Cause<unknown>): string => {
   const parts = Array.isArray(message) ? message : [message]
-  const text = parts.map(partText).join(" ")
-  const full = cause.reasons.length > 0 ? `${text}\n${Cause.pretty(cause)}` : text
+  const text = parts.map((part) => partText(englishPart(part))).join(" ")
+  const full = cause.reasons.length > 0 ? `${text}\n${inLanguage(Cause.pretty(cause), "en")}` : text
   return full.length > maxLogLineLength ? `${full.slice(0, maxLogLineLength)}…` : full
 }
 

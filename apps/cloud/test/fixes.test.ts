@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultFixSettings, DeviceAuth, type DeviceId, QuaiApi } from "@quai/api"
+import { defaultFixSettings, DeviceAuth, type DeviceId, inLanguage, QuaiApi } from "@quai/api"
 import { noSourceAfterMs } from "@quai/domain/fixes/Detected.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
@@ -270,8 +270,37 @@ describe("To fix rules", () => {
     const early = { ...runner!, added: "2026-10-01T00:00:00Z", digitalRelease: "2026-11-19T10:30:00Z" }
     expect(moviesWithoutSource([early], [], [], now)).toEqual([])
     const [late] = moviesWithoutSource([early], [], [], now + 3600_000)
-    expect(late!.fix.reason).toBe("No release grabbed since it came out")
+    expect(late!.fix.reason).toEqual("No release grabbed since it came out")
     expect(late!.fix.since).toBe(Date.parse("2026-11-19T10:30:00Z") / 1000)
+  })
+
+  it("the rules' reasons in French: no source, not monitored, a download without a reason or a name", () => {
+    const french = (text: string) => inLanguage(text, "fr")
+    const missing = decode(RadarrMissing, "radarr/wanted-missing.json").records
+    const [added] = moviesWithoutSource(missing, decode(QueuePage, "radarr/queue.json").records, [], now)
+    expect(french(added!.fix.reason)).toBe("Aucune release récupérée depuis son ajout")
+    const [runner] = missing.filter((movie) => movie.id === 48)
+    const early = { ...runner!, added: "2026-10-01T00:00:00Z", digitalRelease: "2026-11-19T10:30:00Z" }
+    const [out] = moviesWithoutSource([early], [], [], now + 3600_000)
+    expect(french(out!.fix.reason)).toBe("Aucune release récupérée depuis sa sortie")
+    const [severance] = episodesWithoutSource(
+      decode(SonarrMissing, "sonarr/wanted-missing.json").records,
+      [],
+      decode(SonarrGrabs, "sonarr/history-since.json"),
+      now
+    )
+    expect(french(severance!.fix.reason)).toBe("Aucune release récupérée depuis sa diffusion")
+    const [arrival] = decode(RadarrMovies, "radarr/movies.json")
+    const [notMonitored] = moviesNotMonitored([{ ...arrival!, monitored: false, hasFile: false }], [])
+    expect(french(notMonitored!.fix.reason)).toBe("Non surveillé\u00a0: Radarr ne le téléchargera pas")
+    // Neither the *arr's reason nor a release's name: Quai's own words stand in.
+    for (const blocked of [blockedMovie({ id: 1 }), blockedEpisodes({ id: 1 })]) {
+      expect([blocked.fix.title, blocked.fix.reason]).toEqual(["Unknown download", "Waiting for a manual import"])
+      expect([french(blocked.fix.title), french(blocked.fix.reason)]).toEqual([
+        "Téléchargement inconnu",
+        "En attente d'un import manuel"
+      ])
+    }
   })
 
   it("no source: Sonarr's aired episodes, grouped by season", () => {
@@ -740,6 +769,40 @@ describe("ignore and wait, let go", () => {
       yield* TestClock.adjust("1 day")
       expect((yield* api.list({ query: {} })).items.map((fix) => fix.id)).toContain("missing-season-3-2")
       expect(home.documents.has("fixes/snoozed/missing-season-3-2")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("what was done to a fix, in the journal in French: one day in the singular, a colon after a space", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp()
+      yield* api.ignoreAndWait({ params: { id: "missing-season-3-2" }, payload: { days: 1 } })
+      yield* api.ignoreAndWait({ params: { id: "missing-season-3-2" }, payload: { days: 2 } })
+      yield* api.ignoreAndWait({ params: { id: "missing-movie-48" }, payload: {} })
+      yield* api.letGo({ params: { id: "deletion-42" } })
+      const { entries } = yield* (yield* Journal).since(undefined)
+      const done = entries.filter((entry) => entry.kind.startsWith("fix.") && entry.kind !== "fix.found")
+      expect(done.map((entry) => inLanguage(entry.text, "en"))).toEqual([
+        "Ignored for 1 day: Severance · S02",
+        "Ignored for 2 days: Severance · S02",
+        "Ignored until a release is grabbed: Runner",
+        "Let go: Up"
+      ])
+      expect(done.map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Ignoré pendant 1 jour\u00a0: Severance · S02",
+        "Ignoré pendant 2 jours\u00a0: Severance · S02",
+        "Ignoré jusqu'à ce qu'une release soit récupérée\u00a0: Runner",
+        "Laissé faire\u00a0: Up"
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a refusal says why in French too", () =>
+    Effect.gen(function*() {
+      yield* setUp()
+      const fixes = yield* Fixes
+      const notOffered = yield* Effect.flip(fixes.ignoreAndWait("deletion-42", undefined))
+      expect(notOffered).toMatchObject({ _tag: "InvalidFix", message: "“Up” doesn't offer ignoreAndWait" })
+      expect(inLanguage((notOffered as { message: string }).message, "fr")).toBe(
+        "«\u00a0Up\u00a0» ne propose pas ignoreAndWait"
+      )
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an ignored fix stays hidden while its service can't be read", () =>

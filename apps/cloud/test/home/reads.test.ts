@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { HomeOffline } from "@quai/api"
+import { HomeOffline, inLanguage, isSaid } from "@quai/api"
 import { offlineMessage } from "@quai/domain/home/HomeLink.ts"
 import {
   answerKeptMs,
@@ -46,6 +46,19 @@ describe("HomeReads.read", () => {
       yield* homeAnswering({ json: { version: "5.2" } })
       expect(yield* (yield* HomeReads).read(status)).toEqual(Option.some({ version: "5.2" }))
       expect(logs).toEqual([])
+    }).pipe(Effect.provide(reads)))
+
+  it.effect("an answer Quai can't read: the journal says so in each language, the log in English alone", () =>
+    Effect.gen(function*() {
+      yield* homeAnswering({ body: "<html>The Godfather</html>" })
+      expect(yield* (yield* HomeReads).read(status)).toEqual(Option.none())
+      const [line] = (yield* (yield* Journal).since(undefined)).entries
+      expect(inLanguage(line!.text, "en"))
+        .toBe("Radarr didn't answer Quai: an answer Quai can't read (/api/v3/system/status)")
+      expect(inLanguage(line!.text, "fr"))
+        .toBe("Radarr n'a pas répondu à Quai\u00a0: une réponse que Quai ne sait pas lire (/api/v3/system/status)")
+      expect(logs).toStrictEqual(["radarr /api/v3/system/status: an answer Quai can't read"])
+      expect(logs.some(isSaid)).toBe(false)
     }).pipe(Effect.provide(reads)))
 
   const nones: ReadonlyArray<readonly [string, Answer, string]> = [

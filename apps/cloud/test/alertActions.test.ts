@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import {
   arrHealthWatchId,
   prowlarrIndexerStatusWatchId,
@@ -116,6 +116,9 @@ describe("alert actions", () => {
           ["prowlarr", "Tested again: Prowlarr reports a problem"],
           ["prowlarr", "Tested again: TR4KER is failing"]
         ])
+      expect(
+        entries.filter((entry) => entry.kind === "alert.testAgain").map((entry) => inLanguage(entry.text, "fr"))[1]
+      ).toMatch(/^Testé de nouveau\u00a0: /)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a provider still failing: the *arr's reason, in its words", () =>
@@ -362,6 +365,8 @@ describe("Restart the VPN", () => {
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.filter((entry) => entry.kind === "alert.restartVpn").map((entry) => [entry.source, entry.text]))
         .toEqual([["gluetun", "Restarted the VPN"]])
+      expect(entries.filter((entry) => entry.kind === "alert.restartVpn").map((entry) => inLanguage(entry.text, "fr")))
+        .toEqual(["VPN redémarré"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Gluetun refusing (a role that doesn't allow the route): its reason, and nothing started", () =>

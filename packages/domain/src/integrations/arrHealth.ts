@@ -1,4 +1,4 @@
-import { type AlertAction, type AlertSettings, journalSourceNames } from "@quai/api"
+import { type AlertAction, type AlertSettings, journalSourceNames, say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import { type AlertState, alertState, type Raised } from "../alerts/Alerts.ts"
 import type { CallRequest, Watch } from "../home/HomeLink.ts"
@@ -166,9 +166,9 @@ const raisedOf = (service: ArrService, check: HealthCheck): Raised => {
   const name = journalSourceNames[service]
   return {
     what: check.source ?? check.message,
-    title: `${name} reports a problem`,
+    title: say({ en: `${name} reports a problem`, fr: `${name} signale un problème` }),
     detail: check.message,
-    over: `${name}: fixed`,
+    over: say({ en: `${name}: fixed`, fr: `${name}\u00a0: corrigé` }),
     overDetail: check.message,
     actions: testAgainOffered,
     measure: { _tag: "Level", level: levelOf(check) }

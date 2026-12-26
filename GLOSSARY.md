@@ -407,14 +407,20 @@ not named included. Not a **Requester**, who is Seerr's, nor someone of the hous
 _Avoid_: user (whose: Seerr's, the server's?), watcher, account, Unknown (for one not named)
 
 **Language**. The language the app is shown in: English or French, the iPhone's own, or the one chosen for Quai alone
-in the iPhone's Settings → Apps → Quai → Language. Quai has no setting for it. Dates and numbers follow it.
+in the iPhone's Settings → Apps → Quai → Language. Quai has no setting for it. Dates and numbers follow it. The
+app tells its Quai Home (`language`, with its time zone, and `Accept-Language` on each request), which writes that
+iPhone's answers, notifications and Live Activities in it; an iPhone that never told, or a language Quai isn't in:
+English. Two iPhones of one home can each read their own.
 _Avoid_: locale (that is how a number or a date is written), translation setting
 
-**Text** (`apps/ios/Shared/Localizable.xcstrings`, the catalog). Words the app shows that Quai wrote: a label, a
-sentence, a unit. Its English is its key, as the code writes it (`String(localized: "Wanted")`, or a literal given to
-SwiftUI); the catalog holds its French, and both forms of a plural. A sentence is one text, never pieces put
-together. What a service or Quai Home says (a title's name, an activity's step) is not a text. The French for this
-glossary's words is in [French words](#french-words): one French word per term, as here.
+**Text** (`apps/ios/Shared/Localizable.xcstrings`, the catalog; `say`, `packages/api/src/Language.ts`). Words Quai
+wrote that a person reads: a label, a sentence, a unit. The app's: its English is its key, as the code writes it
+(`String(localized: "Wanted")`, or a literal given to SwiftUI); the catalog holds its French, and both forms of a
+plural. Quai Home's (a notification, a journal line, a fix, a step of a built-in flow): written in both languages
+where the code says it (`say({ en, fr })`), kept so, in the journal too, and read in one language only where it
+leaves for someone (a route's answer, a push). A sentence is one text, never pieces put together. What a service
+says (a title's name, a release's rejection) is not a text, nor what a person typed (a flow's name they chose). The
+French for this glossary's words is in [French words](#french-words): one French word per term, as here.
 _Avoid_: string, label (a text of one kind), wording
 
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,

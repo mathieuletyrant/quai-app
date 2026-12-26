@@ -1,6 +1,7 @@
 import {
   type HomeOffline,
   type OtherIndexer,
+  say,
   TrackerActionFailed,
   type TrackerDownload,
   type TrackerId
@@ -152,7 +153,9 @@ const findIndexer = <E>(
 ): Effect.Effect<FoundIndexer, E | HomeOffline> =>
   Effect.gen(function*() {
     const indexers = yield* prowlarrIndexers(reads)
-    if (Option.isNone(indexers)) return yield* Effect.fail(refused("Prowlarr didn't answer"))
+    if (Option.isNone(indexers)) {
+      return yield* Effect.fail(refused(say({ en: "Prowlarr didn't answer", fr: "Prowlarr n'a pas répondu" })))
+    }
     const indexer = find(indexers.value)
     if (indexer === undefined) return yield* Effect.fail(missing())
     const tracker = trackerOf(indexer)
@@ -175,7 +178,12 @@ const switchIndexer = <E>(
     const path = `/api/v1/indexer/${indexer.id}`
     const answered = yield* reads.write({ service: "prowlarr", method: "GET", path }, refused)
     const body = withEnable(answered, enable)
-    if (Option.isNone(body)) return yield* Effect.fail(refused("Prowlarr answered something Quai can't read"))
+    if (Option.isNone(body)) {
+      return yield* Effect.fail(refused(say({
+        en: "Prowlarr answered something Quai can't read",
+        fr: "Prowlarr a répondu quelque chose que Quai ne sait pas lire"
+      })))
+    }
     yield* reads.write({ service: "prowlarr", method: "PUT", path, body: body.value }, refused)
     // Remembered as soon as Prowlarr took it: a sync that fails after leaves the indexer disabled,
     // and without this Quai would take it for one disabled by hand (no Ratio back).
@@ -204,7 +212,10 @@ export const setIndexerEnabled = <E>(
       services.reads,
       (indexers) => indexerOf(tracker, indexers),
       refused,
-      () => refused("Prowlarr has no indexer for this tracker")
+      () =>
+        refused(
+          say({ en: "Prowlarr has no indexer for this tracker", fr: "Prowlarr n'a pas d'indexeur pour ce tracker" })
+        )
     ),
     (found) => switchIndexer(services, found, enable, refused)
   )
@@ -239,8 +250,11 @@ export const testFailure = (body: string | undefined, id: number, refusal: strin
   const results = Option.getOrUndefined(decodeTests(body ?? ""))
   if (results === undefined) return refusal
   const result = results.find((each) => each.id === id)
-  if (result === undefined) return "Prowlarr gave no result for it"
-  return result.isValid ? undefined : result.validationFailures?.[0]?.errorMessage ?? "Prowlarr didn't say why"
+  if (result === undefined) {
+    return say({ en: "Prowlarr gave no result for it", fr: "Prowlarr n'a donné aucun résultat pour lui" })
+  }
+  return result.isValid ? undefined : result.validationFailures?.[0]?.errorMessage ??
+    say({ en: "Prowlarr didn't say why", fr: "Prowlarr n'a pas dit pourquoi" })
 }
 
 class TestRefused extends Data.TaggedError("TestRefused")<{
@@ -274,7 +288,10 @@ export const testIndexerAgain = (
         level: "info",
         source: "prowlarr",
         kind: "indexer.testAgain",
-        text: `Tested again: ${indexerName(indexer)}`
+        text: say({
+          en: `Tested again: ${indexerName(indexer)}`,
+          fr: `Testé de nouveau\u00a0: ${indexerName(indexer)}`
+        })
       },
       Effect.gen(function*() {
         const failure = yield* test(prowlarr, prowlarrTestTimeoutMs).pipe(

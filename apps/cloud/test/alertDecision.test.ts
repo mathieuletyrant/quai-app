@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings, type HomeAlertSettings } from "@quai/api"
+import { defaultAlertSettings, type HomeAlertSettings, inLanguage } from "@quai/api"
 import { decideAlerts, detailFor, isAlert, olderAppSettings } from "@quai/domain/alerts/Decision.ts"
 import { notifiedAlertKinds } from "@quai/domain/home/Devices.ts"
 
@@ -14,8 +14,21 @@ describe("an alert, the home's thresholds deciding", () => {
     const fifteen = with_({ serviceDown: { enabled: true, afterMinutes: 15 } })
     expect(isAlert(down, fifteen, false, 10 * minute)).toBe(false)
     expect(isAlert(down, fifteen, false, 15 * minute)).toBe(true)
-    expect(detailFor(down, fifteen)).toBe("No answer for 15 minutes")
-    expect(detailFor(down, with_({ serviceDown: { enabled: true, afterMinutes: 1 } }))).toBe("No answer for 1 minute")
+    expect(detailFor(down, fifteen)).toEqual("No answer for 15 minutes")
+    expect(detailFor(down, with_({ serviceDown: { enabled: true, afterMinutes: 1 } }))).toEqual(
+      "No answer for 1 minute"
+    )
+  })
+
+  it("a service down says its minutes in French too: one minute for 0 and 1", () => {
+    const down = { kind: "serviceDown" as const, measure: { _tag: "FailingSince" as const, since: 0 } }
+    const after = (afterMinutes: number) =>
+      inLanguage(detailFor(down, with_({ serviceDown: { enabled: true, afterMinutes } })) ?? "", "fr")
+    expect(after(0)).toBe("Aucune réponse depuis 0 minute")
+    expect(after(1)).toBe("Aucune réponse depuis 1 minute")
+    expect(after(2)).toBe("Aucune réponse depuis 2 minutes")
+    expect(inLanguage(detailFor(down, with_({ serviceDown: { enabled: true, afterMinutes: 0 } })) ?? "", "en"))
+      .toBe("No answer for 0 minutes")
   })
 
   it("qBittorrent not connectable: for the home's minutes or more, its words kept", () => {

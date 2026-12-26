@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { fileLanguages } from "@quai/domain/integrations/arr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect } from "effect"
@@ -290,6 +290,8 @@ describe("GET /api/library/:id", () => {
         _tag: "LibraryFailed",
         message: "Sonarr didn't answer"
       })
+      const refused = yield* Effect.flip(api.title({ params: { id: "movie:12" } }))
+      expect(inLanguage(refused.message, "fr")).toBe("Radarr n'a pas répondu")
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -329,13 +331,16 @@ describe("POST /api/library/:id/monitor, one season", () => {
         kind: "library.monitor",
         text: "Monitored Season 1: Severance"
       })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe("Surveillé\u00a0: Severance · Saison 1")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a season Sonarr monitors, or one with nothing aired to look for: refused, nothing asked", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
       for (const id of ["series:3:s1", "series:3:s2"]) {
-        expect((yield* Effect.flip(api.monitor({ params: { id } })))._tag).toBe("NothingToSearch")
+        const refused = yield* Effect.flip(api.monitor({ params: { id } }))
+        expect(refused._tag).toBe("NothingToSearch")
+        expect(inLanguage(refused.message, "fr")).toBe("Rien à surveiller\u00a0: déjà surveillé, ou rien ne manque")
       }
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
@@ -371,6 +376,7 @@ describe("POST /api/library/:id/search", () => {
       ])
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.at(-1)).toMatchObject({ source: "radarr", kind: "library.search", text: "Searched for: Runner" })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe("Recherché\u00a0: Runner")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a series, or one season: only its missing episodes, never a season search that could upgrade", () =>
@@ -384,6 +390,25 @@ describe("POST /api/library/:id/search", () => {
       ])
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.at(-1)).toMatchObject({ text: "Searched for 1 episode: Severance" })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe("1 épisode recherché\u00a0: Severance")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("several episodes missing: counted in the journal, in English and in French", () =>
+    Effect.gen(function*() {
+      const episodes = fixture("sonarr/episodes-severance.json") as ReadonlyArray<Record<string, unknown>>
+      const firstSeason = episodes.filter((one) => one["seasonNumber"] === 1).length
+      expect(firstSeason).toBeGreaterThan(1)
+      const { api } = yield* phoneOn({
+        answer: answering({
+          "sonarr GET /api/v3/episode": {
+            json: episodes.map((one) => one["seasonNumber"] === 1 ? { ...one, hasFile: false, monitored: true } : one)
+          }
+        })
+      })
+      yield* api.search({ params: { id: "series:3:s1" } })
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ text: `Searched for ${firstSeason} episodes: Severance` })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe(`${firstSeason} épisodes recherchés\u00a0: Severance`)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("nothing missing: refused, and nothing asked of Radarr or Sonarr", () =>
@@ -398,6 +423,11 @@ describe("POST /api/library/:id/search", () => {
         message: "Radarr isn't looking for it"
       })
       expect((yield* Effect.flip(api.search({ params: { id: "series:3:s1" } })))._tag).toBe("NothingToSearch")
+      const french = (id: string) =>
+        Effect.map(Effect.flip(api.search({ params: { id } })), (refused) => inLanguage(refused.message, "fr"))
+      expect(yield* french("movie:12")).toBe("Il est déjà sur le disque")
+      expect(yield* french("movie:51")).toBe("Radarr ne le recherche pas")
+      expect(yield* french("series:3:s1")).toBe("Aucun épisode diffusé que Sonarr surveille ne manque")
       expect((yield* Effect.flip(api.search({ params: { id: "series:3:s9" } })))._tag).toBe("NothingToSearch")
       expect((yield* Effect.flip(api.search({ params: { id: "movie:999" } })))._tag).toBe("NotFound")
       expect(writes(home)).toEqual([])

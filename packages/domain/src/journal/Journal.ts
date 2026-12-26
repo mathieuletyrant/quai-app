@@ -6,7 +6,8 @@ import {
   type JournalPage,
   journalPage,
   type JournalQuery,
-  type JournalTail
+  type JournalTail,
+  say
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { randomBytes } from "node:crypto"
@@ -25,9 +26,21 @@ export const Timing = {
 const reasonOf = (error: unknown): string => {
   if (typeof error !== "object" || error === null) return String(error)
   if ("message" in error && typeof error.message === "string" && error.message !== "") return error.message
-  if ("_tag" in error && error._tag === "NotFound") return "it's no longer there"
-  return "_tag" in error ? String(error._tag) : "failed"
+  if ("_tag" in error && error._tag === "NotFound") return say({ en: "it's no longer there", fr: "cela n'existe plus" })
+  return "_tag" in error ? String(error._tag) : say({ en: "failed", fr: "échec" })
 }
+
+/** The line of an action that failed: its own, as a warning, with why. */
+const failedNote = (note: JournalNote, reason: string): JournalNote => ({
+  ...note,
+  level: "warn",
+  kind: `${note.kind}.failed`,
+  text: say({ en: `${note.text}: failed, ${reason}`, fr: `${note.text}\u00a0: échec, ${reason}` }),
+  ...(note.subline === undefined
+    ? {}
+    : { subline: say({ en: `${note.subline}: failed`, fr: `${note.subline}\u00a0: échec` }) }),
+  metadata: [{ label: say({ en: "Reason", fr: "Raison" }), value: reason }, ...(note.metadata ?? [])]
+})
 
 /**
  * What Quai did, for the console's Journal: every line is in memory for the live view (the last
@@ -115,17 +128,7 @@ export class Journal extends Context.Service<Journal, {
           const by = Option.isSome(device) && note.deviceName === undefined ? { deviceName: device.value.name } : {}
           return yield* effect.pipe(
             Effect.tap(() => log({ ...note, ...by })),
-            Effect.tapError((error) =>
-              log({
-                ...note,
-                ...by,
-                level: "warn",
-                kind: `${note.kind}.failed`,
-                text: `${note.text}: failed, ${reasonOf(error)}`,
-                ...(note.subline === undefined ? {} : { subline: `${note.subline}: failed` }),
-                metadata: [{ label: "Reason", value: reasonOf(error) }, ...(note.metadata ?? [])]
-              })
-            )
+            Effect.tapError((error) => log(failedNote({ ...note, ...by }, reasonOf(error))))
           )
         }),
       noted: (entries) => Effect.sync(() => entries.forEach(remember)),

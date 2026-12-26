@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, journalId, maxJournalPage, QuaiApi } from "@quai/api"
-import { maxLogLineLength, recordLogs, redact, redacted } from "@quai/domain/Logs.ts"
+import { DeviceAuth, isSaid, journalId, maxJournalPage, QuaiApi, say } from "@quai/api"
+import { englishPart, maxLogLineLength, recordLogs, redact, redacted } from "@quai/domain/Logs.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Cause, Effect, Exit, Layer, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -82,6 +82,30 @@ describe("a report's part from Quai Home", () => {
 })
 
 describe("Quai Home's logs, kept for a report", () => {
+  it("are in English, whatever they hold: a text of Quai Home's, an error with one, a value with one", () => {
+    const refused = say({ en: "Radarr refused it", fr: "Radarr l'a refusé" })
+    expect(englishPart(`not sent: ${refused}`)).toBe("not sent: Radarr refused it")
+    expect(englishPart({ message: refused, status: 502 })).toEqual({ message: "Radarr refused it", status: 502 })
+    const printed = String(englishPart(new Error(refused)))
+    expect(printed).toContain("Error: Radarr refused it")
+    expect(isSaid(printed)).toBe(false)
+    // What holds none is printed as it was, not a copy of it.
+    const plain = { status: 502 }
+    expect(englishPart(plain)).toBe(plain)
+
+    const recorder = recordLogs(2)
+    recorder.logger.log({
+      message: ["not sent", { message: refused }],
+      cause: Cause.fail(new Error(refused)),
+      logLevel: "Warn",
+      date: new Date(5_000),
+      fiber: undefined as never
+    })
+    const line = recorder.lines()[0]!.text
+    expect(line).toContain("not sent {\"message\":\"Radarr refused it\"}")
+    expect(isSaid(line)).toBe(false)
+  })
+
   it("keeps the last lines, oldest first, with the cause and its stack; a huge line is cut", () => {
     const recorder = recordLogs(2)
     const log = (message: unknown, cause: Cause.Cause<unknown> = Cause.empty) =>

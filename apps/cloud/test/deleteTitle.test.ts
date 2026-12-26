@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { QuaiApi } from "@quai/api"
+import { inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import type { Subject } from "@quai/domain/flows/Events.ts"
 import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
@@ -269,7 +269,12 @@ describe("GET /api/library/:id/deletion", () => {
     Effect.gen(function*() {
       const over = yield* phoneOn({ "sonarr GET /api/v3/series": series("ended") })
       expect((yield* over.deletion("series:3")).nextSeasons).toBe(false)
-      expect(yield* Effect.flip(over.remove("series:3", [], true))).toMatchObject({ _tag: "CantDelete" })
+      const refused = yield* Effect.flip(over.remove("series:3", [], true))
+      expect(refused).toMatchObject({ _tag: "CantDelete", message: "It's over: no season will come" })
+      expect(inLanguage(refused.message, "fr")).toBe("Elle est terminée\u00a0: aucune saison ne viendra")
+      const movie = yield* Effect.flip(over.remove("movie:12", [], true))
+      expect(movie).toMatchObject({ _tag: "CantDelete", message: "A movie has no seasons" })
+      expect(inLanguage(movie.message, "fr")).toBe("Un film n'a pas de saisons")
       expect(over.writes()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -281,7 +286,14 @@ describe("GET /api/library/:id/deletion", () => {
         },
         "sonarr GET /api/v3/queue": { json: { records: [{ id: 2, seriesId: 99 }] } }
       })
-      expect(yield* Effect.flip(deletion("movie:12"))).toMatchObject({ _tag: "CantDelete" })
+      const refused = yield* Effect.flip(deletion("movie:12"))
+      expect(refused).toMatchObject({
+        _tag: "CantDelete",
+        message: "Radarr still has a download of it in its queue: wait for it, or remove it first"
+      })
+      expect(inLanguage(refused.message, "fr")).toBe(
+        "Radarr a encore un téléchargement de ce titre dans sa file\u00a0: attendez-le, ou retirez-le d'abord"
+      )
       expect(yield* Effect.flip(remove("movie:12"))).toMatchObject({ _tag: "CantDelete" })
       expect(writes()).toEqual([])
       yield* deletion("series:3")
@@ -490,12 +502,17 @@ describe("POST /api/library/:id/delete", () => {
         "qbittorrent POST /api/v2/torrents/delete": { status: 403, body: "Forbidden" },
         "seerr DELETE /api/v1/media/77": { status: 500, json: { message: "Failed to delete media" } }
       })
-      expect(yield* remove("movie:12", [grabbed, crossSeed])).toEqual({
+      const deleted = yield* remove("movie:12", [grabbed, crossSeed])
+      expect(deleted).toEqual({
         notFollowed: [
           "qBittorrent still has 2 torrents: Forbidden",
           "Seerr still has its requests: Failed to delete media"
         ]
       })
+      expect(inLanguageDeep(deleted, "fr").notFollowed).toEqual([
+        "qBittorrent a encore 2 torrents\u00a0: Forbidden",
+        "Seerr a encore ses demandes\u00a0: Failed to delete media"
+      ])
       expect(writes()).toHaveLength(3)
       // Which of them went isn't sure: the mark doesn't count any.
       expect((yield* (yield* DiskReadings).marks)[0]).toMatchObject({ detail: "Deleted" })
@@ -515,6 +532,9 @@ describe("POST /api/library/:id/delete", () => {
       }
       expect(yield* Effect.flip(deletion("movie:12"))).toMatchObject(refused)
       expect(yield* Effect.flip(remove("movie:12", [grabbed]))).toMatchObject(refused)
+      expect(inLanguage((yield* Effect.flip(deletion("movie:12"))).message, "fr")).toBe(
+        "Cet iPhone a été associé avant que ses requêtes soient signées. Associez-le de nouveau pour supprimer depuis celui-ci."
+      )
       expect(writes()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -533,6 +553,40 @@ describe("POST /api/library/:id/delete", () => {
         ["Dune: Part Two", "Removed 2 torrents"],
         ["Dune: Part Two", "Removed with its requests"]
       ])
+      expect(lines.map((entry) => entry.text)).toEqual([
+        "Deleted Dune: Part Two with its files from iPhone de Julie",
+        "Removed 2 torrents with their files: Dune: Part Two",
+        "Removed with its requests: Dune: Part Two"
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each step in French, its torrents counted", () =>
+    Effect.gen(function*() {
+      const { deletionLines, remove } = yield* phoneOn()
+      yield* remove("movie:12", [grabbed, crossSeed])
+      const lines = inLanguageDeep(yield* deletionLines(), "fr")
+      expect(lines.map((entry) => [entry.text, entry.subline])).toEqual([
+        ["Supprimé avec ses fichiers depuis iPhone de Julie\u00a0: Dune: Part Two", "Supprimé avec ses fichiers"],
+        ["2 torrents retirés avec leurs fichiers\u00a0: Dune: Part Two", "2 torrents retirés"],
+        ["Retiré avec ses demandes\u00a0: Dune: Part Two", "Retiré avec ses demandes"]
+      ])
+      const mark = (yield* (yield* DiskReadings).marks)[0]!
+      expect(inLanguage(mark.detail, "fr")).toBe("Supprimé")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("one torrent alone is said in the singular, in English and in French", () =>
+    Effect.gen(function*() {
+      const { deletionLines, remove } = yield* phoneOn()
+      yield* remove("movie:12", [grabbed])
+      const [torrents] = (yield* deletionLines()).filter((entry) => entry.source === "qbittorrent")
+      expect(torrents).toMatchObject({
+        text: "Removed 1 torrent with their files: Dune: Part Two",
+        subline: "Removed 1 torrent"
+      })
+      expect(inLanguageDeep(torrents, "fr")).toMatchObject({
+        text: "1 torrent retiré avec ses fichiers\u00a0: Dune: Part Two",
+        subline: "1 torrent retiré"
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("left seeding, its torrents are in Free up space", () =>
@@ -586,8 +640,21 @@ describe("POST /api/library/:id/delete", () => {
 
   it.effect("kept for its next seasons: nothing aired monitored before its files go, and Seerr keeps it", () =>
     Effect.gen(function*() {
-      const { home, remove, writes } = yield* phoneOn({ "sonarr GET /api/v3/series": series("continuing") })
+      const { deletionLines, home, remove, writes } = yield* phoneOn({
+        "sonarr GET /api/v3/series": series("continuing")
+      })
       expect(yield* remove("series:3", [], true)).toEqual({ notFollowed: [] })
+      const lines = yield* deletionLines()
+      expect(lines).toMatchObject([{
+        text: "Deleted the files of Severance, kept for its next seasons, from iPhone de Julie",
+        subline: "Files deleted",
+        metadata: [{ label: "Kept", value: "For its next seasons" }]
+      }])
+      expect(inLanguageDeep(lines, "fr")).toMatchObject([{
+        text: "Fichiers supprimés depuis iPhone de Julie, gardé pour ses prochaines saisons\u00a0: Severance",
+        subline: "Fichiers supprimés",
+        metadata: [{ label: "Gardé", value: "Pour ses prochaines saisons" }]
+      }])
       expect(writes()).toEqual([
         "sonarr PUT /api/v3/series/editor",
         "sonarr POST /api/v3/seasonpass",
@@ -706,6 +773,10 @@ describe("one season of a series", () => {
         title: "Severance",
         text: "Deleted Severance · Season 1 with its files from iPhone de Julie"
       }])
+      expect(inLanguageDeep(yield* deletionLines(), "fr")).toMatchObject([{
+        headline: "Severance · Saison 1",
+        text: "Supprimé avec ses fichiers depuis iPhone de Julie\u00a0: Severance · Saison 1"
+      }])
       expect((yield* (yield* DiskReadings).marks)[0]).toMatchObject({
         kind: "gone",
         service: "sonarr",
@@ -762,6 +833,9 @@ describe("one season of a series", () => {
       }
       expect(yield* Effect.flip(deletion("series:3:s2"))).toMatchObject(refused)
       expect(yield* Effect.flip(remove("series:3:s2"))).toMatchObject(refused)
+      expect(inLanguage((yield* Effect.flip(deletion("series:3:s2"))).message, "fr")).toBe(
+        "Saison 2\u00a0: tout n'est pas encore diffusé, Sonarr cesserait de télécharger ses épisodes à venir"
+      )
       yield* deletion("series:3:s1")
       expect(writes()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
@@ -789,6 +863,10 @@ describe("one season of a series", () => {
         _tag: "CantDelete",
         message: "A season's series stays in Sonarr as it is"
       })
+      expect(inLanguage((yield* Effect.flip(deletion("series:3:s0"))).message, "fr"))
+        .toBe("Épisodes spéciaux\u00a0: aucun fichier sur le disque")
+      expect(inLanguage((yield* Effect.flip(remove("series:3:s1", [], true))).message, "fr"))
+        .toBe("La série d'une saison reste dans Sonarr telle qu'elle est")
       expect(writes()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 

@@ -1,4 +1,4 @@
-import type { TrackerId } from "@quai/api"
+import { say, sayNumber, type TrackerId } from "@quai/api"
 import { Option, Schema } from "effect"
 
 /** What a tracker says of the home's account: its ratio, and what it counts up and down when it says. */
@@ -131,16 +131,31 @@ const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknow
 /** What the tracker's answer means: its account, its key refused, or another failure. */
 export const trackerRead = (adapter: TrackerAdapter, status: number, body: string): TrackerRead => {
   if (status === 401 || status === 403) {
+    // English alone: the app knows a key refused by these words, and says it in its own language.
     return { _tag: "NotRead", reason: `Key refused (HTTP ${status})`, refused: true }
   }
   if (status < 200 || status >= 300) {
-    return { _tag: "NotRead", reason: `${adapter.name} answered HTTP ${status}`, refused: false }
+    return {
+      _tag: "NotRead",
+      reason: say({
+        en: `${adapter.name} answered HTTP ${status}`,
+        fr: `${adapter.name} a répondu HTTP ${status}`
+      }),
+      refused: false
+    }
   }
   return Option.match(Option.flatMap(parseJson(body), adapter.account), {
-    onNone: () => ({ _tag: "NotRead", reason: `${adapter.name} answered what Quai can't read`, refused: false }),
+    onNone: () => ({
+      _tag: "NotRead",
+      reason: say({
+        en: `${adapter.name} answered what Quai can't read`,
+        fr: `${adapter.name} a répondu quelque chose que Quai ne sait pas lire`
+      }),
+      refused: false
+    }),
     onSome: (account) => ({ _tag: "Read", account })
   })
 }
 
-/** A ratio as Quai shows it: two decimals. */
-export const shownRatio = (ratio: number) => ratio.toFixed(2)
+/** A ratio as Quai shows it: two decimals, "1.87" in English, "1,87" in French. */
+export const shownRatio = (ratio: number) => sayNumber(ratio, 2)

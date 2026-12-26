@@ -5,7 +5,8 @@ import {
   NoNotificationToken,
   NotificationRefused,
   QuaiApi,
-  sameViewers
+  sameViewers,
+  say
 } from "@quai/api"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
@@ -37,10 +38,16 @@ export const quietNote = (deviceName: string, quiet: boolean): JournalNote => ({
   source: "home",
   kind: quiet ? "quiet.on" : "quiet.off",
   text: quiet
-    ? `${deviceName} is quiet: downloads notify once ready, without a Live Activity`
-    : `${deviceName} is no longer quiet: downloads show their Live Activity`,
+    ? say({
+      en: `${deviceName} is quiet: downloads notify once ready, without a Live Activity`,
+      fr: `${deviceName} est silencieux\u00a0: les téléchargements préviennent une fois prêts, sans Activité en direct`
+    })
+    : say({
+      en: `${deviceName} is no longer quiet: downloads show their Live Activity`,
+      fr: `${deviceName} n'est plus silencieux\u00a0: les téléchargements affichent leur Activité en direct`
+    }),
   headline: deviceName,
-  subline: quiet ? "Quiet" : "No longer quiet",
+  subline: quiet ? say({ en: "Quiet", fr: "Silencieux" }) : say({ en: "No longer quiet", fr: "Plus silencieux" }),
   deviceName
 })
 
@@ -63,7 +70,15 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
         Effect.flatMap(
           devices.pair(payload),
           Option.match({
-            onNone: () => Effect.fail(new InvalidPairingCode({ message: "This code is unknown, used or expired." })),
+            onNone: () =>
+              Effect.fail(
+                new InvalidPairingCode({
+                  message: say({
+                    en: "This code is unknown, used or expired.",
+                    fr: "Ce code est inconnu, déjà utilisé ou expiré."
+                  })
+                })
+              ),
             // Its flows take over what already runs now, not at the next heartbeat: the app's
             // first read shows the title downloading.
             onSome: (paired) => Effect.as(activities.tick(notifier.send), paired)
@@ -82,8 +97,12 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           const recipient = yield* devices.notificationRecipient(device.id)
           if (Option.isNone(recipient)) {
             return yield* new NoNotificationToken({
-              message:
-                "Quai Home has no notification token for this iPhone yet: allow notifications, then open Quai again."
+              message: say({
+                en:
+                  "Quai Home has no notification token for this iPhone yet: allow notifications, then open Quai again.",
+                fr:
+                  "Quai Home n'a pas encore de jeton de notification pour cet iPhone\u00a0: autorisez les notifications, puis ouvrez Quai de nouveau."
+              })
             })
           }
           yield* sendTest(plain, recipient.value).pipe(
@@ -140,17 +159,17 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           if (!sameViewers(before.viewers, viewers)) yield* activities.playbacksAgain(notifier.send)
           return { ...saved, notifiedAlerts: notifiedAlerts.filter(readableKind(reads)) }
         }))
-      .handle("action", ({ payload }) =>
-        Effect.flatMap(CurrentDevice, (device) => actions.run(device.id, payload.key, payload.action)))
+      .handle(
+        "action",
+        ({ payload }) => Effect.flatMap(CurrentDevice, (device) => actions.run(device.id, payload.key, payload.action))
+      )
       // Remove: a title on its way, of this iPhone's own flows. Whatever else has its own end
       // (a playback its Stop, a request its answer) and would start again at the next reading.
       .handle("removeActivity", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
           const activity = (yield* activities.snapshot).activities.get(payload.key)
-          const flow = (yield* flowStore.all).find((candidate) =>
-            candidate.id === activity?.flowId
-          )
+          const flow = (yield* flowStore.all).find((candidate) => candidate.id === activity?.flowId)
           if (
             activity === undefined || activity.endedAt !== null || flow?.subject !== "media" ||
             ownerOf(flow.id)?.deviceId !== device.id
@@ -162,7 +181,10 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             level: "info",
             source: "home",
             kind: "activity.removed",
-            text: `${activity.title} removed from Live now on ${device.name}`,
+            text: say({
+              en: `${activity.title} removed from Live now on ${device.name}`,
+              fr: `${activity.title} retiré d'En direct sur ${device.name}`
+            }),
             subject: activity.subjectKey,
             title: activity.title,
             flowId: activity.flowId,

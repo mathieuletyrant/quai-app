@@ -1,5 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultNotifiedFixKinds, type DeviceId, type Fix, type Fixes as FixList, type FixKind } from "@quai/api"
+import {
+  defaultNotifiedFixKinds,
+  type DeviceId,
+  type Fix,
+  type Fixes as FixList,
+  type FixKind,
+  inLanguage,
+  inLanguageDeep
+} from "@quai/api"
 import {
   FixNotices,
   noticeNote,
@@ -130,12 +138,48 @@ describe("which fixes are notified", () => {
       title: "Up will be deleted in 5 days",
       body: "why Up"
     })
-    expect(noticeText({ fix: deletion("Up", day / 2), lastDay: true }, 0).title).toBe("Up will be deleted tomorrow")
+    expect(noticeText({ fix: deletion("Up", day / 2), lastDay: true }, 0).title).toEqual("Up will be deleted tomorrow")
     const moved = fix("Cars", "plannedDeletion", { deletion: { deletesAt: 0, exact: true, operation: "move" } })
-    expect(noticeText({ fix: moved, lastDay: true }, 0).title).toBe("Cars will be moved today")
+    expect(noticeText({ fix: moved, lastDay: true }, 0).title).toEqual("Cars will be moved today")
     expect(noticeText({ fix: fix("Dune", "importBlocked"), lastDay: false }, 0)).toEqual({
       title: "Import blocked · Dune",
       body: "why Dune"
+    })
+  })
+
+  it("says it in French: when a deletion goes, each kind by its French name, the journal's line", () => {
+    const title = (notified: Fix, lastDay = false) => inLanguage(noticeText({ fix: notified, lastDay }, 0).title, "fr")
+    expect(title(deletion("Up", 5 * day))).toBe("Up sera supprimé dans 5 jours")
+    expect(title(deletion("Up", 2 * day))).toBe("Up sera supprimé dans 2 jours")
+    expect(title(deletion("Up", day / 2), true)).toBe("Up sera supprimé demain")
+    expect(title(deletion("Up", 0), true)).toBe("Up sera supprimé aujourd'hui")
+    const moved = fix("Cars", "plannedDeletion", { deletion: { deletesAt: 0, exact: true, operation: "move" } })
+    expect(title(moved, true)).toBe("Cars sera déplacé aujourd'hui")
+    const kinds: ReadonlyArray<FixKind> = [
+      "importBlocked",
+      "stuckRemoval",
+      "noSource",
+      "notMonitored",
+      "lowRatio",
+      "ratioBack"
+    ]
+    expect(kinds.map((kind) => title(fix("Dune", kind)))).toEqual([
+      "Import bloqué · Dune",
+      "Retrait d'un téléchargement bloqué · Dune",
+      "Aucune source · Dune",
+      "Non surveillé · Dune",
+      "Ratio bas · Dune",
+      "Ratio revenu · Dune"
+    ])
+    expect(inLanguageDeep(noticeNote({ fix: deletion("d", 5 * day), lastDay: false }, 0), "fr")).toMatchObject({
+      text: "À corriger · d sera supprimé dans 5 jours",
+      headline: "d",
+      subline: "À corriger · sera supprimé dans 5 jours",
+      metadata: [{ label: "Raison", value: "why d" }]
+    })
+    expect(inLanguageDeep(noticeNote({ fix: fix("Dune", "importBlocked"), lastDay: false }, 0), "fr")).toMatchObject({
+      text: "À corriger · Import bloqué · Dune",
+      subline: "À corriger · Import bloqué"
     })
   })
 

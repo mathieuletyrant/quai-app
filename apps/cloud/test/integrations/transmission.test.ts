@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage, inLanguageDeep } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { pausedByHand } from "@quai/domain/integrations/downloadClient.ts"
 import { downloadClientConnection, downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
@@ -195,8 +196,15 @@ describe("Transmission's speeds and removal", () => {
       body: { method: "torrent-remove", arguments: { ids: [dune, andor], "delete-local-data": true } }
     })
     expect(transmissionClient.removal.refusal(JSON.stringify({ arguments: {}, result: "success" }))).toBeUndefined()
-    expect(transmissionClient.removal.refusal(refused)).toBe("Transmission: method name not recognized")
-    expect(transmissionClient.removal.refusal("<html>")).toBe("Transmission's answer can't be read")
+    expect(transmissionClient.removal.refusal(refused)).toEqual("Transmission: method name not recognized")
+    expect(transmissionClient.removal.refusal("<html>")).toEqual("Transmission's answer can't be read")
+  })
+
+  it("a refusal in French: Transmission's own word after its name, or that its answer can't be read", () => {
+    expect(inLanguage(transmissionClient.removal.refusal(refused) ?? "", "fr"))
+      .toBe("Transmission\u00a0: method name not recognized")
+    expect(inLanguage(transmissionClient.removal.refusal("<html>") ?? "", "fr"))
+      .toBe("La réponse de Transmission est illisible")
   })
 })
 
@@ -230,6 +238,10 @@ describe("Transmission's connection (Not connectable)", () => {
         "Its port is closed: peers can't reach it, so it hardly seeds. Check the port forwarded to it.",
         "Transmission is connectable again"
       ]])
+      expect(inLanguageDeep(closed, "fr")?.raised[0]?.detail).toBe(
+        "Son port est fermé\u00a0: les pairs ne peuvent pas le joindre, donc il ne fait presque pas de seed. " +
+          "Vérifiez le port redirigé vers lui."
+      )
       // Its checker didn't answer it: no `port-is-open`, or a result that isn't a success.
       expect(yield* read(200, JSON.stringify({ arguments: {}, result: "success" }))).toEqual([])
       expect(yield* read(200, JSON.stringify({ arguments: {}, result: "portTested: http error 0" }))).toEqual([])

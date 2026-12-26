@@ -4,6 +4,7 @@ import {
   type IndexerState,
   type JournalNote,
   type RatioReading,
+  say,
   type StoragePeriod,
   type TrackerId,
   type TrackerRatio,
@@ -123,6 +124,10 @@ export const statusAfter = (before: TrackerStatus | undefined, read: TrackerRead
   return { ...lastReading, triedAt: at, notRead: { reason: read.reason, since: before?.notRead?.since ?? at } }
 }
 
+/** A key refused keeps its English reason for the app (`trackerRead`): the journal's line says it in French. */
+const reasonInFrench = (read: Extract<TrackerRead, { readonly _tag: "NotRead" }>) =>
+  read.refused ? read.reason.replace("Key refused", "Clé refusée") : read.reason
+
 /** The journal's line when a read starts failing, or reads again: nothing while it stays as it was. */
 export const readNote = (
   adapter: TrackerAdapter,
@@ -135,13 +140,21 @@ export const readNote = (
         level: "warn",
         source: "home",
         kind: "tracker.unread",
-        text: `${adapter.name}'s ratio can't be read: ${read.reason}`
+        text: say({
+          en: `${adapter.name}'s ratio can't be read: ${read.reason}`,
+          fr: `Le ratio de ${adapter.name} ne peut pas être lu\u00a0: ${reasonInFrench(read)}`
+        })
       }
       : undefined
   }
   return before?.notRead === undefined
     ? undefined
-    : { level: "info", source: "home", kind: "tracker.read", text: `${adapter.name}'s ratio is read again` }
+    : {
+      level: "info",
+      source: "home",
+      kind: "tracker.read",
+      text: say({ en: `${adapter.name}'s ratio is read again`, fr: `Le ratio de ${adapter.name} est de nouveau lu` })
+    }
 }
 
 /** What Prowlarr and the home say of a tracker: its threshold, its indexer's state, disabled by Quai since when. */
@@ -219,7 +232,11 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         Effect.catchIf(
           (error) => error.reason !== "offline",
           (error): Effect.Effect<TrackerRead> =>
-            Effect.succeed({ _tag: "NotRead", reason: `Unreachable: ${error.message}`, refused: false })
+            Effect.succeed({
+              _tag: "NotRead",
+              reason: say({ en: `Unreachable: ${error.message}`, fr: `Injoignable\u00a0: ${error.message}` }),
+              refused: false
+            })
         )
       )
 

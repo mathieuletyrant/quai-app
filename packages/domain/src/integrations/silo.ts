@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 import type { MediaLookup } from "../flows/Events.ts"
@@ -318,8 +319,10 @@ export const siloServer: MediaServer = {
   }),
   control: (command, subjectKey, playing, nowMs) => {
     const session = sessionOf(subjectKey)
-    if (session === null) return "not a playback of its own"
-    if (command === "playPause" && playing === undefined) return "this playback no longer plays"
+    if (session === null) return say({ en: "not a playback of its own", fr: "ce n'est pas une de ses lectures" })
+    if (command === "playPause" && playing === undefined) {
+      return say({ en: "this playback no longer plays", fr: "cette lecture est terminée" })
+    }
     const action = command === "stop" ? "stop" : playing?.paused === true ? "resume" : "pause"
     return {
       service: "silo",

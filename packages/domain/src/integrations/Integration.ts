@@ -5,7 +5,8 @@ import {
   type HomeAlertSettings,
   type HomeProtocol,
   type IntegrationSource,
-  InvalidAction
+  InvalidAction,
+  say
 } from "@quai/api"
 import { Context, Effect, Option, Schema, SchemaGetter } from "effect"
 import type { AlertState } from "../alerts/Alerts.ts"
@@ -105,13 +106,17 @@ export const actionCall = (
   service: string,
   call: CallRequest
 ): Effect.Effect<void, InvalidAction> =>
-  reads.write(call, (message) => new InvalidAction({ message: `${service}: ${message}` })).pipe(
+  reads.write(call, (message) => new InvalidAction({ message: saidBy(service, message) })).pipe(
     Effect.catchTag(
       "HomeOffline",
-      (error) => Effect.fail(new InvalidAction({ message: `${service}: ${error.message}` }))
+      (error) => Effect.fail(new InvalidAction({ message: saidBy(service, error.message) }))
     ),
     Effect.asVoid
   )
+
+/** "Seerr: HTTP 500": what a service answered, after its name. */
+const saidBy = (service: string, message: string) =>
+  say({ en: `${service}: ${message}`, fr: `${service}\u00a0: ${message}` })
 
 /**
  * Everything Quai knows about one service, in one place: the catalog events it produces (by

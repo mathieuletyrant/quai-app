@@ -1,4 +1,4 @@
-import { type HomeOffline, LibraryFailed, type TitleTorrents } from "@quai/api"
+import { type HomeOffline, LibraryFailed, say, type TitleTorrents } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
@@ -64,7 +64,15 @@ export class TitleReads extends Context.Service<TitleReads, {
         Effect.flatMap(
           reads.read(read),
           Option.match({
-            onNone: () => Effect.fail(new LibraryFailed({ message: `${serviceName[read.service]} didn't answer` })),
+            onNone: () =>
+              Effect.fail(
+                new LibraryFailed({
+                  message: say({
+                    en: `${serviceName[read.service]} didn't answer`,
+                    fr: `${serviceName[read.service]} n'a pas répondu`
+                  })
+                })
+              ),
             onSome: Effect.succeed
           })
         )

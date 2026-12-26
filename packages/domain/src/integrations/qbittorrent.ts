@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Option, Schema, SchemaGetter } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -92,10 +93,17 @@ export const qbittorrentClient = {
   listenPortRead,
   notConnectable: {
     firewalled: {
-      detail: "Firewalled: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
+      detail: say({
+        en: "Firewalled: peers can't reach it, so it hardly seeds. Check the port forwarded to it.",
+        fr: "Derrière un pare-feu\u00a0: les pairs ne peuvent pas le joindre, donc il ne fait presque pas de seed. " +
+          "Vérifiez le port redirigé vers lui."
+      })
     },
     disconnected: {
-      detail: "Disconnected: it reaches no peer, so it neither downloads nor seeds."
+      detail: say({
+        en: "Disconnected: it reaches no peer, so it neither downloads nor seeds.",
+        fr: "Déconnecté\u00a0: il ne joint aucun pair, donc il ne télécharge rien et ne fait pas de seed."
+      })
     }
   },
   pausing: {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
-import { delugeClient } from "@quai/domain/integrations/deluge.ts"
+import { inLanguage } from "@quai/api"
+import { delugeClient, noIncoming } from "@quai/domain/integrations/deluge.ts"
 import { downloadClientConnection, downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { readJson } from "@quai/domain/integrations/Integration.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -173,11 +174,25 @@ describe("Deluge's speeds and removal", () => {
       body: { method: "core.remove_torrents", params: [[dune, andor], true], id: 1 }
     })
     expect(delugeClient.removal.refusal(answered([]))).toBeUndefined()
-    expect(delugeClient.removal.refusal(answered([[dune, "Torrent ID does not exist."]]))).toBe(
+    expect(delugeClient.removal.refusal(answered([[dune, "Torrent ID does not exist."]]))).toEqual(
       "Deluge: Torrent ID does not exist."
     )
-    expect(delugeClient.removal.refusal(refused)).toBe("Deluge's answer can't be read")
-    expect(delugeClient.removal.refusal("<html>")).toBe("Deluge's answer can't be read")
+    expect(delugeClient.removal.refusal(refused)).toEqual("Deluge's answer can't be read")
+    expect(delugeClient.removal.refusal("<html>")).toEqual("Deluge's answer can't be read")
+  })
+
+  it("its refusals in French: its own words after its name, an answer that can't be read", () => {
+    const french = (text: string | undefined) => inLanguage(text ?? "", "fr")
+    expect(french(delugeClient.removal.refusal(answered([[dune, "Torrent ID does not exist."]])))).toBe(
+      "Deluge\u00a0: Torrent ID does not exist."
+    )
+    expect(french(delugeClient.removal.refusal("<html>"))).toBe("La réponse de Deluge est illisible")
+    const refusedPause = JSON.stringify({ result: null, error: {}, id: 1 })
+    expect(delugeClient.pausing.refusal(refusedPause)).toEqual("Deluge: refused")
+    expect(french(delugeClient.pausing.refusal(refusedPause))).toBe("Deluge\u00a0: refusé")
+    expect(french(delugeClient.notConnectable[noIncoming]?.detail)).toBe(
+      "Aucun pair ne l'atteint, il est donc à peine en seed. Vérifiez le port qui lui est redirigé."
+    )
   })
 })
 
@@ -219,6 +234,10 @@ describe("Deluge's connection (Not connectable)", () => {
         "Deluge isn't connectable",
         "No peer reaches it, so it hardly seeds. Check the port forwarded to it.",
         "Deluge is connectable again"
+      ]])
+      expect(closed?.raised.map((alert) => [inLanguage(alert.title, "fr"), inLanguage(alert.over, "fr")])).toEqual([[
+        "Deluge n'est pas connectable",
+        "Deluge est de nouveau connectable"
       ]])
       expect(yield* read(refused)).toEqual([])
       expect((yield* read(incoming(1)))[0]?.raised).toEqual([])

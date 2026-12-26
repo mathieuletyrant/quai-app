@@ -1,4 +1,12 @@
-import { type DeviceId, type Fix, type Fixes as FixList, FixKind, type FixService, type JournalNote } from "@quai/api"
+import {
+  type DeviceId,
+  type Fix,
+  type Fixes as FixList,
+  FixKind,
+  type FixService,
+  type JournalNote,
+  say
+} from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, toOffline } from "../home/HomeLink.ts"
@@ -94,19 +102,19 @@ const sameNotices = (left: Notices, right: Notices) =>
 
 const dayOf = (deletesAtMs: number, now: number) => {
   const days = Math.ceil((deletesAtMs - now) / dayMs)
-  if (days <= 0) return "today"
-  if (days === 1) return "tomorrow"
-  return `in ${days} days`
+  if (days <= 0) return say({ en: "today", fr: "aujourd'hui" })
+  if (days === 1) return say({ en: "tomorrow", fr: "demain" })
+  return say({ en: `in ${days} days`, fr: `dans ${days} jours` })
 }
 
 const kindLabels: Record<FixKind, string> = {
-  importBlocked: "Import blocked",
-  plannedDeletion: "Planned deletion",
-  stuckRemoval: "Stuck removal",
-  noSource: "No source",
-  notMonitored: "Not monitored",
-  lowRatio: "Low ratio",
-  ratioBack: "Ratio back"
+  importBlocked: say({ en: "Import blocked", fr: "Import bloqué" }),
+  plannedDeletion: say({ en: "Planned deletion", fr: "Suppression prévue" }),
+  stuckRemoval: say({ en: "Stuck removal", fr: "Retrait d'un téléchargement bloqué" }),
+  noSource: say({ en: "No source", fr: "Aucune source" }),
+  notMonitored: say({ en: "Not monitored", fr: "Non surveillé" }),
+  lowRatio: say({ en: "Low ratio", fr: "Ratio bas" }),
+  ratioBack: say({ en: "Ratio back", fr: "Ratio revenu" })
 }
 
 /**
@@ -120,10 +128,13 @@ export const noticeText = ({ fix }: FixNotice, now: number): { readonly title: s
 }
 
 /** "will be deleted in 7 days", for a planned deletion. */
-const plannedText = ({ deletion }: Fix, now: number) =>
-  deletion === undefined
-    ? undefined
-    : `will be ${deletion.operation === "move" ? "moved" : "deleted"} ${dayOf(deletion.deletesAt * 1000, now)}`
+const plannedText = ({ deletion }: Fix, now: number) => {
+  if (deletion === undefined) return undefined
+  const day = dayOf(deletion.deletesAt * 1000, now)
+  return deletion.operation === "move"
+    ? say({ en: `will be moved ${day}`, fr: `sera déplacé ${day}` })
+    : say({ en: `will be deleted ${day}`, fr: `sera supprimé ${day}` })
+}
 
 /** Fixes whose notification has buttons: the category the app declares for them. */
 const categories: Partial<Record<FixKind, string>> = { plannedDeletion: "fix.plannedDeletion" }
@@ -147,11 +158,14 @@ export const noticeNote = (notice: FixNotice, now: number): JournalNote => ({
   level: "info",
   source: notice.fix.service as FixService,
   kind: "fix.found",
-  text: `To fix · ${noticeText(notice, now).title}`,
+  text: say({ en: `To fix · ${noticeText(notice, now).title}`, fr: `À corriger · ${noticeText(notice, now).title}` }),
   headline: notice.fix.title,
-  subline: `To fix · ${plannedText(notice.fix, now) ?? kindLabels[notice.fix.kind]}`,
+  subline: say({
+    en: `To fix · ${plannedText(notice.fix, now) ?? kindLabels[notice.fix.kind]}`,
+    fr: `À corriger · ${plannedText(notice.fix, now) ?? kindLabels[notice.fix.kind]}`
+  }),
   title: notice.fix.title,
-  metadata: [{ label: "Reason", value: notice.fix.reason }]
+  metadata: [{ label: say({ en: "Reason", fr: "Raison" }), value: notice.fix.reason }]
 })
 
 /**

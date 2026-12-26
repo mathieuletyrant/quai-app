@@ -1,10 +1,12 @@
 import {
+  inLanguage,
   type IntegrationSource,
   isDataEvent,
   type JournalMetadatum,
   type JournalNote,
   type JournalSource,
-  journalSourceNames
+  journalSourceNames,
+  say
 } from "@quai/api"
 import type { FlowEvent } from "../flows/Events.ts"
 
@@ -42,37 +44,86 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
     title,
     ...withMetadata([...metadata, ...(event.metadata ?? [])])
   })
-  const player = subject.kind === "playback" ? [{ label: "Player", value: subject.player }] : []
-  const on = subject.kind === "playback" ? ` on ${subject.player}` : ""
-  const requester = subject.kind === "request" ? subject.requester : "Someone"
-  const refused = event.values?.detail === "Removed" ? "removed" : "declined"
+  const player = subject.kind === "playback"
+    ? [{ label: say({ en: "Player", fr: "Lecteur" }), value: subject.player }]
+    : []
+  const on = subject.kind === "playback" ? say({ en: ` on ${subject.player}`, fr: ` sur ${subject.player}` }) : ""
+  const requester = subject.kind === "request" ? subject.requester : say({ en: "Someone", fr: "Quelqu'un" })
+  // Seerr's integration says which in the event's detail, written in every language: its English is read.
+  const removed = inLanguage(event.values?.detail ?? "", "en") === "Removed"
   switch (event.type) {
     case "media.added":
-      return note(`${title} added to ${name}`, "Added")
+      return note(
+        say({ en: `${title} added to ${name}`, fr: `${title} ajouté à ${name}` }),
+        say({ en: "Added", fr: "Ajouté" })
+      )
     case "media.grabbed":
-      return note(`${name} grabbed a release of ${title}`, "Grabbed")
+      return note(
+        say({ en: `${name} grabbed a release of ${title}`, fr: `${name} a récupéré une release de ${title}` }),
+        say({ en: "Grabbed", fr: "Récupéré" })
+      )
     case "media.imported":
-      return note(`${name} imported ${title}`, "Imported")
+      return note(
+        say({ en: `${name} imported ${title}`, fr: `${name} a importé ${title}` }),
+        say({ en: "Imported", fr: "Importé" })
+      )
     case "media.importBlocked":
-      return note(`${name} can't import ${title} on its own: it's in To fix`, "Import blocked: it's in To fix")
+      return note(
+        say({
+          en: `${name} can't import ${title} on its own: it's in To fix`,
+          fr: `${name} ne peut pas importer ${title} tout seul\u00a0: c'est dans À corriger`
+        }),
+        say({ en: "Import blocked: it's in To fix", fr: "Import bloqué\u00a0: c'est dans À corriger" })
+      )
     case "download.removed":
-      return note(`${title}: the download is gone before its import`, "Download gone before its import")
+      return note(
+        say({
+          en: `${title}: the download is gone before its import`,
+          fr: `${title}\u00a0: le téléchargement a disparu avant son import`
+        }),
+        say({ en: "Download gone before its import", fr: "Téléchargement disparu avant son import" })
+      )
     case "media.available":
-      return note(`${title} is available in ${name}`, "Available")
+      return note(
+        say({ en: `${title} is available in ${name}`, fr: `${title} est disponible dans ${name}` }),
+        say({ en: "Available", fr: "Disponible" })
+      )
     case "playback.started":
-      return note(`${title} started playing${on}`, "Started playing", player)
+      return note(
+        say({ en: `${title} started playing${on}`, fr: `La lecture de ${title} a commencé${on}` }),
+        say({ en: "Started playing", fr: "Lecture lancée" }),
+        player
+      )
     case "playback.stopped":
-      return note(`${title} stopped${on}`, "Stopped", player)
+      return note(
+        say({ en: `${title} stopped${on}`, fr: `La lecture de ${title} s'est arrêtée${on}` }),
+        say({ en: "Stopped", fr: "Lecture arrêtée" }),
+        player
+      )
     case "request.pending":
       return note(
-        `${requester} asked for ${title}: waiting for approval`,
-        "Waiting for approval",
-        subject.kind === "request" ? [{ label: "For", value: subject.requester }] : []
+        say({
+          en: `${requester} asked for ${title}: waiting for approval`,
+          fr: `${requester} a demandé ${title}\u00a0: en attente d'approbation`
+        }),
+        say({ en: "Waiting for approval", fr: "En attente d'approbation" }),
+        subject.kind === "request" ? [{ label: say({ en: "For", fr: "Pour" }), value: subject.requester }] : []
       )
     case "request.approved":
-      return note(`The request for ${title} was approved`, "Request approved")
+      return note(
+        say({ en: `The request for ${title} was approved`, fr: `La demande de ${title} a été approuvée` }),
+        say({ en: "Request approved", fr: "Demande approuvée" })
+      )
     case "request.declined":
-      return note(`The request for ${title} was ${refused}`, `Request ${refused}`)
+      return removed
+        ? note(
+          say({ en: `The request for ${title} was removed`, fr: `La demande de ${title} a été retirée` }),
+          say({ en: "Request removed", fr: "Demande retirée" })
+        )
+        : note(
+          say({ en: `The request for ${title} was declined`, fr: `La demande de ${title} a été refusée` }),
+          say({ en: "Request declined", fr: "Demande refusée" })
+        )
     default:
       return null
   }

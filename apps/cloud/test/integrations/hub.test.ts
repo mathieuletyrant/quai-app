@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
@@ -122,6 +123,31 @@ describe("hub", () => {
       )
       expect(written).toHaveLength(1)
     }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
+
+  it.effect("the journal's lines of its own, in French: linked, its services changed, a webhook Quai can't read", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({ services: ["radarr", "qbittorrent"] })
+      yield* home.connect
+      yield* home.webhook("radarr", "not a webhook")
+      // The fake home says its services as they were before each change: the second one says none.
+      yield* home.servicesChanged([])
+      yield* home.servicesChanged([])
+      const entries = (yield* (yield* Journal).since(undefined)).entries.filter((entry) =>
+        ["home.linked", "home.services", "webhook.unreadable"].includes(entry.kind)
+      )
+      expect(entries.map((entry) => entry.text)).toEqual([
+        "Quai Home linked (Radarr, qBittorrent)",
+        "Radarr sent a webhook Quai can't read",
+        "Quai Home's services changed: Radarr, qBittorrent",
+        "Quai Home's services changed: no service"
+      ])
+      expect(entries.map((entry) => inLanguage(entry.text, "fr"))).toEqual([
+        "Quai Home relié (Radarr, qBittorrent)",
+        "Radarr a envoyé un webhook que Quai ne sait pas lire",
+        "Les services de Quai Home ont changé\u00a0: Radarr, qBittorrent",
+        "Les services de Quai Home ont changé\u00a0: aucun service"
+      ])
+    }).pipe(Effect.provide(layer([radarr]))))
 
   it.effect("a grab the client never had, or dropped in its first minute, is removed though its answer stays the same", () =>
     Effect.gen(function*() {

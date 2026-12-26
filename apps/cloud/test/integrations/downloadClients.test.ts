@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import { delugeClient } from "@quai/domain/integrations/deluge.ts"
 import { type ListedTorrent, pausedByHand, torrentStateOf } from "@quai/domain/integrations/downloadClient.ts"
 import {
@@ -7,7 +8,9 @@ import {
   downloadClients,
   downloadClientsOf,
   downloadProgress,
-  makePresence
+  makeConnectionState,
+  makePresence,
+  removedDetail
 } from "@quai/domain/integrations/downloadClients.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { transmissionClient } from "@quai/domain/integrations/transmission.ts"
@@ -130,6 +133,27 @@ describe("a download, looked for in every client", () => {
       const alone = home([gone], ["deluge"])
       expect(yield* alone.deluge.read(noneInDeluge)).toEqual([["download.removed", gone]])
     }))
+})
+
+describe("a download client's words, in French", () => {
+  it("removed from the client; not connectable in a word of its own, its reason after it; no longer answering", () => {
+    expect(inLanguage(removedDetail, "fr")).toBe("Retiré du client de téléchargement")
+    const state = makeConnectionState(delugeClient)
+    const french = (text: string | undefined) => inLanguage(text ?? "", "fr")
+    const [going] = state.observe("dht only", 1000, "Gluetun forwards no port.")[0]?.raised ?? []
+    expect([going?.title, going?.detail, going?.over]).toEqual([
+      "Deluge isn't connectable",
+      "Deluge says it is dht only. Gluetun forwards no port.",
+      "Deluge is connectable again"
+    ])
+    expect([going?.title, going?.detail, going?.over].map(french)).toEqual([
+      "Deluge n'est pas connectable",
+      "Deluge dit être «\u00a0dht only\u00a0». Gluetun forwards no port.",
+      "Deluge est de nouveau connectable"
+    ])
+    const [silenced] = state.notAnswering()[0]?.raised ?? []
+    expect(french(silenced?.over)).toBe("Deluge ne répond plus\u00a0: sa connexion n'est pas lue")
+  })
 })
 
 describe("the Transfers tile, with several download clients", () => {
@@ -261,8 +285,8 @@ describe("pausing and resuming a torrent, in each client's own words", () => {
     })
     expect(delugeClient.pausing.refusal(JSON.stringify({ result: null, error: null, id: 1 }))).toBeUndefined()
     expect(delugeClient.pausing.refusal(JSON.stringify({ result: null, error: { message: "Unknown method" }, id: 1 })))
-      .toBe("Deluge: Unknown method")
-    expect(delugeClient.pausing.refusal("<html>")).toBe("Deluge's answer can't be read")
+      .toEqual("Deluge: Unknown method")
+    expect(delugeClient.pausing.refusal("<html>")).toEqual("Deluge's answer can't be read")
   })
 
   it("Transmission: a 200 that isn't a success is its refusal", () => {
@@ -272,11 +296,13 @@ describe("pausing and resuming a torrent, in each client's own words", () => {
     })
     expect(transmissionClient.pausing.refusal(JSON.stringify({ arguments: {}, result: "success" }))).toBeUndefined()
     expect(transmissionClient.pausing.refusal(JSON.stringify({ arguments: {}, result: "no such torrent" })))
-      .toBe("Transmission: no such torrent")
+      .toEqual("Transmission: no such torrent")
   })
 
   it("rTorrent: a fault in its answer is its refusal", () => {
-    expect(downloadClients.rtorrent.pausing.refusal(fixtureText("rtorrent/fault.xml"))).toBe("rTorrent refused it")
+    const refused = downloadClients.rtorrent.pausing.refusal(fixtureText("rtorrent/fault.xml"))
+    expect(refused).toEqual("rTorrent refused it")
+    expect(inLanguage(refused ?? "", "fr")).toBe("rTorrent l'a refusé")
     expect(downloadClients.rtorrent.pausing.refusal(fixtureText("rtorrent/speeds.xml"))).toBeUndefined()
   })
 })

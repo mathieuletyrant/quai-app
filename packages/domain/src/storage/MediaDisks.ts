@@ -1,4 +1,4 @@
-import { type DiskHolds, type DiskSpace, type LibraryService } from "@quai/api"
+import { type DiskHolds, type DiskSpace, type LibraryService, say } from "@quai/api"
 import { Effect, Option } from "effect"
 import type { LinkedHome } from "../home/HomeLink.ts"
 import type { HomeReads } from "../home/HomeReads.ts"
@@ -35,7 +35,10 @@ export interface MediaDisk extends DiskSpace {
 /** What a library service's root folders hold, as a disk says it. */
 export const holdsOf: Record<LibraryService, DiskHolds> = { radarr: "movies", sonarr: "shows" }
 
-const holdsNames: Record<DiskHolds, string> = { movies: "Movies", shows: "Shows" }
+const holdsNames: Record<DiskHolds, string> = {
+  movies: say({ en: "Movies", fr: "Films" }),
+  shows: say({ en: "Shows", fr: "Séries" })
+}
 
 /** Below this, two readings of the same size are the same disk read a moment apart. */
 const sameDiskFreeBytes = 1e9

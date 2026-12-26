@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import {
   monitorSeasons,
   seriesNotMonitored,
@@ -103,7 +104,14 @@ describe("series Not monitored", () => {
 
   it("one episode missing reads in the singular; none missing is no fix", () => {
     const [one] = seriesNotMonitored([show()], new Map([[9, [episodes[1]!]]]), [], now)
-    expect(one!.fix.reason).toBe("Not monitored: Sonarr won't download its 1 missing episode")
+    expect(one!.fix.reason).toEqual("Not monitored: Sonarr won't download its 1 missing episode")
+    expect(inLanguage(one!.fix.reason, "fr")).toBe(
+      "Non surveillée\u00a0: Sonarr ne téléchargera pas son épisode manquant"
+    )
+    const [three] = seriesNotMonitored([show()], new Map([[9, episodes]]), [], now)
+    expect(inLanguage(three!.fix.reason, "fr")).toBe(
+      "Non surveillée\u00a0: Sonarr ne téléchargera pas ses 3 épisodes manquants"
+    )
     expect(seriesNotMonitored([show()], new Map([[9, [episodes[5]!]]]), [], now)).toEqual([])
     expect(seriesNotMonitored([show()], new Map(), [], now)).toEqual([])
   })
@@ -140,8 +148,12 @@ describe("series Not monitored", () => {
 
   it("monitor: no season chosen, or one with nothing missing, is refused", () => {
     const none = monitorSeasons({ seriesId: 9, seasons: [1] }, [])
-    expect(Result.isFailure(none) && none.failure.message).toBe("Choose the seasons to monitor")
+    expect(Result.isFailure(none) && none.failure.message).toEqual("Choose the seasons to monitor")
     const other = monitorSeasons({ seriesId: 9, seasons: [1] }, [1, 2])
-    expect(Result.isFailure(other) && other.failure.message).toBe("Season 2 has no aired episode missing")
+    expect(Result.isFailure(other) && other.failure.message).toEqual("Season 2 has no aired episode missing")
+    expect(Result.isFailure(none) && inLanguage(none.failure.message, "fr")).toBe("Choisissez les saisons à surveiller")
+    expect(Result.isFailure(other) && inLanguage(other.failure.message, "fr")).toBe(
+      "Aucun épisode diffusé ne manque à la saison 2"
+    )
   })
 })

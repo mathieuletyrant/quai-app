@@ -1,7 +1,15 @@
-import { defaultRatioThreshold, type Fix, type FixSettings, ratioBackMargin, type TrackerId } from "@quai/api"
+import {
+  defaultRatioThreshold,
+  type Fix,
+  type FixSettings,
+  ratioBackMargin,
+  say,
+  sayNumber,
+  type TrackerId
+} from "@quai/api"
 import type { ProwlarrIndexer } from "../integrations/indexerAlert.ts"
 import type { TrackerStatus } from "../trackers/RatioReadings.ts"
-import { shownRatio, type TrackerAdapter } from "../trackers/TrackerAdapter.ts"
+import type { TrackerAdapter } from "../trackers/TrackerAdapter.ts"
 import { indexerOf } from "../trackers/TrackerIndexers.ts"
 import type { Detected, TrackerTarget } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
@@ -36,10 +44,19 @@ const ratioFix = (
     readonly disabledAt?: number
   }
 ): Detected<TrackerTarget> => {
-  const ratio = shownRatio(details.ratio)
+  // Two decimals, as Quai shows a ratio everywhere, with each language's decimal mark.
+  const ratio = sayNumber(details.ratio, 2)
+  const under = sayNumber(details.threshold, 2)
+  const over = sayNumber(details.threshold + ratioBackMargin, 2)
   const reason = kind === "lowRatio"
-    ? `${adapter.name}'s ratio is ${ratio}, under ${shownRatio(details.threshold)}`
-    : `${adapter.name}'s ratio is back to ${ratio}, over ${shownRatio(details.threshold + ratioBackMargin)}`
+    ? say({
+      en: `${adapter.name}'s ratio is ${ratio}, under ${under}`,
+      fr: `Le ratio de ${adapter.name} est de ${ratio}, sous ${under}`
+    })
+    : say({
+      en: `${adapter.name}'s ratio is back to ${ratio}, over ${over}`,
+      fr: `Le ratio de ${adapter.name} est revenu à ${ratio}, au-dessus de ${over}`
+    })
   const fix: Fix = {
     id: kind === "lowRatio" ? FixId.lowRatio(adapter.id) : FixId.ratioBack(adapter.id),
     kind,

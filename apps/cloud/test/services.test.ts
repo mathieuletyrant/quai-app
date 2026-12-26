@@ -5,6 +5,7 @@ import {
   appReadsHeader,
   DeviceAuth,
   type HomeProtocol,
+  inLanguage,
   QuaiApi,
   type ServicesOverview,
   type ServiceState
@@ -943,6 +944,8 @@ describe("POST /api/transfers/torrents/:action", () => {
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.filter((entry) => entry.kind === "transfers.remove").map((entry) => [entry.level, entry.text]))
         .toEqual([["info", "Removed a torrent with its files: Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED"]])
+      expect(entries.filter((entry) => entry.kind === "transfers.remove").map((entry) => inLanguage(entry.text, "fr")))
+        .toEqual(["Torrent retiré avec ses fichiers\u00a0: Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a torrent the client no longer has: 404, and nothing asked of it", () =>
@@ -962,11 +965,12 @@ describe("POST /api/transfers/torrents/:action", () => {
         refusing.transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
       )
       expect(refused._tag).toBe("TorrentActionFailed")
-      expect(refused.message).not.toBe("nothing to ask")
+      expect(inLanguage(refused.message, "en")).not.toBe("nothing to ask")
       const other = yield* Effect.flip(
         refusing.transfers.act({ params: { action: "pause" }, payload: { client: "deluge", hash: dune } })
       )
       expect(other).toMatchObject({ _tag: "TorrentActionFailed", message: "Deluge isn't reached" })
+      expect(inLanguage(other.message, "fr")).toBe("Deluge n'est pas joignable")
       // Past what was kept of its torrents: it is asked again, and doesn't answer.
       yield* TestClock.adjust(answerKeptMs)
       const silent = yield* phoneOn({ answer: recordedHome({}), services: ["qbittorrent"] })
@@ -974,6 +978,7 @@ describe("POST /api/transfers/torrents/:action", () => {
         silent.transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
       )
       expect(unanswered).toMatchObject({ _tag: "TorrentActionFailed", message: "qBittorrent didn't answer" })
+      expect(inLanguage(unanswered.message, "fr")).toBe("qBittorrent n'a pas répondu")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Transmission: stopped and started by its RPC; one it refuses is said in its words", () =>
@@ -1014,6 +1019,7 @@ describe("POST /api/transfers/torrents/:action", () => {
         transfers.act({ params: { action: "remove" }, payload: { client: "rtorrent", hash: dune } })
       )
       expect(refused).toMatchObject({ message: "rTorrent can't remove a torrent with its files" })
+      expect(inLanguage(refused.message, "fr")).toBe("rTorrent ne peut pas retirer un torrent avec ses fichiers")
       yield* transfers.act({ params: { action: "pause" }, payload: { client: "rtorrent", hash: dune } })
       expect(home.calls.at(-1)?.body).toBe(xmlRpcMulticall([{ method: "d.stop", params: [dune.toUpperCase()] }]))
     }).pipe(Effect.provide(TestApp)))

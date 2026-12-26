@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { MediaLookup } from "../flows/Events.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -356,7 +357,7 @@ export const jellyfinServer: MediaServer = {
   control: (command, subjectKey) => {
     // A playback whose key names another server (Plex) is none of Jellyfin's.
     const session = playbackServer(subjectKey) === "jellyfin" ? sessionOf(subjectKey) : null
-    return session === null ? "not a playback of its own" : {
+    return session === null ? say({ en: "not a playback of its own", fr: "ce n'est pas une de ses lectures" }) : {
       service: "jellyfin",
       method: "POST",
       path: `/Sessions/${encodeURIComponent(session)}/Playing/${command === "stop" ? "Stop" : "PlayPause"}`

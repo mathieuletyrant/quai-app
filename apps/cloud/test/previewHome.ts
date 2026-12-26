@@ -1,4 +1,4 @@
-import { fixKinds } from "@quai/api"
+import { fixKinds, say } from "@quai/api"
 import {
   arrHealthWatchId,
   prowlarrIndexerStatusWatchId,
@@ -386,7 +386,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "arrived",
       service: "sonarr",
       title: "Harbor Lights S02",
-      detail: "8 episodes imported",
+      detail: say({ en: "8 episodes imported", fr: "8 épisodes importés" }),
       bytes: 18e9
     },
     {
@@ -394,17 +394,24 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "gone",
       service: "reclaimerr",
       title: "Far Shore S07",
-      detail: "Deleted",
+      detail: say({ en: "Deleted", fr: "Supprimé" }),
       bytes: 24e9,
       holds: "shows"
     },
-    { daysAgo: 12, kind: "gone", service: "cleanuparr", title: "Big Buck Bunny", detail: "Seed cleanup", bytes: 0 },
+    {
+      daysAgo: 12,
+      kind: "gone",
+      service: "cleanuparr",
+      title: "Big Buck Bunny",
+      detail: say({ en: "Seed cleanup", fr: "Nettoyage des seeds" }),
+      bytes: 0
+    },
     {
       daysAgo: 6,
       kind: "arrived",
       service: "sonarr",
       title: "Paper Lanterns S04",
-      detail: "6 episodes imported",
+      detail: say({ en: "6 episodes imported", fr: "6 épisodes importés" }),
       bytes: 11e9
     },
     {
@@ -412,7 +419,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "gone",
       service: "cleanuparr",
       title: "Northbound S03",
-      detail: "Seed cleanup",
+      detail: say({ en: "Seed cleanup", fr: "Nettoyage des seeds" }),
       bytes: 6e9
     },
     {
@@ -420,7 +427,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "gone",
       service: "qbittorrent",
       title: "Caminandes (2013)",
-      detail: "Free up space",
+      detail: say({ en: "Free up space", fr: "Libérer de l'espace" }),
       bytes: 4.1e9
     }
   ].map(({ daysAgo, ...mark }) => {

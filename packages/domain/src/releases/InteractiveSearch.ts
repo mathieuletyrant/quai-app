@@ -1,4 +1,4 @@
-import type { GrabRelease, HomeOffline, Releases } from "@quai/api"
+import { type GrabRelease, type HomeOffline, type Releases, say } from "@quai/api"
 import { Effect, Option } from "effect"
 import { answerKeptMs, AnswersKeptFor, type HomeReads } from "../home/HomeReads.ts"
 import {
@@ -88,7 +88,10 @@ export const searchReleases = <E>(
     ], { concurrency: "unbounded" })
     const records = readJson(ReleaseRecords, body)
     if (Option.isNone(records)) {
-      return yield* Effect.fail(failed(`${serviceName[library.service]} answered something Quai can't read`))
+      return yield* Effect.fail(failed(say({
+        en: `${serviceName[library.service]} answered something Quai can't read`,
+        fr: `${serviceName[library.service]} a répondu quelque chose que Quai ne sait pas lire`
+      })))
     }
     const { items, packsLeftOut } = offered(wanted, records.value)
     return {

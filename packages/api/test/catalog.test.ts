@@ -9,6 +9,7 @@ import {
   Flow,
   flowProblem,
   followsPlayer,
+  inLanguage,
   stepShows
 } from "../src/index.ts"
 
@@ -55,14 +56,71 @@ describe("flow rules", () => {
 
   it("refuses two steps on one event, and an end event that is also a step", () => {
     const steps = download.steps.map((step, index) => index === 1 ? { ...step, on: download.steps[0]!.on } : step)
-    expect(flowProblem({ ...download, steps })).toBe("Two steps start on the same event.")
-    expect(flowProblem({ ...download, endOn: download.steps[0]!.on })).toBe("The end event is also a step's event.")
+    expect(flowProblem({ ...download, steps })).toEqual("Two steps start on the same event.")
+    expect(flowProblem({ ...download, endOn: download.steps[0]!.on })).toEqual("The end event is also a step's event.")
   })
 
   it("a one-step flow needs a way to end", () => {
     const playback = builtInFlows.find((flow) => flow.id === "playback")!
     const { endOn: _end, expireAfterMinutes: _expire, ...endless } = playback
-    expect(flowProblem(endless)).toBe("A one-step flow needs an end event or an end after no news.")
+    expect(flowProblem(endless)).toEqual("A one-step flow needs an end event or an end after no news.")
+  })
+})
+
+describe("a flow's problem", () => {
+  const problemIn = (flow: Flow, language: "en" | "fr") => inLanguage(flowProblem(flow)!, language)
+  const withFirstStep = (change: Partial<Flow["steps"][number]>) => ({
+    ...download,
+    steps: download.steps.map((step, index) => index === 0 ? { ...step, ...change } : step)
+  })
+
+  it("is told in French too, each rule in a whole sentence", () => {
+    const playback = builtInFlows.find((flow) => flow.id === "playback")!
+    const request = builtInFlows.find((flow) => flow.id === "request")!
+    const { endOn: _end, expireAfterMinutes: _expire, ...endless } = playback
+    const sameIds = download.steps.map((step) => ({ ...step, id: "one" }))
+    const sameEvents = download.steps.map((step) => ({ ...step, on: download.steps[0]!.on }))
+    expect([
+      problemIn({ ...download, name: "  " }, "fr"),
+      problemIn({ ...download, steps: sameIds }, "fr"),
+      problemIn({ ...download, steps: sameEvents }, "fr"),
+      problemIn({ ...request, expireAfterMinutes: 1440 }, "fr"),
+      problemIn(endless, "fr"),
+      problemIn({ ...download, endOn: "playback.stopped" }, "fr"),
+      problemIn({ ...download, endOn: download.steps[0]!.on }, "fr")
+    ]).toEqual([
+      "Donnez un nom au flux.",
+      "Deux étapes ont le même identifiant.",
+      "Deux étapes commencent sur le même événement.",
+      "Un flux de demande se termine quand la demande est approuvée, refusée ou supprimée, pas sans nouvelles.",
+      "Un flux à une seule étape a besoin d'un événement de fin ou d'une fin sans nouvelles.",
+      "L'événement de fin ne convient pas à ce flux.",
+      "L'événement de fin est aussi celui d'une étape."
+    ])
+    expect(problemIn({ ...download, name: "  " }, "en")).toBe("Give the flow a name.")
+    expect(problemIn({ ...download, steps: sameIds }, "en")).toBe("Two steps have the same id.")
+    expect(problemIn({ ...download, endOn: "playback.stopped" }, "en")).toBe("The end event doesn't fit this flow.")
+  })
+
+  it("names the step at fault as each language reads it: a built-in step's own French, a person's words as written", () => {
+    expect(problemIn(withFirstStep({ on: "download.progress" }), "en")).toBe(
+      "“Searching” uses a data event: pick an event that starts a step."
+    )
+    expect(problemIn(withFirstStep({ on: "download.progress" }), "fr")).toBe(
+      "«\u00a0Recherche\u00a0» utilise un événement de données\u00a0: choisissez un événement qui lance une étape."
+    )
+    expect(problemIn(withFirstStep({ on: "playback.started" }), "en")).toBe(
+      "“Searching” uses an event for another kind of flow."
+    )
+    expect(problemIn(withFirstStep({ on: "playback.started" }), "fr")).toBe(
+      "«\u00a0Recherche\u00a0» utilise un événement d'un autre type de flux."
+    )
+    expect(problemIn(withFirstStep({ label: "Ma recherche", actions: ["playback.stop"] }), "en")).toBe(
+      "“Ma recherche” has a button for another kind of flow."
+    )
+    expect(problemIn(withFirstStep({ label: "Ma recherche", actions: ["playback.stop"] }), "fr")).toBe(
+      "«\u00a0Ma recherche\u00a0» a un bouton d'un autre type de flux."
+    )
   })
 })
 
@@ -70,7 +128,7 @@ describe("request flows", () => {
   it("never end after no news: a request pending for days would start again every day", () => {
     const request = builtInFlows.find((flow) => flow.id === "request")!
     expect(flowProblem(request)).toBeNull()
-    expect(flowProblem({ ...request, expireAfterMinutes: 1440 })).toMatch(/not after no news/)
+    expect(inLanguage(flowProblem({ ...request, expireAfterMinutes: 1440 })!, "en")).toMatch(/not after no news/)
   })
 })
 
@@ -78,5 +136,31 @@ describe("the catalogs", () => {
   it("name every event and every action once: subjectOf and actionSubject find each", () => {
     expect(catalog.map((event) => event.type).sort()).toEqual([...EventType.literals].sort())
     expect(actionCatalog.map((action) => action.type).sort()).toEqual([...ActionType.literals].sort())
+  })
+
+  it("name each event and each action in English and in French", () => {
+    const named = (type: string, language: "en" | "fr") =>
+      inLanguage([...catalog, ...actionCatalog].find((entry) => entry.type === type)!.label, language)
+    expect(named("media.grabbed", "en")).toBe("Release grabbed (Radarr, Sonarr)")
+    expect(named("media.grabbed", "fr")).toBe("Release récupérée (Radarr, Sonarr)")
+    expect(named("media.importBlocked", "fr")).toBe("L'import a besoin de vous (Radarr, Sonarr)")
+    expect(named("playback.started", "fr")).toBe("Lecture lancée (le serveur multimédia)")
+    expect(named("request.pending", "fr")).toBe("Demande en attente d'approbation (Seerr)")
+    expect(actionCatalog.map((action) => inLanguage(action.label, "en"))).toEqual([
+      "Play / Pause",
+      "Stop",
+      "Approve",
+      "Decline"
+    ])
+    expect(actionCatalog.map((action) => inLanguage(action.label, "fr"))).toEqual([
+      "Lecture / Pause",
+      "Arrêter",
+      "Approuver",
+      "Refuser"
+    ])
+    for (const entry of [...catalog, ...actionCatalog]) {
+      expect(inLanguage(entry.label, "fr")).not.toBe("")
+      expect(inLanguage(entry.label, "en")).not.toBe("")
+    }
   })
 })

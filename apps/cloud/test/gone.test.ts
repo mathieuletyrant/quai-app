@@ -1,11 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import type { DeviceId, GoneKind } from "@quai/api"
+import { type DeviceId, type GoneKind, inLanguage, inLanguageDeep } from "@quai/api"
 import {
   copiesLeftText,
   copiesLeftWords,
   goneItem,
   goneTitle,
   isFresh,
+  outcomeMetadata,
   outcomeText,
   sizeText,
   spaceBackText
@@ -54,33 +55,57 @@ const [severance, up] = deletedPage().items as [FileEvent, FileEvent]
 
 describe("gone: the words", () => {
   it("a size in decimal units, like the iPhone's; space back only when some surely came back", () => {
-    expect(sizeText(24_491_050_987)).toBe("24 GB")
-    expect(sizeText(1_234_000_000_000)).toBe("1.2 TB")
-    expect(sizeText(650_000_000)).toBe("650 MB")
-    expect(sizeText(1000)).toBe("1 MB")
-    expect(spaceBackText(24_491_050_987)).toBe(" · 24 GB back")
-    expect(spaceBackText(undefined)).toBe("")
-    expect(spaceBackText(0)).toBe("")
+    expect(sizeText(24_491_050_987)).toEqual("24 GB")
+    expect(sizeText(1_234_000_000_000)).toEqual("1.2 TB")
+    expect(sizeText(650_000_000)).toEqual("650 MB")
+    expect(sizeText(1000)).toEqual("1 MB")
+    expect(spaceBackText(24_491_050_987)).toEqual(" · 24 GB back")
+    expect(spaceBackText(undefined)).toEqual("")
+    expect(spaceBackText(0)).toEqual("")
   })
 
   it("the copies left, said only when no space came back", () => {
-    expect(copiesLeftText({ torrents: 1 })).toBe(" · 1 torrent still seeds its files")
-    expect(copiesLeftText({ torrents: 3 })).toBe(" · 3 torrents still seed its files")
-    expect(copiesLeftText({ elsewhere: true })).toBe(" · a copy still holds its files")
-    expect(copiesLeftText(undefined)).toBe("")
-    expect(copiesLeftWords({ torrents: 1 })).toBe(" · 1 torrent left")
-    expect(copiesLeftWords({ torrents: 3 })).toBe(" · 3 torrents left")
-    expect(copiesLeftWords({ elsewhere: true })).toBe(" · a copy left")
-    expect(copiesLeftWords(undefined)).toBe("")
-    expect(outcomeText(24_491_050_987, { torrents: 1 })).toBe(" · 24 GB back")
-    expect(outcomeText(undefined, { torrents: 1 })).toBe(" · 1 torrent still seeds its files")
-    expect(outcomeText(0, undefined)).toBe("")
+    expect(copiesLeftText({ torrents: 1 })).toEqual(" · 1 torrent still seeds its files")
+    expect(copiesLeftText({ torrents: 3 })).toEqual(" · 3 torrents still seed its files")
+    expect(copiesLeftText({ elsewhere: true })).toEqual(" · a copy still holds its files")
+    expect(copiesLeftText(undefined)).toEqual("")
+    expect(copiesLeftWords({ torrents: 1 })).toEqual(" · 1 torrent left")
+    expect(copiesLeftWords({ torrents: 3 })).toEqual(" · 3 torrents left")
+    expect(copiesLeftWords({ elsewhere: true })).toEqual(" · a copy left")
+    expect(copiesLeftWords(undefined)).toEqual("")
+    expect(outcomeText(24_491_050_987, { torrents: 1 })).toEqual(" · 24 GB back")
+    expect(outcomeText(undefined, { torrents: 1 })).toEqual(" · 1 torrent still seeds its files")
+    expect(outcomeText(0, undefined)).toEqual("")
   })
 
   it("notified within the hour it happened, the journal only after", () => {
     expect(isFresh({ at: now - 3600_000 }, now)).toBe(true)
     expect(isFresh({ at: now - 3600_001 }, now)).toBe(false)
-    expect(goneTitle({ title: "Vampire Diaries S07" })).toBe("Vampire Diaries S07 is gone")
+    expect(goneTitle({ title: "Vampire Diaries S07" })).toEqual("Vampire Diaries S07 is gone")
+  })
+
+  it("the same words in French: Go, To and Mo after a space that never breaks, a decimal comma, one torrent for 0 and 1", () => {
+    const french = (text: string) => inLanguage(text, "fr")
+    expect(french(sizeText(24_491_050_987))).toBe("24\u00a0Go")
+    expect(french(sizeText(1_234_000_000_000))).toBe("1,2\u00a0To")
+    expect(french(sizeText(650_000_000))).toBe("650\u00a0Mo")
+    expect(french(spaceBackText(24_491_050_987))).toBe(" · 24\u00a0Go récupérés")
+    expect(french(spaceBackText(0))).toBe("")
+    expect(french(copiesLeftText({ torrents: 0 }))).toBe(" · 0 torrent garde encore ses fichiers en seed")
+    expect(french(copiesLeftText({ torrents: 1 }))).toBe(" · 1 torrent garde encore ses fichiers en seed")
+    expect(french(copiesLeftText({ torrents: 2 }))).toBe(" · 2 torrents gardent encore ses fichiers en seed")
+    expect(french(copiesLeftText({ elsewhere: true }))).toBe(" · une copie contient encore ses fichiers")
+    expect(french(copiesLeftWords({ torrents: 0 }))).toBe(" · 0 torrent restant")
+    expect(french(copiesLeftWords({ torrents: 1 }))).toBe(" · 1 torrent restant")
+    expect(french(copiesLeftWords({ torrents: 2 }))).toBe(" · 2 torrents restants")
+    expect(french(copiesLeftWords({ elsewhere: true }))).toBe(" · une copie restante")
+    expect(french(outcomeText(undefined, { torrents: 3 }))).toBe(" · 3 torrents gardent encore ses fichiers en seed")
+    expect(french(goneTitle({ title: "Vampire Diaries S07" }))).toBe("Vampire Diaries S07 n'est plus là")
+    expect(outcomeMetadata(24_491_050_987, { torrents: 1 }).map((line) => [french(line.label), french(line.value)]))
+      .toEqual([["Espace", "24\u00a0Go récupérés"]])
+    expect(outcomeMetadata(undefined, { torrents: 2 }).map((line) => [french(line.label), french(line.value)]))
+      .toEqual([["Fichiers", "2 torrents gardent encore ses fichiers en seed"]])
+    expect(outcomeMetadata(0, undefined)).toEqual([])
   })
 
   it("a Reclaimerr event's title: a season or an episode after its series", () => {
@@ -93,8 +118,8 @@ describe("gone: the words", () => {
   })
 
   it("what Reclaimerr did, and the space back when sure", () => {
-    expect(carriedOutDetail(up, 24_491_050_987)).toBe("Deleted by Reclaimerr · 24 GB back")
-    expect(carriedOutDetail({ ...up, type: "candidate.moved" }, undefined)).toBe("Moved by Reclaimerr")
+    expect(carriedOutDetail(up, 24_491_050_987)).toEqual("Deleted by Reclaimerr · 24 GB back")
+    expect(carriedOutDetail({ ...up, type: "candidate.moved" }, undefined)).toEqual("Moved by Reclaimerr")
     expect(carriedOutNote("Up", up, undefined)).toEqual({
       level: "info",
       source: "reclaimerr",
@@ -113,6 +138,21 @@ describe("gone: the words", () => {
     expect(carriedOutNote("Up", { ...up, type: "candidate.moved" }, undefined)).toMatchObject({
       kind: "reclaimerr.moved",
       subline: "Moved"
+    })
+  })
+
+  it("what Reclaimerr did, in French: deleted or moved, in the notification and in the journal", () => {
+    const moved = { ...up, type: "candidate.moved" }
+    expect(inLanguage(carriedOutDetail(up, undefined), "fr")).toBe("Supprimé par Reclaimerr")
+    expect(inLanguage(carriedOutDetail(moved, undefined), "fr")).toBe("Déplacé par Reclaimerr")
+    expect(inLanguageDeep(carriedOutNote("Up", up, undefined), "fr")).toMatchObject({
+      text: "Reclaimerr a supprimé Up",
+      headline: "Up",
+      subline: "Supprimé"
+    })
+    expect(inLanguageDeep(carriedOutNote("Up", moved, undefined), "fr")).toMatchObject({
+      text: "Reclaimerr a déplacé Up",
+      subline: "Déplacé"
     })
   })
 
@@ -169,17 +209,54 @@ describe("gone: the words", () => {
     expect(cleanedNote({ ...cleaned!, itemTitle: null, seedRatio: null, seedingTimeHours: null }))
       .not.toHaveProperty("metadata")
     const { itemTitle: _, ...unnamed } = cleaned!
-    expect(cleanedNote(unnamed).headline).toBe("A torrent")
-    expect(cleanedNote(cleaned!).text).toBe(
+    expect(cleanedNote(unnamed).headline).toEqual("A torrent")
+    expect(cleanedNote(cleaned!).text).toEqual(
       "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of the download client after seeding (ratio 2.1, 14 days)"
     )
-    expect(cleanedNote({ ...cleaned!, seedRatio: null, seedingTimeHours: 30 }).text).toBe(
+    expect(cleanedNote({ ...cleaned!, seedRatio: null, seedingTimeHours: 30 }).text).toEqual(
       "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of the download client after seeding (30 hours)"
     )
     expect(cleanedGone(cleaned!, now)).toMatchObject({
       title: "Fool Night · Season 1",
       detail: "Cleanuparr took it out of the download client after seeding"
     })
+  })
+
+  it("Cleanuparr's removals and seed cleanups, in French: a decimal comma, an hour or hours", () => {
+    const french = (text: string | undefined) => inLanguage(text ?? "", "fr")
+    const [removal] = Schema.decodeUnknownSync(removalsRead.schema)(fixture("cleanuparr/events-removed.json")).items
+    expect(french(removalGone(removal!, now).detail)).toBe(
+      "Cleanuparr l'a retiré de la file\u00a0: son import échouait sans cesse"
+    )
+    const { itemTitle: _, ...unnamedRemoval } = removal!
+    expect(french(removalGone(unnamedRemoval, now).title)).toBe("Un téléchargement")
+    expect(french(removalGone({ ...removal!, deleteReason: null }, now).detail)).toBe(
+      "Cleanuparr l'a retiré de la file"
+    )
+    const [cleaned] = Schema.decodeUnknownSync(cleanedRead.schema)(fixture("cleanuparr/events-cleaned.json")).items
+    const note = cleanedNote(cleaned!)
+    expect([french(note.text), french(note.subline)]).toEqual([
+      "Cleanuparr a retiré Fool.Night.S01.1080p.WEB-DL-GRP du client de téléchargement après le seed (ratio 2,1, 14\u00a0jours)",
+      "Nettoyage des seeds"
+    ])
+    expect(note.metadata?.slice(0, 2).map(({ label, value }) => [french(label), french(value)])).toEqual([
+      ["Ratio", "2,1"],
+      ["Durée de seed", "14\u00a0jours"]
+    ])
+    const seededFor = (hours: number) =>
+      french(cleanedNote({ ...cleaned!, seedRatio: null, seedingTimeHours: hours }).metadata?.[0]?.value)
+    expect([0, 1, 2, 47, 48].map(seededFor)).toEqual([
+      "0\u00a0heure",
+      "1\u00a0heure",
+      "2\u00a0heures",
+      "47\u00a0heures",
+      "2\u00a0jours"
+    ])
+    const { itemTitle: __, ...unnamed } = cleaned!
+    expect(french(cleanedNote(unnamed).headline)).toBe("Un torrent")
+    expect(french(cleanedGone(cleaned!, now).detail)).toBe(
+      "Cleanuparr l'a retiré du client de téléchargement après le seed"
+    )
   })
 
   it("a feed's events: newer than the last taken, each once, oldest first", () => {
@@ -722,7 +799,7 @@ describe("gone: the space a seed cleanup gave back", () => {
           ["VisionQuest · S01E01", "Seed cleanup", undefined, "shows"],
           ["VisionQuest · S01E02", "Seed cleanup", 2_022_052_492, "shows"]
         ])
-        expect((yield* journalLines("cleanuparr.cleaned"))[0]).toBe(
+        expect((yield* journalLines("cleanuparr.cleaned"))[0]).toEqual(
           "Cleanuparr took VisionQuest.S01E01.MULTi.1080p.WEB.H264-SUPPLY out of the download client after seeding (ratio 0.4, 33 days) · 2 GB back"
         )
       })

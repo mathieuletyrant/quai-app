@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, type EditChoices, QuaiApi } from "@quai/api"
+import { DeviceAuth, type EditChoices, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { editMovie } from "@quai/domain/integrations/radarr.ts"
 import { editSeries } from "@quai/domain/integrations/sonarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -106,7 +106,7 @@ describe("what an edit changes", () => {
       said: ["quality profile Ultra-HD", "moved to /downloads/anime", "series type anime"]
     })
     expect(typeof plan === "string" ? plan : editedText("Frieren", plan))
-      .toBe("Edited Frieren: quality profile Ultra-HD, moved to /downloads/anime, series type anime")
+      .toEqual("Edited Frieren: quality profile Ultra-HD, moved to /downloads/anime, series type anime")
     expect(editPlan({ ...asked, qualityProfileId: 4, rootFolderPath: "/downloads/shows/" }, has, "series", "Sonarr"))
       .toMatchObject({ changes: { seriesType: "anime" }, said: ["series type anime"] })
   })
@@ -140,16 +140,42 @@ describe("what an edit changes", () => {
       changes: {},
       said: []
     })
-    expect(editPlan({ tags: [1, 9] }, has, "series", "Sonarr")).toBe("Sonarr no longer has that tag")
+    expect(editPlan({ tags: [1, 9] }, has, "series", "Sonarr")).toEqual("Sonarr no longer has that tag")
   })
 
   it("a profile or a folder its service doesn't list, a movie's series type: refused in words", () => {
-    expect(editPlan({ qualityProfileId: 9 }, has, "series", "Sonarr")).toBe("Sonarr no longer has that quality profile")
-    expect(editPlan({ rootFolderPath: "/gone" }, has, "series", "Sonarr")).toBe("Sonarr no longer has that folder")
-    expect(editPlan({ seriesType: "anime" }, has, "movie", "Radarr")).toBe("A movie has no series type")
+    expect(editPlan({ qualityProfileId: 9 }, has, "series", "Sonarr")).toEqual(
+      "Sonarr no longer has that quality profile"
+    )
+    expect(editPlan({ rootFolderPath: "/gone" }, has, "series", "Sonarr")).toEqual("Sonarr no longer has that folder")
+    expect(editPlan({ seriesType: "anime" }, has, "movie", "Radarr")).toEqual("A movie has no series type")
     // One refusal refuses all of it.
     expect(editPlan({ qualityProfileId: 5, rootFolderPath: "/gone" }, has, "series", "Sonarr"))
-      .toBe("Sonarr no longer has that folder")
+      .toEqual("Sonarr no longer has that folder")
+  })
+
+  it("what it says in French: each change, its labels, the journal's line and the refusals", () => {
+    const asked = { qualityProfileId: 5, rootFolderPath: "/downloads/anime/", seriesType: "anime", tags: [] } as const
+    const plan = editPlan(asked, has, "series", "Sonarr")
+    if (typeof plan === "string") throw new Error(plan)
+    expect(inLanguageDeep(plan, "fr")).toMatchObject({
+      said: ["profil de qualité Ultra-HD", "déplacé vers /downloads/anime", "type de série anime", "aucun tag"],
+      metadata: [
+        { label: "Profil", value: "Ultra-HD" },
+        { label: "Dossier", value: "/downloads/anime" },
+        { label: "Type", value: "anime" },
+        { label: "Tags", value: "Aucun tag" }
+      ]
+    })
+    expect(inLanguage(editedText("Frieren", plan), "fr")).toBe(
+      "Modifié\u00a0: Frieren (profil de qualité Ultra-HD, déplacé vers /downloads/anime, type de série anime, aucun tag)"
+    )
+    const refused = (edit: Parameters<typeof editPlan>[0], kind: "movie" | "series") =>
+      inLanguageDeep(editPlan(edit, has, kind, "Sonarr"), "fr")
+    expect(refused({ qualityProfileId: 9 }, "series")).toBe("Sonarr n'a plus ce profil de qualité")
+    expect(refused({ rootFolderPath: "/gone" }, "series")).toBe("Sonarr n'a plus ce dossier")
+    expect(refused({ tags: [1, 9] }, "series")).toBe("Sonarr n'a plus ce tag")
+    expect(refused({ seriesType: "anime" }, "movie")).toBe("Un film n'a pas de type de série")
   })
 })
 
@@ -247,6 +273,11 @@ describe("PUT /api/library/:id/edit", () => {
         headline: "Dune: Part Two",
         subline: "Edited",
         metadata: [{ label: "Profile", value: "Ultra-HD" }]
+      })
+      expect(inLanguageDeep(entries[0], "fr")).toMatchObject({
+        text: "Modifié\u00a0: Dune: Part Two (profil de qualité Ultra-HD)",
+        subline: "Modifié",
+        metadata: [{ label: "Profil", value: "Ultra-HD" }]
       })
     }).pipe(Effect.provide(TestApp)))
 

@@ -8,7 +8,8 @@ import {
   type HomeOffline,
   inEveryLanguage,
   inLanguage,
-  InvalidFlow
+  InvalidFlow,
+  say
 } from "@quai/api"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Devices } from "../home/Devices.ts"
@@ -187,7 +188,13 @@ export class FlowStore extends Context.Service<FlowStore, {
             const flow: Flow = { ...input, builtIn: isBuiltIn(input.id) }
             if (!isStoreKey(flowKey(deviceId, flow.id))) {
               return yield* Effect.fail(
-                new InvalidFlow({ message: "A flow id is lowercase letters, digits, dots, dashes or underscores." })
+                new InvalidFlow({
+                  message: say({
+                    en: "A flow id is lowercase letters, digits, dots, dashes or underscores.",
+                    fr:
+                      "L'identifiant d'un flux se compose de lettres minuscules, de chiffres, de points, de tirets ou de tirets bas."
+                  })
+                })
               )
             }
             const problem = flowProblem(flow)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { appReads, appReadsHeader, DeviceAuth, QuaiApi, type SeedingOnly } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, inLanguage, QuaiApi, type SeedingOnly } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
@@ -265,7 +265,7 @@ describe("GET /api/storage/seeding-only", () => {
       const { api, home } = yield* phoneOn({ services: ["radarr", "qbittorrent"], answer: recordedHome(routes) })
       const list = yield* api.seedingOnly({ query: {} })
       // Nothing tells Severance waits on an import now: it only seeds.
-      expect(list.items.map((item) => item.title)).toContain("Severance · Season 1")
+      expect(list.items.map((item) => inLanguage(item.title, "en"))).toContain("Severance · Season 1")
       expect(home.calls.filter((call) => call.service === "sonarr")).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -273,7 +273,8 @@ describe("GET /api/storage/seeding-only", () => {
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["radarr", "qbittorrent"], answer: recordedHome(routes) })
       const list = yield* api.seedingOnly({ query: { with: "posters" } })
-      const severanceItem = list.items.find((item) => item.title === "Severance · Season 1")
+      const severanceItem = list.items.find((item) => inLanguage(item.title, "en") === "Severance · Season 1")
+      expect(severanceItem).toBeDefined()
       expect([severanceItem?.posterUrl, home.calls.filter((call) => call.service === "sonarr")]).toEqual([
         undefined,
         []
@@ -498,6 +499,9 @@ describe("POST /api/storage/seeding-only/remove", () => {
         text: "Removed 4 torrents that only seeded: About Time (2013) and Andor · Season 1 · 26 GB back",
         deviceName: "iPhone"
       })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe(
+        "Retrait de 4 torrents en seed seulement\u00a0: About Time (2013) et Andor · Saison 1 · 26\u00a0Go récupérés"
+      )
       // Each title a gone mark on every media disk, its space back beside it.
       const marks = yield* (yield* DiskReadings).marks
       expect(marks.map((mark) => [mark.kind, mark.service, mark.title, mark.detail, mark.bytes, mark.at, mark.holds]))
@@ -592,6 +596,7 @@ describe("POST /api/storage/seeding-only/remove", () => {
       })
       const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
       expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "radarr didn't answer" })
+      expect(inLanguage((error as { readonly message: string }).message, "fr")).toBe("radarr n'a pas répondu")
       expect(deletes(home)).toEqual([])
       expect(yield* (yield* DiskReadings).marks).toEqual([])
     }).pipe(Effect.provide(TestApp)))
@@ -604,6 +609,9 @@ describe("POST /api/storage/seeding-only/remove", () => {
         _tag: "FreeUpSpaceFailed",
         message: "no download client that can remove torrents is reached"
       })
+      expect(inLanguage((error as { readonly message: string }).message, "fr")).toBe(
+        "aucun client de téléchargement capable de retirer des torrents n'est joint"
+      )
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -866,9 +874,9 @@ describe("Free up space with several download clients", () => {
       const { entries } = yield* (yield* Journal).since(undefined)
       const journaled = entries.filter((entry) => entry.kind === "storage.freeUpSpace")
       expect(journaled.map((entry) => entry.source)).toEqual(["transmission", "deluge"])
-      expect(journaled.every((entry) => entry.text.startsWith("Removed 1 torrent that"))).toBe(true)
+      expect(journaled.every((entry) => inLanguage(entry.text, "en").startsWith("Removed 1 torrent that"))).toBe(true)
       // Two clients: Quai can't tell each one's share of the space.
-      expect(journaled.every((entry) => !entry.text.includes("back"))).toBe(true)
+      expect(journaled.every((entry) => !inLanguage(entry.text, "en").includes("back"))).toBe(true)
       expect((yield* (yield* DiskReadings).marks).map((mark) => mark.service)).toEqual(["transmission"])
     }).pipe(Effect.provide(TestApp)))
 

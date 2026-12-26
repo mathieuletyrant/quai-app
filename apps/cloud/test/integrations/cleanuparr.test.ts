@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguageDeep } from "@quai/api"
 import { queuedMovie } from "@quai/domain/fixes/movies.ts"
 import { queuedEpisodes } from "@quai/domain/fixes/series.ts"
 import { QueuePage } from "@quai/domain/integrations/arr.ts"
@@ -156,6 +157,17 @@ describe("Cleanuparr: what it removes next", () => {
     ).toEqual([])
   })
 
+  it("why it removes a download, in French, for each kind of strike", () => {
+    const reason = (types: ReadonlyArray<string>, fields: Partial<StruckDownload> = {}) =>
+      inLanguageDeep(stuckRemovals(input([struck(types, fields)])).map((detected) => detected.fix.reason), "fr")
+    expect(reason(["Stalled", "Stalled"])).toEqual(["À l'arrêt, aucune progression"])
+    expect(reason(["SlowSpeed", "SlowSpeed", "SlowSpeed", "SlowSpeed"])).toEqual(["Téléchargement trop lent"])
+    expect(reason(["SlowTime", "SlowTime", "SlowTime", "SlowTime"])).toEqual(["Mettrait trop longtemps à finir"])
+    expect(reason(["DownloadingMetadata", "DownloadingMetadata"])).toEqual([
+      "Bloqué au téléchargement de ses métadonnées"
+    ])
+  })
+
   it("the title it downloads, the one its Upcoming row opens, only when Radarr or Sonarr knows it", () => {
     const [record] = radarrQueue()
     expect(queuedMovie([record!]).libraryId).toBe(`movie:${record!.movieId}`)
@@ -268,6 +280,30 @@ describe("Cleanuparr: the journal of its removals", () => {
       }
     ])
     expect(newRemovals(events(), 0, new Set(events().map((event) => event.id)))).toEqual([])
+  })
+
+  it("says it in French: the reason with its capital, the release as it is", () => {
+    const [first] = newRemovals(events(), Date.parse("2026-11-19T11:00:00Z"), new Set())
+    expect(inLanguageDeep(removalNote(first!), "fr")).toEqual({
+      level: "info",
+      source: "cleanuparr",
+      kind: "cleanuparr.removed",
+      text:
+        "Cleanuparr a retiré Old.Movie.1999.720p.BluRay.x264-GROUP de la file (à l'arrêt), ainsi que du client de téléchargement",
+      headline: "Old Movie (1999)",
+      subline: "Retiré de la file",
+      metadata: [
+        { label: "Raison", value: "À l'arrêt" },
+        { label: "Aussi", value: "Du client de téléchargement" },
+        { label: "Release", value: "Old.Movie.1999.720p.BluRay.x264-GROUP" }
+      ],
+      title: "Old.Movie.1999.720p.BluRay.x264-GROUP"
+    })
+    const unnamed = inLanguageDeep(removalNote({ ...first!, itemTitle: null, deleteReason: null }), "fr")
+    expect([unnamed.text, unnamed.headline]).toEqual([
+      "Cleanuparr a retiré un téléchargement de la file, ainsi que du client de téléchargement",
+      "Un téléchargement"
+    ])
   })
 
   const layer = cloud(

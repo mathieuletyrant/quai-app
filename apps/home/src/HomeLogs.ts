@@ -1,5 +1,5 @@
 import type { HomeLogLine } from "@quai/api"
-import { recordLogs, redact } from "@quai/domain/Logs.ts"
+import { EnglishLogs, recordLogs, redact } from "@quai/domain/Logs.ts"
 import { Context, Effect, Layer, Logger, PubSub, Redacted } from "effect"
 import { allServices, type Endpoints, HomeConfig } from "./Config.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
@@ -9,12 +9,13 @@ export class HomeLogs extends Context.Service<HomeLogs, {
   /** Oldest first, as logged: with their secrets. */
   readonly lines: () => ReadonlyArray<HomeLogLine>
 }>()("quai-home/HomeLogs") {
-  /** Records every line logged where it is provided, the console's logger kept. */
+  /** Records every line logged where it is provided, the console's logger kept, its lines in English. */
   static readonly layer = Layer.unwrap(Effect.sync(() => {
     const recorder = recordLogs()
     return Layer.mergeAll(
       Layer.succeed(HomeLogs, { lines: recorder.lines }),
-      Logger.layer([recorder.logger], { mergeWithExisting: true })
+      Logger.layer([recorder.logger], { mergeWithExisting: true }),
+      EnglishLogs
     )
   }))
 }

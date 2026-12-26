@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings } from "@quai/api"
+import { defaultAlertSettings, inLanguage } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import {
   downloadClientConnection,
@@ -172,6 +172,13 @@ describe("qBittorrent's connection (Not connectable)", () => {
       "1000:Disconnected: it reaches no peer, so it neither downloads nor seeds."
     ])
     expect(said(state.going())).toEqual(["1000:Disconnected: it reaches no peer, so it neither downloads nor seeds."])
+    expect(inLanguage(qbittorrentClient.notConnectable.disconnected.detail, "fr")).toBe(
+      "Déconnecté\u00a0: il ne joint aucun pair, donc il ne télécharge rien et ne fait pas de seed."
+    )
+    expect(inLanguage(qbittorrentClient.notConnectable.firewalled.detail, "fr")).toBe(
+      "Derrière un pare-feu\u00a0: les pairs ne peuvent pas le joindre, donc il ne fait presque pas de seed. " +
+        "Vérifiez le port redirigé vers lui."
+    )
     expect(state.observe("firewalled", 62_000)[0]?.raised.map((alert) => [alert.title, alert.over])).toEqual([[
       "qBittorrent isn't connectable",
       "qBittorrent is connectable again"

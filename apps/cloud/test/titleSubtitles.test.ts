@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { languageOf, searchSubtitlesCall } from "@quai/domain/integrations/bazarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect } from "effect"
@@ -181,6 +181,7 @@ describe("POST /api/library/:id/search-subtitles", () => {
         kind: "library.searchSubtitles",
         text: `Searched for subtitles: ${title}`
       })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe(`Sous-titres recherchés\u00a0: ${title}`)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a season: its episodes on disk only, every language each misses", () =>
@@ -191,17 +192,23 @@ describe("POST /api/library/:id/search-subtitles", () => {
         "/api/episodes/subtitles?seriesid=3&episodeid=3003&language=en&forced=False&hi=False",
         "/api/episodes/subtitles?seriesid=3&episodeid=3003&language=es&forced=False&hi=True"
       ])
+      const one = (yield* (yield* Journal).since(undefined)).entries.at(-1)!
+      expect(one).toMatchObject({ text: "Searched for subtitles of 1 episode: Severance" })
+      expect(inLanguage(one.text, "fr")).toBe("Sous-titres recherchés pour 1 épisode\u00a0: Severance")
       yield* api.searchSubtitles({ params: { id: "series:3:s1" } })
       expect(searches(home)).toHaveLength(4)
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.at(-1)).toMatchObject({ text: "Searched for subtitles of 2 episodes: Severance" })
+      expect(inLanguage(entries.at(-1)!.text, "fr")).toBe("Sous-titres recherchés pour 2 épisodes\u00a0: Severance")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("nothing missing, or nothing on disk: refused, and nothing asked of Bazarr", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ "bazarr GET /api/movies": { json: { data: [], total: 0 } } })
       for (const id of ["movie:12", "movie:48", "series:3:s0", "series:3:s9"]) {
-        expect((yield* Effect.flip(api.searchSubtitles({ params: { id } })))._tag).toBe("NothingToSearch")
+        const refused = yield* Effect.flip(api.searchSubtitles({ params: { id } }))
+        expect(refused).toMatchObject({ _tag: "NothingToSearch", message: "Bazarr says no subtitles are missing" })
+        expect(inLanguage(refused.message, "fr")).toBe("Bazarr dit qu'aucun sous-titre ne manque")
       }
       // A whole series is asked season by season.
       for (const id of ["series:3", "movie:999", "dune"]) {

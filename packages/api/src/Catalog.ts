@@ -13,86 +13,110 @@ export const catalog: ReadonlyArray<{
   readonly data: boolean
   readonly services: ReadonlyArray<ServiceName>
 }> = [
-  { type: "media.added", subject: "media", label: "Added (Radarr)", data: false, services: ["radarr"] },
+  {
+    type: "media.added",
+    subject: "media",
+    label: say({ en: "Added (Radarr)", fr: "Ajouté (Radarr)" }),
+    data: false,
+    services: ["radarr"]
+  },
   {
     type: "media.grabbed",
     subject: "media",
-    label: "Release grabbed (Radarr, Sonarr)",
+    label: say({ en: "Release grabbed (Radarr, Sonarr)", fr: "Release récupérée (Radarr, Sonarr)" }),
     data: false,
     services: ["radarr", "sonarr"]
   },
   {
     type: "media.downloaded",
     subject: "media",
-    label: "Downloaded (the download client)",
+    label: say({ en: "Downloaded (the download client)", fr: "Téléchargé (le client de téléchargement)" }),
     data: false,
     services: DownloadClientService.literals
   },
   {
     type: "media.imported",
     subject: "media",
-    label: "Imported (Radarr, Sonarr)",
+    label: say({ en: "Imported (Radarr, Sonarr)", fr: "Importé (Radarr, Sonarr)" }),
     data: false,
     services: ["radarr", "sonarr"]
   },
   {
     type: "media.importBlocked",
     subject: "media",
-    label: "Import needs you (Radarr, Sonarr)",
+    label: say({ en: "Import needs you (Radarr, Sonarr)", fr: "L'import a besoin de vous (Radarr, Sonarr)" }),
     data: true,
     services: ["radarr", "sonarr"]
   },
   {
     type: "media.available",
     subject: "media",
-    label: "Available on the media server",
+    label: say({ en: "Available on the media server", fr: "Disponible sur le serveur multimédia" }),
     data: false,
     services: MediaServerService.literals
   },
   {
     type: "download.progress",
     subject: "media",
-    label: "Download progress (the download client)",
+    label: say({
+      en: "Download progress (the download client)",
+      fr: "Progression du téléchargement (le client de téléchargement)"
+    }),
     data: true,
     services: DownloadClientService.literals
   },
   {
     type: "download.removed",
     subject: "media",
-    label: "Download gone before its import (a torrent client)",
+    label: say({
+      en: "Download gone before its import (a torrent client)",
+      fr: "Téléchargement disparu avant son import (un client torrent)"
+    }),
     data: true,
     services: ["qbittorrent", "transmission", "deluge", "rtorrent"]
   },
   {
     type: "playback.started",
     subject: "playback",
-    label: "Playback started (the media server)",
+    label: say({ en: "Playback started (the media server)", fr: "Lecture lancée (le serveur multimédia)" }),
     data: false,
     services: MediaServerService.literals
   },
   {
     type: "playback.progress",
     subject: "playback",
-    label: "Playback position (the media server)",
+    label: say({ en: "Playback position (the media server)", fr: "Position de la lecture (le serveur multimédia)" }),
     data: true,
     services: MediaServerService.literals
   },
   {
     type: "playback.stopped",
     subject: "playback",
-    label: "Playback stopped (the media server)",
+    label: say({ en: "Playback stopped (the media server)", fr: "Lecture arrêtée (le serveur multimédia)" }),
     data: false,
     services: MediaServerService.literals
   },
   {
     type: "request.pending",
     subject: "request",
-    label: "Request waiting for approval (Seerr)",
+    label: say({ en: "Request waiting for approval (Seerr)", fr: "Demande en attente d'approbation (Seerr)" }),
     data: false,
     services: ["seerr"]
   },
-  { type: "request.approved", subject: "request", label: "Request approved (Seerr)", data: false, services: ["seerr"] },
-  { type: "request.declined", subject: "request", label: "Request declined (Seerr)", data: false, services: ["seerr"] }
+  {
+    type: "request.approved",
+    subject: "request",
+    label: say({ en: "Request approved (Seerr)", fr: "Demande approuvée (Seerr)" }),
+    data: false,
+    services: ["seerr"]
+  },
+  {
+    type: "request.declined",
+    subject: "request",
+    label: say({ en: "Request declined (Seerr)", fr: "Demande refusée (Seerr)" }),
+    data: false,
+    services: ["seerr"]
+  }
 ]
 
 /**
@@ -105,10 +129,15 @@ export const actionCatalog: ReadonlyArray<{
   readonly label: string
   readonly service: ServiceName
 }> = [
-  { type: "playback.playPause", subject: "playback", label: "Play / Pause", service: "jellyfin" },
-  { type: "playback.stop", subject: "playback", label: "Stop", service: "jellyfin" },
-  { type: "request.approve", subject: "request", label: "Approve", service: "seerr" },
-  { type: "request.decline", subject: "request", label: "Decline", service: "seerr" }
+  {
+    type: "playback.playPause",
+    subject: "playback",
+    label: say({ en: "Play / Pause", fr: "Lecture / Pause" }),
+    service: "jellyfin"
+  },
+  { type: "playback.stop", subject: "playback", label: say({ en: "Stop", fr: "Arrêter" }), service: "jellyfin" },
+  { type: "request.approve", subject: "request", label: say({ en: "Approve", fr: "Approuver" }), service: "seerr" },
+  { type: "request.decline", subject: "request", label: say({ en: "Decline", fr: "Refuser" }), service: "seerr" }
 ]
 
 export const actionSubject = (type: ActionType): FlowSubject =>
@@ -126,13 +155,26 @@ export const stepShows: Record<FlowSubject, ReadonlyArray<keyof StepShow>> = {
 }
 
 const sameIdProblem = (flow: Flow) =>
-  new Set(flow.steps.map((step) => step.id)).size !== flow.steps.length ? "Two steps have the same id." : null
+  new Set(flow.steps.map((step) => step.id)).size !== flow.steps.length
+    ? say({ en: "Two steps have the same id.", fr: "Deux étapes ont le même identifiant." })
+    : null
 
 /** A step starts on an event that starts a step of this kind of flow. */
 const stepEventProblem = (flow: Flow) => {
   for (const step of flow.steps) {
-    if (isDataEvent(step.on)) return `“${step.label}” uses a data event: pick an event that starts a step.`
-    if (subjectOf(step.on) !== flow.subject) return `“${step.label}” uses an event for another kind of flow.`
+    if (isDataEvent(step.on)) {
+      return say({
+        en: `“${step.label}” uses a data event: pick an event that starts a step.`,
+        fr:
+          `«\u00a0${step.label}\u00a0» utilise un événement de données\u00a0: choisissez un événement qui lance une étape.`
+      })
+    }
+    if (subjectOf(step.on) !== flow.subject) {
+      return say({
+        en: `“${step.label}” uses an event for another kind of flow.`,
+        fr: `«\u00a0${step.label}\u00a0» utilise un événement d'un autre type de flux.`
+      })
+    }
   }
   return null
 }
@@ -141,27 +183,42 @@ const buttonProblem = (flow: Flow) => {
   const step = flow.steps.find((candidate) =>
     (candidate.actions ?? []).some((action) => actionSubject(action) !== flow.subject)
   )
-  return step === undefined ? null : `“${step.label}” has a button for another kind of flow.`
+  return step === undefined ? null : say({
+    en: `“${step.label}” has a button for another kind of flow.`,
+    fr: `«\u00a0${step.label}\u00a0» a un bouton d'un autre type de flux.`
+  })
 }
 
 // A request waits as long as it waits: an expiry would forget it and start it again at the next poll.
 const requestExpiryProblem = (flow: Flow) =>
   flow.subject === "request" && flow.expireAfterMinutes !== undefined
-    ? "A request flow ends when the request is approved, declined or deleted, not after no news."
+    ? say({
+      en: "A request flow ends when the request is approved, declined or deleted, not after no news.",
+      fr: "Un flux de demande se termine quand la demande est approuvée, refusée ou supprimée, pas sans nouvelles."
+    })
     : null
 
 const sameEventProblem = (flow: Flow) =>
-  new Set(flow.steps.map((step) => step.on)).size !== flow.steps.length ? "Two steps start on the same event." : null
+  new Set(flow.steps.map((step) => step.on)).size !== flow.steps.length
+    ? say({ en: "Two steps start on the same event.", fr: "Deux étapes commencent sur le même événement." })
+    : null
 
 /** A flow ends on an event of its kind that no step starts on, or, with one step, after no news. */
 const endProblem = (flow: Flow) => {
   if (flow.endOn === undefined) {
     return flow.steps.length < 2 && flow.expireAfterMinutes === undefined
-      ? "A one-step flow needs an end event or an end after no news."
+      ? say({
+        en: "A one-step flow needs an end event or an end after no news.",
+        fr: "Un flux à une seule étape a besoin d'un événement de fin ou d'une fin sans nouvelles."
+      })
       : null
   }
-  if (isDataEvent(flow.endOn) || subjectOf(flow.endOn) !== flow.subject) return "The end event doesn't fit this flow."
-  return flow.steps.some((step) => step.on === flow.endOn) ? "The end event is also a step's event." : null
+  if (isDataEvent(flow.endOn) || subjectOf(flow.endOn) !== flow.subject) {
+    return say({ en: "The end event doesn't fit this flow.", fr: "L'événement de fin ne convient pas à ce flux." })
+  }
+  return flow.steps.some((step) => step.on === flow.endOn)
+    ? say({ en: "The end event is also a step's event.", fr: "L'événement de fin est aussi celui d'une étape." })
+    : null
 }
 
 /**
@@ -170,7 +227,8 @@ const endProblem = (flow: Flow) => {
  * rule is the one told.
  */
 /** A name of spaces alone shows as nothing on the iPhone. */
-const nameProblem = (flow: Flow) => flow.name.trim() === "" ? "Give the flow a name." : null
+const nameProblem = (flow: Flow) =>
+  flow.name.trim() === "" ? say({ en: "Give the flow a name.", fr: "Donnez un nom au flux." }) : null
 
 export const flowProblem = (flow: Flow): string | null =>
   nameProblem(flow) ?? sameIdProblem(flow) ?? stepEventProblem(flow) ?? buttonProblem(flow) ??

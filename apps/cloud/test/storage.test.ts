@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { goneItem } from "@quai/domain/gone/Gone.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { HomeTime } from "@quai/domain/home/HomeTime.ts"
@@ -18,6 +18,7 @@ import {
   withReading
 } from "@quai/domain/storage/DiskReadings.ts"
 import { type DiskView, mediaDisks, mountOf } from "@quai/domain/storage/MediaDisks.ts"
+import { shownTitle } from "@quai/domain/storage/SeedingOnly.ts"
 import { endingNow, isLow, lowBelowBytes, storageDisk } from "@quai/domain/storage/Storage.ts"
 import { Effect, Exit, Layer } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -193,7 +194,7 @@ describe("disk readings: the rules", () => {
       holds: "movies"
     })
     const { spaceBack: _, ...unsized } = deleted
-    expect(departureOf({ ...unsized, moved: true }).detail).toBe("Moved")
+    expect(departureOf({ ...unsized, moved: true }).detail).toEqual("Moved")
     const cleaned = departureOf(
       goneItem({ kind: "seedCleanup", source: "cleanuparr", at: now, title: "A torrent", detail: "" })
     )
@@ -201,7 +202,58 @@ describe("disk readings: the rules", () => {
     expect(
       departureOf(goneItem({ kind: "stuckRemoval", source: "cleanuparr", at: now, title: "x", detail: "" })).detail
     )
-      .toBe("Stuck removal")
+      .toEqual("Stuck removal")
+  })
+
+  it("a mark's words are in French too: an import by its episodes, what went, the disk by what it holds", () => {
+    const episodes = (count: number) =>
+      arrivedMark(
+        {
+          service: "sonarr",
+          titleKey: "series:tvdb:9",
+          title: "Severance",
+          at: now,
+          bytes: 2e9,
+          episodes: Array(count).fill({ season: 2 })
+        },
+        "2026-11-26",
+        undefined
+      ).detail
+    expect([0, 1, 2].map((count) => inLanguage(episodes(count), "fr"))).toEqual([
+      "0 épisode importé",
+      "1 épisode importé",
+      "2 épisodes importés"
+    ])
+    expect([0, 1, 2].map((count) => inLanguage(episodes(count), "en"))).toEqual([
+      "0 episodes imported",
+      "1 episode imported",
+      "2 episodes imported"
+    ])
+    const dune = { service: "radarr" as const, titleKey: "movie:tmdb:1", title: "Dune", at: now, bytes: 12e9 }
+    expect(inLanguage(arrivedMark(dune, "2026-11-26", undefined).detail, "fr")).toBe("Importé")
+    const gone = (kind: "plannedDeletion" | "seedCleanup" | "stuckRemoval", moved?: boolean) =>
+      departureOf(
+        goneItem({ kind, source: "cleanuparr", at: now, title: "x", detail: "", ...(moved ? { moved } : {}) })
+      ).detail
+    expect([gone("plannedDeletion"), gone("seedCleanup"), gone("stuckRemoval"), gone("plannedDeletion", true)].map((
+      detail
+    ) => inLanguage(detail, "fr"))).toEqual([
+      "Supprimé",
+      "Nettoyage des seeds",
+      "Retrait d'un téléchargement bloqué",
+      "Déplacé"
+    ])
+    // A title that says its season: the mark's id keeps its English, the same in every language.
+    const andor = goneMark({ service: "qbittorrent", at: now, title: shownTitle("Andor.S01.1080p"), detail: "" })
+    expect([andor.id, inLanguage(andor.title, "fr")]).toEqual([
+      `gone:qbittorrent:${now}:Andor · Season 1`,
+      "Andor · Saison 1"
+    ])
+    const both = mediaDisks([
+      { service: "radarr", mounts: [{ path: "/data", freeSpace: 1, totalSpace: 10 }] },
+      { service: "sonarr", mounts: [{ path: "/data", freeSpace: 1, totalSpace: 10 }] }
+    ])
+    expect(both.map((disk) => inLanguage(disk.name, "fr"))).toEqual(["Films · Séries"])
   })
 
   it("a mark goes on the disks holding what it is about, on every disk when Quai can't tell", () => {

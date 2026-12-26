@@ -1,4 +1,4 @@
-import { type DiskSpace, type LibraryService } from "@quai/api"
+import { type DiskSpace, type LibraryService, say, sayNumber } from "@quai/api"
 import { Effect, Option } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { Watch } from "../home/HomeLink.ts"
@@ -22,8 +22,12 @@ export const freePercent = (disk: DiskSpace) => freeShare(disk) * 100
 /** "87 GB free (4%)", in decimal units like the iPhone's. */
 export const diskDetail = (disk: DiskSpace) => {
   const gigabytes = disk.freeBytes / 1e9
-  const free = gigabytes >= 1000 ? `${(gigabytes / 1000).toFixed(1)} TB` : `${Math.round(gigabytes)} GB`
-  return `${free} free (${Math.floor(freePercent(disk))}%)`
+  const terabytes = sayNumber(gigabytes / 1000, 1)
+  const free = gigabytes >= 1000
+    ? say({ en: `${terabytes} TB`, fr: `${terabytes}\u00a0To` })
+    : say({ en: `${Math.round(gigabytes)} GB`, fr: `${Math.round(gigabytes)}\u00a0Go` })
+  const percent = Math.floor(freePercent(disk))
+  return say({ en: `${free} free (${percent}%)`, fr: `${free} libres (${percent}\u00a0%)` })
 }
 
 /**
@@ -33,11 +37,21 @@ export const diskDetail = (disk: DiskSpace) => {
  */
 const alertOf = (disk: MediaDisk, alone: boolean) =>
   alone
-    ? { scope: "disk", title: "The media disk is running low", over: "The media disk has room again" }
+    ? {
+      scope: "disk",
+      title: say({ en: "The media disk is running low", fr: "Le disque des médias est presque plein" }),
+      over: say({ en: "The media disk has room again", fr: "Le disque des médias a de nouveau de la place" })
+    }
     : {
       scope: `disk:${disk.id}`,
-      title: `The ${disk.name} disk is running low`,
-      over: `The ${disk.name} disk has room again`
+      title: say({
+        en: `The ${disk.name} disk is running low`,
+        fr: `Le disque ${disk.name} est presque plein`
+      }),
+      over: say({
+        en: `The ${disk.name} disk has room again`,
+        fr: `Le disque ${disk.name} a de nouveau de la place`
+      })
     }
 
 /**

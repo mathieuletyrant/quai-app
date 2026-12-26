@@ -1,4 +1,4 @@
-import { type HomeProtocol, journalSourceNames, type VpnState } from "@quai/api"
+import { type HomeProtocol, journalSourceNames, say, type VpnState } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
@@ -133,13 +133,29 @@ export const vpnStateOf = (
  * What the Services screen of an app from before its VPN card says under Gluetun: its VPN and where
  * it comes out, then its address and the port forwarded. No VPN to show: no line.
  */
+/** A status as it is shown: Gluetun's own word as it is, Quai's (*no way out*) in each language. */
+const statusWords = (status: string) => status === vpnNoWayOut ? say({ en: vpnNoWayOut, fr: "sans issue" }) : status
+
 export const vpnDetails = (vpn: Option.Option<VpnState>): ReadonlyArray<string> =>
   Option.match(vpn, {
     onNone: () => [],
     onSome: (said) =>
       [
-        [said.up ? "VPN up" : `VPN down · ${said.status}`, said.place ?? ""],
-        [said.address ?? "", said.forwardedPort === undefined ? "" : `port ${said.forwardedPort} forwarded`]
+        [
+          said.up
+            ? say({ en: "VPN up", fr: "VPN actif" })
+            : say({
+              en: `VPN down · ${statusWords(said.status)}`,
+              fr: `VPN hors service · ${statusWords(said.status)}`
+            }),
+          said.place ?? ""
+        ],
+        [
+          said.address ?? "",
+          said.forwardedPort === undefined
+            ? ""
+            : say({ en: `port ${said.forwardedPort} forwarded`, fr: `port ${said.forwardedPort} redirigé` })
+        ]
       ].map((parts) => parts.filter((part) => part !== "").join(" · ")).filter((line) => line !== "")
   })
 
@@ -165,11 +181,25 @@ const up = alertState("vpnDown", service, [])
 const down = (since: number, status: string, silenced: boolean): AlertState =>
   alertState("vpnDown", service, [{
     what: "vpnDown",
-    title: "The VPN is down",
+    title: say({ en: "The VPN is down", fr: "Le VPN est hors service" }),
     detail: status === vpnNoWayOut
-      ? "Gluetun says its VPN runs, but nothing shows that anything goes through it: it has no address to come out at and no forwarded port. What goes out through it neither downloads nor seeds."
-      : `Gluetun says its VPN is ${status}: what goes out through it neither downloads nor seeds.`,
-    over: silenced ? "Gluetun no longer answers: its VPN isn't read" : "The VPN is up again",
+      ? say({
+        en:
+          "Gluetun says its VPN runs, but nothing shows that anything goes through it: it has no address to come out at and no forwarded port. What goes out through it neither downloads nor seeds.",
+        fr:
+          "Gluetun dit que son VPN tourne, mais rien ne montre que quoi que ce soit y passe\u00a0: il n'a ni adresse de sortie ni port redirigé. Ce qui sort par lui ne télécharge plus et n'est plus en seed."
+      })
+      : say({
+        en: `Gluetun says its VPN is ${status}: what goes out through it neither downloads nor seeds.`,
+        fr:
+          `Gluetun dit que son VPN est «\u00a0${status}\u00a0»\u00a0: ce qui sort par lui ne télécharge plus et n'est plus en seed.`
+      }),
+    over: silenced
+      ? say({
+        en: "Gluetun no longer answers: its VPN isn't read",
+        fr: "Gluetun ne répond plus\u00a0: son VPN n'est pas lu"
+      })
+      : say({ en: "The VPN is up again", fr: "Le VPN est de nouveau actif" }),
     measure: { _tag: "VpnDownSince", since },
     actions: ["restartVpn"],
     ...(silenced ? { silentOver: true } : {})
@@ -256,8 +286,11 @@ export const gluetun = Effect.sync((): Integration => {
  * than the one the client listens on. Nothing when they are the same: the reason is elsewhere.
  */
 export const forwardedPortNote = (forwarded: number, listens: number, client: string): string | undefined => {
-  if (forwarded === 0) return "Gluetun forwards no port."
-  return forwarded === listens ? undefined : `Gluetun forwards port ${forwarded}, ${client} listens on ${listens}.`
+  if (forwarded === 0) return say({ en: "Gluetun forwards no port.", fr: "Gluetun ne redirige aucun port." })
+  return forwarded === listens ? undefined : say({
+    en: `Gluetun forwards port ${forwarded}, ${client} listens on ${listens}.`,
+    fr: `Gluetun redirige le port ${forwarded}, ${client} écoute sur le ${listens}.`
+  })
 }
 
 /**

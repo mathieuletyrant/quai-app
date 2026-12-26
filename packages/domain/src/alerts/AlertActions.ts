@@ -1,4 +1,4 @@
-import { type AlertAction, AlertActionFailed, type HomeOffline, journalSourceNames } from "@quai/api"
+import { type AlertAction, AlertActionFailed, type HomeOffline, journalSourceNames, say } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -85,11 +85,17 @@ export class AlertActions extends Context.Service<AlertActions, {
         restartVpn: (id) =>
           Effect.gen(function*() {
             yield* offering(id, "restartVpn")
-            const refused = (message: string) => new AlertActionFailed({ message: `Gluetun: ${message}` })
+            const refused = (message: string) =>
+              new AlertActionFailed({ message: say({ en: `Gluetun: ${message}`, fr: `Gluetun\u00a0: ${message}` }) })
             const put = (status: "stopped" | "running") =>
               reads.write(vpnStatusCall(status), refused, { timeoutMs: vpnRestartTimeoutMs })
             yield* journal.outcome(
-              { level: "info", source: "gluetun", kind: "alert.restartVpn", text: "Restarted the VPN" },
+              {
+                level: "info",
+                source: "gluetun",
+                kind: "alert.restartVpn",
+                text: say({ en: "Restarted the VPN", fr: "VPN redémarré" })
+              },
               Effect.andThen(put("stopped"), put("running"))
             )
             // Its status is read again now: running, the alert is over.
@@ -106,10 +112,20 @@ export class AlertActions extends Context.Service<AlertActions, {
             // Several *arrs tested: the reason says which one still fails.
             const refused = (arr: string) => (message: string) =>
               new AlertActionFailed({
-                message: calls.length > 1 && isArr(arr) ? `${journalSourceNames[arr]}: ${message}` : message
+                message: calls.length > 1 && isArr(arr)
+                  ? say({
+                    en: `${journalSourceNames[arr]}: ${message}`,
+                    fr: `${journalSourceNames[arr]}\u00a0: ${message}`
+                  })
+                  : message
               })
             yield* journal.outcome(
-              { level: "info", source: service, kind: "alert.testAgain", text: `Tested again: ${alert.title}` },
+              {
+                level: "info",
+                source: service,
+                kind: "alert.testAgain",
+                text: say({ en: `Tested again: ${alert.title}`, fr: `Testé de nouveau\u00a0: ${alert.title}` })
+              },
               Effect.gen(function*() {
                 yield* Effect.forEach(calls, (call) => reads.write(call, refused(call.service)), { discard: true })
                 if (checked !== undefined) yield* checkHealth(reads, checked, refused(checked))

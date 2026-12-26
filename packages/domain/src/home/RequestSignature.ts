@@ -1,4 +1,4 @@
-import { RequestSignature } from "@quai/api"
+import { RequestSignature, say } from "@quai/api"
 import { createHash, createPrivateKey, createPublicKey, type KeyObject, sign, verify } from "node:crypto"
 
 /** A request as its signature covers it, and what it carried to prove it. */
@@ -18,10 +18,21 @@ export type SignatureProblem = "unsigned" | "clock" | "forged" | "replayed"
 
 /** What the iPhone is told, for each problem: it is still paired, and can act on these. */
 export const problemMessages: Record<SignatureProblem, string> = {
-  unsigned: "This iPhone signs its requests, and this one wasn't signed. Update the app, or pair this iPhone again.",
-  clock: "This iPhone's clock and your server's are more than 5 minutes apart. Set the date and time, then try again.",
-  forged: "This request wasn't signed by this iPhone. Pair it again if this goes on.",
-  replayed: "This request was already answered."
+  unsigned: say({
+    en: "This iPhone signs its requests, and this one wasn't signed. Update the app, or pair this iPhone again.",
+    fr:
+      "Cet iPhone signe ses requêtes, et celle-ci ne l'était pas. Mettez l'app à jour, ou associez cet iPhone de nouveau."
+  }),
+  clock: say({
+    en: "This iPhone's clock and your server's are more than 5 minutes apart. Set the date and time, then try again.",
+    fr:
+      "L'horloge de cet iPhone et celle de votre serveur ont plus de 5 minutes d'écart. Réglez la date et l'heure, puis réessayez."
+  }),
+  forged: say({
+    en: "This request wasn't signed by this iPhone. Pair it again if this goes on.",
+    fr: "Cette requête n'a pas été signée par cet iPhone. Associez-le de nouveau si cela continue."
+  }),
+  replayed: say({ en: "This request was already answered.", fr: "Cette requête a déjà reçu sa réponse." })
 }
 
 /** DER header of an Ed25519 public key (SPKI): the 32 raw bytes follow. */

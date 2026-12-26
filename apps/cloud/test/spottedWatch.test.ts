@@ -1,10 +1,17 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { shareEverySeconds, shareWatchId } from "@quai/domain/integrations/spotarrShares.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import type { ApnsRequest } from "@quai/domain/push/Apns.ts"
-import { followedForMs, watchedForMs, watchedSharesKey } from "@quai/domain/spotted/WatchedShares.ts"
+import {
+  followedForMs,
+  identifiedNote,
+  sharedNote,
+  spottedNotification,
+  watchedForMs,
+  watchedSharesKey
+} from "@quai/domain/spotted/WatchedShares.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -93,6 +100,63 @@ const journalLines = Effect.map(
 
 const beat = Effect.flatMap(Effect.service(Hub), (hub) => hub.beat)
 
+describe("what is said of a Share, in French", () => {
+  const share = (titles: ReadonlyArray<string>, source = "instagram.com") => ({
+    id: "shr_1",
+    source,
+    identification: titles.length === 0 ? "noMatch" as const : "ready" as const,
+    candidates: titles.map((title) => ({ title: { title } })) as never
+  })
+  const french = <A>(value: A) => inLanguageDeep(value, "fr")
+
+  it("its notification: nothing, one title or several spotted", () => {
+    expect(french(spottedNotification(share([])))).toMatchObject({ title: "Rien de repéré", body: "instagram.com" })
+    expect(french(spottedNotification(share(["Dune"])))).toMatchObject({
+      title: "1 titre repéré",
+      body: "Dune · instagram.com"
+    })
+    expect(french(spottedNotification(share(["Dune", "Arrival"])))).toMatchObject({
+      title: "2 titres repérés",
+      body: "Dune, Arrival · instagram.com"
+    })
+  })
+
+  it("the journal's line of a link shared, with its source or without", () => {
+    expect(french(sharedNote(share([]), "Julie"))).toMatchObject({
+      text: "Julie a partagé un lien (instagram.com)",
+      headline: "instagram.com",
+      subline: "Partagé"
+    })
+    expect(french(sharedNote(share([], ""), "Julie"))).toMatchObject({
+      text: "Julie a partagé un lien",
+      headline: "Un lien"
+    })
+    expect(sharedNote(share([], ""), "Julie")).toMatchObject({ text: "Julie shared a link", headline: "A link" })
+  })
+
+  it("the journal's line of an Identification that ended: nothing, one title, several, or why it failed", () => {
+    expect(french(identifiedNote(share([])))).toMatchObject({
+      text: "Spotarr n'a rien repéré dans un lien (instagram.com)",
+      subline: "Rien de repéré"
+    })
+    expect(french(identifiedNote(share(["Dune"], "")))).toMatchObject({
+      text: "Spotarr a repéré 1 titre dans un lien\u00a0: Dune",
+      headline: "Un lien",
+      subline: "1 titre repéré"
+    })
+    expect(french(identifiedNote(share(["Dune", "Arrival"])))).toMatchObject({
+      text: "Spotarr a repéré 2 titres dans un lien (instagram.com)\u00a0: Dune, Arrival",
+      subline: "2 titres repérés"
+    })
+    // Spotarr's own words for what failed stay as they are.
+    const failed = { ...share([]), identification: "failed" as const, error: "the video is private" }
+    expect(french(identifiedNote(failed))).toMatchObject({
+      text: "Spotarr n'a rien repéré dans un lien (instagram.com)\u00a0: the video is private"
+    })
+    expect(identifiedNote(share(["Dune"], ""))).toMatchObject({ text: "Spotarr spotted 1 title in a link: Dune" })
+  })
+})
+
 /** What Quai Home keeps of the Shares it watches. */
 const kept = (home: FakeHome) => (home.documents.get(watchedSharesKey) as { shares: ReadonlyArray<unknown> }).shares
 
@@ -144,6 +208,10 @@ describe("a Share sent through Quai", () => {
         "Julie shared a link from instagram.com",
         "Spotarr spotted 2 titles in a link from instagram.com: Dune: Part Two, Dune"
       ])
+      expect((yield* journalLines).map((line) => inLanguage(line, "fr"))).toEqual([
+        "Julie a partagé un lien (instagram.com)",
+        "Spotarr a repéré 2 titres dans un lien (instagram.com)\u00a0: Dune: Part Two, Dune"
+      ])
 
       // Read once more by a poll already on its way, then nothing for hours: never a second one.
       yield* home.snapshot(watch, ready)
@@ -163,7 +231,7 @@ describe("a Share sent through Quai", () => {
       yield* home.snapshot(watch, noMatch)
       expect(pushed(sent)).toEqual([["note-Julie", "Nothing spotted", "instagram.com", "share", id, "instagram.com"]])
       expect(home.watch(watch)).toBeUndefined()
-      expect((yield* journalLines)[1]).toBe("Spotarr spotted nothing in a link from instagram.com")
+      expect((yield* journalLines)[1]).toEqual("Spotarr spotted nothing in a link from instagram.com")
     }).pipe(pushingTo(sent)))
 
   it.effect("an Identification that fails: Nothing spotted too, and the journal says why", () =>
@@ -176,7 +244,7 @@ describe("a Share sent through Quai", () => {
       yield* home.snapshot(watch, failed)
       expect(pushed(sent)).toEqual([["note-Julie", "Nothing spotted", "instagram.com", "share", id, "instagram.com"]])
       expect(home.watch(watch)).toBeUndefined()
-      expect((yield* journalLines)[1]).toBe(
+      expect((yield* journalLines)[1]).toEqual(
         "Spotarr spotted nothing in a link from instagram.com: the video is private"
       )
     }).pipe(pushingTo(sent)))

@@ -1,4 +1,4 @@
-import { defaultAlertSettings, journalSourceNames, type Service } from "@quai/api"
+import { defaultAlertSettings, inLanguage, journalSourceNames, say, type Service } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Semaphore } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
 import { Activities } from "../flows/Activities.ts"
@@ -31,12 +31,17 @@ export const heartbeat = "5 seconds"
 
 /** "Radarr, Sonarr", or "no service". */
 const servicesText = (services: LinkedHome["services"]) =>
-  services.length === 0 ? "no service" : services.map((service) => journalSourceNames[service]).join(", ")
+  services.length === 0
+    ? say({ en: "no service", fr: "aucun service" })
+    : services.map((service) => journalSourceNames[service]).join(", ")
 
 /** What the journal says when the home is up. */
 const linkedNote = (home: LinkedHome) => ({
   level: "info" as const,
-  text: `Quai Home linked (${servicesText(home.services)})`
+  text: say({
+    en: `Quai Home linked (${servicesText(home.services)})`,
+    fr: `Quai Home relié (${servicesText(home.services)})`
+  })
 })
 
 /** The same event about the same title twice in a row (a poll that repeats it) is logged once. */
@@ -182,7 +187,10 @@ export class Hub extends Context.Service<Hub, {
         if (again === undefined && sent?.fingerprint === fingerprint) return
         yield* link.setWatches(watches, again).pipe(
           Effect.tap(() => Effect.sync(() => (sent = { fingerprint, owners }))),
-          Effect.catchTag("HomeError", (error) => Effect.logDebug(`watches not sent: ${error.message}`))
+          Effect.catchTag(
+            "HomeError",
+            (error) => Effect.logDebug(`watches not sent: ${inLanguage(error.message, "en")}`)
+          )
         )
       }))
     const sync = send()
@@ -211,7 +219,10 @@ export class Hub extends Context.Service<Hub, {
           level: "info",
           source: "home",
           kind: "home.services",
-          text: `Quai Home's services changed: ${servicesText(event.home.services)}`
+          text: say({
+            en: `Quai Home's services changed: ${servicesText(event.home.services)}`,
+            fr: `Les services de Quai Home ont changé\u00a0: ${servicesText(event.home.services)}`
+          })
         }),
         send("all")
       )
@@ -244,7 +255,10 @@ export class Hub extends Context.Service<Hub, {
             level: "warn",
             source: service,
             kind: "webhook.unreadable",
-            text: `${journalSourceNames[service]} sent a webhook Quai can't read`
+            text: say({
+              en: `${journalSourceNames[service]} sent a webhook Quai can't read`,
+              fr: `${journalSourceNames[service]} a envoyé un webhook que Quai ne sait pas lire`
+            })
           })
         ),
         []

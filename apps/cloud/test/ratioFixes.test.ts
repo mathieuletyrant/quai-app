@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import * as FixId from "@quai/domain/fixes/FixId.ts"
 import { ratioFixes, type RatioInput, thresholdOf } from "@quai/domain/fixes/ratio.ts"
 import { fixSettingsKey } from "@quai/domain/fixes/settings.ts"
@@ -57,6 +57,7 @@ describe("the ratio fixes, worked out", () => {
       target: { kind: "tracker", tracker: "v3x" }
     })
     expect(kinds(ratioFixes(input()))).toEqual(["lowRatio V3X"])
+    expect(inLanguage(low!.fix.reason, "fr")).toBe("Le ratio de V3X est de 0,94, sous 1,00")
   })
 
   it("at its threshold, or already disabled, or not read last time: no Low ratio", () => {
@@ -96,6 +97,7 @@ describe("the ratio fixes, worked out", () => {
       since: Math.floor((now - 3 * 24 * hour) / 1000),
       ratio: { ratio: 1.1, threshold: 1, disabledAt: now - 3 * 24 * hour }
     })
+    expect(inLanguage(found!.fix.reason, "fr")).toBe("Le ratio de V3X est revenu à 1,10, au-dessus de 1,10")
   })
 
   it("a tracker disabled by hand stays as the user left it", () => {

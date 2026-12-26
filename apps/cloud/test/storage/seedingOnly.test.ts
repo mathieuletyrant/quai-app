@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import type { DiskFile } from "@quai/domain/home/HomeLink.ts"
 import { lookedUpPoster } from "@quai/domain/integrations/arr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
@@ -59,7 +60,8 @@ describe("what a release is of", () => {
 
   it("its title as the app shows it, the name itself when it doesn't say", () => {
     expect(shownTitle(aboutTime)).toBe("About Time (2013)")
-    expect(shownTitle("Severance.S01.MULTi.1080p.WEB.H264-GRP")).toBe("Severance · Season 1")
+    expect(shownTitle("Severance.S01.MULTi.1080p.WEB.H264-GRP")).toEqual("Severance · Season 1")
+    expect(inLanguage(shownTitle("Severance.S01.MULTi.1080p.WEB.H264-GRP"), "fr")).toBe("Severance · Saison 1")
     expect(shownTitle("Tracker.2024.S04E03.MULTi.1080p")).toBe("Tracker (2024) · S04E03")
     expect(shownTitle("1917.2019.MULTi.1080p")).toBe("1917 (2019)")
     expect(shownTitle("ubuntu-24.04.1-desktop-amd64.iso")).toBe("ubuntu-24.04.1-desktop-amd64.iso")

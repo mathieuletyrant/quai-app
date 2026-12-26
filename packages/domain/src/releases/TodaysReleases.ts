@@ -1,4 +1,4 @@
-import type { HomeOffline, JournalNote } from "@quai/api"
+import { type HomeOffline, inLanguage, type JournalNote, say } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { dayOf, instantOf } from "../home/Day.ts"
 import { Devices, type TodaysReleasesRecipient } from "../home/Devices.ts"
@@ -43,12 +43,15 @@ export const todaysReleasesPlain = (releases: ReadonlyArray<DayRelease>): Plain 
   )
   if (names.length === 0) return null
   const common = { thread: "releases.today", open: "upcoming" } as const
-  if (names.length === 1) return { ...common, title: `${names[0]!} is out today` }
+  if (names.length === 1) {
+    return { ...common, title: say({ en: `${names[0]!} is out today`, fr: `${names[0]!} sort aujourd'hui` }) }
+  }
   const left = names.length - namedAtMost
+  const named = names.slice(0, namedAtMost).join(", ")
   return {
     ...common,
-    title: `${names.length} titles out today`,
-    body: names.slice(0, namedAtMost).join(", ") + (left > 0 ? ` and ${left} more` : "")
+    title: say({ en: `${names.length} titles out today`, fr: `${names.length} titres sortent aujourd'hui` }),
+    body: left > 0 ? say({ en: `${named} and ${left} more`, fr: `${named} et ${left} de plus` }) : named
   }
 }
 
@@ -57,7 +60,7 @@ export const releasesNote = (notification: Plain): JournalNote => ({
   level: "info",
   source: "cloud",
   kind: "releases.today",
-  text: `Today's releases · ${notification.title}`,
+  text: say({ en: `Today's releases · ${notification.title}`, fr: `Sorties du jour · ${notification.title}` }),
   headline: notification.title,
   ...(notification.body === undefined ? {} : { subline: notification.body })
 })
@@ -136,7 +139,10 @@ export class TodaysReleases extends Context.Service<TodaysReleases, {
         const due = timely.filter(({ deviceId }) => notified[deviceId] !== today)
         if (due.length > 0) yield* notify(due, { today, zone, now }, notified)
       }).pipe(
-        Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`today's releases not notified: ${error.message}`))
+        Effect.catchTag(
+          "HomeOffline",
+          (error) => Effect.logDebug(`today's releases not notified: ${inLanguage(error.message, "en")}`)
+        )
       )
 
       return { check }

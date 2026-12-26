@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings } from "@quai/api"
+import { defaultAlertSettings, inLanguage } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -417,7 +417,9 @@ describe("Silo integration", () => {
         integration.actions[action]!(activity({ subjectKey }))
 
       // Before Silo's sessions are read (Quai Home just started), whether it plays isn't known: Stop alone works.
-      expect((yield* Effect.flip(press("playback.playPause", tv))).message).toBe("Silo: this playback no longer plays")
+      const notPlaying = (yield* Effect.flip(press("playback.playPause", tv))).message
+      expect(notPlaying).toEqual("Silo: this playback no longer plays")
+      expect(inLanguage(notPlaying, "fr")).toBe("Silo\u00a0: cette lecture est terminée")
       yield* watcher.read({ watch: watch!, status: 200, body: body("sessions") }, ctx([playback], []))
       yield* press("playback.playPause", tv)
       yield* press("playback.playPause", infuse)
@@ -434,15 +436,15 @@ describe("Silo integration", () => {
         expect(sent.command_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
         expect(sent).toMatchObject({ sequence: expect.any(Number), reason: "From Quai" })
       }
-      expect((yield* Effect.flip(press("playback.stop", infuse))).message).toBe("Silo: HTTP 409")
-      expect((yield* Effect.flip(press("playback.stop", "movie:tmdb:1"))).message).toBe("Not a playback.")
+      expect((yield* Effect.flip(press("playback.stop", infuse))).message).toEqual("Silo: HTTP 409")
+      expect((yield* Effect.flip(press("playback.stop", "movie:tmdb:1"))).message).toEqual("Not a playback.")
       // A Jellyfin or Plex playback is none of Silo's.
-      expect((yield* Effect.flip(press("playback.stop", "playback:s1:i1"))).message).toBe(
+      expect((yield* Effect.flip(press("playback.stop", "playback:s1:i1"))).message).toEqual(
         "Silo: not a playback of its own"
       )
-      expect((yield* Effect.flip(press("playback.stop", "playback:plex:s9:101"))).message).toBe(
-        "Silo: not a playback of its own"
-      )
+      const onPlex = (yield* Effect.flip(press("playback.stop", "playback:plex:s9:101"))).message
+      expect(onPlex).toEqual("Silo: not a playback of its own")
+      expect(inLanguage(onPlex, "fr")).toBe("Silo\u00a0: ce n'est pas une de ses lectures")
     }).pipe(Effect.provide(link)))
 })
 

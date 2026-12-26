@@ -1,4 +1,4 @@
-import type { AddSearch, AddTitle } from "@quai/api"
+import { type AddSearch, type AddTitle, say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { epochSeconds, type QualityProfiles, type Tags } from "../integrations/arr.ts"
@@ -114,18 +114,32 @@ export const chosenSettings = (
   request: Pick<AddTitle, "qualityProfileId" | "rootFolderPath" | "tags">,
   service: string
 ): AddSettings | string => {
-  if (choices.settings === undefined) return `${service} has no quality profile or root folder`
+  if (choices.settings === undefined) {
+    return say({
+      en: `${service} has no quality profile or root folder`,
+      fr: `${service} n'a ni profil de qualité ni dossier racine`
+    })
+  }
   const { qualityProfileId, rootFolderPath, tags } = request
   // Not listed this time: said so, never taken for a tag that is gone.
-  if (tags !== undefined && choices.tags === undefined) return `${service} didn't list its tags`
-  if (unlistedTag(tags, choices.tags ?? [])) return `${service} no longer has that tag`
+  if (tags !== undefined && choices.tags === undefined) {
+    return say({ en: `${service} didn't list its tags`, fr: `${service} n'a pas listé ses tags` })
+  }
+  if (unlistedTag(tags, choices.tags ?? [])) {
+    return say({ en: `${service} no longer has that tag`, fr: `${service} n'a plus ce tag` })
+  }
   if (qualityProfileId !== undefined && !choices.profiles.some((profile) => profile.id === qualityProfileId)) {
-    return `${service} no longer has that quality profile`
+    return say({
+      en: `${service} no longer has that quality profile`,
+      fr: `${service} n'a plus ce profil de qualité`
+    })
   }
   const folder = rootFolderPath === undefined
     ? undefined
     : choices.folders.find((listed) => sameFolder(listed, rootFolderPath))
-  if (rootFolderPath !== undefined && folder === undefined) return `${service} no longer has that folder`
+  if (rootFolderPath !== undefined && folder === undefined) {
+    return say({ en: `${service} no longer has that folder`, fr: `${service} n'a plus ce dossier` })
+  }
   return {
     ...choices.settings,
     ...(qualityProfileId === undefined ? {} : { qualityProfileId }),
@@ -253,14 +267,25 @@ export type AddPlan =
 const unsearchable = (request: AddTitle): string | undefined => {
   // An older app's, by its `mode`.
   if (request.interactiveSearch === true && request.mode !== "now") {
-    return "An interactive search is for a title added now"
+    return say({
+      en: "An interactive search is for a title added now",
+      fr: "Une recherche interactive est réservée à un titre ajouté maintenant"
+    })
   }
   const settled = asked(request)
   if (settled === undefined || settled.monitor) return undefined
   const { search } = settled
-  if (search === "now") return "Search now is for a monitored title"
+  if (search === "now") {
+    return say({
+      en: "Search now is for a monitored title",
+      fr: "Rechercher maintenant est réservé à un titre surveillé"
+    })
+  }
   if (search === "interactive" && request.kind === "series") {
-    return "An interactive search of a series is for the seasons Sonarr monitors"
+    return say({
+      en: "An interactive search of a series is for the seasons Sonarr monitors",
+      fr: "La recherche interactive d'une série porte sur les saisons que Sonarr surveille"
+    })
   }
   return undefined
 }
@@ -275,14 +300,27 @@ export const misasked = (request: AddTitle): string | undefined => {
   if (wrong !== undefined) return wrong
   const settled = asked(request)
   if (request.kind === "movie") {
-    if (request.tmdbId === undefined) return "A movie is added by its TMDB id"
-    if (settled === undefined || seasons.length > 0) return "A movie has no seasons"
+    if (request.tmdbId === undefined) {
+      return say({ en: "A movie is added by its TMDB id", fr: "Un film s'ajoute par son id TMDB" })
+    }
+    if (settled === undefined || seasons.length > 0) {
+      return say({ en: "A movie has no seasons", fr: "Un film n'a pas de saisons" })
+    }
     return undefined
   }
-  if (request.tvdbId === undefined && request.tmdbId === undefined) return "A series is added by its TVDB id"
+  if (request.tvdbId === undefined && request.tmdbId === undefined) {
+    return say({ en: "A series is added by its TVDB id", fr: "Une série s'ajoute par son id TVDB" })
+  }
   const chooses = settled !== undefined && !neither(settled)
-  if (chooses && seasons.length === 0) return "Choose at least one season"
-  if (!chooses && seasons.length > 0) return "Seasons are chosen only to monitor or search for them"
+  if (chooses && seasons.length === 0) {
+    return say({ en: "Choose at least one season", fr: "Choisissez au moins une saison" })
+  }
+  if (!chooses && seasons.length > 0) {
+    return say({
+      en: "Seasons are chosen only to monitor or search for them",
+      fr: "Les saisons ne se choisissent que pour les surveiller ou les rechercher"
+    })
+  }
   return undefined
 }
 
@@ -291,8 +329,12 @@ export const misasked = (request: AddTitle): string | undefined => {
  * again with nothing asked. Not monitored, its release to pick: nothing to change.
  */
 const movieHeld = (id: number, hasFile: boolean, { monitor, search }: Asked): AddPlan => {
-  if (neither({ monitor, search })) return { _tag: "Refused", message: "Radarr already has it" }
-  if (hasFile) return { _tag: "Refused", message: "It's already on disk" }
+  if (neither({ monitor, search })) {
+    return { _tag: "Refused", message: say({ en: "Radarr already has it", fr: "Radarr l'a déjà" }) }
+  }
+  if (hasFile) {
+    return { _tag: "Refused", message: say({ en: "It's already on disk", fr: "Il est déjà sur le disque" }) }
+  }
   return {
     _tag: "Change",
     id,
@@ -311,7 +353,9 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
   const settled = asked(request)
   if (settled === undefined) return { _tag: "Change", id, calls: [followSeries(id)] }
   const { monitor, search } = settled
-  if (!monitor) return { _tag: "Refused", message: "Sonarr already has it" }
+  if (!monitor) {
+    return { _tag: "Refused", message: say({ en: "Sonarr already has it", fr: "Sonarr l'a déjà" }) }
+  }
   const chosen = [...new Set(request.seasons ?? [])].sort((left, right) => left - right)
   return {
     _tag: "Change",
@@ -328,7 +372,9 @@ export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle
   const held = looked(lookup)
   if (request.kind === "movie") {
     const settled = asked(request)
-    if (settled === undefined) return { _tag: "Refused", message: "A movie has no seasons" }
+    if (settled === undefined) {
+      return { _tag: "Refused", message: say({ en: "A movie has no seasons", fr: "Un film n'a pas de saisons" }) }
+    }
     if (held.id !== undefined) return movieHeld(held.id, held.hasFile === true, settled)
     return {
       _tag: "Post",
@@ -347,8 +393,12 @@ export const Added = Schema.Struct({ id: Schema.Number })
 
 /** What an add left out, for the journal: "not monitored", "its release to pick", "nothing searched". */
 const leftOut = ({ monitor, search }: Asked) => [
-  ...(monitor ? [] : ["not monitored"]),
-  ...(search === "interactive" ? ["its release to pick"] : search === "none" ? ["nothing searched"] : [])
+  ...(monitor ? [] : [say({ en: "not monitored", fr: "non surveillé" })]),
+  ...(search === "interactive"
+    ? [say({ en: "its release to pick", fr: "sa release reste à choisir" })]
+    : search === "none"
+    ? [say({ en: "nothing searched", fr: "rien de recherché" })]
+    : [])
 ]
 
 /** The journal's line: "Added Dune from iPhone de Julie", then what was left out: "…, not monitored, its release to pick". */
@@ -356,18 +406,22 @@ export const addedText = (request: AddTitle, title: string, from: string, held: 
   const settled = asked(request)
   const seasons = request.seasons ?? []
   const how = settled === undefined
-    ? " for its next seasons"
+    ? say({ en: " for its next seasons", fr: " pour ses prochaines saisons" })
     : seasons.length > 0
     ? ` (${seasonsLabel(seasons)})`
     : ""
   const rest = settled === undefined ? [] : leftOut(settled)
-  return [`${held ? "Monitored" : "Added"} ${title}${how} from ${from}`, ...rest].join(", ")
+  const added = held
+    ? say({ en: `Monitored ${title}${how} from ${from}`, fr: `Surveillé depuis ${from}\u00a0: ${title}${how}` })
+    : say({ en: `Added ${title}${how} from ${from}`, fr: `Ajouté depuis ${from}\u00a0: ${title}${how}` })
+  return [added, ...rest].join(", ")
 }
 
 /** "season 2", "seasons 1–3", "seasons 1, 3". */
 const seasonsLabel = (seasons: ReadonlyArray<number>) => {
   const sorted = [...new Set(seasons)].sort((left, right) => left - right)
-  if (sorted.length === 1) return `season ${sorted[0]}`
+  if (sorted.length === 1) return say({ en: `season ${sorted[0]}`, fr: `saison ${sorted[0]}` })
   const run = sorted.every((season, index) => index === 0 || season === sorted[index - 1]! + 1)
-  return run ? `seasons ${sorted[0]}–${sorted[sorted.length - 1]}` : `seasons ${sorted.join(", ")}`
+  const numbers = run ? `${sorted[0]}–${sorted[sorted.length - 1]}` : sorted.join(", ")
+  return say({ en: `seasons ${numbers}`, fr: `saisons ${numbers}` })
 }

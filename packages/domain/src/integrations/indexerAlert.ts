@@ -1,4 +1,4 @@
-import type { IndexerState } from "@quai/api"
+import { type IndexerState, say } from "@quai/api"
 import { Schema } from "effect"
 import type { Raised } from "../alerts/Alerts.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -130,9 +130,9 @@ export const indexerAlerts = (failures: ReadonlyArray<IndexerFailure>): Readonly
     failure
   ) => ({
     what: failure.what,
-    title: `${failure.name} is failing`,
-    detail: "Unavailable in Prowlarr",
-    over: `${failure.name} works again`,
+    title: say({ en: `${failure.name} is failing`, fr: `${failure.name} est en échec` }),
+    detail: say({ en: "Unavailable in Prowlarr", fr: "Indisponible dans Prowlarr" }),
+    over: say({ en: `${failure.name} works again`, fr: `${failure.name} fonctionne de nouveau` }),
     source: "prowlarr",
     actions: ["testAgain"]
   }))

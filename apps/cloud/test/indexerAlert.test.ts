@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings } from "@quai/api"
+import { defaultAlertSettings, inLanguageDeep } from "@quai/api"
 import { AlertActions } from "@quai/domain/alerts/AlertActions.ts"
 import { Alerts } from "@quai/domain/alerts/Alerts.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
@@ -15,7 +15,12 @@ import {
   testAgainCalls
 } from "@quai/domain/integrations/arrHealth.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
-import type { IndexerReadings, IndexerStatus, ProwlarrIndexer } from "@quai/domain/integrations/indexerAlert.ts"
+import {
+  indexerAlerts,
+  type IndexerReadings,
+  type IndexerStatus,
+  type ProwlarrIndexer
+} from "@quai/domain/integrations/indexerAlert.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect } from "effect"
 import { makeFakeHome, recordedHome } from "./fakeHome.ts"
@@ -117,6 +122,15 @@ describe("indexer alerts", () => {
       ["prowlarr-5", "C411 is failing", "Unavailable in Prowlarr", "prowlarr"],
       ["prowlarr-6", "TR4KER is failing", "Unavailable in Prowlarr", "prowlarr"]
     ]]])
+  })
+
+  it("an indexer alert in French: failing, unavailable in Prowlarr, then working again", () => {
+    const [alert] = inLanguageDeep(indexerAlerts([{ what: "prowlarr-5", name: "C411" }]), "fr")
+    expect([alert?.title, alert?.detail, alert?.over]).toEqual([
+      "C411 est en échec",
+      "Indisponible dans Prowlarr",
+      "C411 fonctionne de nouveau"
+    ])
   })
 
   it("an indexer disabled while left out is no alert: nothing searches it", () => {

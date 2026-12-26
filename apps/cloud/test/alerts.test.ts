@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type AlertKind, defaultAlertSettings, type DeviceId } from "@quai/api"
+import { type AlertKind, defaultAlertSettings, type DeviceId, inLanguage, inLanguageDeep, say } from "@quai/api"
 import { Alerts, alertState, headlineOf, reconcile } from "@quai/domain/alerts/Alerts.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
@@ -69,6 +69,8 @@ describe("no webhook", () => {
       detail: urlNotSet,
       over: "Sonarr's webhook to Quai Home is set up"
     }]))
+    expect(inLanguageDeep(noWebhookState("sonarr", urlNotSet), "fr").raised.map((alert) => [alert.title, alert.over]))
+      .toEqual([["Sonarr n'a pas de webhook vers Quai Home", "Le webhook de Sonarr vers Quai Home est en place"]])
     expect(noWebhookState("radarr", undefined)).toEqual(alertState("noWebhook", "radarr", []))
   })
 
@@ -170,7 +172,24 @@ describe("alerts", () => {
       { _tag: "FreePercent", percent: 9 }
     ]])
     expect(diskState(at(60)).raised.map((raised) => raised.measure)).toEqual([{ _tag: "FreePercent", percent: 60 }])
-    expect(diskDetail({ freeBytes: 1.25e12, totalBytes: 2e12 })).toBe("1.3 TB free (62%)")
+    expect(diskDetail({ freeBytes: 1.25e12, totalBytes: 2e12 })).toEqual("1.3 TB free (62%)")
+  })
+
+  it("the disk in French: Go and To, a decimal comma, its percent after a space", () => {
+    const french = (text: string | undefined) => inLanguage(text ?? "", "fr")
+    expect(french(diskDetail({ freeBytes: 9e10, totalBytes: 1e12 }))).toBe("90\u00a0Go libres (9\u00a0%)")
+    expect(french(diskDetail({ freeBytes: 1.25e12, totalBytes: 2e12 }))).toBe("1,3\u00a0To libres (62\u00a0%)")
+    const low = { ...mediaDisk, freeBytes: 9e10, totalBytes: 1e12 }
+    const [alone] = diskState(low).raised
+    expect([french(alone?.title), french(alone?.over)]).toEqual([
+      "Le disque des médias est presque plein",
+      "Le disque des médias a de nouveau de la place"
+    ])
+    const [named] = diskState({ ...low, name: "Films" }, false).raised
+    expect([french(named?.title), french(named?.over)]).toEqual([
+      "Le disque Films est presque plein",
+      "Le disque Films a de nouveau de la place"
+    ])
   })
 
   it("one media disk keeps the alert it always had; several are each their own, by what they hold", () => {
@@ -194,29 +213,52 @@ describe("alerts", () => {
         ["IndexerStatusCheck", { _tag: "Level", level: "warning" }],
         ["DownloadClientCheck", { _tag: "Level", level: "error" }]
       ])
+      // Its message stays Radarr's own; Quai's words around it are in French too.
+      const [first] = arrHealthState("radarr", checks).raised
+      expect([first?.title, first?.over, first?.detail].map((text) => inLanguage(text ?? "", "fr"))).toEqual([
+        "Radarr signale un problème",
+        "Radarr\u00a0: corrigé",
+        checks[0]?.message
+      ])
     }))
 
   it("a Reclaimerr reason, readable: what it found, in words; no rule, library, user nor season", () => {
     expect(reasonSummary(
       "Watched movies not revisited: Library matches any f137a2dd21bbc1b99aa5c0f6bf02a805 (f137a2dd21bbc1b99aa5c0f6bf02a805), Never watched is false (9 views; last watched 2026-11-04 21:35:11.102901), Days since watched > 15 (16)"
-    )).toBe("Watched 9 times · Not watched for 16 days")
+    )).toEqual("Watched 9 times · Not watched for 16 days")
     expect(reasonSummary(
       "Watched movies not revisited: Library matches any f137 (f137), Never watched is false (1 views; last watched 2026-11-06 15:30:44.762752), Days since watched > 15 (17)"
-    )).toBe("Watched once · Not watched for 17 days")
+    )).toEqual("Watched once · Not watched for 17 days")
     expect(reasonSummary(
       "Fully watched seasons (S06): Library matches any a656 (a656), Season number > 0 (6), Fully watched by users matches all Admin (5f2b, admin), Days since playback activity > 15 (21), Partial viewers in this or earlier seasons matches none guest (missing)"
-    )).toBe("Fully watched · No playback for 21 days")
-    expect(reasonSummary("Old and unwatched: Never watched is true (0 views), Days since added > 180 (400)")).toBe(
+    )).toEqual("Fully watched · No playback for 21 days")
+    expect(reasonSummary("Old and unwatched: Never watched is true (0 views), Days since added > 180 (400)")).toEqual(
       "Never watched · Added 400 days ago"
     )
     // Written in words already: kept.
     expect(reasonSummary("Low rated and unwatched: Rating below 6.5 | Never watched")).toBe(
       "Rating below 6.5 · Never watched"
     )
-    expect(reasonSummary("Rating < 6.5 (5.9)")).toBe("Rated 5.9")
-    expect(reasonSummary("Days since watched > 30 (1)")).toBe("Not watched for 1 day")
+    expect(reasonSummary("Rating < 6.5 (5.9)")).toEqual("Rated 5.9")
+    expect(reasonSummary("Days since watched > 30 (1)")).toEqual("Not watched for 1 day")
     // Nothing Quai can say in words: the rule's name, not its conditions.
     expect(reasonSummary("Big files: Size > 40 GB (52 GB), Library matches any f137 (f137)")).toBe("Big files")
+  })
+
+  it("a Reclaimerr reason in French: the same facts, a day counted as one from 0 to 1", () => {
+    const french = (reason: string) => inLanguage(reasonSummary(reason), "fr")
+    expect(french("Rule: Never watched is false (9 views; last watched 2026-11-04), Days since watched > 15 (16)"))
+      .toBe("Regardé 9 fois · Pas regardé depuis 16 jours")
+    expect(french("Rule: Never watched is false (1 views; last watched 2026-11-06), Days since watched > 0 (1)"))
+      .toBe("Regardé une fois · Pas regardé depuis 1 jour")
+    expect(french("Rule: Never watched is true (0 views), Days since added > -1 (0)"))
+      .toBe("Jamais regardé · Ajouté il y a 0 jour")
+    expect(french("Rule: Fully watched by users matches all Admin (5f2b, admin), Days since playback activity > 1 (2)"))
+      .toBe("Regardé en entier · Aucune lecture depuis 2 jours")
+    expect(french("Rating < 6.5 (5.9)")).toBe("Note 5.9")
+    // Reclaimerr's own words stay as it wrote them, and so does its rule's name.
+    expect(french("Low rated and unwatched: Rating below 6.5 | Never watched")).toBe("Rating below 6.5 · Never watched")
+    expect(french("Big files: Size > 40 GB (52 GB)")).toBe("Big files")
   })
 
   it.effect("the app hears where each alert comes from, and which services Quai Home reaches", () =>
@@ -232,6 +274,42 @@ describe("alerts", () => {
         ["diskLow", undefined, "40 GB free (2%)"]
       ])
       expect(active.services).toEqual(["radarr", "reclaimerr"])
+    }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
+
+  it.effect("an alert in French: its detail on the app's Home, and its journal lines when it starts and is over", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({ services: ["radarr"] })
+      yield* home.connect
+      const alerts = yield* Alerts
+      const down = {
+        what: "down",
+        title: say({ en: "Radarr isn't answering", fr: "Radarr ne répond pas" }),
+        over: say({ en: "Radarr answers again", fr: "Radarr répond de nouveau" }),
+        measure: { _tag: "FailingSince" as const, since: -600_000 }
+      }
+      yield* alerts.apply(alertState("serviceDown", "radarr", [down]))
+      const active = inLanguageDeep(yield* alerts.active, "fr")
+      expect(active.items.map((alert) => [alert.title, alert.detail])).toEqual([
+        ["Radarr ne répond pas", "Aucune réponse depuis 5 minutes"]
+      ])
+      yield* alerts.apply(alertState("serviceDown", "radarr", []))
+      const { entries } = inLanguageDeep(yield* (yield* Journal).since(undefined), "fr")
+      expect(
+        entries.filter((entry) => entry.kind.startsWith("alert.")).map((entry) => [
+          entry.kind,
+          entry.text,
+          entry.headline,
+          entry.subline
+        ])
+      ).toEqual([
+        [
+          "alert.raised",
+          "Radarr ne répond pas\u00a0: Aucune réponse depuis 5 minutes",
+          "Ne répond pas",
+          "Aucune réponse depuis 5 minutes"
+        ],
+        ["alert.over", "Radarr répond de nouveau", "Répond de nouveau", undefined]
+      ])
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
   it.effect("a kind the home turns off isn't watched: its alerts end without a word; back on, it's read again", () =>
@@ -389,7 +467,7 @@ describe("alerts", () => {
         yield* home.snapshot(mountsWatchId("radarr"), diskAt(3))
         yield* home.snapshot(mountsWatchId("radarr"), diskAt(11))
         expect(apple.hits).toHaveLength(2)
-        expect((yield* alerts.active).items[0]?.detail).toBe("220 GB free (11%)")
+        expect((yield* alerts.active).items[0]?.detail).toEqual("220 GB free (11%)")
         yield* home.snapshot(mountsWatchId("radarr"), diskAt(12))
         expect(sentTo(2)).toEqual([
           ["/3/device/note-julie", "The media disk has room again"],
@@ -557,7 +635,12 @@ describe("alerts", () => {
         expect((yield* alerts.active).items).toEqual([])
         expect(titles()).toEqual(["qBittorrent isn't connectable"])
         const lines = (yield* (yield* Journal).history({ limit: 50 })).entries.map((entry) => entry.text)
-        expect(lines).toContain("qBittorrent no longer answers: its connection isn't read")
+        expect(lines.map((line) => inLanguage(line, "en"))).toContain(
+          "qBittorrent no longer answers: its connection isn't read"
+        )
+        expect(lines.map((line) => inLanguage(line, "fr"))).toContain(
+          "qBittorrent ne répond plus\u00a0: sa connexion n'est pas lue"
+        )
         // Back and still firewalled: a new streak, told again after the home's minutes.
         for (const reading of state.observe("firewalled", 300_000)) yield* alerts.apply(reading)
         yield* TestClock.adjust("15 minutes")
@@ -609,5 +692,21 @@ describe("headlineOf", () => {
     expect(headlineOf("Radarr isn't answering", "home")).toBe("Radarr isn't answering")
     expect(headlineOf("Radarrs are here", "radarr")).toBe("Radarrs are here")
     expect(headlineOf("", "radarr")).toBe("")
+  })
+
+  it("a text in both languages loses the service in each: French writes its colon after a space", () => {
+    const down = headlineOf(say({ en: "Radarr isn't answering", fr: "Radarr ne répond pas" }), "radarr")
+    expect(inLanguage(down, "en")).toBe("Isn't answering")
+    expect(inLanguage(down, "fr")).toBe("Ne répond pas")
+    const fixed = headlineOf(say({ en: "Sonarr: fixed", fr: "Sonarr\u00a0: corrigé" }), "sonarr")
+    expect(inLanguage(fixed, "en")).toBe("Fixed")
+    expect(inLanguage(fixed, "fr")).toBe("Corrigé")
+    // French names the service later in the sentence: it stays whole.
+    const webhook = headlineOf(
+      say({ en: "Radarr's webhook to Quai Home is set up", fr: "Le webhook de Radarr vers Quai Home est en place" }),
+      "radarr"
+    )
+    expect(inLanguage(webhook, "en")).toBe("Webhook to Quai Home is set up")
+    expect(inLanguage(webhook, "fr")).toBe("Le webhook de Radarr vers Quai Home est en place")
   })
 })

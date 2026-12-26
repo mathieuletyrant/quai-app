@@ -1,6 +1,7 @@
 import {
   type HomeOffline,
   journalSourceNames,
+  say,
   type Torrent,
   type TorrentAction,
   TorrentActionFailed,
@@ -144,7 +145,7 @@ export class Transfers extends Context.Service<Transfers, {
         calls: ReadonlyArray<CallRequest>
       ): Effect.Effect<void, HomeOffline | TorrentActionFailed> => {
         const [call, ...others] = calls
-        if (call === undefined) return Effect.fail(failed("nothing to ask"))
+        if (call === undefined) return Effect.fail(failed(say({ en: "nothing to ask", fr: "rien à demander" })))
         const asked = Effect.flatMap(reads.write(call, failed), (answer) => {
           const refusal = client.pausing.refusal(answer)
           return refusal === undefined ? Effect.void : Effect.fail(failed(refusal))
@@ -158,20 +159,32 @@ export class Transfers extends Context.Service<Transfers, {
         Effect.gen(function*() {
           const said = (yield* ask((client) => client.torrentsRead)).find(([client]) => client.service === ref.client)
           const name = journalSourceNames[ref.client]
-          if (said === undefined) return yield* Effect.fail(failed(`${name} isn't reached`))
+          if (said === undefined) {
+            return yield* Effect.fail(failed(say({ en: `${name} isn't reached`, fr: `${name} n'est pas joignable` })))
+          }
           const [client, listed] = said
-          if (Option.isNone(listed)) return yield* Effect.fail(failed(`${name} didn't answer`))
+          if (Option.isNone(listed)) {
+            return yield* Effect.fail(failed(say({ en: `${name} didn't answer`, fr: `${name} n'a pas répondu` })))
+          }
           const hash = ref.hash.toLowerCase()
           const torrent = listed.value.find((candidate) => candidate.hash.toLowerCase() === hash)
           if (torrent === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
           if (action === "remove") {
-            if (!canRemove(client)) return yield* Effect.fail(failed(`${name} can't remove a torrent with its files`))
+            if (!canRemove(client)) {
+              return yield* Effect.fail(failed(say({
+                en: `${name} can't remove a torrent with its files`,
+                fr: `${name} ne peut pas retirer un torrent avec ses fichiers`
+              })))
+            }
             yield* journal.outcome(
               {
                 level: "info",
                 source: client.service,
                 kind: "transfers.remove",
-                text: `Removed a torrent with its files: ${torrent.name}`
+                text: say({
+                  en: `Removed a torrent with its files: ${torrent.name}`,
+                  fr: `Torrent retiré avec ses fichiers\u00a0: ${torrent.name}`
+                })
               },
               removeWithFiles(reads, client, [torrent.hash], failed)
             )

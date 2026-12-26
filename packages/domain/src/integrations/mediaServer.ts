@@ -4,6 +4,7 @@ import {
   journalSourceNames,
   type MediaServerService,
   type PlayedTitle,
+  say,
   type TitleKind
 } from "@quai/api"
 import type { HomeOffline } from "@quai/api"
@@ -359,12 +360,14 @@ export const mediaServerIntegration = (server: MediaServer) =>
 
     const command = (pressed: PlaybackCommand): ActionHandler => (activity) => {
       if (!activity.subjectKey.startsWith("playback:")) {
-        return Effect.fail(new InvalidAction({ message: "Not a playback." }))
+        return Effect.fail(
+          new InvalidAction({ message: say({ en: "Not a playback.", fr: "Ce n'est pas une lecture." }) })
+        )
       }
       return Effect.flatMap(Clock.currentTimeMillis, (nowMs) => {
         const call = server.control(pressed, activity.subjectKey, playing.get(activity.subjectKey), nowMs)
         return typeof call === "string"
-          ? Effect.fail(new InvalidAction({ message: `${name}: ${call}` }))
+          ? Effect.fail(new InvalidAction({ message: say({ en: `${name}: ${call}`, fr: `${name}\u00a0: ${call}` }) }))
           : actionCall(reads, name, call)
       })
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi, shareLinkMaxLength } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi, shareLinkMaxLength } from "@quai/api"
 import { retryCall, spottedOf } from "@quai/domain/integrations/spotarr.ts"
 import { spottedKeptMs } from "@quai/domain/spotted/Spotted.ts"
 import { Effect } from "effect"
@@ -249,6 +249,8 @@ describe("GET /api/spotted/:id", () => {
         _tag: "SpottedFailed",
         message: "Spotarr didn't answer"
       })
+      const refused = yield* Effect.flip(silent.api.share({ params: { id: newest } }))
+      expect(inLanguage(refused.message, "fr")).toBe("Spotarr n'a pas répondu")
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -279,6 +281,14 @@ describe("POST /api/spotted", () => {
       expect(asked(silent.home)).toHaveLength(1)
       const without = yield* phoneOn({}, ["radarr"])
       expect((yield* Effect.flip(without.api.send({ payload: { url: "https://x.test/a" } })))._tag).toBe("NotFound")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Spotarr answering what Quai can't read: refused, in English and in French", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ [rpc("CreateShare")]: { json: { not: "a share" } } })
+      const refused = yield* Effect.flip(api.send({ payload: { url: "https://x.test/a" } }))
+      expect(refused).toMatchObject({ _tag: "SpottedFailed", message: "Spotarr answered what Quai can't read" })
+      expect(inLanguage(refused.message, "fr")).toBe("Spotarr a répondu quelque chose que Quai ne sait pas lire")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an empty link is refused before Spotarr is asked", () =>

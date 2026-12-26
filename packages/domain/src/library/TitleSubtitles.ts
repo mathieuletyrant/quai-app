@@ -1,4 +1,11 @@
-import { type HomeOffline, LibraryFailed, NothingToSearch, type TitleSubtitles as Shown } from "@quai/api"
+import {
+  type HomeOffline,
+  LibraryFailed,
+  NothingToSearch,
+  say,
+  sayCount,
+  type TitleSubtitles as Shown
+} from "@quai/api"
 import { Context, Effect, Layer } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -187,12 +194,25 @@ export class TitleSubtitles extends Context.Service<TitleSubtitles, {
             file.missing.length > 0
           )
           if (missing.length === 0) {
-            return yield* new NothingToSearch({ message: "Bazarr says no subtitles are missing" })
+            return yield* new NothingToSearch({
+              message: say({
+                en: "Bazarr says no subtitles are missing",
+                fr: "Bazarr dit qu'aucun sous-titre ne manque"
+              })
+            })
           }
-          const episodes = missing.length === 1 ? "1 episode" : `${missing.length} episodes`
           const text = parsed.kind === "movie"
-            ? `Searched for subtitles: ${title}`
-            : `Searched for subtitles of ${episodes}: ${title}`
+            ? say({ en: `Searched for subtitles: ${title}`, fr: `Sous-titres recherchés\u00a0: ${title}` })
+            : sayCount(missing.length, {
+              en: [
+                `Searched for subtitles of 1 episode: ${title}`,
+                `Searched for subtitles of ${missing.length} episodes: ${title}`
+              ],
+              fr: [
+                `Sous-titres recherchés pour ${missing.length} épisode\u00a0: ${title}`,
+                `Sous-titres recherchés pour ${missing.length} épisodes\u00a0: ${title}`
+              ]
+            })
           yield* journal.outcome(
             { level: "info", source: "bazarr", kind: "library.searchSubtitles", text, title },
             Effect.forEach(

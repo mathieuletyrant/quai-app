@@ -1,4 +1,4 @@
-import { journalSourceNames } from "@quai/api"
+import { journalSourceNames, say } from "@quai/api"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { WebhookService } from "../home/HomeLink.ts"
 
@@ -13,9 +13,15 @@ export const noWebhookState = (service: WebhookService, missing: string | undefi
     service,
     missing === undefined ? [] : [{
       what: "missing",
-      title: `${journalSourceNames[service]} has no webhook to Quai Home`,
+      title: say({
+        en: `${journalSourceNames[service]} has no webhook to Quai Home`,
+        fr: `${journalSourceNames[service]} n'a pas de webhook vers Quai Home`
+      }),
       detail: missing,
-      over: `${journalSourceNames[service]}'s webhook to Quai Home is set up`
+      over: say({
+        en: `${journalSourceNames[service]}'s webhook to Quai Home is set up`,
+        fr: `Le webhook de ${journalSourceNames[service]} vers Quai Home est en place`
+      })
     }]
   )
 

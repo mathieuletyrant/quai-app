@@ -7,6 +7,9 @@ import {
   type DiskReading,
   type DownloadClientService,
   type HomeOffline,
+  inLanguage,
+  say,
+  sayCount,
   type StoragePeriod
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -117,7 +120,12 @@ const seriesTitle = (title: string, seasons: ReadonlyArray<number>) =>
 
 /** "Imported", "8 episodes imported": the size is the mark's `bytes`, shown beside it. */
 const arrivedDetail = (episodes: number | undefined) =>
-  episodes === undefined ? "Imported" : `${episodes} episode${episodes === 1 ? "" : "s"} imported`
+  episodes === undefined
+    ? say({ en: "Imported", fr: "Importé" })
+    : sayCount(episodes, {
+      en: [`${episodes} episode imported`, `${episodes} episodes imported`],
+      fr: [`${episodes} épisode importé`, `${episodes} épisodes importés`]
+    })
 
 /** An import as the day's mark of its title: the first one, or added to the one already there. */
 export const arrivedMark = (arrival: Arrival, day: string, known: StoredMark | undefined): StoredMark => {
@@ -165,9 +173,9 @@ export interface Departure {
 }
 
 const goneWords: Record<GoneItem["kind"], string> = {
-  plannedDeletion: "Deleted",
-  stuckRemoval: "Stuck removal",
-  seedCleanup: "Seed cleanup"
+  plannedDeletion: say({ en: "Deleted", fr: "Supprimé" }),
+  stuckRemoval: say({ en: "Stuck removal", fr: "Retrait d'un téléchargement bloqué" }),
+  seedCleanup: say({ en: "Seed cleanup", fr: "Nettoyage des seeds" })
 }
 
 /**
@@ -179,7 +187,7 @@ export const departureOf = (item: GoneItem): Departure => ({
   at: item.at,
   title: item.title,
   // The copies left explain a mark without space back; one with it has none left.
-  detail: `${item.moved === true ? "Moved" : goneWords[item.kind]}${
+  detail: `${item.moved === true ? say({ en: "Moved", fr: "Déplacé" }) : goneWords[item.kind]}${
     item.spaceBack === undefined ? copiesLeftWords(item.copiesLeft) : ""
   }`,
   ...(item.spaceBack === undefined ? {} : { bytes: item.spaceBack }),
@@ -187,7 +195,8 @@ export const departureOf = (item: GoneItem): Departure => ({
 })
 
 export const goneMark = (departure: Departure): StoredMark => ({
-  id: `gone:${departure.service}:${departure.at}:${departure.title}`,
+  // An id is no text: a title that says its season ("Andor · Season 1") is in it in English, as it always was.
+  id: `gone:${departure.service}:${departure.at}:${inLanguage(departure.title, "en")}`,
   at: departure.at,
   kind: "gone",
   service: departure.service,

@@ -1,4 +1,4 @@
-import { type HomeOffline } from "@quai/api"
+import { type HomeOffline, say } from "@quai/api"
 import { Cron, Effect, Option, Result, Schema } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -73,7 +73,7 @@ export const reasonSummary = (reason: string): string => {
   const colon = reason.indexOf(": ")
   const conditions = conditionsOf(colon < 0 ? reason : reason.slice(colon + 2))
   const facts = conditions.flatMap(factsOf)
-  if (facts.length > 0) return facts.map(capitalized).join(" · ")
+  if (facts.length > 0) return facts.join(" · ")
   return colon < 0 ? reason : reason.slice(0, colon)
 }
 
@@ -103,39 +103,46 @@ const conditionPattern = /^(.+?) (is|is not|>|>=|<|<=|=|!=) (.+?) \((.+)\)$/
 
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-const daysText = (found: string) => `${found} day${found === "1" ? "" : "s"}`
+/** "16 days", "1 day": French counts 0 and 1 as one. */
+const daysText = (found: string) =>
+  say({ en: `${found} day${found === "1" ? "" : "s"}`, fr: `${found} jour${Number(found) < 2 ? "" : "s"}` })
 
-/** "Days since watched > 15 (16)" → "not watched for 16 days"; undefined for a span Quai can't word. */
+/** "Days since watched > 15 (16)" → "Not watched for 16 days"; undefined for a span Quai can't word. */
 const daysSince = (span: string, found: string): string | undefined => {
-  if (span === "watched") return `not watched for ${daysText(found)}`
-  if (span === "playback activity") return `no playback for ${daysText(found)}`
-  if (span === "added") return `added ${daysText(found)} ago`
+  const days = daysText(found)
+  if (span === "watched") return say({ en: `Not watched for ${days}`, fr: `Pas regardé depuis ${days}` })
+  if (span === "playback activity") return say({ en: `No playback for ${days}`, fr: `Aucune lecture depuis ${days}` })
+  if (span === "added") return say({ en: `Added ${days} ago`, fr: `Ajouté il y a ${days}` })
   return undefined
 }
 
-/** "Never watched is false (9 views; last watched …)" → "watched 9 times"; "is true" → "never watched". */
+/** "Never watched is false (9 views; last watched …)" → "Watched 9 times"; "is true" → "Never watched". */
 const viewsOf = (neverWatched: boolean, found: string): string => {
   const views = /^(\d+) views?/.exec(found)?.[1]
-  if (neverWatched || views === "0") return "never watched"
-  if (views === undefined) return "watched"
-  return views === "1" ? "watched once" : `watched ${views} times`
+  if (neverWatched || views === "0") return say({ en: "Never watched", fr: "Jamais regardé" })
+  if (views === undefined) return say({ en: "Watched", fr: "Regardé" })
+  if (views === "1") return say({ en: "Watched once", fr: "Regardé une fois" })
+  return say({ en: `Watched ${views} times`, fr: `Regardé ${views} fois` })
 }
 
 /**
- * What a condition found, in words: none for one that only selects ("Library matches any …",
- * "Season number > 0 (6)") or that Quai can't word; as written when it is words already.
+ * What a condition found, in words, each starting with a capital: none for one that only selects
+ * ("Library matches any …", "Season number > 0 (6)") or that Quai can't word; as Reclaimerr wrote it
+ * when it is words already.
  */
 const factsOf = (condition: string): ReadonlyArray<string> => {
-  if (condition.startsWith("Fully watched by users ")) return ["fully watched"]
+  if (condition.startsWith("Fully watched by users ")) {
+    return [say({ en: "Fully watched", fr: "Regardé en entier" })]
+  }
   const match = conditionPattern.exec(condition)
-  if (match === null) return /\(.*\)| matches /.test(condition) ? [] : [condition]
+  if (match === null) return /\(.*\)| matches /.test(condition) ? [] : [capitalized(condition)]
   const [, label, operator, value, found] = match as unknown as [string, string, string, string, string]
   if (label.startsWith("Days since ")) {
     const fact = daysSince(label.slice("Days since ".length).toLowerCase(), found)
     return fact === undefined ? [] : [fact]
   }
   if (label === "Never watched") return [viewsOf((operator === "is") === (value === "true"), found)]
-  if (label === "Rating") return [`rated ${found}`]
+  if (label === "Rating") return [say({ en: `Rated ${found}`, fr: `Note ${found}` })]
   return []
 }
 

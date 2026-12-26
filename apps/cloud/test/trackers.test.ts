@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { inPriorityOrder, trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
@@ -14,7 +14,8 @@ import {
   trackerRatio,
   withReading
 } from "@quai/domain/trackers/RatioReadings.ts"
-import { bytesOf, numberOf, ratioOf, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
+import { bytesOf, numberOf, ratioOf, shownRatio, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
+import { testFailure } from "@quai/domain/trackers/TrackerIndexers.ts"
 import { v3x } from "@quai/domain/trackers/v3x.ts"
 import { Effect, Exit, Fiber, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -126,6 +127,23 @@ describe("the trackers' adapters", () => {
     expect(trackerRead(v3x, 200, "<html>")).toMatchObject({ reason: "V3X answered what Quai can't read" })
   })
 
+  it("why a ratio isn't read is in French too, but a key refused: the app knows it by its English words", () => {
+    const reason = (status: number, body: string) => {
+      const read = trackerRead(v3x, status, body)
+      return read._tag === "NotRead" ? inLanguage(read.reason, "fr") : undefined
+    }
+    expect([reason(500, ""), reason(200, "<html>"), reason(401, "")]).toEqual([
+      "V3X a répondu HTTP 500",
+      "V3X a répondu quelque chose que Quai ne sait pas lire",
+      "Key refused (HTTP 401)"
+    ])
+  })
+
+  it("a ratio is shown with two decimals, as each language writes them", () => {
+    expect([1.874, 2, 0].map((ratio) => inLanguage(shownRatio(ratio), "en"))).toEqual(["1.87", "2.00", "0.00"])
+    expect([1.874, 2, 0].map((ratio) => inLanguage(shownRatio(ratio), "fr"))).toEqual(["1,87", "2,00", "0,00"])
+  })
+
   it("in Prowlarr's priority order, 1 first; those it doesn't rank after, in the adapters' order", () => {
     const adapters = followedAdapters(["c411", "v3x", "theoldschool"])
     const order = (indexers: Parameters<typeof inPriorityOrder>[1]) =>
@@ -214,6 +232,19 @@ describe("the ratio readings, worked out", () => {
     expect(readNote(c411, failing, failed)).toBeUndefined()
     expect(readNote(c411, failing, read)).toMatchObject({ kind: "tracker.read", text: "C411's ratio is read again" })
     expect(readNote(c411, statusAfter(undefined, read, now), read)).toBeUndefined()
+  })
+
+  it("the journal's lines on a read are in French too, a key refused included", () => {
+    const refused = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true } as const
+    const french = (note: { readonly text: string } | undefined) => inLanguage(note?.text ?? "", "fr")
+    expect(french(readNote(c411, undefined, refused))).toBe(
+      "Le ratio de C411 ne peut pas être lu\u00a0: Clé refusée (HTTP 403)"
+    )
+    expect(french(readNote(c411, undefined, trackerRead(c411, 500, "")))).toBe(
+      "Le ratio de C411 ne peut pas être lu\u00a0: C411 a répondu HTTP 500"
+    )
+    expect(french(readNote(c411, statusAfter(undefined, refused, now), { _tag: "Read", account: { ratio: 2 } })))
+      .toBe("Le ratio de C411 est de nouveau lu")
   })
 
   it("a tracker on the app: its last reading, why it isn't read, and the period's readings", () => {
@@ -430,6 +461,7 @@ describe("GET /api/trackers", () => {
       yield* (yield* RatioReadings).check
       const [shown] = (yield* api.trackers.trackers({ query: {} })).trackers
       expect(shown).toMatchObject({ tracker: "v3x", notRead: { reason: "Unreachable: unreachable" }, readings: [] })
+      expect(inLanguage(shown?.notRead?.reason ?? "", "fr")).toBe("Injoignable\u00a0: unreachable")
       expect(shown?.ratio).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
@@ -650,6 +682,9 @@ describe("Prowlarr's indexers on the Trackers screen", () => {
       expect(home.journal.filter((entry) => entry.kind.startsWith("indexer.")).map((entry) => entry.text)).toEqual([
         "Tested again: 1337x"
       ])
+      expect(
+        home.journal.filter((entry) => entry.kind.startsWith("indexer.")).map((entry) => inLanguage(entry.text, "fr"))
+      ).toEqual(["Testé de nouveau\u00a0: 1337x"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Test again: still failing, with its own reason, not the first one's", () =>
@@ -691,6 +726,9 @@ describe("Prowlarr's indexers on the Trackers screen", () => {
       const { api } = yield* withProwlarr({ [testall]: { status: 400, json: [result(7, "Key refused")] } })
       const failure = yield* Effect.flip(api.trackers.testIndexerAgain({ params: { id: 2 } }))
       expect(failure).toMatchObject({ _tag: "TrackerActionFailed", message: "Prowlarr gave no result for it" })
+      expect(inLanguage((failure as { readonly message: string }).message, "fr")).toBe(
+        "Prowlarr n'a donné aucun résultat pour lui"
+      )
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Test again: a Prowlarr in trouble says so; an indexer it doesn't have is not found", () =>
@@ -735,4 +773,36 @@ describe("Prowlarr's indexers on the Trackers screen", () => {
       expect([...home.documents.keys()].filter((key) => key.startsWith("trackers/disabled/"))).toEqual([])
       expect((yield* Effect.flip(api.trackers.enableIndexer({ params: { id: 99 } })))._tag).toBe("NotFound")
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Enable refused says why in English and in French: Prowlarr silent, its answer unread, no indexer", () =>
+    Effect.gen(function*() {
+      const both = (failure: unknown) => {
+        const { message } = failure as { readonly message: string }
+        return [inLanguage(message, "en"), inLanguage(message, "fr")]
+      }
+      const silent = yield* withProwlarr({ "prowlarr GET /api/v1/indexer": { status: 500 } })
+      expect(both(yield* Effect.flip(silent.api.trackers.enableIndexer({ params: { id: 3 } })))).toEqual([
+        "Prowlarr didn't answer",
+        "Prowlarr n'a pas répondu"
+      ])
+      const unread = yield* withProwlarr({ "prowlarr GET /api/v1/indexer/3": { json: [] } })
+      expect(both(yield* Effect.flip(unread.api.trackers.enableIndexer({ params: { id: 3 } })))).toEqual([
+        "Prowlarr answered something Quai can't read",
+        "Prowlarr a répondu quelque chose que Quai ne sait pas lire"
+      ])
+      const { api } = yield* withProwlarr({}, ["theoldschool"])
+      expect(both(yield* Effect.flip(api.trackers.enable({ params: { tracker: "theoldschool" } })))).toEqual([
+        "Prowlarr has no indexer for this tracker",
+        "Prowlarr n'a pas d'indexeur pour ce tracker"
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it("Test again: a failure Prowlarr gives no words for is said in French too", () => {
+    const unexplained = JSON.stringify([{ id: 2, isValid: false, validationFailures: [] }])
+    const failure = testFailure(unexplained, 2, "refused") ?? ""
+    expect([inLanguage(failure, "en"), inLanguage(failure, "fr")]).toEqual([
+      "Prowlarr didn't say why",
+      "Prowlarr n'a pas dit pourquoi"
+    ])
+  })
 })

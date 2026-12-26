@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { MediaLookup } from "../flows/Events.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -316,7 +317,7 @@ export const plexServer: MediaServer = {
   }),
   control: (command, subjectKey, playing) => {
     const session = sessionOf(subjectKey)
-    if (session === null) return "not a playback of its own"
+    if (session === null) return say({ en: "not a playback of its own", fr: "ce n'est pas une de ses lectures" })
     if (command === "stop") {
       return {
         service: "plex",
@@ -325,7 +326,9 @@ export const plexServer: MediaServer = {
       }
     }
     const player = playing?.remote?.player
-    if (playing === undefined || player === undefined) return "this player takes no remote control"
+    if (playing === undefined || player === undefined) {
+      return say({ en: "this player takes no remote control", fr: "ce lecteur ne se pilote pas à distance" })
+    }
     return {
       service: "plex",
       method: "GET",

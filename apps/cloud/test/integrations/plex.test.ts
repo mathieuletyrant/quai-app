@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings } from "@quai/api"
+import { defaultAlertSettings, inLanguage } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -386,9 +386,9 @@ describe("Plex integration", () => {
         integration.actions[action]!(activity({ subjectKey }))
 
       // Before Plex's sessions are read (Quai Home just started), the player isn't known: Stop alone works.
-      expect((yield* Effect.flip(press("playback.playPause", tv))).message).toBe(
-        "Plex: this player takes no remote control"
-      )
+      const unknownPlayer = (yield* Effect.flip(press("playback.playPause", tv))).message
+      expect(unknownPlayer).toEqual("Plex: this player takes no remote control")
+      expect(inLanguage(unknownPlayer, "fr")).toBe("Plex\u00a0: ce lecteur ne se pilote pas à distance")
       yield* watcher.read({ watch: watch!, status: 200, body: body("sessions") }, ctx([playback], []))
       yield* press("playback.playPause", tv)
       yield* press("playback.playPause", chrome)
@@ -401,12 +401,12 @@ describe("Plex integration", () => {
         ["POST", "/status/sessions/terminate?sessionId=k3x9q2mfp7w1zr8tyv5n&reason=Stopped+from+Quai"]
       ])
       // Without a Plex Pass, Plex refuses to end a session: said, not swallowed.
-      expect((yield* Effect.flip(press("playback.stop", chrome))).message).toBe("Plex: HTTP 401")
-      expect((yield* Effect.flip(press("playback.stop", "movie:tmdb:1"))).message).toBe("Not a playback.")
+      expect((yield* Effect.flip(press("playback.stop", chrome))).message).toEqual("Plex: HTTP 401")
+      expect((yield* Effect.flip(press("playback.stop", "movie:tmdb:1"))).message).toEqual("Not a playback.")
       // A Jellyfin playback is none of Plex's.
-      expect((yield* Effect.flip(press("playback.stop", "playback:s1:i1"))).message).toBe(
-        "Plex: not a playback of its own"
-      )
+      const onJellyfin = (yield* Effect.flip(press("playback.stop", "playback:s1:i1"))).message
+      expect(onJellyfin).toEqual("Plex: not a playback of its own")
+      expect(inLanguage(onJellyfin, "fr")).toBe("Plex\u00a0: ce n'est pas une de ses lectures")
     }).pipe(Effect.provide(link)))
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { builtInFlows } from "@quai/api"
+import { builtInFlows, inLanguage } from "@quai/api"
 import { FlowStore, followingChosenViewers } from "@quai/domain/flows/FlowStore.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { Effect, Exit, Option } from "effect"
@@ -237,6 +237,14 @@ describe("each iPhone's flows", () => {
       expect(ids(yield* store.of(mathieu))).toContain("anime")
       const invalid = yield* Effect.exit(store.save(mathieu, { ...download, id: "Not/A key" }))
       expect(Exit.isFailure(invalid)).toBe(true)
+      const why = yield* Effect.flip(store.save(mathieu, { ...download, id: "Not/A key" }))
+      expect(why).toMatchObject({
+        _tag: "InvalidFlow",
+        message: "A flow id is lowercase letters, digits, dots, dashes or underscores."
+      })
+      expect(inLanguage(why.message, "fr")).toBe(
+        "L'identifiant d'un flux se compose de lettres minuscules, de chiffres, de points, de tirets ou de tirets bas."
+      )
 
       yield* store.forget(mathieu)
       expect([...home.documents.keys()].filter((key) => key.includes(mathieu))).toEqual([`devices/${mathieu}`])

@@ -1,4 +1,4 @@
-import { type JournalNote } from "@quai/api"
+import { type JournalNote, say } from "@quai/api"
 import { Effect, Option } from "effect"
 import { plannedFixId } from "../fixes/PlannedDeletion.ts"
 import { type CopiesLeft, goneItem, outcomeMetadata, outcomeText } from "../gone/Gone.ts"
@@ -35,8 +35,12 @@ export const fileEventsWatchId = (type: FileEventType) => `reclaimerr:${type}`
 export const fileEventsEverySeconds = 60
 
 /** "Deleted by Reclaimerr · 24 GB back", "Deleted by Reclaimerr · 2 torrents still seed its files", "Moved by Reclaimerr". */
-export const carriedOutDetail = (event: FileEvent, spaceBack: number | undefined, left?: CopiesLeft) =>
-  `${event.type === "candidate.moved" ? "Moved" : "Deleted"} by Reclaimerr${outcomeText(spaceBack, left)}`
+export const carriedOutDetail = (event: FileEvent, spaceBack: number | undefined, left?: CopiesLeft) => {
+  const outcome = outcomeText(spaceBack, left)
+  return event.type === "candidate.moved"
+    ? say({ en: `Moved by Reclaimerr${outcome}`, fr: `Déplacé par Reclaimerr${outcome}` })
+    : say({ en: `Deleted by Reclaimerr${outcome}`, fr: `Supprimé par Reclaimerr${outcome}` })
+}
 
 /** The journal's line: "Reclaimerr deleted Vampire Diaries S07 · 24 GB back". */
 export const carriedOutNote = (
@@ -46,13 +50,16 @@ export const carriedOutNote = (
   left?: CopiesLeft
 ): JournalNote => {
   const moved = event.type === "candidate.moved"
+  const outcome = outcomeText(spaceBack, left)
   return {
     level: "info",
     source: "reclaimerr",
     kind: moved ? "reclaimerr.moved" : "reclaimerr.deleted",
-    text: `Reclaimerr ${moved ? "moved" : "deleted"} ${title}${outcomeText(spaceBack, left)}`,
+    text: moved
+      ? say({ en: `Reclaimerr moved ${title}${outcome}`, fr: `Reclaimerr a déplacé ${title}${outcome}` })
+      : say({ en: `Reclaimerr deleted ${title}${outcome}`, fr: `Reclaimerr a supprimé ${title}${outcome}` }),
     headline: title,
-    subline: moved ? "Moved" : "Deleted",
+    subline: moved ? say({ en: "Moved", fr: "Déplacé" }) : say({ en: "Deleted", fr: "Supprimé" }),
     ...withMetadata(outcomeMetadata(spaceBack, left)),
     title
   }

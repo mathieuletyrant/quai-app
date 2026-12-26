@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings } from "@quai/api"
+import { defaultAlertSettings, inLanguage } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
@@ -458,14 +458,17 @@ describe("Jellyfin integration", () => {
         ["POST", "jellyfin", "/Sessions/s1/Playing/PlayPause"],
         ["POST", "jellyfin", "/Sessions/s1/Playing/Stop"]
       ])
-      expect((yield* Effect.flip(integration.actions["playback.stop"]!(activity({})))).message).toBe("Not a playback.")
+      const notOne = (yield* Effect.flip(integration.actions["playback.stop"]!(activity({})))).message
+      expect(notOne).toEqual("Not a playback.")
+      expect(inLanguage(notOne, "fr")).toBe("Ce n'est pas une lecture.")
       expect(
         (yield* Effect.flip(integration.actions["playback.stop"]!(activity({ subjectKey: "playback:bad:i1" })))).message
-      ).toBe("Jellyfin: HTTP 404")
+      ).toEqual("Jellyfin: HTTP 404")
       // A playback on Plex is none of Jellyfin's: refused, never sent to a session named "plex".
-      expect(
+      const onPlex =
         (yield* Effect.flip(integration.actions["playback.stop"]!(activity({ subjectKey: "playback:plex:s9:101" }))))
           .message
-      ).toBe("Jellyfin: not a playback of its own")
+      expect(onPlex).toEqual("Jellyfin: not a playback of its own")
+      expect(inLanguage(onPlex, "fr")).toBe("Jellyfin\u00a0: ce n'est pas une de ses lectures")
     }).pipe(Effect.provide(link)))
 })

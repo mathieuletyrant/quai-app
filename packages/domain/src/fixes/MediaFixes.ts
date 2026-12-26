@@ -4,6 +4,7 @@ import {
   type HomeOffline,
   type ImportFile,
   InvalidFix,
+  say,
   type TitleKind
 } from "@quai/api"
 import { type Effect, type Option, Result } from "effect"
@@ -141,9 +142,24 @@ export const importFiles = <T extends MediaTarget>(
   adapter: MediaFixes<T>,
   input: ImportInput<T>
 ): Result.Result<ReadonlyArray<ImportCommandFile>, InvalidFix> => {
-  if (input.rows.length === 0) return Result.fail(new InvalidFix({ message: "There's no file left to import" }))
+  if (input.rows.length === 0) {
+    return Result.fail(
+      new InvalidFix({
+        message: say({ en: "There's no file left to import", fr: "Il ne reste aucun fichier à importer" })
+      })
+    )
+  }
   const known = new Set(input.rows.map(fileOf))
   const unknown = input.assignments.find((assignment) => !known.has(assignment.file))
-  if (unknown !== undefined) return Result.fail(new InvalidFix({ message: `${unknown.file} isn't in this download` }))
+  if (unknown !== undefined) {
+    return Result.fail(
+      new InvalidFix({
+        message: say({
+          en: `${unknown.file} isn't in this download`,
+          fr: `${unknown.file} n'est pas dans ce téléchargement`
+        })
+      })
+    )
+  }
   return adapter.importFiles(input)
 }

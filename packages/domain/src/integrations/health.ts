@@ -1,4 +1,4 @@
-import type { HomeProtocol } from "@quai/api"
+import { type HomeProtocol, say } from "@quai/api"
 import { Clock, Effect } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import { rpcBody, rpcPath as delugeRpcPath } from "./deluge.ts"
@@ -54,8 +54,14 @@ export const healthWatchId = (service: HomeProtocol.HomeService) => `health:${se
 const down = (service: HomeProtocol.HomeService, since: number): AlertState =>
   alertState("serviceDown", service, [{
     what: "down",
-    title: `${probes[service].title} isn't answering`,
-    over: `${probes[service].title} answers again`,
+    title: say({
+      en: `${probes[service].title} isn't answering`,
+      fr: `${probes[service].title} ne répond pas`
+    }),
+    over: say({
+      en: `${probes[service].title} answers again`,
+      fr: `${probes[service].title} répond de nouveau`
+    }),
     measure: { _tag: "FailingSince", since }
   }])
 

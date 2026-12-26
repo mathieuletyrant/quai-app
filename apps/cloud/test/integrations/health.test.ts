@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings } from "@quai/api"
+import { defaultAlertSettings, inLanguageDeep } from "@quai/api"
 import { health, makeHealthState } from "@quai/domain/integrations/health.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { Effect } from "effect"
@@ -84,6 +84,14 @@ describe("health", () => {
     expect(said(state.observe("radarr", true, 120_000))).toEqual(["radarr:up"])
     expect(state.failing()).toEqual([])
     expect(state.observe("radarr", true, 180_000)).toEqual([])
+  })
+
+  it("in French: the service that isn't answering, and that it answers again", () => {
+    const [down] = inLanguageDeep(makeHealthState().observe("radarr", false, 1000), "fr")
+    expect(down?.raised.map((alert) => [alert.title, alert.over])).toEqual([[
+      "Radarr ne répond pas",
+      "Radarr répond de nouveau"
+    ]])
   })
 
   it.effect("a 5xx snapshot or a failed watch counts as failing; the heartbeat says again what fails, as time passes", () =>

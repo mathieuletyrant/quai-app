@@ -1,4 +1,4 @@
-import type { TransferHour } from "@quai/api"
+import { inLanguage, type TransferHour } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { HomeDocuments, HomeLink } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -132,7 +132,7 @@ export class TransferReadings extends Context.Service<TransferReadings, {
       const hours = withAdded(kept, at, added.uploaded, added.downloaded)?.hours ?? kept.hours
       yield* store.put(readingsKey(at), { hours, counters: next })
     }).pipe(
-      Effect.catch((error) => Effect.logDebug(`transfer readings not kept: ${error.message}`)),
+      Effect.catch((error) => Effect.logDebug(`transfer readings not kept: ${inLanguage(error.message, "en")}`)),
       lock.withPermits(1)
     )
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { inTurn } from "@quai/domain/integrations/arr.ts"
 import { foundMovie, FoundMovies } from "@quai/domain/integrations/radarr.ts"
 import { posterUrl, seasonChoices, SeerrSeries } from "@quai/domain/integrations/seerr.ts"
 import { foundSeries, FoundSeriesList, seasonsToAdd } from "@quai/domain/integrations/sonarr.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -228,6 +229,19 @@ describe("search and request routes", () => {
         ["/api/v1/request", { mediaType: "movie", mediaId: 841 }],
         ["/api/v1/request", { mediaType: "movie", mediaId: 841, userId: 2 }]
       ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      const created = entries.filter((entry) => entry.kind === "request.created")
+      expect(created).toMatchObject([
+        { text: "Requested TMDB 841 from iPhone de Julie", headline: "TMDB 841", subline: "Requested" },
+        { text: "Requested TMDB 841 for Julie from iPhone de Julie", metadata: [{ label: "For", value: "Julie" }] }
+      ])
+      expect(inLanguageDeep(created, "fr")).toMatchObject([
+        { text: "Demandé depuis iPhone de Julie\u00a0: TMDB 841", headline: "TMDB 841", subline: "Demandé" },
+        {
+          text: "Demandé depuis iPhone de Julie\u00a0: TMDB 841, pour Julie",
+          metadata: [{ label: "Pour", value: "Julie" }]
+        }
+      ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("requests the seasons chosen of a series, and says when Seerr left it waiting", () =>
@@ -258,6 +272,12 @@ describe("search and request routes", () => {
         "RequestFailed"
       )
       expect(posts()).toEqual([])
+      const noSeason = yield* Effect.flip(api.create({ payload: { kind: "series", tmdbId: 90228 } }))
+      expect(noSeason).toMatchObject({ message: "Choose at least one season." })
+      expect(inLanguage(noSeason.message, "fr")).toBe("Choisissez au moins une saison.")
+      const seasons = yield* Effect.flip(api.create({ payload: { kind: "movie", tmdbId: 841, seasons: [1] } }))
+      expect(seasons).toMatchObject({ message: "A movie has no seasons." })
+      expect(inLanguage(seasons.message, "fr")).toBe("Un film n'a pas de saisons.")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("passes Seerr's refusal on, in its words", () =>

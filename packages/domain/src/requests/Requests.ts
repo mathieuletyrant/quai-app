@@ -7,6 +7,7 @@ import {
   type Person,
   type RequestCreated,
   RequestFailed,
+  say,
   type SearchResults,
   type SeerrUsers,
   type SeriesSeasons,
@@ -123,7 +124,8 @@ export class Requests extends Context.Service<Requests, {
         return "ok" as const
       })
       const notSearchable = () => new HttpApiError.NotFound()
-      const silent = () => new RequestFailed({ message: "Seerr didn't answer" })
+      const silent = () =>
+        new RequestFailed({ message: say({ en: "Seerr didn't answer", fr: "Seerr n'a pas répondu" }) })
 
       /** A TMDB id from the route: a positive integer, else NotFound; so is a home without Seerr. */
       const tmdbIdOf = (raw: string) =>
@@ -145,10 +147,27 @@ export class Requests extends Context.Service<Requests, {
       const listed = new Map<number, MediaRequest>()
       const named = (id: number, decision: "approve" | "decline") => {
         const request = listed.get(id)
-        const verb = decision === "approve" ? "Approved" : "Declined"
-        return request === undefined
-          ? { text: `${verb} Seerr request #${id}` }
-          : { text: `${verb} ${request.requester}'s request for ${request.title}`, title: request.title }
+        const approved = decision === "approve"
+        if (request === undefined) {
+          return {
+            text: approved
+              ? say({ en: `Approved Seerr request #${id}`, fr: `Demande Seerr #${id} approuvée` })
+              : say({ en: `Declined Seerr request #${id}`, fr: `Demande Seerr #${id} refusée` })
+          }
+        }
+        const { requester, title } = request
+        return {
+          text: approved
+            ? say({
+              en: `Approved ${requester}'s request for ${title}`,
+              fr: `Demande approuvée\u00a0: ${title}, demandé par ${requester}`
+            })
+            : say({
+              en: `Declined ${requester}'s request for ${title}`,
+              fr: `Demande refusée\u00a0: ${title}, demandé par ${requester}`
+            }),
+          title
+        }
       }
       /** What the last search found, to name a request in the journal. */
       const found = new Map<string, string>()
@@ -259,7 +278,7 @@ export class Requests extends Context.Service<Requests, {
             const status = yield* searchable
             if (status !== "ok") return yield* Effect.fail(notSearchable())
             const seasons = yield* seerr.seasons(tmdbId)
-            if (Option.isNone(seasons)) return yield* Effect.fail(new RequestFailed({ message: "Seerr didn't answer" }))
+            if (Option.isNone(seasons)) return yield* Effect.fail(silent())
             return { seasons: seasons.value }
           }),
 
@@ -278,10 +297,18 @@ export class Requests extends Context.Service<Requests, {
             const status = yield* searchable
             if (status !== "ok") return yield* Effect.fail(notSearchable())
             if (request.kind === "series" && (request.seasons ?? []).length === 0) {
-              return yield* Effect.fail(new RequestFailed({ message: "Choose at least one season." }))
+              return yield* Effect.fail(
+                new RequestFailed({
+                  message: say({ en: "Choose at least one season.", fr: "Choisissez au moins une saison." })
+                })
+              )
             }
             if (request.kind === "movie" && request.seasons !== undefined && request.seasons.length > 0) {
-              return yield* Effect.fail(new RequestFailed({ message: "A movie has no seasons." }))
+              return yield* Effect.fail(
+                new RequestFailed({
+                  message: say({ en: "A movie has no seasons.", fr: "Un film n'a pas de saisons." })
+                })
+              )
             }
             const userId = (yield* devices.preferences(device.id)).seerrUserId
             const title = found.get(`${request.kind}:${request.tmdbId}`) ?? `TMDB ${request.tmdbId}`
@@ -291,17 +318,26 @@ export class Requests extends Context.Service<Requests, {
                 Option.fromNullishOr(
                   all.find((user) => user.id === userId)?.name
                 )))
-            const forWhom = asked === undefined ? "" : ` for ${asked}`
             const created = yield* journal.outcome(
               {
                 level: "info",
                 source: "seerr",
                 kind: "request.created",
                 title,
-                text: `Requested ${title}${forWhom} from ${device.name}`,
+                text: asked === undefined
+                  ? say({
+                    en: `Requested ${title} from ${device.name}`,
+                    fr: `Demandé depuis ${device.name}\u00a0: ${title}`
+                  })
+                  : say({
+                    en: `Requested ${title} for ${asked} from ${device.name}`,
+                    fr: `Demandé depuis ${device.name}\u00a0: ${title}, pour ${asked}`
+                  }),
                 headline: title,
-                subline: "Requested",
-                ...(asked === undefined ? {} : { metadata: [{ label: "For", value: asked }] })
+                subline: say({ en: "Requested", fr: "Demandé" }),
+                ...(asked === undefined
+                  ? {}
+                  : { metadata: [{ label: say({ en: "For", fr: "Pour" }), value: asked }] })
               },
               seerr.create(request, userId)
             )

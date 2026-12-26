@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { builtInFlows } from "@quai/api"
+import { builtInFlows, inLanguage } from "@quai/api"
 import { afterPress, testScript } from "@quai/domain/flows/TestScript.ts"
 import { download, playback, requestFlow } from "./helpers.ts"
 
@@ -30,6 +30,16 @@ describe("test script", () => {
       title: "Big Buck Bunny (test)",
       values: { detail: "Julie · Movie · 2008" }
     })
+    // What the request shows reads in French on an iPhone in French; the requester's name is a name.
+    expect(beats.map((beat) => inLanguage(beat.push.activity.values.detail ?? "", "fr")))
+      .toEqual(["Julie · Film · 2008", "Julie"])
+  })
+
+  it("a step that counts since when shows what a service not answering would, in each language", () => {
+    const since = { ...download, steps: download.steps.map((step) => ({ ...step, show: { since: true } })) }
+    const detail = testScript(since, 0, "t")[0]!.push.activity.values.detail!
+    expect(detail).toEqual("Not answering")
+    expect(inLanguage(detail, "fr")).toBe("Ne répond pas")
   })
 
   describe("a button pressed on a test", () => {
@@ -50,6 +60,7 @@ describe("test script", () => {
         endedAt: 2_000,
         values: { detail: "Declined" }
       })
+      expect(inLanguage(rest![0]!.push.activity.values.detail!, "fr")).toBe("Refusée")
     })
 
     it("Approve moves it to Approved without the wait, at the time of the press", () => {
