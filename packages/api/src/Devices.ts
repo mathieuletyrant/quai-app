@@ -97,6 +97,8 @@ export const PairDevice = Schema.Struct({
   pushToStartToken: Schema.optionalKey(Schema.String),
   /** The iPhone's time zone (IANA, "Europe/Paris"): the home's day and evening follow it. */
   timeZone: Schema.optionalKey(Schema.String),
+  /** The language the app is shown in on this iPhone ("fr"): its notifications and Live Activities are written in it. */
+  language: Schema.optionalKey(Schema.String),
   /** The APNs device token for notifications (alerts), when the user already allowed them. */
   notificationToken: Schema.optionalKey(Schema.String),
   /**
@@ -116,6 +118,8 @@ export const UpdateDevice = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   pushToStartToken: Schema.optionalKey(Schema.String),
   timeZone: Schema.optionalKey(Schema.String),
+  /** The language the app is shown in on this iPhone, told each time the app comes to the front. */
+  language: Schema.optionalKey(Schema.String),
   /** The APNs device token for notifications (alerts), once the user allowed them. */
   notificationToken: Schema.optionalKey(Schema.String),
   /**

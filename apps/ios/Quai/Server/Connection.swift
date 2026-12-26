@@ -192,6 +192,7 @@ final class Connection {
             apnsEnvironment: Self.apnsEnvironment,
             pushToStartToken: pushToStartToken,
             timeZone: TimeZone.current.identifier,
+            language: BearerMiddleware.language,
             notificationToken: notificationToken,
             deviceKey: deviceKey.publicKey
         )

@@ -1,4 +1,5 @@
 import type { ActionType, EventType, Flow, FlowSubject, ServiceName, StepShow } from "./Activity.ts"
+import { inLanguage, Language, say } from "./Language.ts"
 import { DownloadClientService, MediaServerService } from "./Service.ts"
 
 /**
@@ -180,7 +181,7 @@ export const flowProblem = (flow: Flow): string | null =>
 export const builtInFlows: ReadonlyArray<Flow> = [
   {
     id: "download",
-    name: "Download",
+    name: say({ en: "Download", fr: "Téléchargement" }),
     builtIn: true,
     enabled: true,
     color: "#FFC230",
@@ -188,24 +189,42 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     subject: "media",
     filter: { mediaType: "any" },
     steps: [
-      { id: "searching", label: "Searching", icon: "magnifyingglass", on: "media.added", show: {} },
+      {
+        id: "searching",
+        label: say({ en: "Searching", fr: "Recherche" }),
+        icon: "magnifyingglass",
+        on: "media.added",
+        show: {}
+      },
       {
         id: "downloading",
-        label: "Downloading",
+        label: say({ en: "Downloading", fr: "Téléchargement" }),
         icon: "arrow.down",
         on: "media.grabbed",
         show: { progress: true, speed: true, eta: true }
       },
       // From the download done, when Radarr or Sonarr starts importing it, until the media server has the title.
-      { id: "importing", label: "Importing", icon: "tray.and.arrow.down.fill", on: "media.downloaded", show: {} },
-      { id: "available", label: "Ready to watch", icon: "checkmark", on: "media.available", show: {} }
+      {
+        id: "importing",
+        label: say({ en: "Importing", fr: "Import" }),
+        icon: "tray.and.arrow.down.fill",
+        on: "media.downloaded",
+        show: {}
+      },
+      {
+        id: "available",
+        label: say({ en: "Ready to watch", fr: "Prêt à regarder" }),
+        icon: "checkmark",
+        on: "media.available",
+        show: {}
+      }
     ],
     lingerMinutes: 15,
     stalledAfterMinutes: 120
   },
   {
     id: "playback",
-    name: "Playback",
+    name: say({ en: "Playback", fr: "Lecture" }),
     builtIn: true,
     enabled: true,
     color: "#B57EDC",
@@ -215,7 +234,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     steps: [
       {
         id: "playing",
-        label: "Playing",
+        label: say({ en: "Playing", fr: "Lecture" }),
         icon: "play.fill",
         on: "playback.started",
         show: { timer: true },
@@ -228,7 +247,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
   },
   {
     id: "request",
-    name: "Requests",
+    name: say({ en: "Requests", fr: "Demandes" }),
     builtIn: true,
     enabled: true,
     color: "#8B8CF8",
@@ -238,15 +257,45 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     steps: [
       {
         id: "pending",
-        label: "To approve",
+        label: say({ en: "To approve", fr: "À approuver" }),
         icon: "person.fill.questionmark",
         on: "request.pending",
         show: {},
         actions: ["request.approve", "request.decline"]
       },
-      { id: "approved", label: "Approved", icon: "checkmark", on: "request.approved", show: {} }
+      {
+        id: "approved",
+        label: say({ en: "Approved", fr: "Approuvée" }),
+        icon: "checkmark",
+        on: "request.approved",
+        show: {}
+      }
     ],
     endOn: "request.declined",
     lingerMinutes: 5
   }
 ]
+
+/** Whether a person's text reads as this one of Quai Home's does in some language: they left it as it was shipped. */
+const leftAs = (written: string, shipped: string) =>
+  written === shipped || Language.literals.some((language) => inLanguage(shipped, language) === written)
+
+/**
+ * A built-in flow with the words nobody rewrote in every language again. An iPhone's flows are kept as it saved
+ * them, in the one language it read them in: a name or a step's label still as shipped follows the iPhone's
+ * language, one its owner rewrote stays as written. A flow of the iPhone's own is as it is.
+ */
+export const inEveryLanguage = (flow: Flow): Flow => {
+  const shipped = builtInFlows.find((builtIn) => builtIn.id === flow.id)
+  if (shipped === undefined) return flow
+  return {
+    ...flow,
+    name: leftAs(flow.name, shipped.name) ? shipped.name : flow.name,
+    steps: flow.steps.map((step) => {
+      const shippedStep = shipped.steps.find((candidate) => candidate.id === step.id)
+      return shippedStep !== undefined && leftAs(step.label, shippedStep.label)
+        ? { ...step, label: shippedStep.label }
+        : step
+    })
+  }
+}

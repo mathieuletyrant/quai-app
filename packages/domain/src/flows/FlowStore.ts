@@ -6,6 +6,8 @@ import {
   flowProblem,
   type FollowedViewers,
   type HomeOffline,
+  inEveryLanguage,
+  inLanguage,
   InvalidFlow
 } from "@quai/api"
 import { Context, Effect, Layer, Option, Schema } from "effect"
@@ -41,7 +43,8 @@ const isBuiltIn = (id: string) => builtInFlows.some((shipped) => shipped.id === 
  */
 export const onDownloaded = (flow: Flow): Flow => {
   const index = flow.steps.findIndex((step) =>
-    step.id === "importing" && step.label === "Importing" && step.on === "media.imported"
+    // An app from before reads and saves English alone.
+    step.id === "importing" && inLanguage(step.label, "en") === "Importing" && step.on === "media.imported"
   )
   const kept = flow.id === "download" && index >= 0 && index < flow.steps.length - 1 &&
     !flow.steps.some((step) => step.on === "media.downloaded")
@@ -142,7 +145,7 @@ export class FlowStore extends Context.Service<FlowStore, {
             if (parts === null || !paired.has(parts.deviceId) || Option.isNone(flow)) continue
             flows.set(parts.deviceId, [
               ...(flows.get(parts.deviceId) ?? []),
-              onDownloaded({ ...flow.value, id: parts.id })
+              inEveryLanguage(onDownloaded({ ...flow.value, id: parts.id }))
             ])
           }
           return flows

@@ -9304,8 +9304,7 @@
           },
           "name": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 40
+            "minLength": 1
           },
           "builtIn": {
             "type": "boolean"
@@ -9393,8 +9392,7 @@
           },
           "label": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 24
+            "minLength": 1
           },
           "icon": {
             "type": "string"
@@ -12922,6 +12920,9 @@
           "timeZone": {
             "type": "string"
           },
+          "language": {
+            "type": "string"
+          },
           "notificationToken": {
             "type": "string"
           },
@@ -12982,6 +12983,9 @@
             "type": "string"
           },
           "timeZone": {
+            "type": "string"
+          },
+          "language": {
             "type": "string"
           },
           "notificationToken": {

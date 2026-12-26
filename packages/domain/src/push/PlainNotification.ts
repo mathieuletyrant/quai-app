@@ -1,3 +1,4 @@
+import { inLanguageDeep } from "@quai/api"
 import { Effect } from "effect"
 import type { AlertRecipient, Devices } from "../home/Devices.ts"
 import type { Journal } from "../journal/Journal.ts"
@@ -19,26 +20,29 @@ export interface Plain {
   readonly fix?: string | undefined
 }
 
-/** The APNs request of a plain notification to one recipient. */
-const plainRequest = (recipient: AlertRecipient, notification: Plain): ApnsRequest => ({
-  pushType: "alert",
-  environment: recipient.apnsEnvironment,
-  deviceToken: recipient.token,
-  priority: 10,
-  body: {
-    aps: {
-      alert: notification.body === undefined
-        ? { title: notification.title }
-        : { title: notification.title, body: notification.body },
-      sound: "default",
-      "thread-id": notification.thread,
-      ...(notification.category === undefined ? {} : { category: notification.category })
-    },
-    ...(notification.open === undefined ? {} : { open: notification.open }),
-    ...(notification.fix === undefined ? {} : { fix: notification.fix }),
-    ...(notification.share === undefined ? {} : { share: notification.share.id, source: notification.share.source })
+/** The APNs request of a plain notification to one recipient, written in that iPhone's language. */
+const plainRequest = (recipient: AlertRecipient, written: Plain): ApnsRequest => {
+  const notification = inLanguageDeep(written, recipient.language)
+  return {
+    pushType: "alert",
+    environment: recipient.apnsEnvironment,
+    deviceToken: recipient.token,
+    priority: 10,
+    body: {
+      aps: {
+        alert: notification.body === undefined
+          ? { title: notification.title }
+          : { title: notification.title, body: notification.body },
+        sound: "default",
+        "thread-id": notification.thread,
+        ...(notification.category === undefined ? {} : { category: notification.category })
+      },
+      ...(notification.open === undefined ? {} : { open: notification.open }),
+      ...(notification.fix === undefined ? {} : { fix: notification.fix }),
+      ...(notification.share === undefined ? {} : { share: notification.share.id, source: notification.share.source })
+    }
   }
-})
+}
 
 interface PlainServices {
   readonly apns: Apns["Service"]

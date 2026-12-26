@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import type { DeviceId } from "@quai/api"
+import { type DeviceId, inLanguage, isSaid } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
@@ -78,10 +78,33 @@ const said = (hits: ReadonlyArray<ApnsHit>) =>
 
 const journalTexts = Effect.map(
   Effect.flatMap(Effect.service(Journal), (journal) => journal.since(undefined)),
-  (tail) => tail.entries.map((entry) => entry.text)
+  (tail) => tail.entries.map((entry) => inLanguage(entry.text, "en"))
 )
 
 describe("push to APNs", () => {
+  it.effect("writes each iPhone's Live Activity in its own language: its steps, and what the start shows", () =>
+    withApns((dev) =>
+      Effect.gen(function*() {
+        yield* pairPhone("Mathieu", "development", "pts-mathieu")
+        const julie = yield* pairPhone("Julie", "development", "pts-julie")
+        yield* (yield* Devices).update(julie, { language: "fr-FR" })
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.grabbed()))
+        const startOf = (token: string) => dev.hits.find((hit) => hit.path.endsWith(token))!.body.aps
+        const labels = (aps: { attributes: { steps: ReadonlyArray<{ label: string }> } }) =>
+          aps.attributes.steps.map((step) => step.label)
+        expect(labels(startOf("pts-mathieu"))).toEqual(["Searching", "Downloading", "Importing", "Ready to watch"])
+        expect(startOf("pts-mathieu").alert).toEqual({ title: "Dune", body: "Searching" })
+        expect(labels(startOf("pts-julie"))).toEqual(["Recherche", "Téléchargement", "Import", "Prêt à regarder"])
+        expect(startOf("pts-julie").alert).toEqual({ title: "Dune", body: "Recherche" })
+        // Nothing Apple got holds a text in both languages: the updates on each channel neither.
+        expect(dev.hits.some((hit) => isSaid(JSON.stringify(hit.body)))).toBe(false)
+      })
+    ))
+
   it.effect("starts on a channel of its own, through each iPhone's push-to-start token; updates and the end are broadcast on it", () =>
     Effect.gen(function*() {
       const dev = yield* fakeApns

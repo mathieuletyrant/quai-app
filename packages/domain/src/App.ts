@@ -15,6 +15,7 @@ import { HomeChanges } from "./home/HomeChanges.ts"
 import { HomeLink } from "./home/HomeLink.ts"
 import { HomeReads } from "./home/HomeReads.ts"
 import { HomeTime } from "./home/HomeTime.ts"
+import { AnswersInLanguage } from "./http/AnswersInLanguage.ts"
 import { IntegrationsLive } from "./integrations/All.ts"
 import { Hub } from "./integrations/Hub.ts"
 import { Journal } from "./journal/Journal.ts"
@@ -94,8 +95,13 @@ export const HomeServices = Layer.mergeAll(
     Layer.provideMerge(HomeData)
   )
 
-/** One home's routes: the whole API, and the console requests its Quai Home relays. */
-export const HomeRoutes = Layer.mergeAll(ApiLive, ConsoleRelayLive).pipe(Layer.provideMerge(HomeServices))
+/**
+ * One home's routes: the whole API, and the console requests its Quai Home relays, each answered in the language
+ * its request asks for.
+ */
+export const HomeRoutes = Layer.mergeAll(ApiLive, ConsoleRelayLive, AnswersInLanguage).pipe(
+  Layer.provideMerge(HomeServices)
+)
 
 /** One home's app, as `Homes` builds it for each home: its routes, the console only through Quai Home. */
 export const HomeApp = Layer.mergeAll(HomeRoutes, ConsoleOnlyThroughHome)

@@ -1,4 +1,4 @@
-import type { DeviceId, Flow, HomeOffline } from "@quai/api"
+import { type DeviceId, type Flow, type HomeOffline, inLanguageDeep } from "@quai/api"
 import { Clock, Context, Effect, Layer } from "effect"
 import type { Push } from "../flows/Engine.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
@@ -7,7 +7,7 @@ import { type Delivery, deliveryFor, notifiesReady } from "../flows/Targeting.ts
 import { Devices, type PushTarget } from "../home/Devices.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns, type ApnsError } from "./Apns.ts"
-import { apnsBody } from "./ApnsPayload.ts"
+import { apnsBody, type Sendable } from "./ApnsPayload.ts"
 import { Channels } from "./Channels.ts"
 import { sendPlain } from "./PlainNotification.ts"
 
@@ -174,6 +174,8 @@ export class Notifier extends Context.Service<Notifier, {
       ): Effect.Effect<void, ApnsError | HomeOffline> => {
         // High priority: low priority let iOS hold updates back until the app opened.
         const priority = 10
+        // A channel is one iPhone's: what is broadcast on it is written in that iPhone's language too.
+        const body = (sendable: Sendable) => inLanguageDeep(apnsBody(sendable, now), target.language)
         const environment = target.apnsEnvironment
         switch (delivery._tag) {
           case "Start":
@@ -181,12 +183,12 @@ export class Notifier extends Context.Service<Notifier, {
               apns.send({
                 environment,
                 deviceToken: delivery.token,
-                body: apnsBody({ ...delivery, channel }, now),
+                body: body({ ...delivery, channel }),
                 priority
               }))
           case "Update":
           case "End":
-            return apns.broadcast({ environment, channelId: delivery.channel, body: apnsBody(delivery, now), priority })
+            return apns.broadcast({ environment, channelId: delivery.channel, body: body(delivery), priority })
         }
       }
 
@@ -312,7 +314,8 @@ export class Notifier extends Context.Service<Notifier, {
               deviceId: target.deviceId,
               name: target.name,
               apnsEnvironment: target.apnsEnvironment,
-              token: target.notificationToken
+              token: target.notificationToken,
+              language: target.language
             }], {
               title: push.activity.title,
               body: flow.steps[push.activity.stepIndex]?.label ?? "Ready",

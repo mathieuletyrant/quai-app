@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { fitsIn } from "./Language.ts"
 import { Service } from "./Service.ts"
 
 /** What one activity follows. */
@@ -129,9 +130,19 @@ const Slug = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,39}$/))
 const Hex = Schema.String.check(Schema.isPattern(/^#[0-9A-Fa-f]{6}$/))
 const SymbolName = Schema.String.check(Schema.isPattern(/^[a-z0-9.]{1,60}$/))
 
+/**
+ * A name short enough to show: `length` characters at most, in each language when Quai Home wrote it (a built-in
+ * flow's words, GLOSSARY: Text).
+ */
+const shortName = (length: number) =>
+  Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.makeFilter((name: string) => fitsIn(name, length) || `at most ${length} characters`)
+  )
+
 export const FlowStep = Schema.Struct({
   id: Slug,
-  label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(24)),
+  label: shortName(24),
   icon: SymbolName,
   on: EventType,
   show: StepShow,
@@ -184,7 +195,7 @@ export const followsPlayer = (filter: FlowFilter, player: string): boolean =>
 
 export const Flow = Schema.Struct({
   id: Slug,
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)),
+  name: shortName(40),
   builtIn: Schema.Boolean,
   enabled: Schema.Boolean,
   color: Hex,

@@ -13,7 +13,9 @@ import {
   type GoneKind,
   goneKinds,
   type HomeOffline,
-  isAlertKind
+  isAlertKind,
+  type Language,
+  languageOf
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
@@ -65,6 +67,8 @@ export interface PushTarget {
   readonly channel: string | null
   /** Its APNs token for notifications, once its user allowed them. */
   readonly notificationToken: string | null
+  /** The language its pushes are written in. */
+  readonly language: Language
   /** A Focus with Quai's filter is on: no new download Live Activity, a notification once ready. */
   readonly quiet: boolean
   /** Where the activity was when this iPhone's user swiped it away, if they did. */
@@ -95,6 +99,8 @@ export interface Recipient {
   readonly deviceId: DeviceId
   readonly apnsEnvironment: ApnsEnvironment
   readonly token: string
+  /** The language its pushes are written in. */
+  readonly language: Language
 }
 
 /** Where an alert's notification goes: one row per iPhone. */
@@ -120,6 +126,8 @@ export const DeviceDocument = Schema.Struct({
   preferences: DevicePreferencesSchema,
   /** IANA, as the iPhone reported it; absent on iPhones paired before. */
   timeZone: Schema.optional(Schema.String),
+  /** The language the app is shown in there ("fr"), as the iPhone reported it; absent until it does: English. */
+  language: Schema.optional(Schema.String),
   /**
    * Channel id → the activity whose Live Activity started on it here. At most one open (no
    * `closesAt`) per activity. Absent on iPhones paired before channels.
@@ -154,7 +162,8 @@ const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
       deviceId: device.id as DeviceId,
       name: device.name,
       apnsEnvironment: device.apnsEnvironment,
-      token: device.notificationToken
+      token: device.notificationToken,
+      language: languageOf(device.language)
     })
 
 /** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
@@ -246,6 +255,7 @@ export class Devices extends Context.Service<Devices, {
     readonly apnsEnvironment: ApnsEnvironment
     readonly pushToStartToken?: string | undefined
     readonly timeZone?: string | undefined
+    readonly language?: string | undefined
     readonly notificationToken?: string | undefined
     readonly deviceKey?: string | undefined
   }) => Effect.Effect<Option.Option<{ readonly deviceId: DeviceId; readonly token: string }>, HomeOffline>
@@ -260,6 +270,7 @@ export class Devices extends Context.Service<Devices, {
       readonly name?: string | undefined
       readonly pushToStartToken?: string | undefined
       readonly timeZone?: string | undefined
+      readonly language?: string | undefined
       readonly notificationToken?: string | undefined
       readonly quiet?: boolean | undefined
     }
@@ -346,7 +357,12 @@ export class Devices extends Context.Service<Devices, {
             const token = pick(device)
             return token === null || token === undefined
               ? []
-              : [{ deviceId: device.id as DeviceId, apnsEnvironment: device.apnsEnvironment, token }]
+              : [{
+                deviceId: device.id as DeviceId,
+                apnsEnvironment: device.apnsEnvironment,
+                token,
+                language: languageOf(device.language)
+              }]
           }))
       const without = <V>(record: Readonly<Record<string, V>>, key: string): Record<string, V> => {
         const { [key]: _, ...rest } = record
@@ -388,6 +404,7 @@ export class Devices extends Context.Service<Devices, {
               lastSeenAt: now,
               preferences: defaultPreferences,
               ...(input.timeZone !== undefined && isTimeZone(input.timeZone) ? { timeZone: input.timeZone } : {}),
+              ...(input.language === undefined ? {} : { language: languageOf(input.language) }),
               ...(input.notificationToken === undefined ? {} : { notificationToken: input.notificationToken }),
               ...(input.deviceKey === undefined ? {} : { deviceKey: input.deviceKey }),
               channels: {},
@@ -431,6 +448,7 @@ export class Devices extends Context.Service<Devices, {
                 ...(patch.name === undefined ? {} : { name: patch.name }),
                 ...(patch.pushToStartToken === undefined ? {} : { pushToStartToken: patch.pushToStartToken }),
                 ...(patch.timeZone === undefined || !isTimeZone(patch.timeZone) ? {} : { timeZone: patch.timeZone }),
+                ...(patch.language === undefined ? {} : { language: languageOf(patch.language) }),
                 ...(patch.notificationToken === undefined ? {} : { notificationToken: patch.notificationToken }),
                 ...(patch.quiet === undefined ? {} : { quiet: patch.quiet })
               }
@@ -523,6 +541,7 @@ export class Devices extends Context.Service<Devices, {
               pushToStartToken: device.pushToStartToken,
               channel: openChannelOf(device, activityKey),
               notificationToken: device.notificationToken ?? null,
+              language: languageOf(device.language),
               quiet: device.quiet === true,
               dismissed: device.dismissed[activityKey] ?? null
             }))),

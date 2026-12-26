@@ -88,6 +88,8 @@ export const memoryApns = (
     settings: { configured: true, topic: "com.mathieuletyrant.quai" },
     send: (request) =>
       Effect.suspend(() => {
+        // Apple shows a push as it is sent: its texts are in the iPhone's language by now, never in both.
+        if (JSON.stringify(request.body).includes("\\u0001")) throw new Error("a push left in two languages")
         sent.push(request)
         const refusal = refuse(request)
         return refusal === undefined ? Effect.void : Effect.fail(refusal)

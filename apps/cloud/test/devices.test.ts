@@ -206,12 +206,38 @@ describe("pairing", () => {
           (recipients) => recipients
         )
       ).toEqual([
-        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-1" }
+        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-1", language: "en" }
       ])
       expect((yield* console_.devices()).map((device) => [device.name, device.canNotify]).sort()).toEqual([
         ["iPad", false],
         ["iPhone de Mathieu", true]
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an iPhone is written to in the language it reports, at pairing and each time it changes", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const console_ = (yield* HttpApiTest.groups(QuaiApi, ["console"])).console
+      const qr = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code, notificationToken: "ntf-1", language: "fr" }
+      })
+      const language = Effect.map(
+        Effect.flatMap(Devices, (devices) => devices.alertRecipients("serviceDown")),
+        (recipients) => recipients.map((recipient) => recipient.language)
+      )
+      expect(yield* language).toEqual(["fr"])
+      const phone = yield* signedIn(token)
+      // A report that names no language (its token alone) leaves it as it was.
+      yield* phone.devices.update({ payload: { notificationToken: "ntf-2" } })
+      expect(yield* language).toEqual(["fr"])
+      yield* phone.devices.update({ payload: { language: "en-GB" } })
+      expect(yield* language).toEqual(["en"])
+      yield* phone.devices.update({ payload: { language: "fr-CA" } })
+      expect(yield* language).toEqual(["fr"])
+      // A language Quai isn't in: English, as the app shows itself there.
+      yield* phone.devices.update({ payload: { language: "es" } })
+      expect(yield* language).toEqual(["en"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an iPhone's notification token sent after pairing makes it notified, and the console says so", () =>
@@ -238,7 +264,7 @@ describe("pairing", () => {
           (recipients) => recipients
         )
       ).toEqual([
-        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-2" }
+        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-2", language: "en" }
       ])
       expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([true])
     }).pipe(Effect.provide(TestApp)))
