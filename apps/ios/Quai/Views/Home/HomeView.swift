@@ -367,8 +367,7 @@ struct HomeView: View {
         .onChange(of: showsGallery) {
             if !showsGallery, let boardOnScreen { show(boardOnScreen, animated: false) }
         }
-        // The Home's tab tapped while the Home itself is on screen: back to the first board. A screen the Home
-        // opened is closed by that tap; the board stays.
+        // Not while a screen the Home opened covers it: that tap closes the screen, and the board stays.
         .onChange(of: tabTaps) {
             if isShown, let first = pages.first, first != boardOnScreen { show(first) }
         }

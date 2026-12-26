@@ -146,7 +146,7 @@ struct RootView: View {
         TabOpening(tab: tab, active: scenePhase == .active)
     }
 
-    /// The tab the bar chooses. The bar sets it again when the tab on screen is tapped: `homeTabTaps` counts those.
+    /// The bar sets its selection again when the tab on screen is tapped: a setter of our own hears it.
     private var tappedTab: Binding<AppTab> {
         Binding {
             tab
