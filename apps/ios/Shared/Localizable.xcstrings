@@ -3009,7 +3009,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouté à la bibliothèque"
+            "value" : "Ajouts récents"
           }
         }
       }
@@ -3019,7 +3019,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouté à la bibliothèque, et Téléchargé"
+            "value" : "Ajouts récents, et Téléchargé"
           }
         }
       }

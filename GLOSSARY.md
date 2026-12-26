@@ -1158,7 +1158,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Requests / Request / requester | Demandes / Demander / demandeur |
 | Alerts / Transfers / Storage / Trackers / Services | Alertes / Transferts / Stockage / Trackers / Services |
 | Movie / Series / Season / Episode / a title | Film / Série / Saison / Épisode / un titre |
-| Wanted / Not out yet / Downloaded / Added to library / In library | Recherché / Pas encore sorti / Téléchargé / Ajouté à la bibliothèque / Dans la bibliothèque |
+| Wanted / Not out yet / Downloaded / Added to library / In library | Recherché / Pas encore sorti / Téléchargé / Ajouts récents / Dans la bibliothèque |
 | Monitor / Not monitored | Surveiller / Non surveillé |
 | Search now / Interactive search / grab | Rechercher maintenant / Recherche interactive / récupérer |
 | Add / Edit / Delete / Remove / Keep | Ajouter / Modifier / Supprimer / Retirer / Garder |
