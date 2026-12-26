@@ -168,7 +168,8 @@ struct JournalRow: View {
             }
             ServiceLine(
                 services: [entry.source.rawValue],
-                detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .narrow))
+                // Not `.narrow`: French writes it "-16 min", which reads as a negative time.
+                detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .abbreviated))
             )
             if unfolded, hasMetadata {
                 JournalMetadata(metadata: entry.details)

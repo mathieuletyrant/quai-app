@@ -10245,7 +10245,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tester à nouveau"
+            "value" : "Tester de nouveau"
           }
         }
       }
@@ -10255,7 +10255,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tester à nouveau %@"
+            "value" : "Tester de nouveau %@"
           }
         }
       }
