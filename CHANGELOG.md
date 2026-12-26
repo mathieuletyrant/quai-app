@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.54.0](https://github.com/mathieuletyrant/quai-app/compare/v3.53.2...v3.54.0) (2026-12-26)
+
+
+### ✨ Features
+
+* **ios:** Spotted keeps which titles it shows, and the Home tab goes back to the first board ([#552](https://github.com/mathieuletyrant/quai-app/issues/552)) ([e4d7f88](https://github.com/mathieuletyrant/quai-app/commit/e4d7f88d2e00255aa396dff1819b8ba558731a4d))
+
 ## [3.53.2](https://github.com/mathieuletyrant/quai-app/compare/v3.53.1...v3.53.2) (2026-12-26)
 
 
