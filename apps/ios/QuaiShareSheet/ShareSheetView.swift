@@ -57,6 +57,8 @@ struct ShareSheetFrame<Content: View>: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { ground }
+            // The panel takes the height its content asks for before the clear area above takes the rest.
+            .layoutPriority(1)
         }
     }
 
