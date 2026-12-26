@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.53.1](https://github.com/mathieuletyrant/quai-app/compare/v3.53.0...v3.53.1) (2026-12-26)
+
+
+### 🐛 Fixes
+
+* **ios:** a Share nothing was spotted in sits at its date, not before every title ([#547](https://github.com/mathieuletyrant/quai-app/issues/547)) ([4e999b7](https://github.com/mathieuletyrant/quai-app/commit/4e999b7a2bcf2911b71c27831c2c5a75dc7f10e9))
+
 ## [3.53.0](https://github.com/mathieuletyrant/quai-app/compare/v3.52.0...v3.53.0) (2026-12-25)
 
 
