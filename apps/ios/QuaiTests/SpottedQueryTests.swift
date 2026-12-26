@@ -114,9 +114,27 @@ struct SpottedQueryTests {
         #expect(try titles(SpottedQuery(search: "  ")).count == 4)
     }
 
-    @Test func theSharesWithoutATitleComeFirstTheLatestFirst() throws {
-        let cells = try SpottedQuery(sort: .title).cells(of: spotted())
-        #expect(cells.map(\.id) == ["share:s6", "share:s5", "movie:3", "series:2", "movie:4", "movie:1"])
+    /// The list with one more Share nothing was spotted in, older than two of its titles.
+    private func spottedWithAnOldShare() throws -> Spotted {
+        var list = try spotted()
+        list.shares.append(.init(id: "s0", source: "instagram.com", sharedAt: 250, identification: .failed))
+        return list
+    }
+
+    @Test func aShareBeingIdentifiedComesFirstAndOneNothingWasSpottedInSitsAtItsDate() throws {
+        let cells = try SpottedQuery().cells(of: spottedWithAnOldShare())
+        #expect(cells.map(\.id) == ["share:s6", "share:s5", "movie:1", "series:2", "share:s0", "movie:3", "movie:4"])
+    }
+
+    @Test func inAnotherOrderTheSharesNothingWasSpottedInComeAfterTheTitles() throws {
+        let cells = try SpottedQuery(sort: .title).cells(of: spottedWithAnOldShare())
+        #expect(cells.map(\.id) == ["share:s6", "movie:3", "series:2", "movie:4", "movie:1", "share:s5", "share:s0"])
+    }
+
+    @Test func aShareAndATitleOfTheSameSecondKeepTheTitleFirst() throws {
+        var list = try spotted()
+        list.shares = [.init(id: "s7", source: "instagram.com", sharedAt: 400, identification: .noMatch)]
+        #expect(try SpottedQuery().cells(of: list).map(\.id).prefix(2) == ["movie:1", "share:s7"])
     }
 
     @Test func aShareWithoutATitlePassesNoFilterOnWhatATitleHasButItsSource() throws {
