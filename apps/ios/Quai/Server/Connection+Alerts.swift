@@ -104,9 +104,9 @@ extension Connection {
     var downloadClientName: String {
         let reached = downloadClientsReached
         switch reached.count {
-        case 0: return "the download client"
+        case 0: return String(localized: "the download client")
         case 1: return reached[0].1
-        default: return "their download client"
+        default: return String(localized: "their download client")
         }
     }
 }

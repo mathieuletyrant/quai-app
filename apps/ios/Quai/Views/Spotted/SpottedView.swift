@@ -54,12 +54,12 @@ struct SpottedView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(eyebrow: summary.uppercased(), title: "Spotted")
+            ScreenHeader(eyebrow: summary.uppercased(), title: String(localized: "Spotted"))
         } content: {
             controls
             KindPicker(selection: $kind)
             if isNarrowed { activeFilters }
-            ReadStates(\.spotted, failing: "Can't load what was spotted", isEmpty: cells.isEmpty) {
+            ReadStates(\.spotted, failing: String(localized: "Can't load what was spotted"), isEmpty: cells.isEmpty) {
                 if let unavailable = list?.unavailable, !unavailable.isEmpty {
                     ScreenNote(unavailable.inLibraryUnknown)
                 }
@@ -100,7 +100,7 @@ struct SpottedView: View {
 
     /// "7 titles"; "Loading…" while it loads, "Not loaded" after a failure.
     private var summary: String {
-        guard let list else { return connection.awaits(\.spotted) ? "Loading…" : "Not loaded" }
+        guard let list else { return connection.awaits(\.spotted) ? String(localized: "Loading…") : String(localized: "Not loaded") }
         return list.counted
     }
 
@@ -124,7 +124,7 @@ struct SpottedView: View {
                         ForEach(SpottedSort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
                     }
                 } label: {
-                    MenuIcon(systemImage: "arrow.up.arrow.down", label: "Sort by \(sort.label)")
+                    MenuIcon(systemImage: "arrow.up.arrow.down", label: String(localized: "Sort by \(sort.label)"))
                 }
                 Menu {
                     filters
@@ -137,7 +137,7 @@ struct SpottedView: View {
                     // Several to choose: the menu stays open, over the posters they change.
                     .menuActionDismissBehavior(.disabled)
                 } label: {
-                    MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Show \(show.label)")
+                    MenuIcon(systemImage: "line.3.horizontal.decrease", label: String(localized: "Show \(show.label)"))
                 }
             }
         }
@@ -188,15 +188,15 @@ struct SpottedView: View {
 
     @ViewBuilder private func empty(_ list: Components.Schemas.Spotted) -> some View {
         if list.status == .notConfigured {
-            MessageTile(title: "No Spotarr", message: "Add Spotarr in the console.", systemImage: ServiceLook.symbol("spotarr"), color: Palette.toFix)
+            MessageTile(title: String(localized: "No Spotarr"), message: String(localized: "Add Spotarr in the console."), systemImage: ServiceLook.symbol("spotarr"), color: Palette.toFix)
         } else if list.status == .unavailable {
-            MessageTile(title: "Spotarr didn't answer", message: list.silentText, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+            MessageTile(title: String(localized: "Spotarr didn't answer"), message: list.silentText, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
         } else if list.items.isEmpty, list.shares.isEmpty {
-            MessageTile(title: "Nothing spotted yet", message: "Send Spotarr a link.", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"))
+            MessageTile(title: String(localized: "Nothing spotted yet"), message: String(localized: "Send Spotarr a link."), systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"))
         } else {
             MessageTile(
-                title: "Nothing to show",
-                message: search.isEmpty ? "No title passes these filters." : "No title matches \u{201C}\(search)\u{201D}.",
+                title: String(localized: "Nothing to show"),
+                message: search.isEmpty ? String(localized: "No title passes these filters.") : String(localized: "No title matches \u{201C}\(search)\u{201D}."),
                 systemImage: "line.3.horizontal.decrease",
                 color: Palette.library
             )

@@ -37,13 +37,13 @@ struct AccessHeadersView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionHeader(title: "Add a header")
-                    FormField(label: "Name") {
+                    SectionHeader(title: String(localized: "Add a header"))
+                    FormField(label: String(localized: "Name")) {
                         TextField("Name", text: $name, prompt: Text(verbatim: "CF-Access-Client-Id"))
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     }
-                    FormField(label: "Value") {
+                    FormField(label: String(localized: "Value")) {
                         SecureField("Value", text: $value)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -52,7 +52,7 @@ struct AccessHeadersView: View {
                         .buttonStyle(PillButtonStyle())
                         .disabled(saving || name.isEmpty || value.isEmpty)
                         .opacity(saving || name.isEmpty || value.isEmpty ? 0.5 : 1)
-                    Text(problem ?? "Only if a proxy asks for them.")
+                    Text(problem ?? String(localized: "Only if a proxy asks for them."))
                         .font(QuaiFont.caption)
                         .foregroundStyle(problem == nil ? Palette.secondaryText : Palette.alert)
                         .fixedSize(horizontal: false, vertical: true)

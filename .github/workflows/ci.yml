@@ -175,6 +175,9 @@ jobs:
       # violation is an annotation on its line, and `--strict` makes a warning fail the job too.
       - name: SwiftLint
         run: apps/ios/scripts/lint.sh --strict --reporter github-actions-logging
+      # The app's texts (apps/ios/Shared/Localizable.xcstrings): each has its French, taking the same values.
+      - name: Texts
+        run: node apps/ios/scripts/check-strings.mjs
 
   ios-client:
     if: *not-the-release-pr
@@ -239,6 +242,10 @@ jobs:
       - uses: ./.github/actions/ios-build
         with:
           simulator: ${{ steps.simulator.outputs.udid }}
+      # Every text the compiler found in the app and its extensions is in the catalog, and the catalog has no other:
+      # a text added without its French fails here, with its key.
+      - name: Texts
+        run: node apps/ios/scripts/check-strings.mjs apps/ios/build
       - name: Wait for the simulator and the preview server
         run: |
           xcrun simctl bootstatus ${{ steps.simulator.outputs.udid }} -b

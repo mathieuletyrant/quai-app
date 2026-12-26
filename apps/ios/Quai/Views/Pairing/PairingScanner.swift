@@ -30,8 +30,8 @@ struct PairingScanner: View {
                     switch camera {
                     case .asking: Palette.field
                     case .ready: CodeCamera(read: read)
-                    case .denied: note("Quai can't use the camera", "Allow it in the iPhone's Settings, or type the code.")
-                    case .missing: note("No camera here", "Type the code shown under the QR code.")
+                    case .denied: note(String(localized: "Quai can't use the camera"), String(localized: "Allow it in the iPhone's Settings, or type the code."))
+                    case .missing: note(String(localized: "No camera here"), String(localized: "Type the code shown under the QR code."))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -25,7 +25,7 @@ struct TransfersView: View {
     var body: some View {
         let shown = torrents.shown(filter, focus: focus, search: search, by: sort)
         Screen(swipeableRows: true) {
-            ScreenHeader(title: "Transfers", subtitle: read.map(\.torrents.summary)) {
+            ScreenHeader(title: String(localized: "Transfers"), subtitle: read.map(\.torrents.summary)) {
                 MenuCapsule { sortMenu }
             }
         } content: {
@@ -33,13 +33,13 @@ struct TransfersView: View {
                 FilterChip(title: focus.title) { self.focus = nil }
                     .accessibilityIdentifier("torrents-focus")
             }
-            SegmentedPicker(title: "Show", selection: $filter, options: TorrentFilter.allCases, label: \.title)
-            ReadStates(\.torrents, failing: "Can't read the torrents", isEmpty: shown.isEmpty) {
+            SegmentedPicker(title: String(localized: "Show"), selection: $filter, options: TorrentFilter.allCases, label: \.title)
+            ReadStates(\.torrents, failing: String(localized: "Can't read the torrents"), isEmpty: shown.isEmpty) {
                 if let unavailable = read?.unavailableLine {
                     ScreenNote(unavailable)
                 }
             } empty: {
-                MessageTile(title: "No torrent", message: filter.noneLine(search: search), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
+                MessageTile(title: String(localized: "No torrent"), message: filter.noneLine(search: search), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
             }
             if !shown.isEmpty {
                 let namesClient = torrents.namesClient
@@ -55,7 +55,7 @@ struct TransfersView: View {
         }
         .animation(.smooth(duration: 0.3), value: shown.map(\.id))
         .safeAreaInset(edge: .bottom) {
-            SearchField(prompt: "Search torrents", text: $search, focused: $searching)
+            SearchField(prompt: String(localized: "Search torrents"), text: $search, focused: $searching)
                 .accessibilityIdentifier("torrents-search")
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, 8)
@@ -103,7 +103,7 @@ struct TransfersView: View {
                 ForEach(TorrentSort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
             }
         } label: {
-            MenuIcon(systemImage: "arrow.up.arrow.down", label: "Sort by \(sort.label)")
+            MenuIcon(systemImage: "arrow.up.arrow.down", label: String(localized: "Sort by \(sort.label)"))
         }
         .accessibilityIdentifier("sort-torrents")
     }

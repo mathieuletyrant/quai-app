@@ -55,20 +55,20 @@ enum StoragePeriod: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .week: "1W"
-        case .month: "1M"
-        case .year: "1Y"
-        case .all: "All"
+        case .week: String(localized: "1W")
+        case .month: String(localized: "1M")
+        case .year: String(localized: "1Y")
+        case .all: String(localized: "All.period", defaultValue: "All")
         }
     }
 
     /// After a change over the period: "+0.18 this month".
     var span: String {
         switch self {
-        case .week: "this week"
-        case .month: "this month"
-        case .year: "this year"
-        case .all: "since the first reading"
+        case .week: String(localized: "this week")
+        case .month: String(localized: "this month")
+        case .year: String(localized: "this year")
+        case .all: String(localized: "since the first reading")
         }
     }
 
@@ -111,17 +111,17 @@ struct StorageView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Storage")
+            ScreenHeader(title: String(localized: "Storage"))
         } content: {
-            SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
-            ReadStates(\.storage, failing: "Can't read the disks", isEmpty: disks.isEmpty) {
+            SegmentedPicker(title: String(localized: "Period"), selection: $period, options: StoragePeriod.allCases, label: \.title)
+            ReadStates(\.storage, failing: String(localized: "Can't read the disks"), isEmpty: disks.isEmpty) {
                 ForEach(notes, id: \.self) { note in
                     ScreenNote(note)
                 }
             } empty: {
                 MessageTile(
-                    title: "No disk yet",
-                    message: "First reading within the hour.",
+                    title: String(localized: "No disk yet"),
+                    message: String(localized: "First reading within the hour."),
                     systemImage: "internaldrive",
                     color: Palette.accent
                 )
@@ -182,7 +182,8 @@ struct StorageView: View {
         if disk.marks.isEmpty {
             if disk.allMarks > 0 { allMarksButton(disk) }
         } else {
-            LongGroupedSection(header: disks.count > 1 ? "\(disk.name) · Marks" : "Marks", items: disk.marks) { mark in
+            let marksTitle = String(localized: "Marks")
+            LongGroupedSection(header: disks.count > 1 ? "\(disk.name) · \(marksTitle)" : marksTitle, items: disk.marks) { mark in
                 Button { select(disk, mark: mark.id == selectedMark ? nil : mark.id) } label: {
                     DiskMarkRow(mark: mark, selected: mark.id == selectedMark)
                 }
@@ -196,7 +197,7 @@ struct StorageView: View {
 
     private func allMarksButton(_ disk: StorageDisk) -> some View {
         Button { showsAllMarks = true } label: {
-            ListRow(title: "All \(Int(disk.allMarks)) marks", chevron: true)
+            ListRow(title: String(localized: "All \(Int(disk.allMarks)) marks"), chevron: true)
         }
         .buttonStyle(.plain)
     }
@@ -211,8 +212,11 @@ struct StorageView: View {
     /// What may be missing, and why.
     private var notes: [String] {
         guard let storage, !storage.unavailable.isEmpty else { return [] }
-        let names = storage.unavailable.map { ServiceLook.name($0.rawValue) }
-        return ["\(names.joined(separator: " and ")) didn't answer: \(names.count == 1 ? "its" : "their") disks show their last reading. Pull to try again."]
+        let names = storage.unavailable.map { ServiceLook.name($0.rawValue) }.joined(separator: String(localized: " and "))
+        if storage.unavailable.count == 1 {
+            return [String(localized: "\(names) didn't answer: its disks show their last reading. Pull to try again.")]
+        }
+        return [String(localized: "\(names) didn't answer: their disks show their last reading. Pull to try again.")]
     }
 }
 
@@ -241,7 +245,7 @@ struct DiskCard: View {
                     .foregroundStyle(Palette.secondaryText)
                 Spacer(minLength: 8)
                 if disk.low {
-                    Badge(text: "RUNNING LOW", fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
+                    Badge(text: String(localized: "RUNNING LOW"), fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -339,10 +343,10 @@ struct AllMarksView: View {
     var body: some View {
         NavigationStack {
             Screen(isSheetRoot: true) {
-                ScreenHeader(title: "\(disk.name)", subtitle: "\(Int(disk.allMarks)) marks")
+                ScreenHeader(title: "\(disk.name)", subtitle: String(localized: "\(Int(disk.allMarks)) marks"))
             } content: {
                 if let error {
-                    MessageTile.failure("Can't read the marks", error)
+                    MessageTile.failure(String(localized: "Can't read the marks"), error)
                 }
                 if let marks {
                     LongGroupedSection(items: marks) { mark in

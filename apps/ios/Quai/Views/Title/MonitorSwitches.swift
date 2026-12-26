@@ -42,7 +42,7 @@ struct SeasonsMonitoring {
 /// A Monitor switch of the Title page: "Monitor", and under it what Radarr or Sonarr does as it stands. A series'
 /// Next seasons switch is one too, under its own name and line.
 struct MonitorToggle: View {
-    var title = "Monitor"
+    var title = String(localized: "Monitor")
     /// Its own line, from whether it is on; nil for Monitor's.
     var line: ((Bool) -> String)?
     /// As Radarr or Sonarr says.

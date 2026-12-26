@@ -39,18 +39,18 @@ struct PairingView: View {
 
                 VStack(spacing: 12) {
                     Button { sheet = .scanner } label: {
-                        label("Scan the QR code", systemImage: "qrcode.viewfinder", waits: pairing == .home)
+                        label(String(localized: "Scan the QR code"), systemImage: "qrcode.viewfinder", waits: pairing == .home)
                     }
                     .buttonStyle(PillButtonStyle())
                     .accessibilityIdentifier("scan")
                     Button {
                         Task { await pair(.demo, showing: .demo) }
                     } label: {
-                        label("Try the demo home", systemImage: "play.fill", waits: pairing == .demo)
+                        label(String(localized: "Try the demo home"), systemImage: "play.fill", waits: pairing == .demo)
                     }
                     .buttonStyle(PillButtonStyle(prominent: false))
                     .accessibilityIdentifier("demo")
-                    Text(error ?? "The demo home is made up: nothing to install, and you leave it whenever you like.")
+                    Text(error ?? String(localized: "The demo home is made up: nothing to install, and you leave it whenever you like."))
                         .font(QuaiFont.caption)
                         .foregroundStyle(error == nil ? Palette.secondaryText : Palette.alert)
                         .multilineTextAlignment(.center)
@@ -64,11 +64,11 @@ struct PairingView: View {
                 GroupedSection {
                     if let setup = Self.setup {
                         Link(destination: setup) {
-                            ListRow(title: "Set up Quai Home", systemImage: "server.rack", chevron: true)
+                            ListRow(title: String(localized: "Set up Quai Home"), systemImage: "server.rack", chevron: true)
                         }
                     }
                     Button { sheet = .code } label: {
-                        ListRow(title: "Type the code", systemImage: "keyboard", chevron: true)
+                        ListRow(title: String(localized: "Type the code"), systemImage: "keyboard", chevron: true)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("type-code")
@@ -142,7 +142,7 @@ private struct PairingCodeForm: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    FormField(label: "Code") {
+                    FormField(label: String(localized: "Code")) {
                         TextField("Code", text: $code, prompt: Text(verbatim: "ABCD2345"))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
@@ -152,7 +152,7 @@ private struct PairingCodeForm: View {
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                    FormField(label: "Quai Cloud address") {
+                    FormField(label: String(localized: "Quai Cloud address")) {
                         TextField("Quai Cloud address", text: $address, prompt: Text(verbatim: PairingLink.hostedCloud))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
@@ -162,7 +162,7 @@ private struct PairingCodeForm: View {
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                    FormField(label: "This iPhone's name in the console") {
+                    FormField(label: String(localized: "This iPhone's name in the console")) {
                         TextField("Name in the console", text: $name)
                     }
                     Button {

@@ -11,7 +11,7 @@ enum Rating {
 extension Components.Schemas.SearchResult {
     /// "Movie · 2021"
     var facts: String {
-        var parts = [kind == .movie ? "Movie" : "Series"]
+        var parts = [kind == .movie ? String(localized: "Movie") : String(localized: "Series")]
         if let year { parts.append(String(year)) }
         return parts.joined(separator: " · ")
     }

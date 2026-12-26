@@ -15,9 +15,9 @@ enum ServerStatus: Equatable {
 
     var label: String {
         switch self {
-        case .connecting: "Connecting"
-        case .connected: "Connected"
-        case .unreachable: "Not reachable"
+        case .connecting: String(localized: "Connecting")
+        case .connected: String(localized: "Connected")
+        case .unreachable: String(localized: "Not reachable")
         }
     }
 }

@@ -19,224 +19,230 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "french",
+            systemImage: "globe",
+            title: String(localized: "Quai in French"),
+            line: String(localized: "Quai follows your iPhone's language, English or French. For Quai alone: iPhone Settings → Apps → Quai → Language.")
+        ),
+        Novelty(
             id: "shareSheet",
             systemImage: "square.and.arrow.up",
-            title: "Share a link to Quai",
-            line: "From Instagram, TikTok, YouTube or Safari: Share, then Quai. Spotarr identifies the link and the titles it spots show right there.",
+            title: String(localized: "Share a link to Quai"),
+            line: String(localized: "From Instagram, TikTok, YouTube or Safari: Share, then Quai. Spotarr identifies the link and the titles it spots show right there."),
             needsHome: spottedHome
         ),
         Novelty(
             id: "spotted",
             systemImage: "sparkle.magnifyingglass",
-            title: "Spotted",
-            line: "The movies and series Spotarr found behind the links you sent it, on a Home tile: tap it to add one, or to send a link.",
+            title: String(localized: "Spotted"),
+            line: String(localized: "The movies and series Spotarr found behind the links you sent it, on a Home tile: tap it to add one, or to send a link."),
             needsHome: spottedHome
         ),
         Novelty(
             id: "flowPlayers",
             systemImage: "tv",
-            title: "A playback flow for whom, and where",
-            line: "A playback flow follows the viewers and the players you choose: yours on the living room TV, not the tablet. In Settings → Flows; Viewers moved there.",
+            title: String(localized: "A playback flow for whom, and where"),
+            line: String(localized: "A playback flow follows the viewers and the players you choose: yours on the living room TV, not the tablet. In Settings → Flows; Viewers moved there."),
             needsHome: flowFollowsHome
         ),
         Novelty(
             id: "serviceTiles",
             systemImage: "square.grid.2x2",
-            title: "A tile for each service",
-            line: "Radarr, Jellyfin, your download client: each with its version and its figures, in its color. Add them from the tile gallery.",
+            title: String(localized: "A tile for each service"),
+            line: String(localized: "Radarr, Jellyfin, your download client: each with its version and its figures, in its color. Add them from the tile gallery."),
             needsHome: serviceTilesHome
         ),
         Novelty(
             id: "todaysReleases",
             systemImage: "calendar.badge.clock",
-            title: "Today's releases",
-            line: "One notification a day with what's out, at the time you choose: Settings → Upcoming. It replaces the flow of that name.",
+            title: String(localized: "Today's releases"),
+            line: String(localized: "One notification a day with what's out, at the time you choose: Settings → Upcoming. It replaces the flow of that name."),
             needsHome: todaysReleasesHome
         ),
         Novelty(
             id: "downloaded",
             systemImage: "arrow.down.to.line",
-            title: "Added to library, and Downloaded",
-            line: "Two tiles on the Home: the titles you just added, with where each stands, and those whose files just arrived.",
+            title: String(localized: "Added to library, and Downloaded"),
+            line: String(localized: "Two tiles on the Home: the titles you just added, with where each stands, and those whose files just arrived."),
             needsHome: "3.50.0"
         ),
         Novelty(
             id: "viewers",
             systemImage: "play.rectangle.on.rectangle",
-            title: "What plays, and for whom",
-            line: "A playback shows its poster, its player and its viewer, and you choose whose playbacks this iPhone follows.",
+            title: String(localized: "What plays, and for whom"),
+            line: String(localized: "A playback shows its poster, its player and its viewer, and you choose whose playbacks this iPhone follows."),
             needsHome: viewersHome
         ),
         Novelty(
             id: "downloadedEvent",
             systemImage: "tray.and.arrow.down.fill",
-            title: "Importing, when it starts",
-            line: "A download's Live Activity says Importing as soon as its download client has all of it. Downloaded is a new event for your own flows, in Settings.",
+            title: String(localized: "Importing, when it starts"),
+            line: String(localized: "A download's Live Activity says Importing as soon as its download client has all of it. Downloaded is a new event for your own flows, in Settings."),
             needsHome: "3.50.0"
         ),
         Novelty(
             id: "tileGallery",
             systemImage: "plus.square.on.square",
-            title: "Tile gallery",
-            line: "Every tile with each of its views, to add to a board: Upcoming as a list and as a calendar side by side, Storage as its last 7 days or as what fills it. Long-press a tile, then Add a Tile."
+            title: String(localized: "Tile gallery"),
+            line: String(localized: "Every tile with each of its views, to add to a board: Upcoming as a list and as a calendar side by side, Storage as its last 7 days or as what fills it. Long-press a tile, then Add a Tile.")
         ),
         Novelty(
             id: "transferReadings",
             systemImage: "chart.bar.xaxis",
-            title: "A day of transfers",
-            line: "The Transfers tile draws the last 24 hours, hour by hour: what was sent and what was taken. Its speeds alone are another tile, in the gallery.",
+            title: String(localized: "A day of transfers"),
+            line: String(localized: "The Transfers tile draws the last 24 hours, hour by hour: what was sent and what was taken. Its speeds alone are another tile, in the gallery."),
             needsHome: "3.50.0"
         ),
         Novelty(
             id: "maintainerr",
             systemImage: "trash",
-            title: "Maintainerr",
-            line: "What Maintainerr's collections are about to delete is in To fix and Upcoming. Keep excludes a title from its rules.",
+            title: String(localized: "Maintainerr"),
+            line: String(localized: "What Maintainerr's collections are about to delete is in To fix and Upcoming. Keep excludes a title from its rules."),
             needsHome: "3.49.0"
         ),
         Novelty(
             id: "torrentSwipes",
             systemImage: "hand.draw",
-            title: "Swipe a torrent",
-            line: "In Transfers, a swipe right pauses or resumes a torrent, a swipe left removes it. A long press offers both.",
+            title: String(localized: "Swipe a torrent"),
+            line: String(localized: "In Transfers, a swipe right pauses or resumes a torrent, a swipe left removes it. A long press offers both."),
             needsHome: torrentsHome
         ),
         Novelty(
             id: "editTitle",
             systemImage: "slider.horizontal.3",
-            title: "Edit a title",
-            line: "A title's page changes its quality profile, folder and tags, and a series' type. Tags and type are chosen when adding too.",
+            title: String(localized: "Edit a title"),
+            line: String(localized: "A title's page changes its quality profile, folder and tags, and a series' type. Tags and type are chosen when adding too."),
             needsHome: "3.48.0"
         ),
         Novelty(
             id: "addMonitorAndSearch",
             systemImage: "switch.2",
-            title: "Add with Monitor and Search",
-            line: "The add sheet has Radarr's and Sonarr's two settings: Monitor, and Search now, Interactive search or None.",
+            title: String(localized: "Add with Monitor and Search"),
+            line: String(localized: "The add sheet has Radarr's and Sonarr's two settings: Monitor, and Search now, Interactive search or None."),
             needsHome: "3.47.0"
         ),
         Novelty(
             id: "monitorSwitch",
             systemImage: "eye",
-            title: "Monitor, on or off",
-            line: "A title's page has a Monitor switch; a series one for each season and episode, and for its next seasons.",
+            title: String(localized: "Monitor, on or off"),
+            line: String(localized: "A title's page has a Monitor switch; a series one for each season and episode, and for its next seasons."),
             needsHome: "3.47.0"
         ),
         Novelty(
             id: "torrents",
             systemImage: "arrow.up.arrow.down",
-            title: "Every torrent, live",
-            line: "Tap the Transfers tile: what each torrent takes and sends now. Swipe one to pause, resume or remove it.",
+            title: String(localized: "Every torrent, live"),
+            line: String(localized: "Tap the Transfers tile: what each torrent takes and sends now. Swipe one to pause, resume or remove it."),
             needsHome: torrentsHome
         ),
         Novelty(
             id: "titleLink",
             systemImage: "link",
-            title: "Open a title from another app",
-            line: "A link opens a movie or a series in Quai, to add it: quai://movie/ and its TMDB id, quai://series/ and its TVDB id."
+            title: String(localized: "Open a title from another app"),
+            line: String(localized: "A link opens a movie or a series in Quai, to add it: quai://movie/ and its TMDB id, quai://series/ and its TVDB id.")
         ),
         Novelty(
             id: "addForInteractiveSearch",
             systemImage: "list.bullet",
-            title: "Add, and pick the release",
-            line: "Adding a title now offers Interactive search: nothing is searched, its releases open to pick from.",
+            title: String(localized: "Add, and pick the release"),
+            line: String(localized: "Adding a title now offers Interactive search: nothing is searched, its releases open to pick from."),
             needsHome: "3.46.0"
         ),
         Novelty(
             id: "openApprovedRequest",
             systemImage: "checkmark.seal",
-            title: "From a request to its release",
-            line: "A request you approve stays in Requests with Open: its title's page, Interactive search included."
+            title: String(localized: "From a request to its release"),
+            line: String(localized: "A request you approve stays in Requests with Open: its title's page, Interactive search included.")
         ),
         Novelty(
             id: "removeFromLiveNow",
             systemImage: "minus.circle",
-            title: "Clear what's stuck in Live now",
-            line: "Long-press a title on its way in Live now to remove it from this iPhone.",
+            title: String(localized: "Clear what's stuck in Live now"),
+            line: String(localized: "Long-press a title on its way in Live now to remove it from this iPhone."),
             needsHome: "3.46.0"
         ),
         Novelty(
             id: "deleteSeason",
             systemImage: "trash",
-            title: "Delete a season you watched",
-            line: "A series' page deletes one season's files and keeps the rest; Monitor brings it back.",
+            title: String(localized: "Delete a season you watched"),
+            line: String(localized: "A series' page deletes one season's files and keeps the rest; Monitor brings it back."),
             needsHome: "3.45.0"
         ),
         Novelty(
             id: "boards",
             systemImage: "rectangle.on.rectangle",
-            title: "Boards on the Home",
-            line: "Long-press a tile to move it to a new board, then swipe left or right between your boards.",
+            title: String(localized: "Boards on the Home"),
+            line: String(localized: "Long-press a tile to move it to a new board, then swipe left or right between your boards."),
             needsHome: boardsHome
         ),
         Novelty(
             id: "transfersTile",
             systemImage: "arrow.up.arrow.down",
-            title: "Your speeds, live",
-            line: "A Transfers tile on the Home follows what your download clients take and send, every few seconds.",
+            title: String(localized: "Your speeds, live"),
+            line: String(localized: "A Transfers tile on the Home follows what your download clients take and send, every few seconds."),
             needsHome: "3.45.0"
         ),
         Novelty(
             id: "keepAfterAll",
             systemImage: "arrow.uturn.backward",
-            title: "Change your mind",
-            line: "A deletion let go waits under To fix, to keep it after all. In Upcoming, a tap opens its title.",
+            title: String(localized: "Change your mind"),
+            line: String(localized: "A deletion let go waits under To fix, to keep it after all. In Upcoming, a tap opens its title."),
             needsHome: "3.45.0"
         ),
         Novelty(
             id: "silo",
             systemImage: "play.tv.fill",
-            title: "Silo, beside Jellyfin and Plex",
-            line: "What plays on Silo, Play/Pause and Stop from the Lock Screen, ready to watch, and For you.",
+            title: String(localized: "Silo, beside Jellyfin and Plex"),
+            line: String(localized: "What plays on Silo, Play/Pause and Stop from the Lock Screen, ready to watch, and For you."),
             needsHome: "3.45.0"
         ),
         Novelty(
             id: "trackerDownloads",
             systemImage: "arrow.down.to.line",
-            title: "What each tracker gave you",
-            line: "Trackers counts each tracker's downloads, what they still owe, and the ones that cost its ratio most.",
+            title: String(localized: "What each tracker gave you"),
+            line: String(localized: "Trackers counts each tracker's downloads, what they still owe, and the ones that cost its ratio most."),
             needsHome: "3.45.0"
         ),
         Novelty(
             id: "pickForLater",
             systemImage: "hand.point.up.left.fill",
-            title: "Add now, pick the release",
-            line: "A movie added for later offers Interactive search on its page: no search of Radarr's own.",
+            title: String(localized: "Add now, pick the release"),
+            line: String(localized: "A movie added for later offers Interactive search on its page: no search of Radarr's own."),
             needsHome: "3.45.0"
         ),
         Novelty(
             id: "addWithoutSeerr",
             systemImage: "magnifyingglass",
-            title: "Search and add without Seerr",
-            line: "Search finds titles in Radarr and Sonarr, and adds them with the profile and folder you pick.",
+            title: String(localized: "Search and add without Seerr"),
+            line: String(localized: "Search finds titles in Radarr and Sonarr, and adds them with the profile and folder you pick."),
             needsHome: "3.42.0"
         ),
         Novelty(
             id: "interactiveSearch",
             systemImage: "list.bullet",
-            title: "Pick the release yourself",
-            line: "Interactive search, on a title's page, lists what the indexers have for what's missing.",
+            title: String(localized: "Pick the release yourself"),
+            line: String(localized: "Interactive search, on a title's page, lists what the indexers have for what's missing."),
             needsHome: "3.41.0"
         ),
         Novelty(
             id: "indexerStates",
             systemImage: "arrow.up.arrow.down",
-            title: "Every indexer, at a glance",
-            line: "Trackers shows which of Prowlarr's indexers work, the public ones too, and tests a failing one again.",
+            title: String(localized: "Every indexer, at a glance"),
+            line: String(localized: "Trackers shows which of Prowlarr's indexers work, the public ones too, and tests a failing one again."),
             needsHome: "3.41.0"
         ),
         Novelty(
             id: "subtitles",
             systemImage: "captions.bubble.fill",
-            title: "Subtitles at a glance",
-            line: "With Bazarr, a title's page shows its subtitles and the ones missing.",
+            title: String(localized: "Subtitles at a glance"),
+            line: String(localized: "With Bazarr, a title's page shows its subtitles and the ones missing."),
             needsHome: "3.41.0"
         ),
         Novelty(
             id: "themes",
             systemImage: "paintpalette.fill",
-            title: "Make it yours",
-            line: "Six themes, or any color you pick, in Settings → Theme."
+            title: String(localized: "Make it yours"),
+            line: String(localized: "Six themes, or any color you pick, in Settings → Theme.")
         ),
     ])
 

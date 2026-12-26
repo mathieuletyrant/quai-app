@@ -5,7 +5,7 @@ enum IdeaRating: Double, CaseIterable {
     case any = 0, seven = 7, eight = 8
 
     /// In the menu: "Any rating", "7 and more".
-    var title: String { self == .any ? "Any rating" : "\(Int(rawValue)) and more" }
+    var title: String { self == .any ? String(localized: "Any rating") : String(localized: "\(Int(rawValue)) and more") }
     /// On its chip: "7+".
     var short: String { "\(Int(rawValue))+" }
 
@@ -45,7 +45,7 @@ struct IdeaFilters: Equatable {
     }
 
     /// Under the ideas listed: "87 ideas", "1 idea".
-    static func counted(_ count: Int) -> String { count == 1 ? "1 idea" : "\(count) ideas" }
+    static func counted(_ count: Int) -> String { String(localized: "\(count) ideas") }
 
     /// How many of the kind's ideas have a genre: "Drama · 12".
     func count(of genre: String, in ideas: [Suggestion]) -> Int {
@@ -68,15 +68,16 @@ extension Components.Schemas.Suggestions {
         formatter.dateTimeStyle = .named
         let checked = Date(timeIntervalSince1970: checkedAt)
         // A clock a little ahead of the iPhone's: never "in 3 seconds".
-        return "Checked " + formatter.localizedString(for: min(checked, now), relativeTo: now)
+        let ago = formatter.localizedString(for: min(checked, now), relativeTo: now)
+        return String(localized: "Checked \(ago)")
     }
 
     /// Seerr silent keeps the last ideas: since when.
     var silentText: String? {
         guard status == .unavailable else { return nil }
-        guard let since = unavailableSince else { return "Seerr didn't answer: the ideas are as they were." }
+        guard let since = unavailableSince else { return String(localized: "Seerr didn't answer: the ideas are as they were.") }
         let time = Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)
-        return "Seerr didn't answer since \(time): the ideas are as they were then."
+        return String(localized: "Seerr didn't answer since \(time): the ideas are as they were then.")
     }
 }
 
@@ -115,11 +116,11 @@ struct ForYouView: View {
 
     private var screen: some View {
         Screen(swipeableRows: true) {
-            ScreenHeader(title: "For you", subtitle: list?.checkedText()) {
+            ScreenHeader(title: String(localized: "For you"), subtitle: list?.checkedText()) {
                 if !ideas.isEmpty { filterMenu }
             }
         } content: {
-            ReadStates(\.suggestions, failing: "Can't load the ideas", isEmpty: shown.isEmpty) {
+            ReadStates(\.suggestions, failing: String(localized: "Can't load the ideas"), isEmpty: shown.isEmpty) {
                 if let silent = list?.silentText {
                     ScreenNote(silent)
                 }
@@ -172,7 +173,7 @@ struct ForYouView: View {
                     Toggle("From what you watched", systemImage: "eye", isOn: $filters.watchedOnly)
                 }
             } label: {
-                MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Filter the ideas")
+                MenuIcon(systemImage: "line.3.horizontal.decrease", label: String(localized: "Filter the ideas"))
             }
         }
         .disabled(working)
@@ -192,7 +193,7 @@ struct ForYouView: View {
                         .accessibilityLabel("Rated \(filters.rating.title) only. Show any rating")
                 }
                 if filters.watchedOnly {
-                    FilterChip(title: "Watched") { filters.watchedOnly = false }
+                    FilterChip(title: String(localized: "Watched")) { filters.watchedOnly = false }
                         .accessibilityLabel("From what you watched only. Show every idea")
                 }
             }
@@ -203,7 +204,7 @@ struct ForYouView: View {
     /// rows show no menu of their own.
     private var footnote: String {
         // None listed (the filters keep none): no "0 ideas".
-        (shown.isEmpty ? "" : IdeaFilters.counted(shown.count) + " · ") + "From what you watched and added last · TMDB, via Seerr\nSwipe an idea left to hide it, right to add it. Long-press it for no more ideas from a title."
+        (shown.isEmpty ? "" : IdeaFilters.counted(shown.count) + " · ") + String(localized: "From what you watched and added last · TMDB, via Seerr\nSwipe an idea left to hide it, right to add it. Long-press it for no more ideas from a title.")
     }
 
     /// "2 titles set aside": each brought back from its menu.
@@ -215,7 +216,7 @@ struct ForYouView: View {
                 }
             }
         } label: {
-            Label(aside.count == 1 ? "1 title set aside" : "\(aside.count) titles set aside", systemImage: "text.badge.minus")
+            Label(String(localized: "\(aside.count) titles set aside"), systemImage: "text.badge.minus")
                 .font(QuaiFont.caption)
                 .foregroundStyle(Palette.accent)
                 .frame(maxWidth: .infinity)
@@ -276,28 +277,28 @@ struct ForYouView: View {
         if !ideas.isEmpty {
             // Ideas there are: the filters keep none.
             MessageTile(
-                title: "Nothing for these filters",
-                message: ideas.count == 1 ? "The one idea doesn't pass them: take one off." : "None of the \(ideas.count) ideas passes them all: take one off.",
+                title: String(localized: "Nothing for these filters"),
+                message: ideas.count == 1 ? String(localized: "The one idea doesn't pass them: take one off.") : String(localized: "None of the \(ideas.count) ideas passes them all: take one off."),
                 systemImage: "line.3.horizontal.decrease",
                 color: Palette.library
             )
         } else if list.status == .notConfigured {
-            MessageTile(title: "No Seerr", message: "Add Seerr in the console: the ideas come from TMDB through it.", systemImage: ForYouTile.symbol, color: Palette.toFix)
+            MessageTile(title: String(localized: "No Seerr"), message: String(localized: "Add Seerr in the console: the ideas come from TMDB through it."), systemImage: ForYouTile.symbol, color: Palette.toFix)
         } else {
-            MessageTile(title: "No ideas yet", message: "They come from what you watch and add: add a few titles, and come back.", systemImage: ForYouTile.symbol, color: Palette.library)
+            MessageTile(title: String(localized: "No ideas yet"), message: String(localized: "They come from what you watch and add: add a few titles, and come back."), systemImage: ForYouTile.symbol, color: Palette.library)
         }
     }
 
     private func hide(_ idea: Suggestion) {
-        asking.run(failing: "Couldn't hide it") { try await connection.hide(idea) }
+        asking.run(failing: String(localized: "Couldn't hide it")) { try await connection.hide(idea) }
     }
 
     private func setAside(_ source: Components.Schemas.IdeaSource) {
-        workOut(failing: "Couldn't set it aside") { try await connection.setAside(source) }
+        workOut(failing: String(localized: "Couldn't set it aside")) { try await connection.setAside(source) }
     }
 
     private func bringBack(_ source: Components.Schemas.IdeaSource) {
-        workOut(failing: "Couldn't bring it back") { try await connection.bringBack(source) }
+        workOut(failing: String(localized: "Couldn't bring it back")) { try await connection.bringBack(source) }
     }
 
     /// Ideas worked out again on Quai Home (a title set aside or brought back): the rows greyed
@@ -327,7 +328,7 @@ struct HideIdeaButtons: View {
     /// What each says. Swiped, one short word: iOS draws a swipe's button round only over a short one, as
     /// Transfers' are; VoiceOver still reads the whole.
     nonisolated static func words(swiped: Bool) -> (alreadySeen: String, notInterested: String) {
-        swiped ? ("Seen", "Skip") : ("Already seen", "Not interested")
+        swiped ? (String(localized: "Seen"), String(localized: "Skip")) : (String(localized: "Already seen"), String(localized: "Not interested"))
     }
 
     private var alreadySeen: some View {

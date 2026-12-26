@@ -74,16 +74,16 @@ enum HomeTile: String, CaseIterable, Identifiable {
 
     var title: String {
         switch kind {
-        case .upcoming: "Upcoming"
-        case .addedToLibrary: "Added to library"
-        case .downloaded: "Downloaded"
-        case .wanted: "Wanted"
-        case .storage: "Storage"
-        case .services: "Services"
-        case .transfers: "Transfers"
-        case .trackers: "Trackers"
-        case .spotted: "Spotted"
-        default: "For you"
+        case .upcoming: String(localized: "Upcoming")
+        case .addedToLibrary: String(localized: "Added to library")
+        case .downloaded: String(localized: "Downloaded")
+        case .wanted: String(localized: "Wanted")
+        case .storage: String(localized: "Storage")
+        case .services: String(localized: "Services")
+        case .transfers: String(localized: "Transfers")
+        case .trackers: String(localized: "Trackers")
+        case .spotted: String(localized: "Spotted")
+        default: String(localized: "For you")
         }
     }
 
@@ -91,18 +91,19 @@ enum HomeTile: String, CaseIterable, Identifiable {
     var viewName: String? {
         if let service { return ServiceLook.name(service) }
         return switch self {
-        case .services: "All"
-        case .upcoming: "List"
-        case .upcomingCalendar: "Calendar"
-        case .transfers: "24 Hours"
-        case .transfersSpeeds: "Speeds"
-        case .trackers: "Downloads"
+        // The services, not "All" of anything else: a key of its own.
+        case .services: String(localized: "All.services", defaultValue: "All")
+        case .upcoming: String(localized: "List")
+        case .upcomingCalendar: String(localized: "Calendar")
+        case .transfers: String(localized: "24 Hours")
+        case .transfersSpeeds: String(localized: "Speeds")
+        case .trackers: String(localized: "Downloads")
         case .trackersRatio: "Ratio"
-        case .storage: "Now"
-        case .storageTrend: "Trend"
-        case .storageFills: "What Fills It"
-        case .spotted: "Posters"
-        case .spottedLatest: "Latest"
+        case .storage: String(localized: "Now")
+        case .storageTrend: String(localized: "Trend")
+        case .storageFills: String(localized: "What Fills It")
+        case .spotted: String(localized: "Posters")
+        case .spottedLatest: String(localized: "Latest.title", defaultValue: "Latest")
         default: nil
         }
     }

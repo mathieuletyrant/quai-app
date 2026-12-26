@@ -52,20 +52,20 @@ struct LibraryHighlights {
     }
 
     /// "4 this week"; nil when none was added this week.
-    var addedCaption: String? { addedThisWeek == 0 ? nil : "\(addedThisWeek) this week" }
+    var addedCaption: String? { addedThisWeek == 0 ? nil : String(localized: "\(addedThisWeek) this week") }
 
     /// "7 this week"; nil when none came this week.
-    var downloadedCaption: String? { downloadedThisWeek == 0 ? nil : "\(downloadedThisWeek) this week" }
+    var downloadedCaption: String? { downloadedThisWeek == 0 ? nil : String(localized: "\(downloadedThisWeek) this week") }
 
     /// "12 not out yet"; nil when there is none, and the Wanted tile says nothing of them.
-    var notOutYetText: String? { notOutYet == 0 ? nil : "\(notOutYet) not out yet" }
+    var notOutYetText: String? { notOutYet == 0 ? nil : String(localized: "\(notOutYet) not out yet") }
 
     /// "titles missing", "title missing", "Nothing missing".
     static func wantedCaption(_ wanted: Int) -> String {
         switch wanted {
-        case 0: "Nothing missing"
-        case 1: "title missing"
-        default: "titles missing"
+        case 0: String(localized: "Nothing missing")
+        case 1: String(localized: "title missing")
+        default: String(localized: "titles missing")
         }
     }
 }
@@ -106,7 +106,7 @@ struct AddedToLibraryTile: View {
 
     var body: some View {
         PostersTile(
-            title: "Added to library", systemImage: "film.stack", color: Palette.library, detail: highlights.addedCaption,
+            title: String(localized: "Added to library"), systemImage: "film.stack", color: Palette.library, detail: highlights.addedCaption,
             posters: highlights.latest.map {
                 let pill = $0.statusPill
                 return .init(item: $0, line: pill.text, spoken: pill.text, color: pill.color)
@@ -125,7 +125,7 @@ struct DownloadedTile: View {
 
     var body: some View {
         PostersTile(
-            title: "Downloaded", systemImage: "arrow.down.to.line", color: Palette.downloads, detail: highlights.downloadedCaption,
+            title: String(localized: "Downloaded"), systemImage: "arrow.down.to.line", color: Palette.downloads, detail: highlights.downloadedCaption,
             posters: highlights.downloaded.prefix(4).map {
                 // A quarter of the width has no room for both.
                 .init(item: $0.item, line: small ? $0.arrival() : $0.episodes ?? $0.ago(), spoken: $0.arrival())
@@ -264,7 +264,7 @@ struct WantedTile: View {
 
     private var largeBody: some View {
         Tile(framed: framed) {
-            TileHeader(title: "Wanted", systemImage: "magnifyingglass", color: color, detail: count == 0 ? "Nothing missing" : "\(count) missing", opens: true)
+            TileHeader(title: String(localized: "Wanted"), systemImage: "magnifyingglass", color: color, detail: count == 0 ? String(localized: "Nothing missing") : String(localized: "\(count) missing"), opens: true)
             if highlights.wantedItems.isEmpty {
                 Label("Everything wanted is in the library", systemImage: "checkmark.circle.fill")
                     .font(TileFont.name)
@@ -311,7 +311,7 @@ struct WantedTile: View {
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Wanted", systemImage: "magnifyingglass", color: color)
+            TileHeader(title: String(localized: "Wanted"), systemImage: "magnifyingglass", color: color)
             Spacer(minLength: 8)
             if count == 0 {
                 VStack(alignment: .leading, spacing: 2) {

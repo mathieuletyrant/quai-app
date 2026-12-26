@@ -7,7 +7,7 @@ extension TitleTorrent {
     /// "Season 2", "Season 1, Season 3 and Specials": the seasons whose files it seeds; nil for a movie's.
     func seasonsLabel(locale: Locale = .current) -> String? {
         guard !seasons.isEmpty else { return nil }
-        let names = seasons.filter { $0 != 0 }.map { "Season \($0)" } + (seasons.contains(0) ? ["Specials"] : [])
+        let names = seasons.filter { $0 != 0 }.map { String(localized: "Season \($0)") } + (seasons.contains(0) ? [String(localized: "Specials")] : [])
         return names.formatted(.list(type: .and).locale(locale))
     }
 }
@@ -22,8 +22,10 @@ extension TitleTorrents {
     /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.
     var unavailableLine: String? {
         guard !unavailable.isEmpty else { return nil }
-        let names = unavailable.map { ServiceLook.name($0.rawValue) }
-        return "\(names.joined(separator: ", ")) didn't answer: the torrents \(names.count == 1 ? "it has" : "they have") aren't shown."
+        let names = unavailable.map { ServiceLook.name($0.rawValue) }.joined(separator: ", ")
+        return unavailable.count == 1
+            ? String(localized: "\(names) didn't answer: the torrents it has aren't shown.")
+            : String(localized: "\(names) didn't answer: the torrents they have aren't shown.")
     }
 }
 
@@ -45,17 +47,17 @@ struct TitleTorrentsSection: View {
     private static let first = 3
 
     var body: some View {
-        DetailHeading(title: "Torrents")
+        DetailHeading(title: String(localized: "Torrents"))
         GroupedSection {
             if torrents.isEmpty {
-                ListRow(title: "None seeding its files")
+                ListRow(title: String(localized: "None seeding its files"))
             }
             ForEach(showsAll ? torrents : Array(torrents.prefix(Self.first)), id: \.torrent.hash) { one in
                 row(one)
             }
             if torrents.count > Self.first, !showsAll {
                 Button { withAnimation(.smooth(duration: 0.25)) { showsAll = true } } label: {
-                    ListRow(title: "Show all \(torrents.count)", chevron: true)
+                    ListRow(title: String(localized: "Show all \(torrents.count)"), chevron: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("torrents-all")

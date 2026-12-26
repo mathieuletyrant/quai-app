@@ -53,8 +53,8 @@ struct AddForm {
 
     /// "Request", "Add to Sonarr"; "Add" for a series Sonarr already has.
     var action: String {
-        if requests { return "Request" }
-        return isNew ? "Add to \(result.kind.serviceName)" : "Add"
+        if requests { return String(localized: "Request") }
+        return isNew ? String(localized: "Add to \(result.kind.serviceName)") : String(localized: "Add")
     }
 
     /// Nothing to send for a title Radarr or Sonarr has when nothing is asked of it.
@@ -86,7 +86,8 @@ struct AddForm {
     private var allChosen: Bool { !free.isEmpty && choice.seasons.count == free.count }
 
     /// The toolbar's: "All", or back to "Only one" once all are.
-    var allLabel: String { allChosen ? "Only one" : "All" }
+    // "All" has its own key: it agrees with the seasons in French.
+    var allLabel: String { allChosen ? String(localized: "Only one") : String(localized: "All.seasons", defaultValue: "All") }
     var canChooseAll: Bool { free.count > 1 }
 
     mutating func toggleAll() {
@@ -125,9 +126,10 @@ extension Components.Schemas.AddSearch {
     /// "Search now", "Interactive search", "None" (GLOSSARY: Add).
     var label: String {
         switch self {
-        case .now: "Search now"
-        case .interactive: "Interactive search"
-        case .none: "None"
+        case .now: String(localized: "Search now")
+        case .interactive: String(localized: "Interactive search")
+        // Its own key: no search, a feminine in French.
+        case .none: String(localized: "None.search", defaultValue: "None")
         }
     }
 }
@@ -153,8 +155,8 @@ struct AddSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if form.offersNextSeasons {
-                        SegmentedPicker(title: "Add", selection: $form.choice.nextSeasons, options: [false, true]) {
-                            $0 ? "Next seasons" : "Seasons"
+                        SegmentedPicker(title: String(localized: "Add"), selection: $form.choice.nextSeasons, options: [false, true]) {
+                            $0 ? String(localized: "Next seasons") : String(localized: "Seasons")
                         }
                     }
                     if form.choosesSettings, form.isLoaded {
@@ -182,14 +184,14 @@ struct AddSheet: View {
 
     @ViewBuilder private var loading: some View {
         if let error {
-            MessageTile.failure(form.requests ? "Can't read the seasons" : "Can't read \(service)", error)
+            MessageTile.failure(form.requests ? String(localized: "Can't read the seasons") : String(localized: "Can't read \(service)"), error)
         } else if !form.isLoaded {
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
         }
     }
 
     private func seasonList(_ seasons: [SeasonChoice]) -> some View {
-        GroupedSection(header: "Seasons") {
+        GroupedSection(header: String(localized: "Seasons")) {
             ForEach(seasons, id: \.number) { season in
                 SeasonRow(season: season, requesting: form.requests, isOn: Binding(
                     get: { form.isChosen(season.number) },
@@ -202,23 +204,23 @@ struct AddSheet: View {
     /// The two settings of an add, Radarr's and Sonarr's own words.
     private var monitorAndSearch: some View {
         GroupedSection {
-            ToggleRow(title: "Monitor", isOn: $form.monitor)
-            MenuPickerRow(title: "Search", selection: $form.choice.search, options: form.searches, label: \.label)
+            ToggleRow(title: String(localized: "Monitor"), isOn: $form.monitor)
+            MenuPickerRow(title: String(localized: "Search"), selection: $form.choice.search, options: form.searches, label: \.label)
                 .disabled(form.searches.count < 2)
         }
     }
 
     /// The profile and folder in Radarr or Sonarr, those of the title last added at first, as its tags; a series' type, Sonarr's.
     private func settings(_ choices: Components.Schemas.AddChoices) -> some View {
-        GroupedSection(header: "In \(service)") {
-            MenuPickerRow(title: "Quality profile", selection: $form.choice.qualityProfileId, options: choices.profiles.map { Optional($0.id) }, label: form.profileName)
-            MenuPickerRow(title: "Folder", selection: $form.choice.rootFolderPath, options: choices.folders.map(Optional.some)) { $0 ?? "" }
+        GroupedSection(header: String(localized: "In \(service)")) {
+            MenuPickerRow(title: String(localized: "Quality profile"), selection: $form.choice.qualityProfileId, options: choices.profiles.map { Optional($0.id) }, label: form.profileName)
+            MenuPickerRow(title: String(localized: "Folder"), selection: $form.choice.rootFolderPath, options: choices.folders.map(Optional.some)) { $0 ?? "" }
             if choices.seriesType != nil {
-                MenuPickerRow(title: "Series type", selection: $form.choice.seriesType, options: SeriesType.all.map(Optional.some)) { $0?.label ?? "" }
+                MenuPickerRow(title: String(localized: "Series type"), selection: $form.choice.seriesType, options: SeriesType.all.map(Optional.some)) { $0?.label ?? "" }
             }
             if let tags = choices.tags, !tags.isEmpty {
                 MenuMultiPickerRow(
-                    title: "Tags", selection: Binding(get: { form.choice.tags ?? [] }, set: { form.choice.tags = $0 }),
+                    title: String(localized: "Tags"), selection: Binding(get: { form.choice.tags ?? [] }, set: { form.choice.tags = $0 }),
                     options: tags.map(\.id), staysOpen: true
                 ) { id in tags.first { $0.id == id }?.label ?? "" }
             }

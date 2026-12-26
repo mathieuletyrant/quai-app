@@ -13,9 +13,9 @@ extension Components.Schemas.IndexerState {
     /// "Works", "Failing", "Disabled".
     var word: String {
         switch state {
-        case .works: "Works"
-        case .failing: "Failing"
-        case .disabled: "Disabled"
+        case .works: String(localized: "Works")
+        case .failing: String(localized: "Failing")
+        case .disabled: String(localized: "Disabled")
         }
     }
 
@@ -29,13 +29,16 @@ extension Components.Schemas.IndexerState {
 
     /// "Left out until 6:40 PM"; without Prowlarr's date, why alone.
     func leftOutLine(now: Date = .now, locale: Locale = .current, calendar: Calendar = .current) -> String {
-        guard let leftOutUntil else { return "Left out after failures" }
-        return "Left out until \(Date(timeIntervalSince1970: leftOutUntil / 1000).moment(now: now, locale: locale, calendar: calendar))"
+        guard let leftOutUntil else { return String(localized: "Left out after failures") }
+        let until = Date(timeIntervalSince1970: leftOutUntil / 1000).moment(now: now, locale: locale, calendar: calendar)
+        return String(localized: "Left out until \(until)")
     }
 
     /// "Failing since 2:10 PM"; nil when Prowlarr doesn't say.
     func failingLine(now: Date = .now, locale: Locale = .current, calendar: Calendar = .current) -> String? {
-        failingSince.map { "Failing since \(Date(timeIntervalSince1970: $0 / 1000).moment(now: now, locale: locale, calendar: calendar))" }
+        guard let failingSince else { return nil }
+        let since = Date(timeIntervalSince1970: failingSince / 1000).moment(now: now, locale: locale, calendar: calendar)
+        return String(localized: "Failing since \(since)")
     }
 }
 
@@ -43,10 +46,10 @@ extension Components.Schemas.OtherIndexer {
     /// "Public", "Private"; nil when Prowlarr doesn't say.
     var kindName: String? {
         switch kind {
-        case ._public: "Public"
-        case .semiPrivate: "Semi-private"
-        case ._private: "Private"
-        case .usenet: "Usenet"
+        case ._public: String(localized: "Public")
+        case .semiPrivate: String(localized: "Semi-private")
+        case ._private: String(localized: "Private")
+        case .usenet: String(localized: "Usenet")
         case nil: nil
         }
     }
@@ -54,11 +57,11 @@ extension Components.Schemas.OtherIndexer {
     /// Under its name: "Public", "Private · Quai can't read its ratio yet", "Public · disabled".
     var subtitle: String? {
         let detail: String? = if indexerState?.isDisabled == true {
-            "disabled"
+            String(localized: "disabled")
         } else {
             switch noRatio {
-            case .noKey: "its key isn't set"
-            case .notSupported: "Quai can't read its ratio yet"
+            case .noKey: String(localized: "its key isn't set")
+            case .notSupported: String(localized: "Quai can't read its ratio yet")
             case nil: nil
             }
         }
@@ -111,24 +114,24 @@ extension Components.Schemas.Trackers {
         let used = rows.compactMap(\.state).filter { !$0.isDisabled }
         let working = used.count { !$0.isFailing }
         if used.isEmpty { return nil }
-        if working == used.count { return used.count == 1 ? "It works" : "All \(used.count) work" }
-        return "\(working) of \(used.count) work"
+        if working == used.count { return used.count == 1 ? String(localized: "It works") : String(localized: "All \(used.count) work") }
+        return String(localized: "\(working) of \(used.count) work")
     }
 
     /// Under the screen's title: "4 of 5 work · ratios read at 10:00 AM", each part when it is known.
     func subtitle(now: Date = .now, calendar: Calendar = .current) -> String {
         let read = trackers.lastRead?.readingTime(now: now, calendar: calendar)
         switch (headline, read) {
-        case let (headline?, read?): return "\(headline) · ratios read \(read)"
+        case let (headline?, read?): return "\(headline) · " + String(localized: "ratios read \(read)")
         case let (headline?, nil): return headline
-        case let (nil, read?): return "A reading every hour, last \(read)"
-        case (nil, nil): return trackers.isEmpty ? "Prowlarr's indexers" : "A reading every hour"
+        case let (nil, read?): return String(localized: "A reading every hour, last \(read)")
+        case (nil, nil): return trackers.isEmpty ? String(localized: "Prowlarr's indexers") : String(localized: "A reading every hour")
         }
     }
 
     /// Under the other indexers of a home that follows no tracker: where a ratio comes from. Beside ratios, nothing to say.
     var othersNote: String? {
-        trackers.isEmpty ? "A private tracker shows its ratio once its key is set in the console." : nil
+        trackers.isEmpty ? String(localized: "A private tracker shows its ratio once its key is set in the console.") : nil
     }
 }
 
@@ -183,7 +186,7 @@ struct IndexerButton: View {
 
     var body: some View {
         Button {
-            asking.run(failing: state.isFailing ? "\(name) is still failing" : "Couldn't enable \(name)", act)
+            asking.run(failing: state.isFailing ? String(localized: "\(name) is still failing") : String(localized: "Couldn't enable \(name)"), act)
         } label: {
             HStack(spacing: 6) {
                 if asking.isWaiting { ProgressView().controlSize(.small) }
@@ -193,7 +196,7 @@ struct IndexerButton: View {
         .buttonStyle(FixButtonStyle(prominent: false))
         .fixedSize()
         .disabled(asking.isWaiting)
-        .accessibilityLabel("\(state.isFailing ? "Test again" : "Enable") \(name)")
+        .accessibilityLabel(state.isFailing ? Text("Test again \(name)") : Text("Enable \(name)"))
         .failureAlert(asking)
     }
 }
@@ -205,7 +208,7 @@ struct OtherIndexersSection: View {
 
     var body: some View {
         // Alone on the screen, they need no title.
-        GroupedSection(header: trackers.trackers.isEmpty ? nil : "Other indexers", footer: trackers.othersNote) {
+        GroupedSection(header: trackers.trackers.isEmpty ? nil : String(localized: "Other indexers"), footer: trackers.othersNote) {
             ForEach(trackers.othersWithoutDownloads) { OtherIndexerRow(indexer: $0) }
         }
         .accessibilityIdentifier("other-indexers")

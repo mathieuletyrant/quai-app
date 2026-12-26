@@ -9,9 +9,9 @@ extension IdentificationEffort {
 
     var label: String {
         switch self {
-        case .low: "Low"
-        case .medium: "Medium"
-        case .high: "High"
+        case .low: String(localized: "Low")
+        case .medium: String(localized: "Medium")
+        case .high: String(localized: "High")
         }
     }
 }
@@ -34,15 +34,15 @@ extension Components.Schemas.Share {
     /// names the title itself; a way this version doesn't know, in Spotarr's word.
     var methodLabel: String? {
         switch method {
-        case "llm": "Clues"
-        case "directId": "Link"
+        case "llm": String(localized: "Clues")
+        case "directId": String(localized: "Link")
         default: method
         }
     }
 
     /// "23 s": how long the Identification took.
     var tookLabel: String? {
-        tookSeconds.map { "\(Int($0.rounded())) s" }
+        tookSeconds.map { String(localized: "\(Int($0.rounded())) s") }
     }
 
     /// Why it failed, in Spotarr's words; nil unless it did.

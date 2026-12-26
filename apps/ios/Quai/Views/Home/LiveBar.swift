@@ -119,7 +119,7 @@ enum LiveItem: Identifiable {
             var parts: [String] = []
             if let speed = content.bytesPerSecond, speed > 0 { parts.append(Format.speed(speed)) }
             if let remaining = content.remainingSeconds { parts.append(Format.remaining(remaining)) }
-            if content.tone == .stalled { parts.append("stalled") }
+            if content.tone == .stalled { parts.append(String(localized: "stalled")) }
             return parts.isEmpty ? activity.stepLabel : parts.joined(separator: " · ")
         }
     }
@@ -276,7 +276,7 @@ struct PlaybackButtons: View {
         HStack(spacing: 12) {
             ForEach(actions, id: \.self) { action in
                 Button {
-                    asking.run(failing: "Couldn't control \(activity.attributes.title)", felt: false) {
+                    asking.run(failing: String(localized: "Couldn't control \(activity.attributes.title)"), felt: false) {
                         try await connection.perform(action, on: activity)
                     }
                 } label: {
@@ -344,7 +344,7 @@ struct LiveSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
                     if live.isEmpty {
-                        MessageTile(title: "Nothing live", message: "Nothing playing or on its way.", systemImage: "moon.stars.fill", color: Palette.accent)
+                        MessageTile(title: String(localized: "Nothing live"), message: String(localized: "Nothing playing or on its way."), systemImage: "moon.stars.fill", color: Palette.accent)
                     }
                     ActivityCards(activities: live.playing + live.media)
                 }
@@ -489,8 +489,8 @@ struct PlaybackPosition: Equatable {
     /// How far in it is and how long it is, "42:21" of "2:12:18"; "Paused · 42:21" when paused.
     /// Without a timeline, "Paused" alone, or nothing.
     func times(paused: Bool) -> (at: String, length: String?)? {
-        guard let elapsed, let left else { return paused ? ("Paused", nil) : nil }
+        guard let elapsed, let left else { return paused ? (String(localized: "Paused"), nil) : nil }
         let at = Format.clock(elapsed)
-        return (paused ? "Paused · \(at)" : at, Format.clock(elapsed + left))
+        return (paused ? "\(String(localized: "Paused")) · \(at)" : at, Format.clock(elapsed + left))
     }
 }

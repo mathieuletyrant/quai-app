@@ -42,8 +42,8 @@ enum TransfersReading: Equatable {
     var under: String {
         switch self {
         case .moving: up
-        case .idle: "Idle"
-        case let .notAnswering(name): "\(name) down"
+        case .idle: String(localized: "Idle")
+        case let .notAnswering(name): String(localized: "\(name) down")
         }
     }
 
@@ -73,9 +73,9 @@ enum TransfersReading: Equatable {
     /// "Transfers, down 12.4 MB/s, up 1.1 MB/s"
     var spoken: String {
         switch self {
-        case let .moving(down, up): "Transfers, down \(Format.speed(down)), up \(Format.speed(up))"
-        case .idle: "Transfers, idle"
-        case let .notAnswering(name): "Transfers, \(name) down"
+        case let .moving(down, up): String(localized: "Transfers, down \(Format.speed(down)), up \(Format.speed(up))")
+        case .idle: String(localized: "Transfers, idle")
+        case let .notAnswering(name): String(localized: "Transfers, \(name) down")
         }
     }
 }
@@ -84,9 +84,12 @@ extension Components.Schemas.TorrentCounts {
     /// "2 downloading · 8 seeding · 1 stopped", in Transfers' own filters' words: always the three,
     /// a state none is in at zero, so the line never changes shape.
     func line(locale: Locale = .current) -> String {
-        [(downloading, "downloading"), (seeding, "seeding"), (stopped, "stopped")]
-            .map { "\(Format.count($0.0, locale: locale)) \($0.1)" }
-            .joined(separator: " · ")
+        [
+            String(localized: "\(Format.count(downloading, locale: locale)) downloading"),
+            String(localized: "\(Format.count(seeding, locale: locale)) seeding"),
+            String(localized: "\(Format.count(stopped, locale: locale)) stopped"),
+        ]
+        .joined(separator: " · ")
     }
 }
 
@@ -126,7 +129,7 @@ struct TransfersDay: Equatable {
     var takes: Bool { downloaded > 0 }
 
     /// "sent 1.4 GB and took 18.6 GB in 24 hours"
-    var spoken: String { "sent \(Format.bytes(uploaded)) and took \(Format.bytes(downloaded)) in 24 hours" }
+    var spoken: String { String(localized: "sent \(Format.bytes(uploaded)) and took \(Format.bytes(downloaded)) in 24 hours") }
 }
 
 /// The day's bars: a column an hour, this hour last; what was sent goes up from the middle, what
@@ -194,7 +197,7 @@ struct TransfersTile: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([reading.spoken, small ? nil : counts, drawsDay ? day?.spoken : nil].compactMap(\.self).joined(separator: ", "))
-        .accessibilityHint(opens ? "Opens Transfers: every torrent" : "")
+        .accessibilityHint(opens ? String(localized: "Opens Transfers: every torrent") : "")
     }
 
     /// The day is on the tile, so VoiceOver says it.
@@ -212,7 +215,7 @@ struct TransfersTile: View {
     /// The day's bars, and under them what they add up to.
     private func smallDay(_ day: TransfersDay) -> some View {
         SquareTile {
-            TileHeader(title: "Transfers", systemImage: "arrow.up.arrow.down", color: color, follows: dotBeats)
+            TileHeader(title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color, follows: dotBeats)
             TransfersBars(day: day)
                 .frame(maxWidth: .infinity)
                 .frame(height: 56)
@@ -240,7 +243,7 @@ struct TransfersTile: View {
 
     private var smallSpeeds: some View {
         SquareTile {
-            TileHeader(title: "Transfers", systemImage: "arrow.up.arrow.down", color: color, follows: dotBeats)
+            TileHeader(title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color, follows: dotBeats)
             Spacer(minLength: 8)
             Text(reading.down)
                 .font(TileFont.reading)
@@ -256,7 +259,7 @@ struct TransfersTile: View {
     private var largeBody: some View {
         Tile {
             TileHeader(
-                title: "Transfers", systemImage: "arrow.up.arrow.down", color: color,
+                title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color,
                 detail: day == nil ? nil : TransfersDay.periodLabel, opens: opens, follows: dotBeats
             )
             if reading.isMoving {

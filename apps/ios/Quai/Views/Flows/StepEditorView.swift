@@ -30,15 +30,15 @@ struct StepEditorView: View {
                     .padding(.horizontal, 14)
                     .rowHeight(48)
                 }
-                GroupedSection(header: "Symbol") {
+                GroupedSection(header: String(localized: "Symbol")) {
                     SymbolGrid(selection: $step.icon, colour: Palette.accent)
                 }
                 shows
                 buttons
                 GroupedSection {
-                    orderRow("Move up", systemImage: "arrow.up", enabled: position > 0) { move(-1) }
-                    orderRow("Move down", systemImage: "arrow.down", enabled: position < count - 1) { move(1) }
-                    orderRow("Delete this step", systemImage: "trash", enabled: count > 1, colour: Palette.alert) {
+                    orderRow(String(localized: "Move up"), systemImage: "arrow.up", enabled: position > 0) { move(-1) }
+                    orderRow(String(localized: "Move down"), systemImage: "arrow.down", enabled: position < count - 1) { move(1) }
+                    orderRow(String(localized: "Delete this step"), systemImage: "trash", enabled: count > 1, colour: Palette.alert) {
                         delete()
                         dismiss()
                     }
@@ -48,7 +48,7 @@ struct StepEditorView: View {
             .padding(.vertical, 8)
         }
         .background(Palette.background.ignoresSafeArea())
-        .navigationTitle(step.label.isEmpty ? "Step" : step.label)
+        .navigationTitle(step.label.isEmpty ? String(localized: "Step") : step.label)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
@@ -56,7 +56,7 @@ struct StepEditorView: View {
     @ViewBuilder private var shows: some View {
         let offered = StepShowing.offered(for: subject)
         if !offered.isEmpty {
-            GroupedSection(header: "Shows") {
+            GroupedSection(header: String(localized: "Shows")) {
                 ForEach(offered, id: \.self) { showing in
                     Toggle(isOn: Binding(get: { showing.isOn(in: step.show) }, set: { step.show = showing.setting($0, in: step.show) })) {
                         Text(showing.label).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
@@ -72,7 +72,7 @@ struct StepEditorView: View {
     @ViewBuilder private var buttons: some View {
         let offered = catalog.stepActions(subject)
         if !offered.isEmpty {
-            GroupedSection(header: "Buttons", footer: "On the Live Activity, while this step shows.") {
+            GroupedSection(header: String(localized: "Buttons"), footer: String(localized: "On the Live Activity, while this step shows.")) {
                 ForEach(offered, id: \._type) { action in
                     Toggle(isOn: Binding(
                         get: { step.actions?.contains(action._type) ?? false },

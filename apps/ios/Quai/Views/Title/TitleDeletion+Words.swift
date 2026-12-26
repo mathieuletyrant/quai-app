@@ -12,28 +12,29 @@ extension TitleDeletion {
     }
 
     private var movieFates: [Fate] {
-        [libraryFiles, Fate(place: kind.serviceName, symbol: "film", outcome: "Will be removed", goes: true), seerrFate(keeping: false)]
+        [libraryFiles, Fate(place: kind.serviceName, symbol: "film", outcome: String(localized: "Will be removed"), goes: true), seerrFate(keeping: false)]
             .compactMap(\.self)
     }
 
     /// A whole series: out of Sonarr and Seerr, or staying in both for its next seasons.
     private func seriesFates(keeping: Bool) -> [Fate] {
-        let sonarr = Fate(place: kind.serviceName, symbol: "tv", outcome: keeping ? "Stays for next seasons" : "Will be removed", goes: !keeping)
+        let sonarr = Fate(place: kind.serviceName, symbol: "tv", outcome: keeping ? String(localized: "Stays for next seasons") : String(localized: "Will be removed"), goes: !keeping)
         return [libraryFiles, sonarr, seerrFate(keeping: keeping)].compactMap(\.self)
     }
 
     /// One season: its series stays, in Seerr too; only the season's monitoring changes.
     private func seasonFates(_ season: Int) -> [Fate] {
-        [libraryFiles, Fate(place: kind.serviceName, symbol: "tv", outcome: "\(SeasonDetail.name(season)) not monitored", goes: false)]
+        [libraryFiles, Fate(place: kind.serviceName, symbol: "tv", outcome: String(localized: "\(SeasonDetail.name(season)) not monitored"), goes: false)]
     }
 
     private var libraryFiles: Fate {
-        Fate(place: "Library files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) will be deleted" : "None", goes: sizeBytes > 0)
+        let outcome = sizeBytes > 0 ? String(localized: "\(Format.bytes(sizeBytes)) will be deleted") : String(localized: "None")
+        return Fate(place: String(localized: "Library files"), symbol: "internaldrive", outcome: outcome, goes: sizeBytes > 0)
     }
 
     /// Only in a home with Seerr.
     private func seerrFate(keeping: Bool) -> Fate? {
-        seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? "Stays" : "Will be removed, requests too", goes: !keeping) : nil
+        seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? String(localized: "Stays") : String(localized: "Will be removed, requests too"), goes: !keeping) : nil
     }
 
     /// One place a title is in, and what its deletion does there.
@@ -46,7 +47,7 @@ extension TitleDeletion {
     }
 
     /// "Delete movie", "Delete series", or "Delete season".
-    var deleteLabel: String { season == nil ? kind.deleteLabel : "Delete season" }
+    var deleteLabel: String { season == nil ? kind.deleteLabel : String(localized: "Delete season") }
 
     /// A season's torrents that hold another season too.
     var packsStaying: [TitleTorrent] { staying ?? [] }
@@ -61,12 +62,12 @@ extension TitleDeletion {
     var torrentsNotes: [String] {
         var notes: [String] = []
         if !torrents.isEmpty, !torrentsCanGo {
-            notes.append("They keep seeding: their download client can't delete a torrent's files.")
+            notes.append(String(localized: "They keep seeding: their download client can't delete a torrent's files."))
         }
         if othersMaySeed {
             notes.append(torrents.isEmpty
-                ? "0 torrents found. Any Quai missed keeps seeding."
-                : "Quai can't tell whether other torrents seed its files too: any that do stay.")
+                ? String(localized: "0 torrents found. Any Quai missed keeps seeding.")
+                : String(localized: "Quai can't tell whether other torrents seed its files too: any that do stay."))
         }
         return notes
     }
@@ -75,9 +76,9 @@ extension TitleDeletion {
     /// surely so when they alone hold back the size of every file of the title.
     var leaveSeedingNote: String {
         guard let spaceBack, sizeBytes > 0, spaceBack.withTorrents - spaceBack.leaveSeeding == sizeBytes else {
-            return "Its torrents keep their files"
+            return String(localized: "Its torrents keep their files")
         }
-        return "Remove them later in Free up space"
+        return String(localized: "Remove them later in Free up space")
     }
 
     /// The space surely back when they are left seeding, "0 GB" included; nil when Quai isn't sure.
@@ -86,5 +87,5 @@ extension TitleDeletion {
     /// The space surely back when they go too; nil when Quai isn't sure.
     var withTorrentsBack: String? { spaceBack.map { Self.back($0.withTorrents) } }
 
-    private static func back(_ bytes: Double) -> String { bytes > 0 ? Format.bytes(bytes) : "0 GB" }
+    private static func back(_ bytes: Double) -> String { bytes > 0 ? Format.bytes(bytes) : String(localized: "0 GB") }
 }

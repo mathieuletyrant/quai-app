@@ -7,10 +7,10 @@ enum TileTitles: Hashable {
 
     var title: String {
         switch self {
-        case .addedToLibrary: "Added to library"
-        case .downloaded: "Downloaded"
-        case .wanted: "Wanted"
-        case .notOutYet: "Not out yet"
+        case .addedToLibrary: String(localized: "Added to library")
+        case .downloaded: String(localized: "Downloaded")
+        case .wanted: String(localized: "Wanted")
+        case .notOutYet: String(localized: "Not out yet")
         }
     }
 
@@ -40,25 +40,25 @@ enum TileTitles: Hashable {
     /// The title of its screen with nothing to show.
     var emptyTitle: String {
         switch self {
-        case .addedToLibrary: "Nothing here yet"
-        case .downloaded: "Nothing downloaded lately"
-        case .wanted: "Nothing missing"
-        case .notOutYet: "Nothing to wait for"
+        case .addedToLibrary: String(localized: "Nothing here yet")
+        case .downloaded: String(localized: "Nothing downloaded lately")
+        case .wanted: String(localized: "Nothing missing")
+        case .notOutYet: String(localized: "Nothing to wait for")
         }
     }
 
     /// What that screen says under it.
     var emptyMessage: String {
         switch self {
-        case .addedToLibrary: "Movies from Radarr and series from Sonarr show up here."
-        case .downloaded: "Titles show up here once their files arrive."
-        case .wanted: "Every title that is out has its file."
-        case .notOutYet: "Every monitored title is out."
+        case .addedToLibrary: String(localized: "Movies from Radarr and series from Sonarr show up here.")
+        case .downloaded: String(localized: "Titles show up here once their files arrive.")
+        case .wanted: String(localized: "Every title that is out has its file.")
+        case .notOutYet: String(localized: "Every monitored title is out.")
         }
     }
 
     /// "12 titles", "1 title".
-    static func count(_ titles: Int) -> String { titles == 1 ? "1 title" : "\(titles) titles" }
+    static func count(_ titles: Int) -> String { String(localized: "\(titles) titles") }
 }
 
 /// A Library tile's titles, opened from the Home: newest first, as the Library shows its own
@@ -100,10 +100,10 @@ struct TileTitlesView: View {
         } content: {
             if KindFilter.offered(for: ofAnyKind) { KindPicker(selection: $scope) }
             if let error = connection.failure(of: \.library) {
-                MessageTile.failure("Can't load the library", error)
+                MessageTile.failure(String(localized: "Can't load the library"), error)
             }
             if shows == .downloaded, let error = connection.failure(of: \.downloaded) {
-                MessageTile.failure("Can't load what was downloaded", error)
+                MessageTile.failure(String(localized: "Can't load what was downloaded"), error)
             }
             if !unavailable.isEmpty { ScreenNote(unavailable.titlesMissing) }
             if isRead, shown.isEmpty {

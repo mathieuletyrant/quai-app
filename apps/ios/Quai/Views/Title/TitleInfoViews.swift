@@ -19,7 +19,7 @@ extension SearchResult {
     /// Under a poster: "★ 7.8 · 2024"; "Not out yet" when it has neither.
     var cardLine: String {
         let parts = [Rating.label(rating), year.map(String.init)].compactMap(\.self)
-        return parts.isEmpty ? "Not out yet" : parts.joined(separator: " · ")
+        return parts.isEmpty ? String(localized: "Not out yet") : parts.joined(separator: " · ")
     }
 
     /// Under a narrow poster, where `cardLine` doesn't fit: the year alone ("2021"), the rating
@@ -36,13 +36,13 @@ enum WhereToWatch {
     /// "On subscription in France", or nil when the iPhone has no region.
     static func footnote(region: String?, locale: Locale = .current) -> String? {
         guard let region, let name = locale.localizedString(forRegionCode: region) else { return nil }
-        return "On subscription in \(name) · JustWatch, via TMDB"
+        return String(localized: "On subscription in \(name) · JustWatch, via TMDB")
     }
 
     /// "Not on a subscription in France."
     static func nowhere(region: String?, locale: Locale = .current) -> String? {
         guard let region, let name = locale.localizedString(forRegionCode: region) else { return nil }
-        return "Not on a subscription in \(name)."
+        return String(localized: "Not on a subscription in \(name).")
     }
 }
 
@@ -151,7 +151,7 @@ private struct SeerrTitlePage: View {
             result: result,
             state: state ?? result.state,
             notice: outcome?.notice,
-            noticeTitle: outcome?.title ?? "Added",
+            noticeTitle: outcome?.title ?? String(localized: "Added"),
             closeSheet: close
         ) {
             adding = result
@@ -179,14 +179,14 @@ struct TitleShortcut: Identifiable {
     let open: () -> Void
 
     static func trailer(open: @escaping () -> Void) -> TitleShortcut {
-        TitleShortcut(id: "watch-trailer", label: "Watch the trailer", systemImage: "play.rectangle", opening: false, open: open)
+        TitleShortcut(id: "watch-trailer", label: String(localized: "Watch the trailer"), systemImage: "play.rectangle", opening: false, open: open)
     }
 
     static let serviceId = "open-in-service"
 
     /// Its page in Radarr or Sonarr.
     static func service(_ name: String, opening: Bool = false, open: @escaping () -> Void) -> TitleShortcut {
-        TitleShortcut(id: serviceId, label: "Open in \(name)", systemImage: "arrow.up.right.square", opening: opening, open: open)
+        TitleShortcut(id: serviceId, label: String(localized: "Open in \(name)"), systemImage: "arrow.up.right.square", opening: opening, open: open)
     }
 }
 
@@ -203,7 +203,7 @@ struct TitleInfoSections: View {
 
     var body: some View {
         if !people.isEmpty {
-            DetailHeading(title: "Cast & Crew")
+            DetailHeading(title: String(localized: "Cast & Crew"))
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(people, id: \.personId) { person in
@@ -220,7 +220,7 @@ struct TitleInfoSections: View {
         }
         WhereToWatchSection(services: info.streaming)
         if !info.recommendations.isEmpty {
-            DetailHeading(title: "Recommendations")
+            DetailHeading(title: String(localized: "Recommendations"))
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(info.recommendations) { title in
@@ -236,7 +236,7 @@ struct TitleInfoSections: View {
             .padding(.horizontal, -Metrics.gutter)
         }
         if !info.studios.isEmpty {
-            DetailHeading(title: "Studios")
+            DetailHeading(title: String(localized: "Studios"))
             FlowChips(texts: info.studios)
         }
     }
@@ -317,14 +317,14 @@ private struct WhereToWatchSection: View {
     var body: some View {
         if services.isEmpty {
             if let nowhere = WhereToWatch.nowhere(region: WhereToWatch.region) {
-                DetailHeading(title: "Where to watch")
+                DetailHeading(title: String(localized: "Where to watch"))
                 Text(nowhere)
                     .font(QuaiFont.subheadline)
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 4)
             }
         } else {
-            DetailHeading(title: "Where to watch")
+            DetailHeading(title: String(localized: "Where to watch"))
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
                     ForEach(services, id: \.name) { service in

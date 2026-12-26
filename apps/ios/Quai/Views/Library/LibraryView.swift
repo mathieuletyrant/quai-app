@@ -39,13 +39,13 @@ struct LibraryView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 Screen {
-                    TabHeader(eyebrow: summary, title: "Library")
+                    TabHeader(eyebrow: summary, title: String(localized: "Library"))
                 } content: {
                     controls
                     KindPicker(selection: $scope)
                     if filter != .all { activeFilter }
                     if let error = connection.failure(of: \.library) {
-                        MessageTile.failure("Can't load the library", error)
+                        MessageTile.failure(String(localized: "Can't load the library"), error)
                     }
                     if let unavailable = connection.library?.unavailable, !unavailable.isEmpty {
                         ScreenNote(unavailable.titlesMissing)
@@ -80,11 +80,11 @@ struct LibraryView: View {
     /// "137 titles · 759 GB free"; "Loading…" while it loads, "Not loaded" after a failure.
     private var summary: String {
         guard let library = connection.library else {
-            return connection.awaits(\.library) ? "Loading…" : "Not loaded"
+            return connection.awaits(\.library) ? String(localized: "Loading…") : String(localized: "Not loaded")
         }
-        var parts = [library.items.count == 1 ? "1 title" : "\(library.items.count) titles"]
+        var parts = [String(localized: "\(library.items.count) titles")]
         if let disk = library.disk {
-            parts.append("\(Format.bytes(disk.freeBytes)) free")
+            parts.append(String(localized: "\(Format.bytes(disk.freeBytes)) free"))
         }
         return parts.joined(separator: " · ")
     }
@@ -109,7 +109,7 @@ struct LibraryView: View {
                         ForEach(LibrarySort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
                     }
                 } label: {
-                    MenuIcon(systemImage: "arrow.up.arrow.down", label: "Sort by \(sort.label)")
+                    MenuIcon(systemImage: "arrow.up.arrow.down", label: String(localized: "Sort by \(sort.label)"))
                 }
                 Menu {
                     Picker("Show", selection: $filter) {
@@ -126,7 +126,7 @@ struct LibraryView: View {
                         .menuActionDismissBehavior(.disabled)
                     }
                 } label: {
-                    MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Show \(filter.label)")
+                    MenuIcon(systemImage: "line.3.horizontal.decrease", label: String(localized: "Show \(filter.label)"))
                 }
             }
         }
@@ -149,10 +149,10 @@ struct LibraryView: View {
     @ViewBuilder private var titles: some View {
         if connection.library != nil, shown.isEmpty {
             MessageTile(
-                title: filter == .all && search.isEmpty ? "Nothing here yet" : "Nothing to show",
+                title: filter == .all && search.isEmpty ? String(localized: "Nothing here yet") : String(localized: "Nothing to show"),
                 message: !search.isEmpty
-                    ? "No title matches \u{201C}\(search)\u{201D}."
-                    : filter == .all ? "Movies from Radarr and series from Sonarr show up here." : "No title matches this filter.",
+                    ? String(localized: "No title matches \u{201C}\(search)\u{201D}.")
+                    : filter == .all ? String(localized: "Movies from Radarr and series from Sonarr show up here.") : String(localized: "No title matches this filter."),
                 systemImage: "film.stack",
                 color: Palette.accent
             )

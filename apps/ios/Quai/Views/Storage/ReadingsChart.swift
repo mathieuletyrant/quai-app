@@ -25,7 +25,7 @@ struct ChartScale: Equatable {
         self.init(
             values: freeBytes,
             divisor: terabytes ? 1e12 : 1e9,
-            unit: terabytes ? "TB" : "GB",
+            unit: terabytes ? String(localized: "TB") : String(localized: "GB"),
             fractionDigits: terabytes ? 1 : 0,
             minimumPadding: terabytes ? 0.01 : 1,
             lane: Self.lane

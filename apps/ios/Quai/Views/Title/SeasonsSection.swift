@@ -27,12 +27,12 @@ struct SeasonsSection: View {
 
     var body: some View {
         if let next {
-            DetailHeading(title: "Next episode")
+            DetailHeading(title: String(localized: "Next episode"))
             GroupedSection {
                 ListRow(title: next.name, value: next.day() ?? "")
             }
         }
-        DetailHeading(title: "Seasons")
+        DetailHeading(title: String(localized: "Seasons"))
         VStack(spacing: Metrics.tileSpacing) {
             ForEach(seasons, id: \.id) { season in
                 seasonCard(season)
@@ -62,7 +62,7 @@ struct SeasonsSection: View {
                     ListRow(title: season.name, chevron: false) {
                         HStack(spacing: 8) {
                             if !season.missing.isEmpty {
-                                Badge(text: "\(season.missing.count) missing", fill: Palette.wantedFill, color: Palette.wantedText)
+                                Badge(text: String(localized: "\(season.missing.count) missing"), fill: Palette.wantedFill, color: Palette.wantedText)
                             }
                             Text(season.summary).lineLimit(1).minimumScaleFactor(0.8)
                             Image(systemName: "chevron.down")
@@ -115,9 +115,9 @@ struct SeasonsSection: View {
         if season.have > 0, !season.listed.contains(where: { $0.file != nil }) {
             rowSeparator
             VStack(alignment: .leading, spacing: 10) {
-                fileLine("Quality", season.qualities.joined(separator: ", "))
-                fileLine("Audio", Languages.names(season.audioLanguages) ?? "")
-                fileLine("Subtitles", Languages.names(season.subtitleLanguages) ?? "")
+                fileLine(String(localized: "Quality"), season.qualities.joined(separator: ", "))
+                fileLine(String(localized: "Audio"), Languages.names(season.audioLanguages) ?? "")
+                fileLine(String(localized: "Subtitles"), Languages.names(season.subtitleLanguages) ?? "")
             }
             .padding(14)
         }
@@ -140,19 +140,19 @@ struct SeasonsSection: View {
                 if missesEpisodes { episodeSearches(season) }
                 if missesSubtitles {
                     SearchSubtitles(
-                        id: season.id, caption: "Bazarr looks for the missing ones", state: subtitlesSearch, search: searchSubtitles
+                        id: season.id, caption: String(localized: "Bazarr looks for the missing ones"), state: subtitlesSearch, search: searchSubtitles
                     )
                 }
                 if monitorButton {
                     SearchAction(
-                        title: "Monitor", caption: "Sonarr searches for it", systemImage: "bookmark",
-                        asked: "Sonarr is searching", state: state(of: season),
+                        title: String(localized: "Monitor"), caption: String(localized: "Sonarr searches for it"), systemImage: "bookmark",
+                        asked: String(localized: "Sonarr is searching"), state: state(of: season),
                         identifier: "monitor-season-\(season.number)"
                     ) { monitor(season.id) }
                 }
                 if season.deletable == true {
                     Button { delete(season) } label: {
-                        SearchLabel(text: "Delete season", caption: Format.bytes(season.sizeBytes), systemImage: "trash", color: Palette.alert)
+                        SearchLabel(text: String(localized: "Delete season"), caption: Format.bytes(season.sizeBytes), systemImage: "trash", color: Palette.alert)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("delete-season-\(season.number)")
@@ -165,16 +165,16 @@ struct SeasonsSection: View {
     /// Search now and the interactive search for the season's missing episodes, until they were grabbed.
     @ViewBuilder private func episodeSearches(_ season: SeasonDetail) -> some View {
         if grabbed.has(allOf: season) {
-            SearchLabel(text: "Grabbed", caption: "Sonarr is downloading it", systemImage: "checkmark", color: Palette.ok)
+            SearchLabel(text: String(localized: "Grabbed"), caption: String(localized: "Sonarr is downloading it"), systemImage: "checkmark", color: Palette.ok)
         } else {
             SearchAction(
-                title: "Search now", caption: "Sonarr picks what to grab", systemImage: "magnifyingglass",
-                asked: "Sonarr is searching", state: state(of: season),
+                title: String(localized: "Search now"), caption: String(localized: "Sonarr picks what to grab"), systemImage: "magnifyingglass",
+                asked: String(localized: "Sonarr is searching"), state: state(of: season),
                 identifier: "search-season-\(season.number)"
             ) { search(season.id) }
             if let interactiveSearch {
                 SearchAction(
-                    title: "Interactive search", caption: "You pick what to grab", systemImage: "list.bullet",
+                    title: String(localized: "Interactive search"), caption: String(localized: "You pick what to grab"), systemImage: "list.bullet",
                     identifier: "interactive-search-season-\(season.number)"
                 ) {
                     interactiveSearch(season.id, season.code)

@@ -79,7 +79,7 @@ struct FlowPreview: View {
                     }
                     .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(flow.name.isEmpty ? "Name" : flow.name).font(.headline).lineLimit(1)
+                    Text(flow.name.isEmpty ? String(localized: "Name") : flow.name).font(.headline).lineLimit(1)
                     Text(flow.steps[current].label).font(.subheadline).foregroundStyle(Palette.activityInk.opacity(0.65)).lineLimit(1)
                 }
                 Spacer(minLength: 8)

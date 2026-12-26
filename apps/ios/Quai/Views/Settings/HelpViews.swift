@@ -14,23 +14,23 @@ struct HelpSection: View {
     @State private var report = ReportSharing()
 
     var body: some View {
-        GroupedSection(header: "Help") {
+        GroupedSection(header: String(localized: "Help")) {
             if let discord = Help.discord {
                 Link(destination: discord) {
-                    ListRow(title: "Ask on Discord", systemImage: "bubble.left.and.bubble.right.fill", chevron: true)
+                    ListRow(title: String(localized: "Ask on Discord"), systemImage: "bubble.left.and.bubble.right.fill", chevron: true)
                 }
                 .accessibilityIdentifier("help-discord")
             }
             if let mail = Help.mail {
                 Link(destination: mail) {
-                    ListRow(title: "Send an email", systemImage: "envelope.fill", chevron: true)
+                    ListRow(title: String(localized: "Send an email"), systemImage: "envelope.fill", chevron: true)
                 }
                 .accessibilityIdentifier("help-email")
             }
             Button {
                 Task { await report.make(for: connection) }
             } label: {
-                ListRow(title: report.making ? "Making the report…" : "Share report", systemImage: "doc.text.fill") {
+                ListRow(title: report.making ? String(localized: "Making the report…") : String(localized: "Share report"), systemImage: "doc.text.fill") {
                     if report.making { ProgressView() }
                 }
             }

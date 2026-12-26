@@ -17,7 +17,7 @@ struct ThemeView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Theme", subtitle: "On this iPhone, light and dark")
+            ScreenHeader(title: String(localized: "Theme"), subtitle: String(localized: "On this iPhone, light and dark"))
         } content: {
             LazyVGrid(columns: columns, spacing: 16) {
                 ForEach(Theme.allCases) { theme in
@@ -34,7 +34,7 @@ struct ThemeView: View {
                 }
             }
             .padding(.bottom, 12)
-            GroupedSection(footer: "Any theme takes it. Quai lightens or darkens it where it wouldn't read. What's to fix, alerts and services keep their colors.") {
+            GroupedSection(footer: String(localized: "Any theme takes it. Quai lightens or darkens it where it wouldn't read. What's to fix, alerts and services keep their colors.")) {
                 ColorPicker(selection: customColor, supportsOpacity: false) {
                     Text("Custom color").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
                 }

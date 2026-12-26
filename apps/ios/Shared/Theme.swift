@@ -13,11 +13,11 @@ enum Theme: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .quai: "Quai"
-        case .midnight: "Midnight"
-        case .cinema: "Cinema"
-        case .forest: "Forest"
-        case .plum: "Plum"
-        case .paper: "Paper"
+        case .midnight: String(localized: "Midnight")
+        case .cinema: String(localized: "Cinema")
+        case .forest: String(localized: "Forest")
+        case .plum: String(localized: "Plum")
+        case .paper: String(localized: "Paper")
         }
     }
 

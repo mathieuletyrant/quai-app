@@ -91,12 +91,12 @@ struct FlowEditorView: View {
                 .foregroundStyle(FlowEditing.problem(flow) == nil ? Palette.secondaryText : Palette.toFix)
                 .padding(.horizontal, 8)
         }
-        GroupedSection(header: "Look") {
+        GroupedSection(header: String(localized: "Look")) {
             ColourRow(selection: binding(\.color))
             NavigationLink {
                 SymbolListView(selection: binding(\.icon), colour: Palette.flow(flow.color))
             } label: {
-                ListRow(title: "Symbol", chevron: true) {
+                ListRow(title: String(localized: "Symbol"), chevron: true) {
                     Image(systemName: flow.icon).foregroundStyle(Palette.flow(flow.color))
                 }
             }
@@ -137,7 +137,7 @@ struct FlowEditorView: View {
             }
         case .playback:
             if connection.playbackFlowsFollow {
-                GroupedSection(header: "Viewers") {
+                GroupedSection(header: String(localized: "Viewers")) {
                     ViewerRows(
                         offered: ViewersView.offered(connection.viewers, followed: flow.filter.followedViewers),
                         followed: Binding { flow.filter.followedViewers } set: { draft?.filter.viewers = $0 }
@@ -153,8 +153,8 @@ struct FlowEditorView: View {
     /// The players this flow follows, among those the media servers know. None of them on is every
     /// player, its first row.
     private func players(_ filter: Components.Schemas.FlowFilter) -> some View {
-        GroupedSection(header: "Players") {
-            ToggleRow(title: "Every player", isOn: Binding { filter.followedPlayers.isEmpty } set: { on in if on { draft?.filter.players = nil } })
+        GroupedSection(header: String(localized: "Players")) {
+            ToggleRow(title: String(localized: "Every player"), isOn: Binding { filter.followedPlayers.isEmpty } set: { on in if on { draft?.filter.players = nil } })
                 .disabled(filter.followedPlayers.isEmpty)
                 .accessibilityIdentifier("player-every")
             ForEach(FlowEditing.offeredPlayers(connection.players, followed: filter.followedPlayers), id: \.self) { name in
@@ -170,11 +170,11 @@ struct FlowEditorView: View {
 
     /// Downloads go quiet at night on this iPhone: said where it's turned on.
     private func quietFooter(_ flow: Flow) -> String? {
-        flow.subject == .media ? "Quiet at night: add Quai's filter to your Sleep Focus." : nil
+        flow.subject == .media ? String(localized: "Quiet at night: add Quai's filter to your Sleep Focus.") : nil
     }
 
     private func steps(_ flow: Flow, _ catalog: FlowCatalog) -> some View {
-        GroupedSection(header: "Steps", footer: "The last step ends the Live Activity.") {
+        GroupedSection(header: String(localized: "Steps"), footer: String(localized: "The last step ends the Live Activity.")) {
             ForEach(Array(flow.steps.enumerated()), id: \.element.id) { index, step in
                 NavigationLink {
                     StepEditorView(
@@ -207,7 +207,7 @@ struct FlowEditorView: View {
     }
 
     private func ending(_ flow: Flow, _ catalog: FlowCatalog) -> some View {
-        GroupedSection(header: "End", footer: "A Live Activity left without news ends where it is after the expiry.") {
+        GroupedSection(header: String(localized: "End"), footer: String(localized: "A Live Activity left without news ends where it is after the expiry.")) {
             Picker(selection: endOn) {
                 Text("At the last step").tag(String?.none)
                 ForEach(catalog.stepEvents(flow.subject).filter { event in !flow.steps.contains { $0.on == event._type } }, id: \._type) { event in
@@ -219,27 +219,27 @@ struct FlowEditorView: View {
             .tint(Palette.secondaryText)
             .padding(.horizontal, 14)
             .rowHeight(48)
-            MinutesRow(title: "Stays after its end", minutes: binding(\.lingerMinutes), range: 0...60, step: 5)
+            MinutesRow(title: String(localized: "Stays after its end"), minutes: binding(\.lingerMinutes), range: 0...60, step: 5)
             if flow.subject == .media {
-                OptionalMinutesRow(title: "Grey when stalled", minutes: binding(\.stalledAfterMinutes), defaultMinutes: 120)
+                OptionalMinutesRow(title: String(localized: "Grey when stalled"), minutes: binding(\.stalledAfterMinutes), defaultMinutes: 120)
             }
-            OptionalMinutesRow(title: "Ends without news", minutes: binding(\.expireAfterMinutes), defaultMinutes: 60)
+            OptionalMinutesRow(title: String(localized: "Ends without news"), minutes: binding(\.expireAfterMinutes), defaultMinutes: 60)
         }
     }
 
     @ViewBuilder private func actions(_ flow: Flow) -> some View {
         if let saved {
-            GroupedSection(footer: "The test plays the flow's steps on this iPhone, about half a minute: lock it to watch.") {
-                actionRow("Test on this iPhone", systemImage: "play.circle.fill") { test(saved.id) }
-                actionRow("Duplicate", systemImage: "plus.square.on.square") {
+            GroupedSection(footer: String(localized: "The test plays the flow's steps on this iPhone, about half a minute: lock it to watch.")) {
+                actionRow(String(localized: "Test on this iPhone"), systemImage: "play.circle.fill") { test(saved.id) }
+                actionRow(String(localized: "Duplicate"), systemImage: "plus.square.on.square") {
                     duplicate = FlowEditing.newFlow(from: flow, named: FlowEditing.copyName(of: flow))
                 }
                 if saved.builtIn {
-                    actionRow("Reset to how Quai ships it", systemImage: "arrow.counterclockwise", colour: Palette.alert) {
+                    actionRow(String(localized: "Reset to how Quai ships it"), systemImage: "arrow.counterclockwise", colour: Palette.alert) {
                         confirmsReset = true
                     }
                 }
-                actionRow("Delete this flow", systemImage: "trash", colour: Palette.alert) {
+                actionRow(String(localized: "Delete this flow"), systemImage: "trash", colour: Palette.alert) {
                     confirmsDelete = true
                 }
             }
@@ -332,7 +332,7 @@ struct FlowEditorView: View {
         if let flows = connection.flows { start(from: flows) }
         if connection.flows == nil { await connection.loadPreferences() }
         guard let flows = connection.flows else {
-            status = "Quai Home didn't answer: come back in a moment."
+            status = String(localized: "Quai Home didn't answer: come back in a moment.")
             return
         }
         start(from: flows)
@@ -355,7 +355,7 @@ struct FlowEditorView: View {
         switch start {
         case let .existing(id):
             guard let flow = all.first(where: { $0.id == id }) else {
-                if draft == nil { status = "This flow is gone." }
+                if draft == nil { status = String(localized: "This flow is gone.") }
                 return
             }
             // Read again: what isn't being changed follows it.
@@ -371,7 +371,7 @@ struct FlowEditorView: View {
         guard var flow = draft else { return }
         if isNew { flow.id = FlowEditing.newId(for: flow.name, taken: takenIds) }
         asking.run(felt: false) { [flow] in try await connection.saveFlow(flow) } then: { result in
-            notice = isNew ? "Flow created." : "Saved: new Live Activities follow it from now on."
+            notice = isNew ? String(localized: "Flow created.") : String(localized: "Saved: new Live Activities follow it from now on.")
             saved = result
             draft = result
             takenIds.insert(result.id)
@@ -380,7 +380,7 @@ struct FlowEditorView: View {
 
     private func test(_ id: String) {
         asking.run(felt: false) { try await connection.testFlow(id) } then: { _ in
-            notice = "Test sent to this iPhone: lock it to watch (about 30 s)."
+            notice = String(localized: "Test sent to this iPhone: lock it to watch (about 30 s).")
         }
     }
 
@@ -389,7 +389,7 @@ struct FlowEditorView: View {
         asking.run(felt: false) { try await connection.resetFlow(flow.id) } then: { shipped in
             saved = shipped
             draft = shipped
-            notice = "Back to how Quai ships it."
+            notice = String(localized: "Back to how Quai ships it.")
         }
     }
 

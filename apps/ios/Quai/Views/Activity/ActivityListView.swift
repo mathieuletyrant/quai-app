@@ -5,19 +5,20 @@ struct ActivityListView: View {
     @Environment(Connection.self) private var connection
 
     private var eyebrow: String {
-        connection.activities.isEmpty ? "Nothing live" : "\(connection.activities.count) live"
+        let count = connection.activities.count
+        return count == 0 ? String(localized: "Nothing live") : String(localized: "\(count) live")
     }
 
     var body: some View {
         NavigationStack {
             Screen {
-                TabHeader(eyebrow: eyebrow, title: "Activity")
+                TabHeader(eyebrow: eyebrow, title: String(localized: "Activity"))
             } content: {
                 if connection.activities.isEmpty {
                     if connection.lastError == nil {
                         MessageTile(
-                            title: "Nothing in progress",
-                            message: "New titles show up here.",
+                            title: String(localized: "Nothing in progress"),
+                            message: String(localized: "New titles show up here."),
                             systemImage: "tray",
                             color: Palette.accent
                         )
@@ -44,7 +45,7 @@ struct ActivityRow: View {
         if let remaining = activity.content.remainingSeconds { parts.append(Format.remaining(remaining)) }
         if let speed = activity.content.bytesPerSecond, speed > 0 { parts.append(Format.speed(speed)) }
         if let detail = activity.content.detail { parts.append(detail) }
-        if activity.content.tone == .stalled { parts.append("stalled") }
+        if activity.content.tone == .stalled { parts.append(String(localized: "stalled")) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -108,7 +109,7 @@ private struct JournalSection: View {
 
     var body: some View {
         if let error = connection.failure(of: \.journal) {
-            MessageTile.failure("Can't load the history", error)
+            MessageTile.failure(String(localized: "Can't load the history"), error)
         }
         let days = JournalDay.days(connection.journal)
         ForEach(days) { day in

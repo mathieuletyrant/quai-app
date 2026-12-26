@@ -13,7 +13,7 @@ extension Person {
                 parts.append("\(bornYear) – \(diedYear)")
             } else if let day = Format.day(born, locale: locale) {
                 let age = Self.age(born: born, now: now)
-                parts.append("Born \(day)" + (age.map { " (\($0))" } ?? ""))
+                parts.append(age.map { String(localized: "Born \(day) (\($0))") } ?? String(localized: "Born \(day)"))
             }
         }
         if let birthplace { parts.append(birthplace) }
@@ -50,7 +50,7 @@ struct PersonView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 if let error {
-                    MessageTile.failure("Can't read this page", error)
+                    MessageTile.failure(String(localized: "Can't read this page"), error)
                 }
                 if let person {
                     if let biography = person.biography {
@@ -117,8 +117,8 @@ struct PersonView: View {
         if !entries.isEmpty {
             let shown = filter.apply(entries)
             HStack(alignment: .firstTextBaseline) {
-                DetailHeading(title: "Filmography")
-                Text(shown.count == 1 ? "1 title" : "\(shown.count) titles")
+                DetailHeading(title: String(localized: "Filmography"))
+                Text("\(shown.count) titles")
                     .font(QuaiFont.eyebrow)
                     .foregroundStyle(Palette.accent)
             }

@@ -9,23 +9,23 @@ extension Suggestion: Identifiable {
 /// Why an idea is listed, in words (GLOSSARY: For you).
 enum Because {
     /// "Because you added Dune", "… Dune and Arrival", "… Dune, Arrival and The Bear",
-    /// "… Dune, Arrival and 3 more" (`verb`: "watched" for titles watched); nil without a title.
-    static func line(_ titles: [String], verb: String = "added") -> String? {
+    /// "… Dune, Arrival and 3 more" ("Because you watched …" for titles watched); nil without a title.
+    static func line(_ titles: [String], watched: Bool = false) -> String? {
         guard let first = titles.first else { return nil }
         let named: String = switch titles.count {
         case 1: first
-        case 2: "\(first) and \(titles[1])"
-        case 3: "\(first), \(titles[1]) and \(titles[2])"
-        default: "\(first), \(titles[1]) and \(titles.count - 2) more"
+        case 2: String(localized: "\(first) and \(titles[1])")
+        case 3: String(localized: "\(first), \(titles[1]) and \(titles[2])")
+        default: String(localized: "\(first), \(titles[1]) and \(titles.count - 2) more")
         }
-        return "Because you \(verb) \(named)"
+        return watched ? String(localized: "Because you watched \(named)") : String(localized: "Because you added \(named)")
     }
 
     /// Why ideas are listed: the titles watched behind them when there are some (they weigh more),
     /// else the titles added.
     static func line(for ideas: [Suggestion]) -> String? {
         let watched = unique(ideas.flatMap { $0.watched ?? [] })
-        return watched.isEmpty ? line(sources(of: ideas)) : line(watched, verb: "watched")
+        return watched.isEmpty ? line(sources(of: ideas)) : line(watched, watched: true)
     }
 
     static func line(for idea: Suggestion) -> String? { line(for: [idea]) }
@@ -62,7 +62,7 @@ struct ForYouTile: View {
     private var largeBody: some View {
         Tile {
             // No "Because you watched…" line: four ideas come from many titles, and the posters say enough.
-            TileHeader(title: "For you", systemImage: Self.symbol, color: Palette.library, opens: true)
+            TileHeader(title: String(localized: "For you"), systemImage: Self.symbol, color: Palette.library, opens: true)
             HStack(alignment: .top, spacing: 10) {
                 ForEach(shown) { idea in
                     VStack(alignment: .leading, spacing: 4) {
@@ -97,7 +97,7 @@ struct ForYouTile: View {
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "For you", systemImage: Self.symbol, color: Palette.library)
+            TileHeader(title: String(localized: "For you"), systemImage: Self.symbol, color: Palette.library)
             Spacer(minLength: 8)
             if let first = shown.first {
                 HStack(alignment: .center, spacing: 10) {

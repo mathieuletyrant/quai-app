@@ -14,24 +14,26 @@ extension Releases {
     /// "3 packs left out", and why; nil with none, or from a Quai Home that doesn't count them.
     var packsNotice: (title: String, reason: String)? {
         guard let packsLeftOut, packsLeftOut > 0 else { return nil }
-        return packsLeftOut == 1
-            ? ("1 pack left out", "It also holds episodes that aren't missing.")
-            : ("\(packsLeftOut) packs left out", "They also hold episodes that aren't missing.")
+        let reason = packsLeftOut == 1
+            ? String(localized: "It also holds episodes that aren't missing.")
+            : String(localized: "They also hold episodes that aren't missing.")
+        return (String(localized: "\(packsLeftOut) packs left out"), reason)
     }
 
     /// "42 releases · Best first", "12 of 42 releases · Score" while the rejected are hidden.
     func line(shown: Int, by sort: ReleaseSort) -> String {
-        let all = items.count == 1 ? "1 release" : "\(items.count) releases"
-        return "\(shown == items.count ? all : "\(shown) of \(all)") · \(sort.label)"
+        let all = String(localized: "\(items.count) releases")
+        let count = shown == items.count ? all : String(localized: "\(shown) of \(all)")
+        return "\(count) · \(sort.label)"
     }
 
     /// What to confirm before grabbing a release: that the service rejected it, that something is
     /// already downloading, or both at once. Nil: grabbed at once.
     func question(grabbing release: Release, from service: String) -> String? {
-        let rejection = release.rejected
-            ? ["\(service) rejected it", release.rejections.joined(separator: " · ")].filter { !$0.isEmpty }.joined(separator: ": ")
-            : nil
-        let doubled = downloading == true ? "\(service) is already downloading one." : nil
+        let why = release.rejections.joined(separator: " · ")
+        let rejected = why.isEmpty ? String(localized: "\(service) rejected it") : String(localized: "\(service) rejected it: \(why)")
+        let rejection = release.rejected ? rejected : nil
+        let doubled = downloading == true ? String(localized: "\(service) is already downloading one.") : nil
         let reasons = [doubled, rejection].compactMap(\.self)
         return reasons.isEmpty ? nil : reasons.joined(separator: "\n")
     }
@@ -40,7 +42,9 @@ extension Releases {
 extension Release {
     /// "Score +1500", "Score 0", "Score -50"; nil when the service gives none.
     var scoreLabel: String? {
-        customFormatScore.map { "Score \($0 > 0 ? "+" : "")\($0)" }
+        guard let score = customFormatScore else { return nil }
+        let signed = "\(score > 0 ? "+" : "")\(score)"
+        return String(localized: "Score \(signed)")
     }
 
     /// Its name, which a line may break after a dot: it has no space, and would break inside a word.
@@ -57,10 +61,11 @@ extension Release {
     var figures: [Figure] {
         let size = Format.bytes(sizeBytes)
         let age = ageHours * 3600
+        let old = Format.duration(age)
         return [
-            seeders.map { Figure(systemImage: "arrow.up", value: "\($0)", spoken: $0 == 1 ? "1 seeder" : "\($0) seeders") },
+            seeders.map { Figure(systemImage: "arrow.up", value: "\($0)", spoken: String(localized: "\($0) seeders")) },
             Figure(systemImage: "internaldrive", value: size, spoken: size),
-            Figure(systemImage: "clock", value: Format.duration(age, short: true), spoken: "\(Format.duration(age)) old"),
+            Figure(systemImage: "clock", value: Format.duration(age, short: true), spoken: String(localized: "\(old) old")),
         ].compactMap(\.self)
     }
 
@@ -79,13 +84,13 @@ enum ReleaseSort: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .best: "Best first"
-        case .score: "Score"
-        case .quality: "Quality"
-        case .seeders: "Seeders"
-        case .largest: "Largest"
-        case .smallest: "Smallest"
-        case .newest: "Newest"
+        case .best: String(localized: "Best first")
+        case .score: String(localized: "Score")
+        case .quality: String(localized: "Quality")
+        case .seeders: String(localized: "Seeders")
+        case .largest: String(localized: "Largest")
+        case .smallest: String(localized: "Smallest")
+        case .newest: String(localized: "Newest")
         }
     }
 
@@ -166,7 +171,7 @@ final class InteractiveSearch: Identifiable {
         guard !started else { return }
         started = true
         Task {
-            do { releases = try await search() } catch { fail("Couldn't search", error) }
+            do { releases = try await search() } catch { fail(String(localized: "Couldn't search"), error) }
         }
     }
 
@@ -191,7 +196,7 @@ final class InteractiveSearch: Identifiable {
                 try await Felt.result(await grab(release))
                 done()
             } catch {
-                fail("Couldn't grab it", error)
+                fail(String(localized: "Couldn't grab it"), error)
             }
             grabbing = nil
         }
@@ -273,7 +278,7 @@ private struct ReleasesPage: View {
                 ToolbarItem(placement: .topBarLeading) { sortMenu }
             }
         }
-        .sheetBar("Releases", subtitle: interactive.title)
+        .sheetBar(String(localized: "Releases"), subtitle: interactive.title)
         .onAppear { interactive.start() }
         .alert(
             "Grab it anyway?",
@@ -303,8 +308,8 @@ private struct ReleasesPage: View {
         let shown = interactive.shown(by: sort)
         if releases.items.isEmpty {
             MessageTile(
-                title: releases.packsNotice?.title ?? "No release found",
-                message: releases.packsNotice?.reason ?? "No indexer has it right now.",
+                title: releases.packsNotice?.title ?? String(localized: "No release found"),
+                message: releases.packsNotice?.reason ?? String(localized: "No indexer has it right now."),
                 systemImage: "magnifyingglass",
                 color: Palette.downloads
             )
@@ -379,7 +384,7 @@ private struct ReleaseRow: View {
                         .oneLineUnlessLarge()
                 }
                 if release.rejected {
-                    Text(release.rejections.isEmpty ? "Rejected" : release.rejections.joined(separator: "\n"))
+                    Text(release.rejections.isEmpty ? String(localized: "Rejected") : release.rejections.joined(separator: "\n"))
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.wantedText)
                         .fixedSize(horizontal: false, vertical: true)

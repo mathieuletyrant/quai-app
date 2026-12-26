@@ -28,22 +28,22 @@ struct FixesView: View {
 
     private var summary: String? {
         guard let fixes = connection.fixes else { return nil }
-        if fixes.items.isEmpty { return "Nothing to fix" }
-        return "\(fixes.items.count) to fix · each settled in one tap"
+        if fixes.items.isEmpty { return String(localized: "Nothing to fix") }
+        return String(localized: "\(fixes.items.count) to fix · each settled in one tap")
     }
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "To fix", subtitle: summary)
+            ScreenHeader(title: String(localized: "To fix"), subtitle: summary)
         } content: {
-            ReadStates(\.fixes, failing: "Can't load the list", isEmpty: items.isEmpty) {
+            ReadStates(\.fixes, failing: String(localized: "Can't load the list"), isEmpty: items.isEmpty) {
                 if let fixes = connection.fixes, !fixes.unavailable.isEmpty {
                     ScreenNote(unavailableNote(fixes.unavailable, since: fixes.unavailableSince ?? []))
                 }
             } empty: {
                 MessageTile(
-                    title: "All clear",
-                    message: "Nothing to fix.",
+                    title: String(localized: "All clear"),
+                    message: String(localized: "Nothing to fix."),
                     systemImage: "checkmark.seal.fill",
                     color: Palette.ok
                 )
@@ -130,17 +130,18 @@ struct FixesView: View {
     }
 
     private func run(_ fix: Fix, _ work: @escaping @MainActor () async throws -> Void) {
-        asking.run(fix.id, failing: "Couldn't fix it", work)
+        asking.run(fix.id, failing: String(localized: "Couldn't fix it"), work)
     }
 
     /// A silent service keeps the problems it had: the note says since when it is silent.
     private func unavailableNote(_ services: [Components.Schemas.FixService], since: [Components.Schemas.UnavailableSince]) -> String {
         services.map { service in
+            let name = service.name
             guard let at = since.first(where: { $0.service == service })?.since else {
-                return "\(service.name) didn't answer: its problems may be missing. Pull to try again."
+                return String(localized: "\(name) didn't answer: its problems may be missing. Pull to try again.")
             }
             let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
-            return "\(service.name) didn't answer since \(time): its problems are as they were then. Pull to try again."
+            return String(localized: "\(name) didn't answer since \(time): its problems are as they were then. Pull to try again.")
         }
         .joined(separator: "\n")
     }

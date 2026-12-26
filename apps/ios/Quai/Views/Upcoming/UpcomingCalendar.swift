@@ -9,7 +9,7 @@ enum UpcomingShownAs: String, CaseIterable, Identifiable {
     /// The Home tile's choice.
     static let tileStorageKey = "upcomingTileShownAs"
     var id: Self { self }
-    var label: String { self == .list ? "List" : "Calendar" }
+    var label: String { self == .list ? String(localized: "List") : String(localized: "Calendar") }
     var systemImage: String { self == .list ? "list.bullet" : "calendar" }
 }
 
@@ -45,8 +45,8 @@ struct UpcomingWeek: Identifiable {
     var summary: String {
         let coming = items.filter(\.isComing).count
         let going = items.count - coming
-        let sides = [coming > 0 ? "\(coming) coming" : nil, going > 0 ? "\(going) going" : nil].compactMap(\.self)
-        return sides.isEmpty ? "Nothing planned" : sides.joined(separator: " · ")
+        let sides = [coming > 0 ? String(localized: "\(coming) coming") : nil, going > 0 ? String(localized: "\(going) going") : nil].compactMap(\.self)
+        return sides.isEmpty ? String(localized: "Nothing planned") : sides.joined(separator: " · ")
     }
 
     /// The space that surely comes back over the week.
@@ -129,8 +129,8 @@ extension UpcomingSchedule {
     }
 
     private func weekTitle(_ start: Date, thisWeek: Date) -> String {
-        if start == thisWeek { return "This week" }
-        if start == adding(days: 7, to: thisWeek) { return "Next week" }
+        if start == thisWeek { return String(localized: "This week") }
+        if start == adding(days: 7, to: thisWeek) { return String(localized: "Next week") }
         return range(start, adding(days: 6, to: start), weekdays: false)
     }
 
@@ -138,7 +138,7 @@ extension UpcomingSchedule {
     /// "earliest 14:30"), else as the list says it.
     func whenOnItsDay(_ item: UpcomingItem) -> String {
         guard item.timed, let at = item.at, placed(item)?.spansDays == false else { return when(item) }
-        return (item.earliest ? "earliest " : "") + format("HH:mm", Date(timeIntervalSince1970: at))
+        return earliest(item, format("HH:mm", Date(timeIntervalSince1970: at)))
     }
 }
 
@@ -253,7 +253,7 @@ struct UpcomingCalendar<Row: View>: View {
             let shown = weeks[index]
             header(shown, index: index, last: weeks.count - 1)
             if !shown.allWeek.isEmpty {
-                GroupedSection(header: "All week") {
+                GroupedSection(header: String(localized: "All week")) {
                     ForEach(shown.allWeek) { row($0, schedule.when($0)) }
                 }
             }
@@ -270,7 +270,7 @@ struct UpcomingCalendar<Row: View>: View {
     private func header(_ shown: UpcomingWeek, index: Int, last: Int) -> some View {
         VStack(spacing: 8) {
             HStack(spacing: 0) {
-                step("chevron.left", label: "Previous week", to: index - 1, enabled: index > 0)
+                step("chevron.left", label: String(localized: "Previous week"), to: index - 1, enabled: index > 0)
                 VStack(spacing: 2) {
                     Text(shown.title)
                         .font(QuaiFont.headline)
@@ -291,7 +291,7 @@ struct UpcomingCalendar<Row: View>: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                step("chevron.right", label: "Next week", to: index + 1, enabled: index < last)
+                step("chevron.right", label: String(localized: "Next week"), to: index + 1, enabled: index < last)
             }
             UpcomingWeekStrip(week: shown)
         }
@@ -330,7 +330,7 @@ struct UpcomingCalendar<Row: View>: View {
             .largestTextSizeInFixedRoom()
             .padding(.top, 10)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(day.isToday ? "Today" : schedule.format("EEEE MMMM d", day.date))
+            .accessibilityLabel(day.isToday ? String(localized: "Today") : schedule.format(String(localized: "EEEE MMMM d"), day.date))
             .accessibilityAddTraits(.isHeader)
             if day.items.isEmpty {
                 Text("Nothing planned")

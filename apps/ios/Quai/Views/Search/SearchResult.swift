@@ -59,21 +59,21 @@ extension TitleState {
     /// nothing while it can be added or requested.
     var badge: (text: String, color: Color)? {
         switch self {
-        case .available: ("In library", Palette.ok)
-        case .partial: ("Partly in library", Palette.ok)
-        case .requested: ("Requested", Palette.requests)
+        case .available: (String(localized: "In library"), Palette.ok)
+        case .partial: (String(localized: "Partly in library"), Palette.ok)
+        case .requested: (String(localized: "Requested"), Palette.requests)
         case .requestable: nil
         }
     }
 }
 
 extension SeasonChoice {
-    var label: String { "Season \(number)" }
+    var label: String { String(localized: "Season \(number)") }
 
     /// Where it stands, or how many episodes it has while it can be added. Sonarr's own seasons
     /// say what Sonarr knows of them: "Monitored", which isn't yet on disk; Seerr's, "In library".
     func stateLabel(requesting: Bool) -> String {
-        if !requesting, state == .available { return "Monitored" }
-        return state.badge?.text ?? episodes.map { $0 == 1 ? "1 episode" : "\($0) episodes" } ?? ""
+        if !requesting, state == .available { return String(localized: "Monitored.season", defaultValue: "Monitored") }
+        return state.badge?.text ?? episodes.map { String(localized: "\($0) episodes") } ?? ""
     }
 }

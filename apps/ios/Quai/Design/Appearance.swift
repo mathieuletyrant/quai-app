@@ -13,9 +13,9 @@ enum Appearance: String, CaseIterable, Identifiable {
     /// "Automatic", "Light", "Dark": the Settings row's words.
     var label: String {
         switch self {
-        case .automatic: "Automatic"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .automatic: String(localized: "Automatic")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
         }
     }
 

@@ -11,8 +11,8 @@ enum FixNotification {
 
         var title: String {
             switch self {
-            case .keep: "Keep"
-            case .letGo: "Let it go"
+            case .keep: String(localized: "Keep")
+            case .letGo: String(localized: "Let it go")
             }
         }
     }

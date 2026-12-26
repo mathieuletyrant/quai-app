@@ -25,7 +25,7 @@ struct SeasonEpisodeRow: View {
             }
             if let search, !grabbed {
                 SearchAction(
-                    title: "Search now", systemImage: "magnifyingglass", asked: "Sonarr is searching", state: searchState,
+                    title: String(localized: "Search now"), systemImage: "magnifyingglass", asked: String(localized: "Sonarr is searching"), state: searchState,
                     identifier: "search-\(episode.code)", search: search
                 )
                 .accessibilityLabel("Search now, episode \(episode.episode)")
@@ -33,7 +33,7 @@ struct SeasonEpisodeRow: View {
             }
             if let interactiveSearch, !grabbed {
                 SearchAction(
-                    title: "Interactive search", systemImage: "list.bullet",
+                    title: String(localized: "Interactive search"), systemImage: "list.bullet",
                     identifier: "interactive-search-\(episode.code)", search: interactiveSearch
                 )
                 .accessibilityLabel("Interactive search, episode \(episode.episode)")
@@ -55,7 +55,7 @@ struct SeasonEpisodeRow: View {
                 .frame(minWidth: 24, alignment: .leading)
                 .accessibilityLabel("Episode \(episode.episode)")
             VStack(alignment: .leading, spacing: 5) {
-                Text(episode.title ?? "Episode \(episode.episode)")
+                Text(episode.title ?? String(localized: "Episode \(episode.episode)"))
                     .font(.system(.body, weight: .medium))
                     .foregroundStyle(status == .onDisk ? Palette.primaryText : Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -93,9 +93,9 @@ struct SeasonEpisodeRow: View {
     @ViewBuilder private func languages(_ file: Components.Schemas.MediaFile) -> some View {
         let missing = subtitles?.missing(in: episode.episode) ?? []
         if let audio = Languages.names(file.audioLanguages) {
-            line("speaker.wave.2", label: "Audio") { Text(audio).foregroundStyle(Palette.secondaryText) }
+            line("speaker.wave.2", label: String(localized: "Audio")) { Text(audio).foregroundStyle(Palette.secondaryText) }
         }
-        line("captions.bubble", label: "Subtitles") {
+        line("captions.bubble", label: String(localized: "Subtitles")) {
             if let read = Languages.names(subtitles?.languages(of: episode.episode) ?? file.subtitleLanguages) {
                 Text(read).foregroundStyle(Palette.secondaryText)
             } else if missing.isEmpty {

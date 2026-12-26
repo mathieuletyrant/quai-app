@@ -14,25 +14,28 @@ struct PairingError: LocalizedError, Equatable {
     }
 
     var errorDescription: String? {
-        guard !asked.isEmpty else { return "This QR code holds no Quai Cloud address. Show a new one in the console." }
+        guard !asked.isEmpty else { return String(localized: "This QR code holds no Quai Cloud address. Show a new one in the console.") }
         return switch reason {
         case .invalidCode:
-            "\(names) doesn't know this code: mistyped, already used or expired. Show a new one in the console, and check that your Quai Home links to this Quai Cloud."
+            String(localized: "\(names) doesn't know this code: mistyped, already used or expired. Show a new one in the console, and check that your Quai Home links to this Quai Cloud.")
         case .homeOffline:
-            "\(names) has no Quai Home connected. Check that yours runs, and that it links to this Quai Cloud."
+            String(localized: "\(names) has no Quai Home connected. Check that yours runs, and that it links to this Quai Cloud.")
         case .unreachable where asked.allSatisfy(\.isLocal):
-            "Can't reach \(names), a local address. Connect this iPhone to your home's Wi-Fi, then try again."
+            String(localized: "Can't reach \(names), a local address. Connect this iPhone to your home's Wi-Fi, then try again.")
         case .unreachable:
-            "Can't reach \(names). Check the address and this iPhone's connection, then try again."
+            String(localized: "Can't reach \(names). Check the address and this iPhone's connection, then try again.")
         case .blockedByProxy:
-            "A proxy in front of \(names) refused this iPhone. Check the access headers set on your Quai Cloud, then scan the QR code, which carries them."
+            String(localized: "A proxy in front of \(names) refused this iPhone. Check the access headers set on your Quai Cloud, then scan the QR code, which carries them.")
         default:
             reason.errorDescription
         }
     }
 
-    /// "umbrel.local:3078 or quai.example.com".
-    private var names: String { asked.map(\.hostAndPort).formatted(.list(type: .or).locale(Locale(identifier: "en"))) }
+    /// "umbrel.local:3078 or quai.example.com". Its "or" in the app's language, not the iPhone's: it sits in the app's sentence.
+    private var names: String {
+        let language = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        return asked.map(\.hostAndPort).formatted(.list(type: .or).locale(language))
+    }
 }
 
 extension URL {

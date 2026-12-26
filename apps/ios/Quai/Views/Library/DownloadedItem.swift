@@ -26,7 +26,7 @@ struct DownloadedItem: Identifiable, Equatable {
 
     private static func label(_ episodes: Components.Schemas.DownloadedEpisodes) -> String {
         if let only = episodes.only { return "S\(only.season) E\(only.episode)" }
-        return episodes.count == 1 ? "1 episode" : "\(episodes.count) episodes"
+        return String(localized: "\(episodes.count) episodes")
     }
 
     /// "2h ago", "yesterday"

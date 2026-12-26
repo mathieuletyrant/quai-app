@@ -153,7 +153,7 @@ struct TitlePage<Actions: View, Details: View>: View {
                     )
                     .accessibilityIdentifier(shortcut.id)
                 }
-                GlassIconButton(systemImage: "xmark", label: "Close", action: close)
+                GlassIconButton(systemImage: "xmark", label: String(localized: "Close"), action: close)
             }
         }
     }

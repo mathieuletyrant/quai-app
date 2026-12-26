@@ -26,23 +26,23 @@ struct UpcomingView: View {
         guard connection.upcoming != nil else { return nil }
         let coming = items.filter(\.isComing).count
         let going = items.count - coming
-        if items.isEmpty { return "Nothing planned" }
-        return "\(coming) coming · \(going) going"
+        if items.isEmpty { return String(localized: "Nothing planned") }
+        return String(localized: "\(coming) coming") + " · " + String(localized: "\(going) going")
     }
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Upcoming", subtitle: summary) { UpcomingShownAsToggle(shownAs: $shownAs) }
+            ScreenHeader(title: String(localized: "Upcoming"), subtitle: summary) { UpcomingShownAsToggle(shownAs: $shownAs) }
         } content: {
-            ReadStates(\.upcoming, failing: "Can't load what's coming", isEmpty: shown.isEmpty) {
+            ReadStates(\.upcoming, failing: String(localized: "Can't load what's coming"), isEmpty: shown.isEmpty) {
                 ForEach(notes, id: \.self) { note in
                     ScreenNote(note)
                 }
                 if hasGoing || filter != .all {
-                    SegmentedPicker(title: "Show", selection: $filter, options: UpcomingFilter.allCases, label: \.label)
+                    SegmentedPicker(title: String(localized: "Show"), selection: $filter, options: UpcomingFilter.allCases, label: \.label)
                 }
             } empty: {
-                MessageTile(title: "Nothing planned", message: emptyMessage, systemImage: "calendar", color: Palette.releases)
+                MessageTile(title: String(localized: "Nothing planned"), message: emptyMessage, systemImage: "calendar", color: Palette.releases)
             }
             // One schedule and one pass over the Library for every row.
             let schedule = schedule
@@ -116,9 +116,9 @@ struct UpcomingView: View {
 
     private var emptyMessage: String {
         switch filter {
-        case .all: "Nothing coming or going in the next 14 days."
-        case .coming: "Nothing out in the next 14 days."
-        case .going: "Nothing going. Nothing is planned."
+        case .all: String(localized: "Nothing coming or going in the next 14 days.")
+        case .coming: String(localized: "Nothing out in the next 14 days.")
+        case .going: String(localized: "Nothing going. Nothing is planned.")
         }
     }
 
@@ -129,18 +129,23 @@ struct UpcomingView: View {
         let since = upcoming.unavailableSince ?? []
         // A silent service keeps what it planned last: the note says since when.
         for service in upcoming.unavailable {
-            let what = service.isDownloadClient ? "its torrents" : "its plans"
+            let name = service.name
             if let at = since.first(where: { $0.service == service })?.since {
                 let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
-                notes.append("\(service.name) didn't answer since \(time): \(what) are as they were then. Pull to try again.")
+                // A download client's are its torrents, another service's its plans.
+                if service.isDownloadClient {
+                    notes.append(String(localized: "\(name) didn't answer since \(time): its torrents are as they were then. Pull to try again."))
+                } else {
+                    notes.append(String(localized: "\(name) didn't answer since \(time): its plans are as they were then. Pull to try again."))
+                }
             } else if service.isDownloadClient {
-                notes.append("\(service.name) didn't answer: some of the space back is unknown.")
+                notes.append(String(localized: "\(name) didn't answer: some of the space back is unknown."))
             } else {
-                notes.append("\(service.name) didn't answer: \(what) are missing. Pull to try again.")
+                notes.append(String(localized: "\(name) didn't answer: its plans are missing. Pull to try again."))
             }
         }
         if upcoming.homeOutdated {
-            notes.append("Update Quai Home to see seed cleanups.")
+            notes.append(String(localized: "Update Quai Home to see seed cleanups."))
         }
         return notes
     }

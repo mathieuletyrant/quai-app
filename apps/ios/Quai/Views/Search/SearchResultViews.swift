@@ -79,7 +79,7 @@ struct SearchResultDetail: View {
     let state: TitleState
     /// What adding or requesting from this page just did.
     var notice: String?
-    var noticeTitle = "Added"
+    var noticeTitle = String(localized: "Added")
     /// Set on a page pushed in a title's sheet: closes the sheet.
     var closeSheet: (() -> Void)?
     let request: () -> Void
@@ -91,7 +91,7 @@ struct SearchResultDetail: View {
     }
 
     private var stateLine: (text: String, color: Color) {
-        state.badge ?? ("Not in library", Palette.secondaryText)
+        state.badge ?? (String(localized: "Not in library"), Palette.secondaryText)
     }
 
     var body: some View {

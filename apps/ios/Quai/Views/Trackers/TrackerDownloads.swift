@@ -18,8 +18,9 @@ extension Components.Schemas.TrackerDownload: Identifiable {
     func caption(spoken: Bool = false, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         let day = date.day(locale: locale, timeZone: timeZone)
         let (down, up) = (Format.bytes(downloadedBytes), Format.bytes(uploadedBytes))
-        let taken = standing == .free ? Format.bytes(sizeBytes) : spoken ? "\(down) down" : "↓ \(down)"
-        return "\(day) · \(taken) · \(spoken ? "\(up) up" : "↑ \(up)")"
+        let taken = standing == .free ? Format.bytes(sizeBytes) : spoken ? String(localized: "down.bytes", defaultValue: "\(down) down") : "↓ \(down)"
+        let sent = spoken ? String(localized: "up.bytes", defaultValue: "\(up) up") : "↑ \(up)"
+        return "\(day) · \(taken) · \(sent)"
     }
 
     /// How much of what it took it has paid back, 0 to 1: its ratio, full once paid back or free.
@@ -27,7 +28,7 @@ extension Components.Schemas.TrackerDownload: Identifiable {
 
     /// What it cost the tracker's ratio: "−0.03 ratio"; nil when Quai can't say.
     func effectText(locale: Locale = .current) -> String? {
-        ratioEffect.map { "\(RatioEffect.text($0, locale: locale)) ratio" }
+        ratioEffect.map { String(localized: "\(RatioEffect.text($0, locale: locale)) ratio") }
     }
 }
 
@@ -45,9 +46,9 @@ extension Components.Schemas.DownloadStanding {
     /// "Paid back", "Owing", "Free": the list's tabs.
     var label: String {
         switch self {
-        case .paidBack: "Paid back"
-        case .owing: "Owing"
-        case .free: "Free"
+        case .paidBack: String(localized: "Paid back")
+        case .owing: String(localized: "Owing")
+        case .free: String(localized: "Free.standing", defaultValue: "Free")
         }
     }
 
@@ -68,8 +69,8 @@ extension Collection<Components.Schemas.TrackerDownload> {
     /// when every one was free, or there is none.
     var owedLine: String? {
         let owed = owedBytes
-        if owed > 0 { return "\(Format.bytes(owed)) owed" }
-        return contains { $0.standing == .paidBack } ? "All paid back" : nil
+        if owed > 0 { return String(localized: "\(Format.bytes(owed)) owed") }
+        return contains { $0.standing == .paidBack } ? String(localized: "All paid back") : nil
     }
 
     /// The standings that have any, owing first: the list's tabs.
@@ -102,9 +103,9 @@ enum TrackersMeasure: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .downloads: "Downloads"
-        case .ratio: "Ratio"
-        case .bonusPoints: "Bonus points"
+        case .downloads: String(localized: "Downloads")
+        case .ratio: String(localized: "Ratio")
+        case .bonusPoints: String(localized: "Bonus points")
         }
     }
 }
@@ -115,7 +116,7 @@ enum TrackersShownAs: String, CaseIterable, Identifiable {
     case downloads, ratio
     static let tileStorageKey = "trackersTileShownAs"
     var id: Self { self }
-    var label: String { self == .downloads ? "Downloads" : "Ratio" }
+    var label: String { self == .downloads ? String(localized: "Downloads") : String(localized: "Ratio") }
     var systemImage: String { self == .downloads ? "arrow.down.to.line" : "arrow.up.arrow.down" }
 }
 

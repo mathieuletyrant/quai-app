@@ -16,8 +16,10 @@ enum HomeEdit {
 
 /// A board a tile can move to, in its menu: one of the Home's others, or a new one.
 struct BoardMove: Identifiable {
-    /// "Board 2", "New Board": after "Move to" alone in the menu, by itself among others.
+    /// "Board 2", "New Board": among others in the menu.
     let name: String
+    /// "Move to Board 2", "Move to New Board": alone in the menu.
+    let alone: String
     let systemImage: String
     /// Its place among the iPhone's boards; one past the last for a new board.
     let board: Int
@@ -92,7 +94,7 @@ struct HomeTileCell<Content: View>: View {
     private var place: some View {
         Section {
             if boardMoves.count == 1, let only = boardMoves.first {
-                Button("Move to \(only.name)", systemImage: only.systemImage) { edit(.moveToBoard(tile, only.board)) }
+                Button(only.alone, systemImage: only.systemImage) { edit(.moveToBoard(tile, only.board)) }
             } else if !boardMoves.isEmpty {
                 Menu("Move to Board", systemImage: "rectangle.on.rectangle") {
                     ForEach(boardMoves) { move in
@@ -115,7 +117,7 @@ struct HomeTileCell<Content: View>: View {
             // − on the top left corner, the size arrows on the bottom right one: both just outside the
             // tile, so they hide nothing of it, and two small tiles side by side keep them apart.
             .overlay(alignment: .topLeading) {
-                CornerButton(systemImage: "minus", label: "Remove \(tile.title)", offset: CGSize(width: -20, height: -20)) {
+                CornerButton(systemImage: "minus", label: String(localized: "Remove \(tile.title)"), offset: CGSize(width: -20, height: -20)) {
                     edit(.hide(tile))
                 }
             }
@@ -123,7 +125,7 @@ struct HomeTileCell<Content: View>: View {
                 if tile.resizes {
                     CornerButton(
                         systemImage: resizeSymbol,
-                        label: small ? "Make \(tile.title) large" : "Make \(tile.title) small",
+                        label: small ? String(localized: "Make \(tile.title) large") : String(localized: "Make \(tile.title) small"),
                         offset: CGSize(width: 20, height: 20)
                     ) {
                         edit(.resize(tile))
@@ -263,12 +265,12 @@ struct BoardDots: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(boards.enumerated()), id: \.element) { place, board in
-                BoardDot(isCurrent: board == current, isNew: false, label: "Board \(place + 1) of \(boards.count)") {
+                BoardDot(isCurrent: board == current, isNew: false, label: String(localized: "Board \(place + 1) of \(boards.count)")) {
                     select(board)
                 } drop: { drop($0, board) }
             }
             if let new {
-                BoardDot(isCurrent: new == current, isNew: true, label: "New board") { select(new) } drop: { drop($0, new) }
+                BoardDot(isCurrent: new == current, isNew: true, label: String(localized: "New board")) { select(new) } drop: { drop($0, new) }
             }
         }
         .padding(.bottom, 8)

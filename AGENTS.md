@@ -25,6 +25,9 @@ Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the 
   along the decisions it makes, each named in the glossary's words.
 - Code that only serves an older version of Quai gets its row in [`docs/temporary-code.md`](docs/temporary-code.md): when to
   remove it.
+- Every text the app shows is in English and in French (GLOSSARY: Text): written `String(localized:)` or as a
+  literal given to SwiftUI, a whole sentence, its French and its plural forms in `apps/ios/Shared/Localizable.xcstrings`
+  in the same PR, in the glossary's French words. The CI's `ios` job names a text the catalog lacks.
 - Comments carry what the code can't (why, a service's quirk, a gotcha); an export keeps a one-line doc.
 - Effect 4 (pinned): https://effect.website/llms.txt, or the `.d.ts` in `node_modules/effect/dist/`. One service = one
   `Context.Service` with a `static readonly layer`. The domain calls a service through `HomeReads` and watches through

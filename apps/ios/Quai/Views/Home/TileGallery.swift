@@ -37,7 +37,7 @@ struct TileGallery<Preview: View>: View {
                     .font(QuaiFont.largeTitle)
                     .foregroundStyle(Palette.primaryText)
                     .accessibilityAddTraits(.isHeader)
-                SegmentedPicker(title: "Size", selection: $small, options: [true, false]) { $0 ? "Small" : "Large" }
+                SegmentedPicker(title: String(localized: "Size"), selection: $small, options: [true, false]) { $0 ? String(localized: "Small") : String(localized: "Large") }
                     .accessibilityIdentifier("tile-gallery-size")
                 ForEach(HomeTile.kinds) { kind in
                     let views = layout.galleryViews(of: kind, differ: differ(kind), among: offered)
@@ -93,7 +93,7 @@ private struct TileGalleryItem<Preview: View>: View {
     let preview: (HomeTile, Bool) -> Preview
 
     /// "Transfers, Speeds, small"; "Services, large" for a kind's name alone.
-    private var spoken: String { (name == tile.title ? name : "\(tile.title), \(name)") + (small ? ", small" : ", large") }
+    private var spoken: String { (name == tile.title ? name : "\(tile.title), \(name)") + ", " + (small ? String(localized: "small") : String(localized: "large")) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -118,7 +118,7 @@ private struct TileGalleryItem<Preview: View>: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isOn)
-                .accessibilityLabel(isOn ? "\(spoken), on the Home" : "Add \(spoken)")
+                .accessibilityLabel(isOn ? String(localized: "\(spoken), on the Home") : String(localized: "Add \(spoken)"))
                 .accessibilityIdentifier("add-\(tile.rawValue)-\(small ? "small" : "large")")
             }
             .padding(.leading, 4)

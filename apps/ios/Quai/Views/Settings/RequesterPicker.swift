@@ -27,7 +27,7 @@ struct RequesterPicker: View {
                 }
             }
         } label: {
-            ListRow(title: "Add or request", systemImage: "person.crop.circle", iconColor: Palette.requests) {
+            ListRow(title: String(localized: "Add or request"), systemImage: "person.crop.circle", iconColor: Palette.requests) {
                 HStack(spacing: 4) {
                     Text(Self.value(chosen, users: users))
                     Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold))
@@ -56,7 +56,7 @@ struct RequesterPicker: View {
 
     /// "Julie"; a user not read (yet) is said without a name.
     nonisolated static func name(_ id: Int, users: [Components.Schemas.SeerrUser]) -> String {
-        users.first { $0.id == id }?.name ?? "A Seerr user"
+        users.first { $0.id == id }?.name ?? String(localized: "A Seerr user")
     }
 
     /// The row's value: where a title goes, "Radarr & Sonarr" or "Seerr · Julie".
@@ -66,6 +66,6 @@ struct RequesterPicker: View {
     }
 
     private func choose(_ userId: Int?) {
-        asking.run(failing: "Couldn't save", felt: false) { try await connection.chooseRequester(userId) }
+        asking.run(failing: String(localized: "Couldn't save"), felt: false) { try await connection.chooseRequester(userId) }
     }
 }

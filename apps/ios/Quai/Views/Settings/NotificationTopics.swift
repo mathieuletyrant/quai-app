@@ -33,12 +33,12 @@ extension AlertKind: NotificationTopic {
 
     var label: String {
         switch self {
-        case .serviceDown: "Service down"
-        case .diskLow: "Disk low"
-        case .arrHealth: "*arr health"
-        case .notConnectable: "Not connectable"
-        case .vpnDown: "VPN down"
-        case .noWebhook: "No webhook"
+        case .serviceDown: String(localized: "Service down")
+        case .diskLow: String(localized: "Disk low")
+        case .arrHealth: String(localized: "*arr health")
+        case .notConnectable: String(localized: "Not connectable")
+        case .vpnDown: String(localized: "VPN down")
+        case .noWebhook: String(localized: "No webhook")
         }
     }
 }
@@ -55,19 +55,19 @@ extension FixKind: NotificationTopic {
 
     var label: String {
         switch self {
-        case .plannedDeletion: "Planned deletion"
-        case .importBlocked: "Import blocked"
-        case .stuckRemoval: "Stuck removal"
-        case .noSource: "No source"
-        case .notMonitored: "Not monitored"
-        case .lowRatio: "Low ratio"
-        case .ratioBack: "Ratio back"
+        case .plannedDeletion: String(localized: "Planned deletion")
+        case .importBlocked: String(localized: "Import blocked")
+        case .stuckRemoval: String(localized: "Stuck removal")
+        case .noSource: String(localized: "No source")
+        case .notMonitored: String(localized: "Not monitored")
+        case .lowRatio: String(localized: "Low ratio")
+        case .ratioBack: String(localized: "Ratio back")
         }
     }
 
     /// Said after its services in This home, for a kind with no setting of its own to explain it.
     var homeDetail: String? {
-        self == .ratioBack ? "A disabled tracker to enable again" : nil
+        self == .ratioBack ? String(localized: "A disabled tracker to enable again") : nil
     }
 
     /// What an iPhone that chose nothing hears of, as Quai Home has it: what goes away or stays
@@ -96,9 +96,9 @@ extension GoneKind: NotificationTopic {
 
     var label: String {
         switch self {
-        case .plannedDeletion: "Planned deletion"
-        case .stuckRemoval: "Stuck removal"
-        case .seedCleanup: "Seed cleanup"
+        case .plannedDeletion: String(localized: "Planned deletion")
+        case .stuckRemoval: String(localized: "Stuck removal")
+        case .seedCleanup: String(localized: "Seed cleanup")
         }
     }
 }
@@ -109,7 +109,7 @@ struct TodaysReleases: NotificationTopic {
     static let standardTime = "09:00"
 
     let services = ["radarr", "sonarr"]
-    let label = "Today's releases"
+    let label = String(localized: "Today's releases")
 
     /// "09:00" as its picker holds it, on a day of its own in GMT: a time of day, the home's, whatever
     /// this iPhone's time zone. One it can't read is the standard time.
@@ -134,7 +134,7 @@ struct TodaysReleases: NotificationTopic {
 /// Spotted (GLOSSARY): one notification when the Identification of a link shared from this iPhone ends.
 struct SpottedTopic: NotificationTopic {
     let services = ["spotarr"]
-    let label = "Spotted"
+    let label = String(localized: "Spotted")
 }
 
 /// The settings that can fire: those whose services Quai Home reaches, each with the services it
@@ -183,7 +183,7 @@ enum NotificationRows {
 
     /// "2 of 3", "None": a page's row in Settings.
     static func summary(_ count: (on: Int, of: Int)) -> String {
-        count.on == 0 ? "None" : "\(count.on) of \(count.of)"
+        count.on == 0 ? String(localized: "None.notifications", defaultValue: "None") : String(localized: "\(count.on) of \(count.of)")
     }
 
     /// An alert's or a fix's This iPhone switch: off and greyed while the home doesn't watch its
@@ -234,10 +234,10 @@ enum NotificationPage: CaseIterable {
 
     var title: String {
         switch self {
-        case .alerts: "Alerts"
-        case .toFix: "To fix"
-        case .upcoming: "Upcoming"
-        case .spotted: "Spotted"
+        case .alerts: String(localized: "Alerts")
+        case .toFix: String(localized: "To fix")
+        case .upcoming: String(localized: "Upcoming")
+        case .spotted: String(localized: "Spotted")
         }
     }
 
@@ -261,20 +261,20 @@ enum NotificationPage: CaseIterable {
 
     var subtitle: String {
         switch self {
-        case .alerts: "Something wrong that lasts: a notification when it starts, another when it's over."
-        case .toFix: "Waiting for your decision: a notification when a new one appears. A planned deletion again the day before."
-        case .upcoming: "What's out today, and what Upcoming showed as going, once it's gone."
-        case .spotted: "A link shared from this iPhone: a notification when its identification ends, unless you were still looking at it."
+        case .alerts: String(localized: "Something wrong that lasts: a notification when it starts, another when it's over.")
+        case .toFix: String(localized: "Waiting for your decision: a notification when a new one appears. A planned deletion again the day before.")
+        case .upcoming: String(localized: "What's out today, and what Upcoming showed as going, once it's gone.")
+        case .spotted: String(localized: "A link shared from this iPhone: a notification when its identification ends, unless you were still looking at it.")
         }
     }
 
     /// This iPhone's section: what its switches don't change.
     var footer: String {
         switch self {
-        case .alerts: "Off: no notification on this iPhone. The alert still shows on the Home."
-        case .toFix: "Off: no notification on this iPhone. It still shows on the To fix list."
-        case .upcoming: "Off: no notification on this iPhone. It still shows in Upcoming."
-        case .spotted: "Off: no notification on this iPhone. What was spotted still shows in the app."
+        case .alerts: String(localized: "Off: no notification on this iPhone. The alert still shows on the Home.")
+        case .toFix: String(localized: "Off: no notification on this iPhone. It still shows on the To fix list.")
+        case .upcoming: String(localized: "Off: no notification on this iPhone. It still shows in Upcoming.")
+        case .spotted: String(localized: "Off: no notification on this iPhone. What was spotted still shows in the app.")
         }
     }
 }

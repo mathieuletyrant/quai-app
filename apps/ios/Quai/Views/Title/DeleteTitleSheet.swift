@@ -40,14 +40,14 @@ struct DeleteTitleSheet: View {
                 header
                 if let notFollowed {
                     MessageTile(
-                        title: "Deleted, but not everywhere",
+                        title: String(localized: "Deleted, but not everywhere"),
                         message: notFollowed.joined(separator: "\n"),
                         systemImage: "exclamationmark.triangle.fill",
                         color: Palette.toFix
                     )
                 } else {
                     if let failure = asking.failure ?? failure {
-                        MessageTile.failure("Couldn't delete it", failure)
+                        MessageTile.failure(String(localized: "Couldn't delete it"), failure)
                     }
                     if let deletion {
                         details(deletion)
@@ -63,7 +63,7 @@ struct DeleteTitleSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .bottom) { foot }
         .posterBackdrop(item?.posterThumbnail)
-        .sheetBar(deletion?.deleteLabel ?? "Delete", subtitle: "")
+        .sheetBar(deletion?.deleteLabel ?? String(localized: "Delete"), subtitle: "")
         .interactiveDismissDisabled(deleting)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
@@ -94,7 +94,7 @@ struct DeleteTitleSheet: View {
         }
         .animation(.smooth(duration: 0.25), value: keeping)
         if deletion.nextSeasons {
-            GroupedSection(footer: "What aired isn't downloaded again; what airs from now on is.") {
+            GroupedSection(footer: String(localized: "What aired isn't downloaded again; what airs from now on is.")) {
                 Toggle(isOn: $keeping) {
                     Text("Keep for next seasons").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
                 }
@@ -105,12 +105,12 @@ struct DeleteTitleSheet: View {
             }
         }
         if !deletion.torrents.isEmpty {
-            GroupedSection(header: deletion.torrents.count == 1 ? "1 torrent seeds it" : "\(deletion.torrents.count) torrents seed it") {
+            GroupedSection(header: String(localized: "\(deletion.torrents.count) torrents seed it")) {
                 ForEach(deletion.torrents, id: \.torrent.hash) { DeletionTorrentRow(torrent: $0.torrent) }
             }
         }
         if !deletion.packsStaying.isEmpty {
-            GroupedSection(header: deletion.packsStaying.count == 1 ? "1 pack keeps seeding" : "\(deletion.packsStaying.count) packs keep seeding") {
+            GroupedSection(header: String(localized: "\(deletion.packsStaying.count) packs keep seeding")) {
                 ForEach(deletion.packsStaying, id: \.torrent.hash) { DeletionTorrentRow(torrent: $0.torrent) }
             }
         }
@@ -133,17 +133,17 @@ struct DeleteTitleSheet: View {
             } else if let deletion {
                 if deletion.asksAboutTorrents {
                     DeletionChoice(
-                        label: "Delete, leave seeding", note: deletion.leaveSeedingNote,
+                        label: String(localized: "Delete, leave seeding"), note: deletion.leaveSeedingNote,
                         symbol: "arrow.up", back: deletion.leaveSeedingBack
                     ) { delete([]) }
                         .accessibilityIdentifier("delete-leave-seeding")
                     DeletionChoice(
-                        label: "Delete with its torrents", note: "Their ratio and seed time stop",
+                        label: String(localized: "Delete with its torrents"), note: String(localized: "Their ratio and seed time stop"),
                         symbol: "trash.fill", back: deletion.withTorrentsBack, deletesAll: true
                     ) { delete(deletion.torrents.map(\.torrent.hash)) }
                         .accessibilityIdentifier("delete-with-torrents")
                 } else {
-                    Button(keeping ? "Delete its files" : deletion.deleteLabel, role: .destructive) { delete([]) }
+                    Button(keeping ? String(localized: "Delete its files") : deletion.deleteLabel, role: .destructive) { delete([]) }
                         .buttonStyle(PillButtonStyle(destructive: true))
                         .accessibilityIdentifier("delete")
                 }
@@ -161,7 +161,7 @@ struct DeleteTitleSheet: View {
         } catch where error.isCancellation {
             return
         } catch ConnectionError.server(404) {
-            failure = "This home's Quai can't delete a title from here yet: update it."
+            failure = String(localized: "This home's Quai can't delete a title from here yet: update it.")
         } catch {
             failure = error.quaiMessage
         }

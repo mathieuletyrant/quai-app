@@ -19,10 +19,10 @@ struct MonitorSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let failure = asking.failure {
-                    MessageTile.failure("Couldn't monitor", failure)
+                    MessageTile.failure(String(localized: "Couldn't monitor"), failure)
                 }
                 if seasons.count > 1 {
-                    Button(chosen.count == seasons.count ? "None" : "All") {
+                    Button(chosen.count == seasons.count ? String(localized: "None.seasons", defaultValue: "None") : String(localized: "All.seasons", defaultValue: "All")) {
                         chosen = chosen.count == seasons.count ? [] : Set(seasons.map(\.seasonNumber))
                     }
                     .font(QuaiFont.subheadline)
@@ -36,7 +36,7 @@ struct MonitorSheet: View {
                         )) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Season \(season.seasonNumber)").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                                Text(season.missingEpisodes == 1 ? "1 episode missing" : "\(season.missingEpisodes) episodes missing")
+                                Text("\(season.missingEpisodes) episodes missing")
                                     .font(QuaiFont.caption)
                                     .foregroundStyle(Palette.secondaryText)
                             }
@@ -52,7 +52,7 @@ struct MonitorSheet: View {
                     if asking.isWaiting {
                         ProgressView().tint(Palette.onAccent)
                     } else {
-                        Text(chosen.count == 1 ? "Monitor 1 season" : "Monitor \(chosen.count) seasons")
+                        Text("Monitor \(chosen.count) seasons")
                     }
                 }
                 .buttonStyle(PillButtonStyle())
@@ -63,7 +63,7 @@ struct MonitorSheet: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
-        .sheetBar("Monitor", subtitle: fix.title)
+        .sheetBar(String(localized: "Monitor"), subtitle: fix.title)
     }
 
     private func runMonitor() {
@@ -98,7 +98,7 @@ struct ImportSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let failure = asking.failure ?? failure {
-                    MessageTile.failure("Couldn't import", failure)
+                    MessageTile.failure(String(localized: "Couldn't import"), failure)
                 }
                 if let preview {
                     ForEach(preview.files, id: \.file) { file in
@@ -148,7 +148,7 @@ struct ImportSheet: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
-        .sheetBar("Import anyway", subtitle: fix.title)
+        .sheetBar(String(localized: "Import anyway"), subtitle: fix.title)
         .task {
             do { preview = try await connection.importPreview(fix) } catch { failure = error.message(replacing: failure) }
         }

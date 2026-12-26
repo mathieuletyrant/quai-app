@@ -8,8 +8,9 @@ extension Components.Schemas.ServiceState: Identifiable {
 
     /// "no answer since 4:31 PM", "didn't answer".
     var notAnswering: String {
-        guard let since = notAnsweringSince else { return "didn't answer" }
-        return "no answer since \(Date(timeIntervalSince1970: since / 1000).formatted(date: .omitted, time: .shortened))"
+        guard let since = notAnsweringSince else { return String(localized: "didn't answer") }
+        let time = Date(timeIntervalSince1970: since / 1000).formatted(date: .omitted, time: .shortened)
+        return String(localized: "no answer since \(time)")
     }
 
     /// Whether Quai Home gave a web address to open its site at.
@@ -33,18 +34,19 @@ extension Components.Schemas.ServicesOverview {
 
     /// "All 7 answer", "6 of 7 answer".
     var headline: String {
-        if notAnswering.isEmpty { return items.count == 1 ? "It answers" : "All \(items.count) answer" }
-        return "\(items.count - notAnswering.count) of \(items.count) answer"
+        if notAnswering.isEmpty { return items.count == 1 ? String(localized: "It answers") : String(localized: "All \(items.count) answer") }
+        let answer = items.count - notAnswering.count
+        return String(localized: "\(answer) of \(items.count) answer")
     }
 
     /// The small tile, said by VoiceOver: "Services, All 9 answer, VPN up · Amsterdam, Netherlands".
     var spoken: String {
-        (["Services", headline] + notAnswering.map { "\($0.name) down" } + [vpn?.longLine].compactMap(\.self)).joined(separator: ", ")
+        ([String(localized: "Services"), headline] + notAnswering.map { String(localized: "\($0.name) down") } + [vpn?.longLine].compactMap(\.self)).joined(separator: ", ")
     }
 
     /// The tile's last line: the first service that doesn't answer.
     var footnote: (text: String, color: Color)? {
-        notAnswering.first.map { ("\($0.name): \($0.notAnswering)", TileInk.alert) }
+        notAnswering.first.map { (String(localized: "\($0.name): \($0.notAnswering)"), TileInk.alert) }
     }
 }
 
@@ -64,10 +66,10 @@ struct ServicesView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Services", subtitle: connection.services?.headline)
+            ScreenHeader(title: String(localized: "Services"), subtitle: connection.services?.headline)
         } content: {
             // Never empty: its notes are its services.
-            ReadStates(\.services, failing: "Can't load the services", isEmpty: false) {
+            ReadStates(\.services, failing: String(localized: "Can't load the services"), isEmpty: false) {
                 if let services = connection.services { sections(services) }
             } empty: {
                 EmptyView()
@@ -210,8 +212,8 @@ private struct VpnSection: View {
         GroupedSection {
             if vpn.up {
                 state
-                if let address = vpn.address { ListRow(title: "Address", value: address).textSelection(.enabled) }
-                if let port = vpn.port { ListRow(title: "Forwarded port", value: port).textSelection(.enabled) }
+                if let address = vpn.address { ListRow(title: String(localized: "Address"), value: address).textSelection(.enabled) }
+                if let port = vpn.port { ListRow(title: String(localized: "Forwarded port"), value: port).textSelection(.enabled) }
             } else {
                 NavigationLink { AlertsView() } label: { state }
                     .buttonStyle(.plain)

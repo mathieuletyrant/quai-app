@@ -8,8 +8,8 @@ enum SpottedFact: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .source: "Source"
-        case .sure: "How sure"
+        case .source: String(localized: "Source")
+        case .sure: String(localized: "How sure")
         }
     }
 
@@ -25,8 +25,8 @@ enum SpottedFact: String, CaseIterable, Identifiable {
     func spoken(of spotted: SpottedTitle) -> String? {
         guard let text = text(of: spotted) else { return nil }
         return switch self {
-        case .source: "from \(text)"
-        case .sure: "\(text) sure"
+        case .source: String(localized: "from \(text)")
+        case .sure: String(localized: "\(text) sure")
         }
     }
 

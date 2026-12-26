@@ -44,7 +44,7 @@ struct TrackerCard: View {
                     .font(QuaiFont.eyebrow)
                     .foregroundStyle(Palette.secondaryText)
                 if tracker.notRead != nil {
-                    Badge(text: "NOT READ", fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
+                    Badge(text: String(localized: "NOT READ"), fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
                 } else if tracker.freeleech == true {
                     Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
                 }
@@ -102,7 +102,7 @@ struct TrackerCard: View {
             HStack(spacing: 8) {
                 let change = tracker.change(over: period)
                 CurveTab(
-                    title: "Ratio",
+                    title: String(localized: "Ratio"),
                     value: tracker.ratio.map { Format.ratio($0) } ?? "–",
                     change: change?.text,
                     changeColor: change?.isUp == true ? Palette.ok : Palette.secondaryText,
@@ -110,7 +110,7 @@ struct TrackerCard: View {
                     isSelected: !showsBonusPoints
                 ) { curve = .ratio }
                 CurveTab(
-                    title: "Bonus points",
+                    title: String(localized: "Bonus points"),
                     value: Format.count(bonusPoints),
                     change: tracker.bonusPointsChange(over: period),
                     changeColor: tracker.bonusPointsEarned.rounded() > 0 ? Palette.trackers : Palette.secondaryText,
@@ -170,7 +170,7 @@ struct TrackerCard: View {
             )
             .frame(height: 150)
             .accessibilityLabel("\(tracker.name): ratio over time")
-            .accessibilityValue(tracker.ratio.map { "\(Format.ratio($0)) now" } ?? "Not read")
+            .accessibilityValue(tracker.ratio.map { String(localized: "\(Format.ratio($0)) now") } ?? String(localized: "Not read"))
         } else {
             Text("A reading every hour.")
                 .font(QuaiFont.caption)

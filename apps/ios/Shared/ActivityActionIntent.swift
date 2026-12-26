@@ -20,10 +20,10 @@ enum ActivityAction: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .playPause: "Play or pause"
-        case .stop: "Stop"
-        case .approve: "Approve"
-        case .decline: "Decline"
+        case .playPause: String(localized: "Play or pause")
+        case .stop: String(localized: "Stop")
+        case .approve: String(localized: "Approve")
+        case .decline: String(localized: "Decline")
         }
     }
 }

@@ -15,7 +15,7 @@ struct NewShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            FormField(label: "Link") {
+            FormField(label: String(localized: "Link")) {
                 TextField("Link", text: $link, prompt: Text(verbatim: "https://"))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -24,7 +24,7 @@ struct NewShareSheet: View {
                     .accessibilityIdentifier("new-share-link")
             }
             if let failure = asking.failure {
-                MessageTile.failure("Couldn't send it", failure)
+                MessageTile.failure(String(localized: "Couldn't send it"), failure)
             }
             Button("Send") { send() }
                 .buttonStyle(PillButtonStyle())
@@ -36,7 +36,7 @@ struct NewShareSheet: View {
         .padding(.horizontal, Metrics.gutter)
         .padding(.top, 8)
         .background(Palette.background.ignoresSafeArea())
-        .sheetBar("Link", subtitle: "")
+        .sheetBar(String(localized: "Link"), subtitle: "")
         .interactiveDismissDisabled(asking.isWaiting)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
@@ -74,16 +74,16 @@ struct RetryIdentificationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            FormField(label: "Hint") {
-                TextField("Hint", text: $hint, prompt: Text(verbatim: "The Korean show"))
+            FormField(label: String(localized: "Hint")) {
+                TextField("Hint", text: $hint, prompt: Text("The Korean show"))
                     .accessibilityIdentifier("retry-hint")
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Effort").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                SegmentedPicker(title: "Effort", selection: $effort, options: IdentificationEffort.inOrder, label: \.label)
+                SegmentedPicker(title: String(localized: "Effort"), selection: $effort, options: IdentificationEffort.inOrder, label: \.label)
             }
             if let failure = asking.failure {
-                MessageTile.failure("Couldn't retry", failure)
+                MessageTile.failure(String(localized: "Couldn't retry"), failure)
             }
             Button("Retry") { retry() }
                 .buttonStyle(PillButtonStyle())
@@ -95,7 +95,7 @@ struct RetryIdentificationSheet: View {
         .padding(.horizontal, Metrics.gutter)
         .padding(.top, 8)
         .background(Palette.background.ignoresSafeArea())
-        .sheetBar("Retry", subtitle: "")
+        .sheetBar(String(localized: "Retry"), subtitle: "")
         .interactiveDismissDisabled(asking.isWaiting)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)

@@ -6,8 +6,8 @@ extension Components.Schemas.FollowedViewers {
 
     /// The row's value: "Everyone", or those followed, "marc, léa, Not named".
     var value: String {
-        let followed = names + (notNamed ? ["Not named"] : [])
-        return followed.isEmpty ? "Everyone" : followed.joined(separator: ", ")
+        let followed = names + (notNamed ? [String(localized: "Not named")] : [])
+        return followed.isEmpty ? String(localized: "Everyone") : followed.joined(separator: ", ")
     }
 
     /// One viewer followed or no longer, the others as they were.
@@ -24,14 +24,14 @@ struct ViewerRows: View {
     @Binding var followed: Components.Schemas.FollowedViewers
 
     var body: some View {
-        ToggleRow(title: "Everyone", isOn: Binding { followed == .everyone } set: { on in if on { followed = .everyone } })
+        ToggleRow(title: String(localized: "Everyone"), isOn: Binding { followed == .everyone } set: { on in if on { followed = .everyone } })
             .disabled(followed == .everyone)
             .accessibilityIdentifier("viewer-everyone")
         ForEach(offered, id: \.self) { name in
             ToggleRow(title: name, isOn: Binding { followed.names.contains(name) } set: { on in followed = followed.following(name, on) })
                 .accessibilityIdentifier("viewer-\(name)")
         }
-        ToggleRow(title: "Not named", isOn: Binding { followed.notNamed } set: { on in followed.notNamed = on })
+        ToggleRow(title: String(localized: "Not named"), isOn: Binding { followed.notNamed } set: { on in followed.notNamed = on })
             .accessibilityIdentifier("viewer-not-named")
     }
 }
@@ -46,9 +46,9 @@ struct ViewersView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Viewers")
+            ScreenHeader(title: String(localized: "Viewers"))
         } content: {
-            GroupedSection(header: "Show playbacks of") {
+            GroupedSection(header: String(localized: "Show playbacks of")) {
                 ViewerRows(
                     offered: Self.offered(connection.viewers, followed: followed),
                     followed: Binding { followed } set: { choose($0) }
@@ -69,6 +69,6 @@ struct ViewersView: View {
     }
 
     private func choose(_ viewers: Components.Schemas.FollowedViewers) {
-        asking.run(failing: "Couldn't save", felt: false) { try await connection.follow(viewers) }
+        asking.run(failing: String(localized: "Couldn't save"), felt: false) { try await connection.follow(viewers) }
     }
 }

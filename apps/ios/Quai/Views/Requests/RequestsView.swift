@@ -5,10 +5,11 @@ typealias MediaRequest = Components.Schemas.MediaRequest
 extension MediaRequest {
     /// "Julie · Series · Seasons 1, 2 · 4K"
     var facts: String {
-        var parts = [requester, kind == .movie ? "Movie" : "Series"]
+        var parts = [requester, kind == .movie ? String(localized: "Movie") : String(localized: "Series")]
         if let year { parts.append(String(year)) }
         if !seasons.isEmpty {
-            parts.append((seasons.count == 1 ? "Season " : "Seasons ") + seasons.map(String.init).joined(separator: ", "))
+            let numbers = seasons.map(String.init).joined(separator: ", ")
+            parts.append(seasons.count == 1 ? String(localized: "Season \(numbers)") : String(localized: "Seasons \(numbers)"))
         }
         if is4k { parts.append("4K") }
         return parts.joined(separator: " · ")
@@ -23,7 +24,8 @@ extension MediaRequest {
 
     /// Why an approved request's page can't open yet: Seerr adds the title a moment after its approval.
     var notInLibraryYet: String {
-        "Seerr hasn't sent \(title) to \(kind == .movie ? "Radarr" : "Sonarr") yet. Try again in a moment."
+        let service = kind == .movie ? "Radarr" : "Sonarr"
+        return String(localized: "Seerr hasn't sent \(title) to \(service) yet. Try again in a moment.")
     }
 }
 
@@ -61,24 +63,24 @@ struct RequestsView: View {
 
     private var summary: String? {
         guard let requests = connection.requests else { return nil }
-        return requests.items.isEmpty ? "Nothing waits" : "\(requests.items.count) to approve"
+        return requests.items.isEmpty ? String(localized: "Nothing waits") : String(localized: "\(requests.items.count) to approve")
     }
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Requests", subtitle: summary)
+            ScreenHeader(title: String(localized: "Requests"), subtitle: summary)
         } content: {
             ReadStates(
-                \.requests, failing: "Can't load the requests",
+                \.requests, failing: String(localized: "Can't load the requests"),
                 isEmpty: connection.requests?.status == .ok && items.isEmpty && approved.isEmpty
             ) {
                 if let requests = connection.requests, requests.status == .unavailable {
-                    MessageTile.failure(silentTitle(requests), "Pull to try again.")
+                    MessageTile.failure(silentTitle(requests), String(localized: "Pull to try again."))
                 }
             } empty: {
                 MessageTile(
-                    title: "All answered",
-                    message: "No request waits for your approval.",
+                    title: String(localized: "All answered"),
+                    message: String(localized: "No request waits for your approval."),
                     systemImage: "checkmark.seal.fill",
                     color: Palette.ok
                 )
@@ -107,11 +109,11 @@ struct RequestsView: View {
         .refreshable { await connection.loadRequests(now: true) }
         .task { await connection.loadRequests() }
         .failureAlert(asking)
-        .failureAlert("Not in the library yet", failure: $notInLibrary)
+        .failureAlert(String(localized: "Not in the library yet"), failure: $notInLibrary)
     }
 
     private func run(_ request: MediaRequest, _ work: @escaping @MainActor () async throws -> Void) {
-        asking.run(request.id, failing: "Couldn't do it", work)
+        asking.run(request.id, failing: String(localized: "Couldn't do it"), work)
     }
 
     /// An approved request's title page (Search now and Interactive search are there). The library
@@ -135,9 +137,9 @@ struct RequestsView: View {
 
     /// Seerr silent keeps the requests it listed: the tile says since when.
     private func silentTitle(_ requests: Components.Schemas.MediaRequests) -> String {
-        guard let since = requests.unavailableSince else { return "Seerr didn't answer" }
+        guard let since = requests.unavailableSince else { return String(localized: "Seerr didn't answer") }
         let time = Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)
-        return "Seerr didn't answer since \(time)"
+        return String(localized: "Seerr didn't answer since \(time)")
     }
 }
 
@@ -160,7 +162,7 @@ private struct RequestHeading: View {
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 if approved {
-                    Badge(text: "Approved", fill: Palette.ok.opacity(0.18), color: Palette.ok)
+                    Badge(text: String(localized: "Approved"), fill: Palette.ok.opacity(0.18), color: Palette.ok)
                         .padding(.top, 3)
                 }
             }

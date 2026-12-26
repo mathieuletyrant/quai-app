@@ -406,10 +406,16 @@ struct HomeView: View {
         let own = layout.board(of: tile)
         let shown = boardsShown
         var moves = shown.enumerated().filter { $0.element != own }.map {
-            BoardMove(name: "Board \($0.offset + 1)", systemImage: "rectangle.on.rectangle", board: $0.element)
+            BoardMove(
+                name: String(localized: "Board \($0.offset + 1)"), alone: String(localized: "Move to Board \($0.offset + 1)"),
+                systemImage: "rectangle.on.rectangle", board: $0.element
+            )
         }
         if connection.keepsBoards, layout.canStartBoard(with: tile) {
-            moves.append(BoardMove(name: "New Board", systemImage: "plus.rectangle.on.rectangle", board: layout.boards.count))
+            moves.append(BoardMove(
+                name: String(localized: "New Board"), alone: String(localized: "Move to New Board"),
+                systemImage: "plus.rectangle.on.rectangle", board: layout.boards.count
+            ))
         }
         return moves
     }

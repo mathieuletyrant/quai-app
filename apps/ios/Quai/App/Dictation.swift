@@ -39,7 +39,7 @@ final class Dictation {
             return
         }
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
-            state = .failed("Dictation isn't available right now.")
+            state = .failed(String(localized: "Dictation isn't available right now."))
             return
         }
         do {
@@ -66,7 +66,7 @@ final class Dictation {
             waitForSilence(Self.firstWord)
         } catch {
             tearDown()
-            state = .failed("The microphone didn't start.")
+            state = .failed(String(localized: "The microphone didn't start."))
         }
     }
 

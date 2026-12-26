@@ -20,15 +20,15 @@ enum ConnectionError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .unreachable: "Can't reach the Quai server. Check this iPhone's connection, then try again."
-        case .blockedByProxy: "Blocked by your proxy: check the access headers in Settings → Connection."
-        case .homeOffline: "Quai Home isn't connected to Quai Cloud. Check that it runs on your server."
+        case .unreachable: String(localized: "Can't reach the Quai server. Check this iPhone's connection, then try again.")
+        case .blockedByProxy: String(localized: "Blocked by your proxy: check the access headers in Settings → Connection.")
+        case .homeOffline: String(localized: "Quai Home isn't connected to Quai Cloud. Check that it runs on your server.")
         case let .updateRequired(message): message
-        case .invalidCode: "This code is unknown, already used or expired. Show a new one in the console."
-        case .removed: "This iPhone was removed from the console. Pair it again."
-        case let .server(status): "The server answered \(status)."
+        case .invalidCode: String(localized: "This code is unknown, already used or expired. Show a new one in the console.")
+        case .removed: String(localized: "This iPhone was removed from the console. Pair it again.")
+        case let .server(status): String(localized: "The server answered \(status).")
         case let .refused(message): message
-        case .gone: "This is already sorted out. Pull to refresh the list."
+        case .gone: String(localized: "This is already sorted out. Pull to refresh the list.")
         }
     }
 }

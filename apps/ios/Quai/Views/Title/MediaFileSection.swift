@@ -9,13 +9,13 @@ struct MediaFileSection: View {
     let searchSubtitles: (String) -> Void
 
     var body: some View {
-        DetailHeading(title: "File")
+        DetailHeading(title: String(localized: "File"))
         GroupedSection {
-            if let quality = file.quality { ListRow(title: "Quality", value: quality) }
-            if let codec = file.videoCodec { ListRow(title: "Video", value: codec) }
-            ListRow(title: "Size", value: Format.bytes(file.sizeBytes))
+            if let quality = file.quality { ListRow(title: String(localized: "Quality"), value: quality) }
+            if let codec = file.videoCodec { ListRow(title: String(localized: "Video"), value: codec) }
+            ListRow(title: String(localized: "Size"), value: Format.bytes(file.sizeBytes))
         }
-        DetailHeading(title: "Audio & subtitles")
+        DetailHeading(title: String(localized: "Audio & subtitles"))
         Card {
             AudioAndSubtitles(
                 audio: file.audioLanguages, inside: file.subtitleLanguages, onDisk: subtitles,

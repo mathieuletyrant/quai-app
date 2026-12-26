@@ -28,7 +28,7 @@ extension Connection {
 
     /// The TMDB id Seerr names a title by: a series Sonarr links to none can't be requested.
     private func seerrId(of result: Components.Schemas.SearchResult) throws -> Int {
-        guard let tmdbId = result.tmdbId else { throw ConnectionError.refused("Seerr can't name \(result.title): add it instead.") }
+        guard let tmdbId = result.tmdbId else { throw ConnectionError.refused(String(localized: "Seerr can't name \(result.title): add it instead.")) }
         return tmdbId
     }
 

@@ -34,7 +34,7 @@ struct Model {
     var subtitle: String {
         // Grey with a reason (an import waiting for someone): the reason alone.
         if state.tone == .stalled, let detail = state.detail { return detail }
-        var parts = [state.tone == .stalled ? "No progress for a while" : paused ? "Paused" : (step?.label ?? "")]
+        var parts = [state.tone == .stalled ? String(localized: "No progress for a while") : paused ? String(localized: "Paused") : (step?.label ?? "")]
         if let remaining = state.remainingSeconds { parts.append(Self.remaining(remaining)) }
         if let speed = state.bytesPerSecond, speed > 0 {
             parts.append(ByteCountFormatter.string(fromByteCount: Int64(speed), countStyle: .file) + "/s")
@@ -47,7 +47,7 @@ struct Model {
     static func shownProgress(_ progress: Double) -> Double { progress < 1 ? min(progress, 0.99) : progress }
 
     static func remaining(_ seconds: Double) -> String {
-        if seconds < 60 { return "< 1 min" }
+        if seconds < 60 { return String(localized: "< 1 min") }
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = seconds >= 3600 ? [.hour, .minute] : [.minute]
         formatter.unitsStyle = .abbreviated

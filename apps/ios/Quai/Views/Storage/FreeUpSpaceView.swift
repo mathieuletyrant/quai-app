@@ -56,7 +56,7 @@ struct FreeUpSpaceSheet: View {
     var body: some View {
         // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
         TimelineView(.everyMinute) { context in
-            page.sheetBar("Free up space", subtitle: list?.checkedText(now: context.date) ?? "Titles no longer in Radarr or Sonarr")
+            page.sheetBar(String(localized: "Free up space"), subtitle: list?.checkedText(now: context.date) ?? String(localized: "Titles no longer in Radarr or Sonarr"))
         }
     }
 
@@ -64,18 +64,18 @@ struct FreeUpSpaceSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let failure = asking.failure {
-                    MessageTile.failure("Couldn't remove them", failure)
+                    MessageTile.failure(String(localized: "Couldn't remove them"), failure)
                 }
                 if let freed {
                     MessageTile(
-                        title: "\(Format.bytes(freed.sizeBytes)) back",
-                        message: "\(freed.torrents) torrent\(freed.torrents == 1 ? "" : "s") removed from \(connection.downloadClientName), with their files.",
+                        title: String(localized: "\(Format.bytes(freed.sizeBytes)) back"),
+                        message: String(localized: "\(Int(freed.torrents)) torrents removed from \(connection.downloadClientName), with their files."),
                         systemImage: "checkmark.seal.fill",
                         color: Palette.ok
                     )
                 }
                 if let error = connection.failure(of: \.seedingOnly) {
-                    MessageTile.failure("Can't read the torrents", error)
+                    MessageTile.failure(String(localized: "Can't read the torrents"), error)
                 }
                 if let list, !list.items.isEmpty {
                     FreeUpSpaceSummary(list: list)
@@ -86,8 +86,8 @@ struct FreeUpSpaceSheet: View {
                 if let list {
                     if list.items.isEmpty, list.note == nil {
                         MessageTile(
-                            title: "Nothing only seeds",
-                            message: "Every torrent holds a title of the library.",
+                            title: String(localized: "Nothing only seeds"),
+                            message: String(localized: "Every torrent holds a title of the library."),
                             systemImage: "checkmark.seal.fill",
                             color: Palette.ok
                         )
@@ -140,7 +140,7 @@ struct FreeUpSpaceSheet: View {
     }
 
     private var removeLabel: String {
-        chosen.isEmpty ? "Select what to remove" : "Remove \(chosen.count) · \(Format.bytes(chosenBytes)) back"
+        chosen.isEmpty ? String(localized: "Select what to remove") : String(localized: "Remove \(chosen.count) · \(Format.bytes(chosenBytes)) back")
     }
 
     /// Confirmed in a dialog hung on the button: on iOS 26 it is a popover pointing at it.
@@ -154,7 +154,8 @@ struct FreeUpSpaceSheet: View {
         .buttonStyle(FixButtonStyle(prominent: !chosen.isEmpty))
         .disabled(chosen.isEmpty || removing)
         .confirmationDialog(
-            "Remove \(chosen.count == 1 ? "this title's torrents" : "these \(chosen.count) titles' torrents")?",
+            // One title: "Remove this title's torrents?", from the catalog's plural.
+            "Remove these \(chosen.count) titles' torrents?",
             isPresented: $confirming,
             titleVisibility: .visible
         ) {
@@ -324,8 +325,8 @@ struct FreeUpSpaceSummary: View {
                     .foregroundStyle(Palette.secondaryText)
             }
             VStack(alignment: .leading, spacing: 6) {
-                hint("clock", "Seed time: each title's least-seeded torrent.")
-                hint("chart.line.uptrend.xyaxis", "Removed, their ratio and bonus points stop.")
+                hint("clock", String(localized: "Seed time: each title's least-seeded torrent."))
+                hint("chart.line.uptrend.xyaxis", String(localized: "Removed, their ratio and bonus points stop."))
             }
         }
         .padding(14)

@@ -36,7 +36,7 @@ struct LibraryItemMenu: View {
     private func watchTrailer(_ tmdbId: Int) async {
         do {
             guard let trailer = try await connection.titleInfo(item.kind, tmdbId: tmdbId).trailer else {
-                return trailerFailed("TMDB has no trailer of \(item.title).")
+                return trailerFailed(String(localized: "TMDB has no trailer of \(item.title)."))
             }
             openURL(trailer)
         } catch {

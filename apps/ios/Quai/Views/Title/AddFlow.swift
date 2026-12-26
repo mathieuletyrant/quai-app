@@ -44,11 +44,12 @@ struct AddChoice: Equatable {
 
     /// What the app says once the title is added: "Added" or "Following", and where it stands in its service.
     func said(of title: String, in service: String) -> (title: String, notice: String) {
-        if nextSeasons { return ("Following", "\(title)'s next seasons download as they air.") }
+        if nextSeasons { return (String(localized: "Following"), String(localized: "\(title)'s next seasons download as they air.")) }
+        let added = String(localized: "Added")
         switch search {
-        case .interactive: return ("Added", "\(title) is in \(service), its release to pick.")
-        case .now: return ("Added", "\(service) is looking for \(title).")
-        case .none: return ("Added", "\(title) is in \(service), \(monitor ? "monitored" : "not monitored").")
+        case .interactive: return (added, String(localized: "\(title) is in \(service), its release to pick."))
+        case .now: return (added, String(localized: "\(service) is looking for \(title)."))
+        case .none: return (added, monitor ? String(localized: "\(title) is in \(service), monitored.") : String(localized: "\(title) is in \(service), not monitored."))
         }
     }
 }
@@ -125,7 +126,7 @@ private struct AddFlow: ViewModifier {
 
     private func send(_ result: SearchResult, _ choice: AddChoice) {
         working = result.id
-        sending.run(failing: requests ? "Couldn't request it" : "Couldn't add it") {
+        sending.run(failing: requests ? String(localized: "Couldn't request it") : String(localized: "Couldn't add it")) {
             try await requests ? request(result, choice) : add(result, choice)
         } then: { done($0) } ended: { working = nil }
     }
@@ -134,9 +135,9 @@ private struct AddFlow: ViewModifier {
         let created = try await connection.request(result, seasons: choice.seasons)
         await connection.loadLibrary()
         let notice = created.status == .approved
-            ? "\(result.title) is on its way."
-            : "\(result.title) waits for approval in Seerr."
-        return AddOutcome(result: result, state: .requested, title: "Requested", notice: notice)
+            ? String(localized: "\(result.title) is on its way.")
+            : String(localized: "\(result.title) waits for approval in Seerr.")
+        return AddOutcome(result: result, state: .requested, title: String(localized: "Requested"), notice: notice)
     }
 
     /// In the library once added: a series partly, its seasons left out still to add.

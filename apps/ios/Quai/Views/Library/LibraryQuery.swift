@@ -10,11 +10,11 @@ enum LibrarySort: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .recent: "Recently added"
-        case .title: "Title"
-        case .year: "Year"
-        case .rating: "Rating"
-        case .size: "Size on disk"
+        case .recent: String(localized: "Recently added")
+        case .title: String(localized: "Title")
+        case .year: String(localized: "Year")
+        case .rating: String(localized: "Rating")
+        case .size: String(localized: "Size on disk")
         }
     }
 
@@ -67,9 +67,9 @@ enum LibraryLayout: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .posters: "Posters"
-        case .smallPosters: "Small posters"
-        case .list: "List"
+        case .posters: String(localized: "Posters")
+        case .smallPosters: String(localized: "Small posters")
+        case .list: String(localized: "List")
         }
     }
 
@@ -93,10 +93,10 @@ enum PosterFact: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .rating: "Rating"
-        case .size: "Size on disk"
-        case .quality: "Quality"
-        case .episodes: "Episodes"
+        case .rating: String(localized: "Rating")
+        case .size: String(localized: "Size on disk")
+        case .quality: String(localized: "Quality")
+        case .episodes: String(localized: "Episodes")
         }
     }
 
@@ -106,7 +106,7 @@ enum PosterFact: String, CaseIterable, Identifiable {
         case .rating: Rating.label(item.rating)
         case .size: item.sizeBytes > 0 ? Format.bytes(item.sizeBytes) : nil
         case .quality: item.shortQuality
-        case .episodes: item.episodes.flatMap { $0.total > 0 ? "\($0.have) of \($0.total)" : nil }
+        case .episodes: item.episodes.flatMap { $0.total > 0 ? String(localized: "\($0.have) of \($0.total)") : nil }
         }
     }
 
@@ -114,10 +114,10 @@ enum PosterFact: String, CaseIterable, Identifiable {
     func spoken(of item: LibraryItem) -> String? {
         guard let text = text(of: item) else { return nil }
         return switch self {
-        case .rating: "Rated \(text.dropFirst(2))"
-        case .size: "\(text) on disk"
+        case .rating: String(localized: "Rated \(String(text.dropFirst(2)))")
+        case .size: String(localized: "\(text) on disk")
         case .quality: text
-        case .episodes: "\(text) episodes"
+        case .episodes: String(localized: "\(text) episodes")
         }
     }
 }
@@ -155,8 +155,8 @@ extension LibraryItem {
 
     private var spokenStatus: String {
         switch status {
-        case .available: "On disk"
-        case .downloading: progress.map { "Downloading, \(Format.percent($0))" } ?? "Downloading"
+        case .available: String(localized: "On disk")
+        case .downloading: progress.map { String(localized: "Downloading, \(Format.percent($0))") } ?? String(localized: "Downloading")
         case .wanted, .notAvailable, .notMonitored: statusPill.text
         }
     }
@@ -291,7 +291,12 @@ enum Languages {
 extension [Components.Schemas.LibraryService] {
     /// The services that didn't answer, over the titles of the others: "Radarr didn't answer: its titles are missing. …"
     var titlesMissing: String {
-        let names = map { $0 == .radarr ? "Radarr" : "Sonarr" }.joined(separator: " and ")
-        return "\(names) didn't answer: \(count == 1 ? "its" : "their") titles are missing. Pull to try again."
+        let names = map { $0 == .radarr ? "Radarr" : "Sonarr" }
+        // Radarr and Sonarr are all there is: one of them, or both.
+        if names.count > 1 {
+            return String(localized: "\(names[0]) and \(names[1]) didn't answer: their titles are missing. Pull to try again.")
+        }
+        let name = names.first ?? ""
+        return String(localized: "\(name) didn't answer: its titles are missing. Pull to try again.")
     }
 }

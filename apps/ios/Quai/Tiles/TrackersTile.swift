@@ -18,13 +18,13 @@ struct TrackersTile: View {
     static let smallRows = 3
     /// What the curves and the changes are over: the last week, the Trackers screen for longer.
     nonisolated static let period = StoragePeriod.week
-    nonisolated static let periodLabel = "7 days"
+    nonisolated static let periodLabel = String(localized: "7 days")
     /// The days the downloads' columns span: the period's.
     nonisolated static let days = 7
 
     private var indexers: [TrackersRow] { trackers.rows }
     private var hasRatios: Bool { !trackers.trackers.isEmpty }
-    private var hint: String { hasRatios ? "Opens Trackers: the ratios over time" : "Opens Trackers: the indexers' states" }
+    private var hint: String { hasRatios ? String(localized: "Opens Trackers: the ratios over time") : String(localized: "Opens Trackers: the indexers' states") }
 
     /// Its downloads, while a download client counts them; else its ratios.
     private var showsDownloads: Bool { trackers.tileShowsDownloads(shownAs) }
@@ -42,12 +42,12 @@ struct TrackersTile: View {
     /// Each tracker's downloads of the week: a block a download on its day, how many, what they still owe.
     private var largeDownloads: some View {
         Tile {
-            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: Self.periodLabel, opens: true)
+            TileHeader(title: String(localized: "Trackers"), systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: Self.periodLabel, opens: true)
             VStack(spacing: 4) {
                 ForEach(entries.prefix(Self.rows)) { TrackerDownloadsTileRow(entry: $0) }
             }
             if entries.count > Self.rows {
-                TileFootnote(text: "+ \(entries.count - Self.rows) more")
+                TileFootnote(text: String(localized: "+ \(entries.count - Self.rows) more"))
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
@@ -58,7 +58,7 @@ struct TrackersTile: View {
     /// How many each tracker gave this week.
     private var smallDownloads: some View {
         SquareTile {
-            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+            TileHeader(title: String(localized: "Trackers"), systemImage: "arrow.up.arrow.down", color: Palette.trackers)
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(entries.prefix(Self.smallRows)) { entry in
@@ -74,7 +74,7 @@ struct TrackersTile: View {
                 }
             }
             if entries.count > Self.smallRows {
-                TileFootnote(text: "+ \(entries.count - Self.smallRows) more")
+                TileFootnote(text: String(localized: "+ \(entries.count - Self.smallRows) more"))
                     .padding(.top, 4)
             }
         }
@@ -85,7 +85,7 @@ struct TrackersTile: View {
     /// Each tracker's ratio, with how it moved this week: what the large tile's curves say, in a word.
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+            TileHeader(title: String(localized: "Trackers"), systemImage: "arrow.up.arrow.down", color: Palette.trackers)
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(indexers.prefix(Self.smallRows)) { row in
@@ -104,7 +104,7 @@ struct TrackersTile: View {
                 }
             }
             if indexers.count > Self.smallRows {
-                TileFootnote(text: "+ \(indexers.count - Self.smallRows) more")
+                TileFootnote(text: String(localized: "+ \(indexers.count - Self.smallRows) more"))
                     .padding(.top, 4)
             }
         }
@@ -132,13 +132,13 @@ struct TrackersTile: View {
     nonisolated static func trend(_ tracker: TrackerRatio) -> RatioTrend? {
         guard tracker.notRead == nil, let change = tracker.change(over: period), !change.amount.isEmpty else { return nil }
         return change.isUp
-            ? RatioTrend(systemImage: "arrow.up", color: Palette.ok, label: "up \(change.amount) this week")
-            : RatioTrend(systemImage: "arrow.down", color: TileInk.muted, label: "down \(change.amount) this week")
+            ? RatioTrend(systemImage: "arrow.up", color: Palette.ok, label: String(localized: "up \(change.amount) this week"))
+            : RatioTrend(systemImage: "arrow.down", color: TileInk.muted, label: String(localized: "down \(change.amount) this week"))
     }
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: hasRatios ? Self.periodLabel : nil, opens: true)
+            TileHeader(title: String(localized: "Trackers"), systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: hasRatios ? Self.periodLabel : nil, opens: true)
             VStack(spacing: 4) {
                 ForEach(indexers.prefix(Self.rows)) { row in
                     switch row {
@@ -159,7 +159,7 @@ struct TrackersTile: View {
                 }
             }
             if indexers.count > Self.rows {
-                TileFootnote(text: "+ \(indexers.count - Self.rows) more")
+                TileFootnote(text: String(localized: "+ \(indexers.count - Self.rows) more"))
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))

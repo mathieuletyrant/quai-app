@@ -16,6 +16,15 @@ enum KindFilter: String, CaseIterable, Identifiable {
     case all = "All", movies = "Movies", series = "Series"
     var id: Self { self }
 
+    /// What its segment says: the raw value stays the English name.
+    var label: String {
+        switch self {
+        case .all: String(localized: "All")
+        case .movies: String(localized: "Movies")
+        case .series: String(localized: "Series.plural", defaultValue: "Series")
+        }
+    }
+
     func includes(_ title: some Kinded) -> Bool {
         switch self {
         case .all: true
@@ -39,6 +48,6 @@ struct KindPicker: View {
     @Binding var selection: KindFilter
 
     var body: some View {
-        SegmentedPicker(title: "Show", selection: $selection, options: KindFilter.allCases, label: \.rawValue)
+        SegmentedPicker(title: String(localized: "Show"), selection: $selection, options: KindFilter.allCases, label: \.label)
     }
 }

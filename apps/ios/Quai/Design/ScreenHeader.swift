@@ -151,9 +151,9 @@ extension Date {
     /// The Home's title: "Morning" until noon, "Afternoon" until 6 pm, then "Tonight".
     var partOfDay: String {
         switch Calendar.current.component(.hour, from: self) {
-        case 5..<12: "Morning"
-        case 12..<18: "Afternoon"
-        default: "Tonight"
+        case 5..<12: String(localized: "Morning")
+        case 12..<18: String(localized: "Afternoon")
+        default: String(localized: "Tonight")
         }
     }
 }

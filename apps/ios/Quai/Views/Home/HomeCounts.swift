@@ -30,9 +30,9 @@ enum HomeCount: Hashable, Identifiable {
     /// "2 to fix", "1 request", "3 alerts".
     var label: String {
         switch self {
-        case let .toFix(count): "\(count) to fix"
-        case let .requests(count): count == 1 ? "1 request" : "\(count) requests"
-        case let .alerts(count): count == 1 ? "1 alert" : "\(count) alerts"
+        case let .toFix(count): String(localized: "\(count) to fix")
+        case let .requests(count): String(localized: "\(count) requests")
+        case let .alerts(count): String(localized: "\(count) alerts")
         }
     }
 

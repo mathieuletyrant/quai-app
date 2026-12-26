@@ -71,7 +71,7 @@ struct WhatsNewRow: View {
         let novelties = WhatsNew.current.latest(homeVersion: homeVersion)
         if !novelties.isEmpty {
             Button { opened = true } label: {
-                ListRow(title: "What's new", chevron: true)
+                ListRow(title: String(localized: "What's new"), chevron: true)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("whats-new")

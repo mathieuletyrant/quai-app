@@ -49,10 +49,10 @@ extension SeasonEpisode {
     /// it airs ("TBA" without one).
     func label(now: Date = .now, locale: Locale = .current) -> String {
         switch status(now: now) {
-        case .onDisk: "On disk"
-        case .notMonitored: "Not monitored"
-        case .missing: ["Missing", day(locale: locale)].compactMap(\.self).joined(separator: " · ")
-        case .toAir: day(locale: locale) ?? "TBA"
+        case .onDisk: String(localized: "On disk")
+        case .notMonitored: String(localized: "Not monitored")
+        case .missing: [String(localized: "Missing"), day(locale: locale)].compactMap(\.self).joined(separator: " · ")
+        case .toAir: day(locale: locale) ?? String(localized: "TBA")
         }
     }
 
@@ -65,7 +65,7 @@ extension SeasonDetail {
     /// "Season 2", or "Specials" for season 0.
     var name: String { Self.name(number) }
 
-    static func name(_ number: Int) -> String { number == 0 ? "Specials" : "Season \(number)" }
+    static func name(_ number: Int) -> String { number == 0 ? String(localized: "Specials") : String(localized: "Season \(number)") }
 
     /// "S02"
     var code: String { String(format: "S%02d", number) }
@@ -90,8 +90,9 @@ extension SeasonDetail {
 
     /// "8 of 10 · 19 GB"; "None of 10 on disk" with nothing yet, "Not monitored" when Sonarr won't download it either.
     var summary: String {
-        if !monitored, have == 0, total > 0 { return "Not monitored" }
-        return EpisodesOnDisk.line(have: have, total: total, sizeBytes: sizeBytes) ?? "No episodes"
+        // Its own key: a season agrees in the feminine in French.
+        if !monitored, have == 0, total > 0 { return String(localized: "Not monitored.feminine", defaultValue: "Not monitored") }
+        return EpisodesOnDisk.line(have: have, total: total, sizeBytes: sizeBytes) ?? String(localized: "No episodes")
     }
 }
 
@@ -104,28 +105,28 @@ extension Components.Schemas.TitleDetail {
 enum MonitorSwitch {
     /// Under its name: what Radarr or Sonarr does with the title, as the switch stands.
     static func line(on: Bool, serviceName: String) -> String {
-        on ? "\(serviceName) downloads what it misses" : "\(serviceName) downloads nothing for it"
+        on ? String(localized: "\(serviceName) downloads what it misses") : String(localized: "\(serviceName) downloads nothing for it")
     }
 
     static func failureTitle(turningOn: Bool) -> String {
-        turningOn ? "Couldn't monitor it" : "Couldn't stop monitoring it"
+        turningOn ? String(localized: "Couldn't monitor it") : String(localized: "Couldn't stop monitoring it")
     }
 
     /// Under a series' Next seasons switch: what Sonarr does with a season announced later.
     static func nextSeasonsLine(on: Bool) -> String {
-        on ? "Sonarr monitors each new season" : "Sonarr leaves new seasons not monitored"
+        on ? String(localized: "Sonarr monitors each new season") : String(localized: "Sonarr leaves new seasons not monitored")
     }
 
-    static let nextSeasonsFailureTitle = "Couldn't change its next seasons"
+    static let nextSeasonsFailureTitle = String(localized: "Couldn't change its next seasons")
 
     /// An episode's, a bookmark as in Sonarr, for VoiceOver: what a tap does.
     static func episodeLabel(on: Bool, episode: Int) -> String {
-        on ? "Stop monitoring episode \(episode)" : "Monitor episode \(episode)"
+        on ? String(localized: "Stop monitoring episode \(episode)") : String(localized: "Monitor episode \(episode)")
     }
 
     /// A season's, the same bookmark on its heading: a tap turns its episodes with it.
     static func seasonLabel(on: Bool, season: String) -> String {
-        on ? "Stop monitoring \(season)" : "Monitor \(season)"
+        on ? String(localized: "Stop monitoring \(season)") : String(localized: "Monitor \(season)")
     }
 }
 
@@ -133,8 +134,9 @@ enum MonitorSwitch {
 enum EpisodesOnDisk {
     /// "8 of 10 · 19 GB", "None of 10 on disk"; nil with no episode to count.
     static func line(have: Int, total: Int, sizeBytes: Double) -> String? {
-        guard have > 0 else { return total == 0 ? nil : "None of \(total) on disk" }
-        return "\(have) of \(total) · \(Format.bytes(sizeBytes))"
+        guard have > 0 else { return total == 0 ? nil : String(localized: "None of \(total) on disk") }
+        let count = String(localized: "\(have) of \(total)")
+        return "\(count) · \(Format.bytes(sizeBytes))"
     }
 }
 

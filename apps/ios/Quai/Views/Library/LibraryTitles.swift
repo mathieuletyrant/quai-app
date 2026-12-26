@@ -17,7 +17,7 @@ extension View {
                 .titleSheetSize()
         }
         .deleteTitleSheet(opening.toDelete)
-        .failureAlert("No trailer to watch", failure: opening.trailerFailure)
+        .failureAlert(String(localized: "No trailer to watch"), failure: opening.trailerFailure)
     }
 }
 

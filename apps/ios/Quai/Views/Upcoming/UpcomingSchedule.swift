@@ -42,9 +42,9 @@ enum UpcomingFilter: Hashable, CaseIterable {
     /// "All", "Coming", "Going".
     var label: String {
         switch self {
-        case .all: "All"
-        case .coming: "Coming"
-        case .going: "Going"
+        case .all: String(localized: "All.upcoming", defaultValue: "All")
+        case .coming: String(localized: "Coming")
+        case .going: String(localized: "Going")
         }
     }
 
@@ -60,6 +60,7 @@ enum UpcomingFilter: Hashable, CaseIterable {
 /// When a row happens, in words, and which part of the screen it goes in, in the home's time zone:
 /// today, this week (the rest of the calendar week, Monday to Sunday), this month (the rest of the
 /// calendar month), then one part per month, its name with the year when it isn't this year's.
+/// Days and months are named in the app's language.
 struct UpcomingSchedule {
     let now: Date
     let timeZone: TimeZone
@@ -101,11 +102,17 @@ struct UpcomingSchedule {
         formatters = Formatters(timeZone: timeZone)
     }
 
+    /// The app's language ("en", "fr"), not the iPhone's region: its names for days and months, and
+    /// nothing of the iPhone's own 12 or 24 hour choice, so a time stays "21:00".
+    private static var language: Locale {
+        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+    }
+
     private static func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        calendar.locale = Locale(identifier: "en_US_POSIX")
-        // A week runs Monday to Sunday (ISO 8601); en_US_POSIX alone would start it on Sunday.
+        calendar.locale = language
+        // A week runs Monday to Sunday (ISO 8601); English alone would start it on Sunday.
         calendar.firstWeekday = 2
         calendar.minimumDaysInFirstWeek = 4
         return calendar
@@ -132,12 +139,13 @@ struct UpcomingSchedule {
     /// "Today", "This week", "This month", then "January", or "October 2027" outside this year.
     func title(_ period: Period) -> String {
         switch period {
-        case .today: return "Today"
-        case .thisWeek: return "This week"
-        case .thisMonth: return "This month"
-        case .byRatio: return "When the ratio is reached"
+        case .today: return String(localized: "Today")
+        case .thisWeek: return String(localized: "This week")
+        case .thisMonth: return String(localized: "This month")
+        case .byRatio: return String(localized: "When the ratio is reached")
         case let .month(year, month):
-            let name = calendar.standaloneMonthSymbols[month - 1]
+            // A title: French names its months in lowercase.
+            let name = calendar.standaloneMonthSymbols[month - 1].localizedCapitalized
             return year == calendar.component(.year, from: now) ? name : "\(name) \(year)"
         }
     }
@@ -146,27 +154,35 @@ struct UpcomingSchedule {
     /// Under a month's name a range can drop its weekdays (`weekdays: false`, "Oct 28–31"): the row has
     /// little room left. It follows "Sonarr · " in a row, so its own words are lowercase: "out today", "earliest 14:30".
     func when(_ item: UpcomingItem, weekdays: Bool = true) -> String {
-        guard let at = item.at else { return "no date: by ratio" }
+        guard let at = item.at else { return String(localized: "no date: by ratio") }
         let date = Date(timeIntervalSince1970: at)
-        let earliest = item.earliest ? "earliest " : ""
         // A week of seed cleanups starting today still says its days.
         if let until = item.until.map(Date.init(timeIntervalSince1970:)), !calendar.isDate(date, inSameDayAs: until) {
-            return earliest + range(date, until, weekdays: weekdays)
+            return earliest(item, range(date, until, weekdays: weekdays))
         }
         if daysAhead(date) == 0 {
-            if item.timed { return earliest + format("HH:mm", date) }
-            return item.isComing ? "out today" : earliest + "today"
+            if item.timed { return earliest(item, format("HH:mm", date)) }
+            if item.isComing { return String(localized: "out today") }
+            return item.earliest ? String(localized: "earliest today") : String(localized: "today")
         }
-        return earliest + format("EEE MMM d", date)
+        // The pattern is a text of its own: each language orders a day its way ("Thu Nov 26", "jeu. 26 nov.").
+        return earliest(item, format(String(localized: "EEE MMM d"), date))
+    }
+
+    /// "earliest 14:30", "earliest Mon Nov 30": a time or a day that may still move back; as it is otherwise.
+    func earliest(_ item: UpcomingItem, _ time: String) -> String {
+        item.earliest ? String(localized: "earliest \(time)") : time
     }
 
     /// "Thu–Sun, Nov 26–29"; across months "Mon Nov 30 – Sun Dec 6". Without weekdays "Nov 26–29", "Nov 30 – Dec 6".
     func range(_ start: Date, _ end: Date, weekdays: Bool = true) -> String {
-        let day = weekdays ? "EEE MMM d" : "MMM d"
+        let day = weekdays ? String(localized: "EEE MMM d") : String(localized: "MMM d")
         guard calendar.isDate(start, equalTo: end, toGranularity: .month) else {
             return "\(format(day, start)) – \(format(day, end))"
         }
-        let days = "\(format("MMM d", start))–\(format("d", end))"
+        // The month's place is the language's: "Nov 26–29", "26–29 nov.".
+        let month = format("MMM", start), first = format("d", start), last = format("d", end)
+        let days = String(localized: "\(month) \(first)–\(last)")
         return weekdays ? "\(format("EEE", start))–\(format("EEE", end)), \(days)" : days
     }
 
@@ -184,7 +200,7 @@ struct UpcomingSchedule {
         func string(_ pattern: String, _ date: Date) -> String {
             if let formatter = byPattern[pattern] { return formatter.string(from: date) }
             let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.locale = UpcomingSchedule.language
             formatter.timeZone = timeZone
             formatter.dateFormat = pattern
             byPattern[pattern] = formatter
@@ -220,16 +236,15 @@ struct UpcomingSchedule {
     }
 
     /// What goes by Sunday, in a few words: "1 Reclaimerr deletion this week", "2 deletions this week" when two
-    /// services plan them, "3 going this week".
+    /// services plan them, "3 going this week". Each a whole sentence, its plural in the catalog.
     func goingThisWeek(_ items: [UpcomingItem]) -> String? {
         let going = items.filter { !$0.isComing && [.today, .thisWeek].contains(period($0)) }
         guard !going.isEmpty else { return nil }
-        if going.allSatisfy({ $0.kind == .plannedDeletion }) {
-            let services = Set(going.map(\.service))
-            let whose = services.count == 1 ? "\(going[0].service.name) " : ""
-            return going.count == 1 ? "1 \(whose)deletion this week" : "\(going.count) \(whose)deletions this week"
-        }
-        return "\(going.count) going this week"
+        let count = going.count
+        guard going.allSatisfy({ $0.kind == .plannedDeletion }) else { return String(localized: "\(count) going this week") }
+        guard Set(going.map(\.service)).count == 1 else { return String(localized: "\(count) deletions this week") }
+        let service = going[0].service.name
+        return String(localized: "\(count) \(service) deletions this week")
     }
 }
 

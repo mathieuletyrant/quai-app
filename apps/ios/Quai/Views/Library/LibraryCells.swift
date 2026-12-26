@@ -99,17 +99,17 @@ extension LibraryItem {
         switch status {
         case .available:
             if let episodes, episodes.total > 0, episodes.have < episodes.total {
-                return Pill(text: "\(episodes.have) of \(episodes.total)", color: Palette.ok)
+                return Pill(text: String(localized: "\(episodes.have) of \(episodes.total)"), color: Palette.ok)
             }
-            return Pill(text: "Complete", systemImage: "checkmark", color: Palette.ok)
+            return Pill(text: String(localized: "Complete"), systemImage: "checkmark", color: Palette.ok)
         case .downloading:
-            return Pill(text: progress.map(Format.percent) ?? "Downloading", systemImage: "arrow.down", color: Palette.downloads)
+            return Pill(text: progress.map(Format.percent) ?? String(localized: "Downloading"), systemImage: "arrow.down", color: Palette.downloads)
         case .wanted:
-            return Pill(text: "Wanted", color: Palette.wantedText)
+            return Pill(text: String(localized: "Wanted"), color: Palette.wantedText)
         case .notAvailable:
-            return Pill(text: "Not out yet", color: Palette.secondaryText)
+            return Pill(text: String(localized: "Not out yet"), color: Palette.secondaryText)
         case .notMonitored:
-            return Pill(text: "Not monitored", color: Palette.tertiaryText)
+            return Pill(text: String(localized: "Not monitored"), color: Palette.tertiaryText)
         }
     }
 }
@@ -205,9 +205,9 @@ struct StatusBadge: View {
         case .available, .notAvailable, .notMonitored:
             EmptyView()
         case .wanted:
-            Badge(text: "wanted", fill: Palette.wantedFill, color: Palette.wantedText)
+            Badge(text: String(localized: "wanted"), fill: Palette.wantedFill, color: Palette.wantedText)
         case .downloading:
-            Badge(text: item.progress.map(Format.percent) ?? "downloading", fill: Palette.downloadingFill, color: Palette.downloads)
+            Badge(text: item.progress.map(Format.percent) ?? String(localized: "downloading"), fill: Palette.downloadingFill, color: Palette.downloads)
         }
     }
 }

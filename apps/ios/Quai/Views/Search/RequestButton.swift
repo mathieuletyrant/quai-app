@@ -6,8 +6,8 @@ enum RequestButton {
     /// "Add", "Request more seasons": an iPhone that requests through Seerr requests.
     func label(requests: Bool, short: Bool = false) -> String {
         switch self {
-        case .request: requests ? "Request" : "Add"
-        case .moreSeasons: short ? "More" : (requests ? "Request more seasons" : "Add more seasons")
+        case .request: requests ? String(localized: "Request") : String(localized: "Add")
+        case .moreSeasons: short ? String(localized: "More") : (requests ? String(localized: "Request more seasons") : String(localized: "Add more seasons"))
         }
     }
 }

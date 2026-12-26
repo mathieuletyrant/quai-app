@@ -30,7 +30,7 @@ struct ShareSheetView: View {
         } else if case let .paired(session) = pairing, let received {
             switch ShareSheetFeature(received) {
             case let .spotted(link)?: SpottedSheetView(link: link, session: session, open: open)
-            case nil: ShareSheetLine(text: "Nothing here for Quai: share a link.")
+            case nil: ShareSheetLine(text: String(localized: "Nothing here for Quai: share a link."))
             }
         }
     }

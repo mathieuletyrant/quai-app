@@ -16,7 +16,7 @@ extension SpottedTitle {
     var isInLibrary: Bool { title.state == .available }
 
     /// A cell as VoiceOver says it: its title, and whether it is in library.
-    var spoken: String { "\(title.title), \(isInLibrary ? "In library" : "Not in library")" }
+    var spoken: String { "\(title.title), \(isInLibrary ? String(localized: "In library") : String(localized: "Not in library"))" }
 
     /// Whether a search typed in Spotted finds it: in its title, any case or accent.
     func matches(_ search: String) -> Bool {
@@ -27,7 +27,7 @@ extension SpottedTitle {
 
 extension ShareWithoutTitle {
     /// What its cell says in place of a title (GLOSSARY: Identification).
-    var words: String { identification.isIdentifying ? "Identifying" : "Nothing spotted" }
+    var words: String { identification.isIdentifying ? String(localized: "Identifying") : String(localized: "Nothing spotted") }
 }
 
 extension Components.Schemas.Spotted {
@@ -35,12 +35,13 @@ extension Components.Schemas.Spotted {
     var isIdentifying: Bool { shares.contains { $0.identification.isIdentifying } }
 
     /// Over the title: "7 titles", "1 title".
-    var counted: String { items.count == 1 ? "1 title" : "\(items.count) titles" }
+    var counted: String { String(localized: "\(items.count) titles") }
 
     /// Spotarr silent lists nothing: since when.
     var silentText: String {
-        guard let since = unavailableSince else { return "Pull to try again." }
-        return "Since \(Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)). Pull to try again."
+        guard let since = unavailableSince else { return String(localized: "Pull to try again.") }
+        let time = Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)
+        return String(localized: "Since \(time). Pull to try again.")
     }
 }
 
@@ -51,10 +52,10 @@ enum SpottedSort: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .recent: "Recently spotted"
-        case .title: "Title"
-        case .rating: "Rating"
-        case .year: "Year"
+        case .recent: String(localized: "Recently spotted")
+        case .title: String(localized: "Title")
+        case .rating: String(localized: "Rating")
+        case .year: String(localized: "Year")
         }
     }
 
@@ -102,9 +103,9 @@ enum SpottedShow: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .everything: "Everything"
-        case .notInLibrary: "Not in library"
-        case .inLibrary: "In library"
+        case .everything: String(localized: "Everything")
+        case .notInLibrary: String(localized: "Not in library")
+        case .inLibrary: String(localized: "In library")
         }
     }
 
@@ -226,7 +227,13 @@ struct SpottedQuery: Equatable {
 extension [Components.Schemas.LibraryService] {
     /// The services that didn't answer, over the spotted titles: "Radarr didn't answer: its titles read as not in library."
     var inLibraryUnknown: String {
-        let names = map { $0 == .radarr ? "Radarr" : "Sonarr" }.joined(separator: " and ")
-        return "\(names) didn't answer: \(count == 1 ? "its" : "their") titles read as not in library. Pull to try again."
+        let names = map { $0 == .radarr ? "Radarr" : "Sonarr" }
+        // One sentence for one service, another for several: "its" and "their" don't translate as words.
+        if names.count == 1, let name = names.first {
+            return String(localized: "\(name) didn't answer: its titles read as not in library. Pull to try again.")
+        }
+        // "Radarr and Sonarr", joined as the iPhone's language does.
+        let all = ListFormatter.localizedString(byJoining: names)
+        return String(localized: "\(all) didn't answer: their titles read as not in library. Pull to try again.")
     }
 }

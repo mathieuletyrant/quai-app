@@ -28,11 +28,11 @@ struct UpcomingTile: View {
         let week = schedule.thisWeek(upcoming.items)
         return SquareTile {
             // Under the title, not beside it: half the Home's width has no room for both on a line.
-            TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, detail: "This week", stacked: true)
+            TileHeader(title: String(localized: "Upcoming"), systemImage: "calendar", color: Palette.releases, detail: String(localized: "This week"), stacked: true)
             Spacer(minLength: 8)
             HStack(alignment: .top, spacing: 20) {
-                TileFigure(count: week.coming, color: week.coming == 0 ? TileInk.faint : Palette.releases, caption: "coming")
-                TileFigure(count: week.going, color: week.going == 0 ? TileInk.faint : Palette.toFix, caption: "going")
+                TileFigure(count: week.coming, color: week.coming == 0 ? TileInk.faint : Palette.releases, caption: String(localized: "coming"))
+                TileFigure(count: week.going, color: week.going == 0 ? TileInk.faint : Palette.toFix, caption: String(localized: "going"))
             }
         }
         .accessibilityElement(children: .combine)
@@ -45,7 +45,7 @@ struct UpcomingTile: View {
         let schedule = schedule
         let counts = schedule.thisWeek(upcoming.items)
         return SquareTile {
-            TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, detail: "This week", stacked: true)
+            TileHeader(title: String(localized: "Upcoming"), systemImage: "calendar", color: Palette.releases, detail: String(localized: "This week"), stacked: true)
             Spacer(minLength: 8)
             if let week = schedule.weeks(upcoming.items).first {
                 HStack(alignment: .bottom, spacing: 4) {
@@ -64,7 +64,7 @@ struct UpcomingTile: View {
                 }
                 .padding(.bottom, 8)
             }
-            TileCaption(text: "\(counts.coming) coming · \(counts.going) going")
+            TileCaption(text: [String(localized: "\(counts.coming) coming"), String(localized: "\(counts.going) going")].joined(separator: " · "))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Upcoming, this week: \(counts.coming) coming, \(counts.going) going")
@@ -77,10 +77,10 @@ struct UpcomingTile: View {
         let schedule = schedule
         return Tile {
             if shownAs == .calendar, let week = schedule.weeks(upcoming.items).first {
-                TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, detail: week.title, opens: true)
+                TileHeader(title: String(localized: "Upcoming"), systemImage: "calendar", color: Palette.releases, detail: week.title, opens: true)
                 UpcomingWeekStrip(week: week)
             } else {
-                TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, opens: true)
+                TileHeader(title: String(localized: "Upcoming"), systemImage: "calendar", color: Palette.releases, opens: true)
             }
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(schedule.soonest(upcoming.items, count: Self.rows)) { item in

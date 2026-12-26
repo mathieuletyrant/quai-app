@@ -2,12 +2,13 @@ import SwiftUI
 
 extension Components.Schemas.VpnState {
     /// "Up · Amsterdam, Netherlands"; down, its status as Gluetun says it ("Down · stopped") or "Down · no way out".
-    var headline: String { up ? "Up · \(place ?? status)" : "Down · \(status)" }
+    var headline: String { up ? "\(String(localized: "Up")) · \(place ?? status)" : "\(String(localized: "Down")) · \(status)" }
 
     /// "since 4:31 PM"; nil while it is up, or when the home doesn't watch VPN down.
     var since: String? {
-        guard !up else { return nil }
-        return downSince.map { "since \(Date(timeIntervalSince1970: $0 / 1000).formatted(date: .omitted, time: .shortened))" }
+        guard !up, let downSince else { return nil }
+        let time = Date(timeIntervalSince1970: downSince / 1000).formatted(date: .omitted, time: .shortened)
+        return String(localized: "since \(time)")
     }
 
     /// The port its provider forwards, in digits alone ("51413"); nil when it forwards none.
@@ -15,13 +16,13 @@ extension Components.Schemas.VpnState {
 
     /// The Services tile's line, small, beside the shield: the city it comes out at ("VPN · Amsterdam"), "VPN down".
     var shortLine: String {
-        guard up else { return "VPN down" }
+        guard up else { return String(localized: "VPN down") }
         let city = place?.prefix { $0 != "," } ?? ""
-        return city.isEmpty ? "VPN up" : "VPN · \(city)"
+        return city.isEmpty ? String(localized: "VPN up") : "VPN · \(city)"
     }
 
     /// The Services tile's line, large: "VPN up · Amsterdam, Netherlands", "VPN down · stopped".
-    var longLine: String { up ? ["VPN up", place].compactMap(\.self).joined(separator: " · ") : "VPN down · \(status)" }
+    var longLine: String { up ? [String(localized: "VPN up"), place].compactMap(\.self).joined(separator: " · ") : "\(String(localized: "VPN down")) · \(status)" }
 
     /// Under Gluetun's name on the Services screen: `longLine`, and since when it is down.
     var stateLine: String { [longLine, since].compactMap(\.self).joined(separator: " · ") }

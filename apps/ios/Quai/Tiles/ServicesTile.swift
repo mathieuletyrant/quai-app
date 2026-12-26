@@ -24,11 +24,11 @@ struct ServicesTile: View {
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Services", systemImage: "server.rack", color: color, bouncesOn: bouncesOn)
+            TileHeader(title: String(localized: "Services"), systemImage: "server.rack", color: color, bouncesOn: bouncesOn)
             Spacer(minLength: 6)
             TileCount(count: overview.items.count - overview.notAnswering.count, total: overview.items.count, color: color)
             if let first = overview.notAnswering.first {
-                TileCaption(text: "\(first.name) down", alert: true)
+                TileCaption(text: String(localized: "\(first.name) down"), alert: true)
             } else {
                 dots.padding(.top, 4)
             }
@@ -51,7 +51,7 @@ struct ServicesTile: View {
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: "Services", systemImage: "server.rack", color: color, opens: true, bouncesOn: bouncesOn)
+            TileHeader(title: String(localized: "Services"), systemImage: "server.rack", color: color, opens: true, bouncesOn: bouncesOn)
             Text(overview.headline)
                 .font(TileFont.headline)
                 .foregroundStyle(TileInk.text)

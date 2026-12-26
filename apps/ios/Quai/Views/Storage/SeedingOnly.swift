@@ -6,8 +6,9 @@ extension Components.Schemas.SeedingTorrent: Identifiable {
     /// "ratio 0.53 · seeded 41 days · tracker.c411.org": how far it seeds, for how long (none from a
     /// Quai Home before seed times), and where, last as in Transfers: what a line too short cuts.
     func detail(locale: Locale = .current) -> String {
-        let shown = "ratio " + ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
-        let seeded = seedingSeconds.map { "seeded " + Format.duration($0) }
+        let number = ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
+        let shown = String(localized: "ratio \(number)")
+        let seeded = seedingSeconds.map { String(localized: "seeded \(Format.duration($0))") }
         return [shown, seeded, tracker].compactMap(\.self).joined(separator: " · ")
     }
 }
@@ -16,8 +17,8 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
     /// Why Quai is sure, when it isn't simply out of the library.
     var whyText: String? {
         switch why {
-        case .unlinked: "Cleanuparr found it unlinked"
-        case .noFile: "in the library without a file"
+        case .unlinked: String(localized: "Cleanuparr found it unlinked")
+        case .noFile: String(localized: "in the library without a file")
         case .notInLibrary: nil
         }
     }
@@ -33,7 +34,7 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
     /// How many torrents hold it, and why: "1 torrent", "2 torrents · Cleanuparr found it unlinked".
     /// Where each seeds, its ratio and seed time unfold in `SeedingTorrents`, one or several alike.
     func detail() -> String {
-        let count = "\(torrents.count) torrent\(torrents.count == 1 ? "" : "s")"
+        let count = String(localized: "\(torrents.count) torrents")
         return [count, whyText].compactMap(\.self).joined(separator: " · ")
     }
 }
@@ -43,33 +44,34 @@ extension [SeedingOnlyTitle] {
     func goingNames(limit: Int = 8) -> String {
         let names = flatMap { $0.torrents.map(\.name) }
         let shown = names.prefix(limit).joined(separator: "\n")
-        return names.count > limit ? shown + "\nand \(names.count - limit) more" : shown
+        let more = names.count - limit
+        return more > 0 ? shown + "\n" + String(localized: "and \(more) more") : shown
     }
 }
 
 extension Components.Schemas.SeedingOnly {
     /// "132 GB only seed, for 5 titles you no longer have"
     var summary: String {
-        "\(Format.bytes(sizeBytes)) only seed, for \(titlesText) you no longer have"
+        String(localized: "\(Format.bytes(sizeBytes)) only seed, for \(titlesText) you no longer have")
     }
 
     /// "5 titles", "1 title"
-    var titlesText: String { "\(items.count) title\(items.count == 1 ? "" : "s")" }
+    var titlesText: String { String(localized: "\(items.count) titles") }
 
     /// What may be missing, and why; none when everything answered.
     var note: String? {
         let needed = unavailable.filter { $0 != .cleanuparr }
         if !needed.isEmpty {
-            let names = needed.map { ServiceLook.name($0.rawValue) }.joined(separator: " and ")
+            let names = needed.map { ServiceLook.name($0.rawValue) }.joined(separator: String(localized: " and "))
             // Silent, a service keeps the titles of the check before: the note says since when.
             let since = (unavailableSince ?? []).filter { needed.contains($0.service) }.map(\.since).min()
             if let since, !items.isEmpty {
                 let time = Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)
-                return "\(names) didn't answer since \(time): the titles are as they were then. Tap Refresh to try again."
+                return String(localized: "\(names) didn't answer since \(time): the titles are as they were then. Tap Refresh to try again.")
             }
-            return "\(names) didn't answer: nothing is listed, Quai can't be sure what the library holds. Tap Refresh to try again."
+            return String(localized: "\(names) didn't answer: nothing is listed, Quai can't be sure what the library holds. Tap Refresh to try again.")
         }
-        return unavailable.isEmpty ? nil : "Cleanuparr didn't answer: what it found unlinked may be missing."
+        return unavailable.isEmpty ? nil : String(localized: "Cleanuparr didn't answer: what it found unlinked may be missing.")
     }
 
     /// "Checked 4 minutes ago": when Quai Home worked the list out; none from a Quai Home before it.
@@ -80,6 +82,7 @@ extension Components.Schemas.SeedingOnly {
         formatter.dateTimeStyle = .named
         let checked = Date(timeIntervalSince1970: checkedAt / 1000)
         // A clock a little ahead of the iPhone's: never "in 3 seconds".
-        return "Checked " + formatter.localizedString(for: min(checked, now), relativeTo: now)
+        let ago = formatter.localizedString(for: min(checked, now), relativeTo: now)
+        return String(localized: "Checked \(ago)")
     }
 }

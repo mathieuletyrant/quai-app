@@ -46,11 +46,11 @@ enum StepShowing: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .progress: "Progress"
-        case .speed: "Speed"
-        case .eta: "Time left"
-        case .timer: "Countdown to end"
-        case .since: "Time since"
+        case .progress: String(localized: "Progress")
+        case .speed: String(localized: "Speed")
+        case .eta: String(localized: "Time left")
+        case .timer: String(localized: "Countdown to end")
+        case .since: String(localized: "Time since")
         }
     }
 
@@ -107,9 +107,9 @@ enum FlowEditing {
 
     static func subjectLabel(_ subject: Components.Schemas.FlowSubject) -> String {
         switch subject {
-        case .media: "Downloads"
-        case .playback: "Playback"
-        case .request: "Requests"
+        case .media: String(localized: "Downloads")
+        case .playback: String(localized: "Playback")
+        case .request: String(localized: "Requests")
         }
     }
 
@@ -178,17 +178,17 @@ enum FlowEditing {
     /// "A download flow": what a flow is, under its name in the editor.
     static func kindLine(_ subject: Components.Schemas.FlowSubject) -> String {
         switch subject {
-        case .media: "A download flow"
-        case .playback: "A playback flow"
-        case .request: "A request flow"
+        case .media: String(localized: "A download flow")
+        case .playback: String(localized: "A playback flow")
+        case .request: String(localized: "A request flow")
         }
     }
 
     /// What a download flow can follow, by the filter's raw value, as its Follows row says it.
     static let follows: [(mediaType: String, label: String)] = [
-        ("any", "Movies and series"),
-        ("movie", "Movies only"),
-        ("series", "Series only"),
+        ("any", String(localized: "Movies and series")),
+        ("movie", String(localized: "Movies only")),
+        ("series", String(localized: "Series only")),
     ]
 
     /// "Movies only": what a download flow follows; absent, movies and series.
@@ -211,12 +211,16 @@ enum FlowEditing {
 
     /// "My downloads": a new flow's name, before its user gives it one.
     static func newName(for subject: Components.Schemas.FlowSubject) -> String {
-        "My \(subjectLabel(subject).lowercased())"
+        switch subject {
+        case .media: String(localized: "My downloads")
+        case .playback: String(localized: "My playback")
+        case .request: String(localized: "My requests")
+        }
     }
 
     /// "Download copy", within the name's length.
     static func copyName(of flow: Flow) -> String {
-        String("\(flow.name) copy".prefix(maxName))
+        String(String(localized: "\(flow.name) copy").prefix(maxName))
     }
 
     /// A step added at the end: the first event of this kind no step uses yet, an id not taken.
@@ -249,20 +253,21 @@ enum FlowEditing {
 
     /// Why the flow can't be saved as it is, before asking Quai Home (which checks the rest).
     static func problem(_ flow: Flow) -> String? {
-        if flow.name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give the flow a name." }
+        if flow.name.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "Give the flow a name.") }
         if flow.steps.contains(where: { $0.label.trimmingCharacters(in: .whitespaces).isEmpty }) {
-            return "Give each step a name."
+            return String(localized: "Give each step a name.")
         }
         return nil
     }
 
     /// "None", "45 min", "2 h", "1 h 30 min", "1 day": a flow's lengths, as the editor says them.
     static func minutes(_ count: Int) -> String {
-        if count == 0 { return "None" }
-        if count % 1440 == 0 { return count == 1440 ? "1 day" : "\(count / 1440) days" }
-        if count < 60 { return "\(count) min" }
+        if count == 0 { return String(localized: "None.length", defaultValue: "None") }
+        let days = count / 1440
+        if count % 1440 == 0 { return String(localized: "\(days) days") }
+        if count < 60 { return String(localized: "\(count) min") }
         let hours = count / 60, rest = count % 60
-        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+        return rest == 0 ? String(localized: "\(hours) h") : String(localized: "\(hours) h \(rest) min")
     }
 
     /// A flow's step moved one place up or down; nothing past either end.

@@ -41,15 +41,15 @@ struct NotificationSettingsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if !allowed {
                     MessageTile(
-                        title: "Notifications are off",
-                        message: "Allow them in iPhone Settings.",
+                        title: String(localized: "Notifications are off"),
+                        message: String(localized: "Allow them in iPhone Settings."),
                         systemImage: "bell.slash.fill",
                         color: Palette.toFix
                     )
                 } else if let failure = Notifications.registrationFailure {
                     MessageTile(
-                        title: "No alerts on this iPhone yet",
-                        message: "Apple gave Quai no notification token: \(failure)",
+                        title: String(localized: "No alerts on this iPhone yet"),
+                        message: String(localized: "Apple gave Quai no notification token: \(failure)"),
                         systemImage: "bell.slash.fill",
                         color: Palette.toFix
                     )
@@ -59,12 +59,12 @@ struct NotificationSettingsView: View {
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 4)
                 if page == .alerts, home != nil, !alertRows.isEmpty {
-                    GroupedSection(header: "This home", footer: "For every iPhone: what Quai watches and when it's an alert.") {
+                    GroupedSection(header: String(localized: "This home"), footer: String(localized: "For every iPhone: what Quai watches and when it's an alert.")) {
                         HomeAlertRows(rows: alertRows, settings: homeSettings)
                     }
                 }
                 if page == .toFix, let homeFixes, !fixRows.isEmpty {
-                    GroupedSection(header: "This home", footer: "For every iPhone: what shows on the To fix list.") {
+                    GroupedSection(header: String(localized: "This home"), footer: String(localized: "For every iPhone: what shows on the To fix list.")) {
                         HomeFixRows(
                             rows: fixRows,
                             trackers: connection.trackersTile?.trackers ?? [],
@@ -80,7 +80,7 @@ struct NotificationSettingsView: View {
                 if page == .alerts {
                     GroupedSection(footer: test.footer) {
                         Button { sendTest() } label: {
-                            ListRow(title: "Send a test notification", systemImage: "bell.badge.fill", iconColor: Palette.accent) {
+                            ListRow(title: String(localized: "Send a test notification"), systemImage: "bell.badge.fill", iconColor: Palette.accent) {
                                 if test == .sending { ProgressView() }
                             }
                         }
@@ -109,7 +109,7 @@ struct NotificationSettingsView: View {
     @ViewBuilder private func iphoneSection(_ preferences: Components.Schemas.DevicePreferences) -> some View {
         switch page {
         case .alerts where !alertRows.isEmpty:
-            GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+            GroupedSection(header: String(localized: "This iPhone · Notify me when"), footer: page.footer) {
                 ForEach(alertRows, id: \.kind) { row in
                     let notifies = NotificationRows.notifies(row.kind, wanted: preferences.notifiedAlertKinds, home: home)
                     NotificationToggle(
@@ -123,7 +123,7 @@ struct NotificationSettingsView: View {
                 }
             }
         case .toFix where !fixRows.isEmpty:
-            GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+            GroupedSection(header: String(localized: "This iPhone · Notify me when"), footer: page.footer) {
                 ForEach(fixRows, id: \.kind) { row in
                     let notifies = NotificationRows.notifies(row.kind, wanted: preferences.notifiedFixes, home: homeFixes)
                     NotificationToggle(
@@ -137,7 +137,7 @@ struct NotificationSettingsView: View {
                 }
             }
         case .upcoming where !goneRows.isEmpty || releaseServices != nil:
-            GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+            GroupedSection(header: String(localized: "This iPhone · Notify me when"), footer: page.footer) {
                 if let releaseServices {
                     TodaysReleasesRows(services: releaseServices, time: Binding(
                         get: { preferences.todaysReleasesAt },
@@ -153,7 +153,7 @@ struct NotificationSettingsView: View {
             }
         case .spotted:
             if let spottedServices {
-                GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+                GroupedSection(header: String(localized: "This iPhone · Notify me when"), footer: page.footer) {
                     NotificationToggle(label: SpottedTopic().label, services: spottedServices, isOn: Binding(
                         get: { preferences.notifiesSpotted },
                         set: { on in save(\.spotted, on) }
@@ -278,8 +278,8 @@ enum TestState: Equatable {
     var footer: String? {
         switch self {
         case .idle, .sending: nil
-        case .sent: "Sent. Nothing? Check your Focus."
-        case let .failed(reason): "Not sent: \(reason)"
+        case .sent: String(localized: "Sent. Nothing? Check your Focus.")
+        case let .failed(reason): String(localized: "Not sent: \(reason)")
         }
     }
 }

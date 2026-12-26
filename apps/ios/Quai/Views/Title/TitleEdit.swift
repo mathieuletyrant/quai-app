@@ -11,16 +11,16 @@ extension SeriesType {
     /// Sonarr's own names.
     var label: String {
         switch self {
-        case .standard: "Standard"
-        case .daily: "Daily"
-        case .anime: "Anime"
+        case .standard: String(localized: "Standard")
+        case .daily: String(localized: "Daily")
+        case .anime: String(localized: "Anime")
         }
     }
 }
 
 extension EditChoices {
     /// What a row says of a title whose profile or folder is none of those Radarr or Sonarr lists.
-    static let other = "Other"
+    static let other = String(localized: "Other")
 
     func profileName(_ id: Int?) -> String { profiles.first { $0.id == id }?.name ?? Self.other }
 
@@ -78,7 +78,7 @@ struct TitleEditRows: View {
     var body: some View {
         if !choices.profiles.isEmpty {
             MenuPickerRow(
-                title: "Quality profile",
+                title: String(localized: "Quality profile"),
                 selection: Binding(get: { shown.qualityProfileId }, set: { picked in
                     if let change = choices.change(profile: picked) { edit(change) }
                 }),
@@ -89,7 +89,7 @@ struct TitleEditRows: View {
         }
         if !choices.folders.isEmpty {
             MenuPickerRow(
-                title: "Folder",
+                title: String(localized: "Folder"),
                 selection: Binding(get: { shown.rootFolderPath }, set: { picked in
                     // Once its menu has closed: a dialog asked for while it closes can be dropped.
                     if choices.change(folder: picked) != nil { Task { movingTo = picked } }
@@ -110,7 +110,7 @@ struct TitleEditRows: View {
         }
         if choices.seriesType != nil {
             MenuPickerRow(
-                title: "Series type",
+                title: String(localized: "Series type"),
                 selection: Binding(get: { shown.seriesType }, set: { picked in
                     if let change = choices.change(seriesType: picked) { edit(change) }
                 }),
@@ -121,7 +121,7 @@ struct TitleEditRows: View {
         }
         if !choices.tags.isEmpty {
             MenuMultiPickerRow(
-                title: "Tags",
+                title: String(localized: "Tags"),
                 selection: Binding(get: { shown.tagIds }, set: { picked in
                     if let change = choices.change(tags: picked) { edit(change) }
                 }),

@@ -41,12 +41,12 @@ struct AccessHeader: Codable, Hashable, Sendable {
     static func problem(name: String, value: String, among others: [AccessHeader]) -> String? {
         let lowered = name.lowercased()
         if name.isEmpty || !name.unicodeScalars.allSatisfy({ tokenCharacters.contains($0) }) {
-            return "A header name is letters, digits and - only, with no space."
+            return String(localized: "A header name is letters, digits and - only, with no space.")
         }
-        if reserved.contains(lowered) { return "Quai sets \(name) itself." }
-        if others.contains(where: { $0.name.lowercased() == lowered }) { return "\(name) is already set." }
+        if reserved.contains(lowered) { return String(localized: "Quai sets \(name) itself.") }
+        if others.contains(where: { $0.name.lowercased() == lowered }) { return String(localized: "\(name) is already set.") }
         let visibleASCII = value.unicodeScalars.allSatisfy { $0 == "\t" || (0x20...0x7E).contains($0.value) }
-        if value.isEmpty || !visibleASCII { return "The value is empty or has characters a header can't carry." }
+        if value.isEmpty || !visibleASCII { return String(localized: "The value is empty or has characters a header can't carry.") }
         return nil
     }
 

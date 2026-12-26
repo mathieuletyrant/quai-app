@@ -31,20 +31,20 @@ struct TrackerPage: View {
         Screen {
             ScreenHeader(title: entry?.name ?? "", subtitle: entry?.ratio?.lastReadLine)
         } content: {
-            SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
+            SegmentedPicker(title: String(localized: "Period"), selection: $period, options: StoragePeriod.allCases, label: \.title)
             if let tracker = entry?.ratio {
                 TrackerCard(tracker: tracker, period: shownPeriod, downloads: downloads, picked: $picked)
             }
             if let entry {
                 if entry.downloads == nil {
                     MessageTile(
-                        title: "Downloads not counted",
-                        message: "A download client didn't answer.",
+                        title: String(localized: "Downloads not counted"),
+                        message: String(localized: "A download client didn't answer."),
                         systemImage: "arrow.down.to.line",
                         color: Palette.secondaryText
                     )
                 } else if downloads.isEmpty {
-                    MessageTile(title: "No download", message: shownPeriod.lastTitle, systemImage: "arrow.down.to.line")
+                    MessageTile(title: String(localized: "No download"), message: shownPeriod.lastTitle, systemImage: "arrow.down.to.line")
                 } else {
                     DownloadsByStanding(downloads: downloads, standing: $standing, picked: $picked)
                 }
@@ -75,7 +75,7 @@ private struct DownloadsByStanding: View {
         VStack(alignment: .leading, spacing: 8) {
             let standings = downloads.standings
             if standings.count > 1 {
-                SegmentedPicker(title: "Downloads", selection: $standing, options: standings) {
+                SegmentedPicker(title: String(localized: "Downloads"), selection: $standing, options: standings) {
                     "\($0.label) (\(downloads.of($0).count))"
                 }
             }

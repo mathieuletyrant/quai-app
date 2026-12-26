@@ -17,7 +17,7 @@ struct DiskReading: Equatable {
     var free: String { Format.bytes(freeBytes) }
 
     /// "free of 1.96 TB"
-    var ofTotal: String { "free of \(Format.bytes(totalBytes))" }
+    var ofTotal: String { String(localized: "free of \(Format.bytes(totalBytes))") }
 }
 
 /// The fullest media disk's free space over the last 7 days, as the Storage tile shown as its trend draws it.
@@ -27,7 +27,7 @@ struct StorageTrend: Equatable {
     /// What the free space gained (lost, under zero) since the first of them.
     let changeBytes: Double
 
-    static let periodLabel = "7 days"
+    static let periodLabel = String(localized: "7 days")
     /// Under this, the free space hasn't moved enough to say.
     private static let said: Double = 1e8
 
@@ -48,7 +48,8 @@ struct StorageTrend: Equatable {
     /// "42 GB less than 7 days ago", for VoiceOver.
     var spoken: String? {
         guard abs(changeBytes) >= Self.said else { return nil }
-        return "\(Format.bytes(abs(changeBytes))) \(changeBytes < 0 ? "less" : "more") than 7 days ago"
+        let amount = Format.bytes(abs(changeBytes))
+        return changeBytes < 0 ? String(localized: "\(amount) less than 7 days ago") : String(localized: "\(amount) more than 7 days ago")
     }
 }
 
@@ -109,10 +110,10 @@ struct StorageFills: Equatable {
     /// Movies and series always; what only seeds, only while something does.
     var parts: [Part] {
         let library = [
-            Part(name: "Movies", shortName: "Movies", bytes: movies, color: Palette.storage),
-            Part(name: "Series", shortName: "Series", bytes: series, color: Palette.playback),
+            Part(name: String(localized: "Movies"), shortName: String(localized: "Movies"), bytes: movies, color: Palette.storage),
+            Part(name: String(localized: "Series.plural", defaultValue: "Series"), shortName: String(localized: "Series.plural", defaultValue: "Series"), bytes: series, color: Palette.playback),
         ]
-        let seeding = Part(name: "Only seeding", shortName: "Seeding", bytes: seedingOnly, color: Palette.downloads)
+        let seeding = Part(name: String(localized: "Only seeding"), shortName: String(localized: "Seeding"), bytes: seedingOnly, color: Palette.downloads)
         return seedingOnly > 0 ? library + [seeding] : library
     }
 
@@ -188,7 +189,7 @@ struct StorageTile: View {
     /// Small, what fills it: the bar, then each part on its line.
     private func smallFills(_ fills: StorageFills) -> some View {
         SquareTile {
-            TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color)
+            TileHeader(title: String(localized: "Storage"), systemImage: "internaldrive.fill", color: color)
             Spacer(minLength: 8)
             TileDrawing { FillsBar(parts: fills.parts, shares: fills.shares(of: reading.totalBytes), drawn: $0) }
             VStack(spacing: 4) {
@@ -220,7 +221,7 @@ struct StorageTile: View {
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color)
+            TileHeader(title: String(localized: "Storage"), systemImage: "internaldrive.fill", color: color)
             Spacer(minLength: 8)
             Text(reading.free)
                 .font(TileFont.reading)
@@ -270,7 +271,7 @@ struct StorageTile: View {
 
     /// Large, what fills it: the free space, the bar, then the parts on one line.
     @ViewBuilder private func fillsContent(_ fills: StorageFills) -> some View {
-        TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color, opens: true)
+        TileHeader(title: String(localized: "Storage"), systemImage: "internaldrive.fill", color: color, opens: true)
         freeLine()
         TileDrawing { FillsBar(parts: fills.parts, shares: fills.shares(of: reading.totalBytes), drawn: $0) }
         HStack(spacing: 14) {
@@ -290,7 +291,7 @@ struct StorageTile: View {
     }
 
     @ViewBuilder private func trendContent(_ trend: StorageTrend) -> some View {
-        TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color, detail: StorageTrend.periodLabel, opens: true)
+        TileHeader(title: String(localized: "Storage"), systemImage: "internaldrive.fill", color: color, detail: StorageTrend.periodLabel, opens: true)
         freeLine(end: trend.change)
         TileDrawing { drawn in
             FreeSpaceSparkline(points: trend.points, color: color)

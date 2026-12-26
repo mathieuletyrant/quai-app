@@ -26,19 +26,26 @@ struct ServiceTileReading: Equatable {
         let label: String
     }
 
+    // The same English, two French words: one's ("série") and several's ("séries") have a key each.
     private static let words: [String: Words] = [
-        "movies": Words(one: "movie", many: "movies", label: "Movies"), "series": Words(one: "series", many: "series", label: "Series"),
-        "episodes": Words(one: "episode", many: "episodes", label: "Episodes"), "wanted": Words(one: "wanted", many: "wanted", label: "Wanted"),
-        "size": Words(one: "on disk", many: "on disk", label: "Size"), "indexers": Words(one: "indexer", many: "indexers", label: "Indexers"),
-        "failing": Words(one: "failing", many: "failing", label: "Failing"), "torrents": Words(one: "torrent", many: "torrents", label: "Torrents"),
-        "seeding": Words(one: "seeding", many: "seeding", label: "Seeding"),
-        "toAnswer": Words(one: "to answer", many: "to answer", label: "To answer"),
-        "approved": Words(one: "approved", many: "approved", label: "Approved"), "available": Words(one: "available", many: "available", label: "Available"),
-        "subtitlesMissing": Words(one: "missing", many: "missing", label: "Missing"),
-        "going": Words(one: "going", many: "going", label: "Going"), "next": Words(one: "next", many: "next", label: "Next"),
-        "toWinBack": Words(one: "to win back", many: "to win back", label: "To win back"),
-        "struck": Words(one: "with strikes", many: "with strikes", label: "With strikes"),
-        "nextRun": Words(one: "next run", many: "next run", label: "Next run"),
+        "movies": Words(one: String(localized: "movie"), many: String(localized: "movies"), label: String(localized: "Movies")),
+        "series": Words(one: String(localized: "series.one", defaultValue: "series"), many: String(localized: "series"), label: String(localized: "Series.plural", defaultValue: "Series")),
+        "episodes": Words(one: String(localized: "episode"), many: String(localized: "episodes"), label: String(localized: "Episodes")),
+        "wanted": Words(one: String(localized: "wanted.one", defaultValue: "wanted"), many: String(localized: "wanted.many", defaultValue: "wanted"), label: String(localized: "Wanted")),
+        "size": Words(one: String(localized: "on disk"), many: String(localized: "on disk"), label: String(localized: "Size")),
+        "indexers": Words(one: String(localized: "indexer"), many: String(localized: "indexers"), label: String(localized: "Indexers")),
+        "failing": Words(one: String(localized: "failing"), many: String(localized: "failing"), label: String(localized: "Failing")),
+        "torrents": Words(one: "torrent", many: "torrents", label: "Torrents"),
+        "seeding": Words(one: String(localized: "seeding"), many: String(localized: "seeding"), label: String(localized: "Seeding")),
+        "toAnswer": Words(one: String(localized: "to answer"), many: String(localized: "to answer"), label: String(localized: "To answer")),
+        "approved": Words(one: String(localized: "approved.one", defaultValue: "approved"), many: String(localized: "approved.requests", defaultValue: "approved"), label: String(localized: "Approved.requests", defaultValue: "Approved")),
+        "available": Words(one: String(localized: "available.one", defaultValue: "available"), many: String(localized: "available"), label: String(localized: "Available")),
+        "subtitlesMissing": Words(one: String(localized: "missing.one", defaultValue: "missing"), many: String(localized: "missing"), label: String(localized: "Missing")),
+        "going": Words(one: String(localized: "going.one", defaultValue: "going"), many: String(localized: "going"), label: String(localized: "Going")),
+        "next": Words(one: String(localized: "next.deletion", defaultValue: "next"), many: String(localized: "next.deletion", defaultValue: "next"), label: String(localized: "Next.deletion", defaultValue: "Next")),
+        "toWinBack": Words(one: String(localized: "to win back"), many: String(localized: "to win back"), label: String(localized: "To win back")),
+        "struck": Words(one: String(localized: "with strikes"), many: String(localized: "with strikes"), label: String(localized: "With strikes")),
+        "nextRun": Words(one: String(localized: "next run"), many: String(localized: "next run"), label: String(localized: "Next run")),
     ]
 
     /// A figure's value: its count ("12,480", "128K" from 100,000), its bytes ("4.2 TB") or its
@@ -59,7 +66,12 @@ struct ServiceTileReading: Equatable {
     /// figures, the ones the app has no words for skipped; none it can show, "Up".
     init(_ item: ServiceState, vpn: Components.Schemas.VpnState?, now: Date = .now, calendar: Calendar = .current) {
         guard item.answers else {
-            self.init(figure: "Down", worded: true, caption: item.notAnsweringSince == nil ? "no answer" : String(item.notAnswering.dropFirst("no answer ".count)), lines: [], alert: true)
+            var caption = String(localized: "no answer")
+            if let since = item.notAnsweringSince {
+                let time = Date(timeIntervalSince1970: since / 1000).formatted(date: .omitted, time: .shortened)
+                caption = String(localized: "since \(time)")
+            }
+            self.init(figure: String(localized: "Down"), worded: true, caption: caption, lines: [], alert: true)
             return
         }
         if item.service == .gluetun, let vpn {
@@ -72,7 +84,7 @@ struct ServiceTileReading: Equatable {
             return (figure.count == 1 ? words.one : words.many, Line(label: words.label, value: value))
         }
         guard let first = known.first else {
-            self.init(figure: "Up", worded: true, caption: "answers", lines: [], alert: false)
+            self.init(figure: String(localized: "Up"), worded: true, caption: String(localized: "answers"), lines: [], alert: false)
             return
         }
         self.init(figure: first.line.value, worded: false, caption: first.caption, lines: known.dropFirst().prefix(2).map(\.line), alert: false)
@@ -80,10 +92,10 @@ struct ServiceTileReading: Equatable {
 
     /// Gluetun's: where its VPN comes out, its address and the port it forwards; down, its status.
     private init(_ vpn: Components.Schemas.VpnState) {
-        let lines = [vpn.address.map { Line(label: "Address", value: $0) }, vpn.port.map { Line(label: "Port", value: $0) }]
+        let lines = [vpn.address.map { Line(label: String(localized: "Address"), value: $0) }, vpn.port.map { Line(label: String(localized: "Port"), value: $0) }]
         self.init(
-            figure: vpn.up ? vpn.place ?? "Up" : "Down", worded: true,
-            caption: vpn.up ? "VPN up" : [vpn.status, vpn.since].compactMap(\.self).joined(separator: " · "),
+            figure: vpn.up ? vpn.place ?? String(localized: "Up") : String(localized: "Down"), worded: true,
+            caption: vpn.up ? String(localized: "VPN up") : [vpn.status, vpn.since].compactMap(\.self).joined(separator: " · "),
             lines: vpn.up ? lines.compactMap(\.self) : [], alert: !vpn.up
         )
     }
@@ -193,8 +205,8 @@ struct ServiceTile: View {
 
     /// "Radarr, 12,480 movies, Wanted 1,112, Size 4.2 TB, version 6.0.4, 6.1.0 available".
     private func spoken(_ reading: ServiceTileReading) -> String {
-        let version = item.version.map { "version \(Components.Schemas.ServiceState.short($0))" }
-        let later = item.newVersion.map { "\(Components.Schemas.ServiceState.short($0)) available" }
+        let version = item.version.map { String(localized: "version \(Components.Schemas.ServiceState.short($0))") }
+        let later = item.newVersion.map { String(localized: "\(Components.Schemas.ServiceState.short($0)) available") }
         return ([item.name, "\(reading.figure) \(reading.caption)"] + reading.lines.map { "\($0.label) \($0.value)" } + [version, later].compactMap(\.self))
             .joined(separator: ", ")
     }

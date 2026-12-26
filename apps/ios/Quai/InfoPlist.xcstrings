@@ -1,0 +1,34 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Quai reads the QR code your Quai Home shows, to pair this iPhone." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Quai lit le QR code affiché par votre Quai Home, pour associer cet iPhone." } }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Quai talks to your server on your home network." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Quai parle à votre serveur sur le réseau de la maison." } }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Quai listens while you say the title to search for." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Quai écoute pendant que vous dites le titre à rechercher." } }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Quai turns the title you say into text to search Seerr." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Quai transforme le titre que vous dites en texte, pour le rechercher dans Seerr." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -21,7 +21,7 @@ final class TitleRequests {
     var picking: InteractiveSearch?
     var notice: String?
     /// "Added", "Requested": the notice's title.
-    var noticeTitle = "Added"
+    var noticeTitle = String(localized: "Added")
     /// Once a title is added or requested (For you reads its ideas again).
     @ObservationIgnored var requested: @MainActor (SearchResult) async -> Void = { _ in }
 

@@ -39,7 +39,7 @@ enum ShareSheetFeature: Equatable {
     /// Its name, at the sheet's top.
     var name: String {
         switch self {
-        case .spotted: "Spotted"
+        case .spotted: String(localized: "Spotted")
         }
     }
 }
@@ -63,8 +63,8 @@ enum ShareSheetPairing: Equatable {
     /// What the sheet says in one line; nil once paired.
     var line: String? {
         switch self {
-        case .notPaired: "This iPhone isn't paired. Open Quai to pair it."
-        case .pairAgain: "This iPhone doesn't sign its requests. Open Quai and pair it again."
+        case .notPaired: String(localized: "This iPhone isn't paired. Open Quai to pair it.")
+        case .pairAgain: String(localized: "This iPhone doesn't sign its requests. Open Quai and pair it again.")
         case .paired: nil
         }
     }

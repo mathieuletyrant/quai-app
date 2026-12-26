@@ -19,7 +19,7 @@ struct RatioChange: Equatable {
     let isUp: Bool
 
     /// "+0.18 this month", "−0.05 this week", "No change this year".
-    var text: String { amount.isEmpty ? "No change \(span)" : "\(amount) \(span)" }
+    var text: String { amount.isEmpty ? String(localized: "No change \(span)") : "\(amount) \(span)" }
 }
 
 extension Components.Schemas.TrackerRatio {
@@ -29,7 +29,7 @@ extension Components.Schemas.TrackerRatio {
     /// The tile's figure: "2.41"; "Not read" when the last read failed and none came before; "Not yet" before the first.
     var tileRatio: String {
         if let ratio { return Format.ratio(ratio) }
-        return notRead == nil ? "Not yet" : "Not read"
+        return notRead == nil ? String(localized: "Not yet") : String(localized: "Not read")
     }
 
     /// The last reading's ratio less the period's first; nil under two readings.
@@ -52,8 +52,8 @@ extension Components.Schemas.TrackerRatio {
     /// Under the tile's ratio: "Failing", "Not read" (in the to-fix color), "Disabled", or the change over the tile's period; nothing without one.
     func tileNote(locale: Locale = .current) -> (text: String, color: Color)? {
         if let state = shownState, state.isFailing { return (state.word, TileInk.alert) }
-        if notRead != nil { return ("Not read", Palette.toFix) }
-        if isDisabled { return ("Disabled", TileInk.muted) }
+        if notRead != nil { return (String(localized: "Not read"), Palette.toFix) }
+        if isDisabled { return (String(localized: "Disabled"), TileInk.muted) }
         guard let change = change(over: TrackersTile.period, locale: locale), !change.amount.isEmpty else { return nil }
         return (change.amount, change.isUp ? Palette.ok : TileInk.muted)
     }
@@ -63,27 +63,31 @@ extension Components.Schemas.TrackerRatio {
 
     /// At the card's foot while its ratio isn't read: "Key refused", the HTTP status left out.
     var notReadLine: String? {
-        isKeyRefused ? "Key refused" : notRead?.reason
+        isKeyRefused ? String(localized: "Key refused") : notRead?.reason
     }
 
     /// Under it: "Last read 3 days ago"; nil when it never was.
     var lastReadLine: String? {
-        readAt.map { "Last read \(Date(timeIntervalSince1970: $0 / 1000).formatted(.relative(presentation: .named)))" }
+        guard let readAt else { return nil }
+        let ago = Date(timeIntervalSince1970: readAt / 1000).formatted(.relative(presentation: .named))
+        return String(localized: "Last read \(ago)")
     }
 
     /// At a disabled tracker's foot: "Disabled by Quai", with since when under it; by hand, "Disabled in Prowlarr".
-    var disabledLine: String { disabledAt == nil ? "Disabled in Prowlarr" : "Disabled by Quai" }
+    var disabledLine: String { disabledAt == nil ? String(localized: "Disabled in Prowlarr") : String(localized: "Disabled by Quai") }
 
     /// "Since Dec 1"; nil when it was disabled by hand.
     func disabledSinceLine(locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
-        disabledAt.map { "Since \(Date(timeIntervalSince1970: $0 / 1000).day(locale: locale, timeZone: timeZone))" }
+        guard let disabledAt else { return nil }
+        let day = Date(timeIntervalSince1970: disabledAt / 1000).day(locale: locale, timeZone: timeZone)
+        return String(localized: "Since.day", defaultValue: "Since \(day)")
     }
 
     /// "↑ 4.82 TB uploaded  ↓ 2 TB downloaded", what the tracker gives of them; nil when neither.
     var transfer: String? {
         let parts = [
-            uploadedBytes.map { "↑ \(Format.bytes($0)) uploaded" },
-            downloadedBytes.map { "↓ \(Format.bytes($0)) downloaded" },
+            uploadedBytes.map { String(localized: "↑ \(Format.bytes($0)) uploaded") },
+            downloadedBytes.map { String(localized: "↓ \(Format.bytes($0)) downloaded") },
         ].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: "  ")
     }
@@ -129,7 +133,7 @@ extension Components.Schemas.TrackerRatio {
     func bonusPointsChange(over period: StoragePeriod, locale: Locale = .current) -> String? {
         guard bonusPointsCurve.count > 1 else { return nil }
         let earned = bonusPointsEarned.rounded()
-        return earned > 0 ? "+\(Format.count(earned, locale: locale)) \(period.span)" : "Nothing earned \(period.span)"
+        return earned > 0 ? "+\(Format.count(earned, locale: locale)) \(period.span)" : String(localized: "Nothing earned \(period.span)")
     }
 
     /// "−5,000 spent this month · 58 an hour · seeding 64": what the tracker gives of them, under its
@@ -137,9 +141,9 @@ extension Components.Schemas.TrackerRatio {
     func seedNote(over period: StoragePeriod, locale: Locale = .current) -> String? {
         let spent = bonusPointsSpent.rounded()
         let parts = [
-            spent > 0 ? "−\(Format.count(spent, locale: locale)) spent \(period.span)" : nil,
-            bonusPointsPerHour.map { "\(Format.count($0, locale: locale)) an hour" },
-            seeding.map { "seeding \(Format.count($0, locale: locale))" },
+            spent > 0 ? String(localized: "−\(Format.count(spent, locale: locale)) spent \(period.span)") : nil,
+            bonusPointsPerHour.map { String(localized: "\(Format.count($0, locale: locale)) an hour") },
+            seeding.map { String(localized: "seeding \(Format.count($0, locale: locale))") },
         ].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -164,9 +168,12 @@ extension URL {
 extension Date {
     /// When the last reading was: "at 10:00" today, "on Nov 30" another day.
     func readingTime(now: Date = .now, calendar: Calendar = .current) -> String {
-        calendar.isDate(self, inSameDayAs: now)
-            ? "at \(formatted(date: .omitted, time: .shortened))"
-            : "on \(formatted(.dateTime.month(.abbreviated).day()))"
+        if calendar.isDate(self, inSameDayAs: now) {
+            let time = formatted(date: .omitted, time: .shortened)
+            return String(localized: "at.time", defaultValue: "at \(time)")
+        }
+        let day = formatted(.dateTime.month(.abbreviated).day())
+        return String(localized: "on.day", defaultValue: "on \(day)")
     }
 
     /// "Nov 28": the day alone.

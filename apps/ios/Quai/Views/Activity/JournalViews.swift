@@ -29,9 +29,9 @@ struct JournalDay: Identifiable {
 
     /// "Today", "Yesterday", "Mon, Nov 24".
     static func dayTitle(_ date: Date, now: Date, calendar: Calendar) -> String {
-        if calendar.isDate(date, inSameDayAs: now) { return "Today" }
+        if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Today") }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
-            return "Yesterday"
+            return String(localized: "Yesterday")
         }
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }

@@ -3,7 +3,7 @@ import SwiftUI
 extension Components.Schemas.LibraryItem: Identifiable {}
 
 extension Components.Schemas.LibraryItem {
-    var kindLabel: String { kind == .movie ? "Movie" : "Series" }
+    var kindLabel: String { kind == .movie ? String(localized: "Movie") : String(localized: "Series") }
 
     /// "Movie · 2024"
     var caption: String { [kindLabel, year.map { String($0) }].compactMap(\.self).joined(separator: " · ") }
@@ -27,7 +27,7 @@ extension Components.Schemas.TitleKind {
     /// Where a title of this kind is.
     var serviceName: String { self == .movie ? "Radarr" : "Sonarr" }
     /// Delete's name for it, on its button as on its confirmation.
-    var deleteLabel: String { self == .movie ? "Delete movie" : "Delete series" }
+    var deleteLabel: String { self == .movie ? String(localized: "Delete movie") : String(localized: "Delete series") }
 }
 
 /// Which titles show, whatever their kind: all of them, or only those on disk, downloading, missing or not out yet.
@@ -36,11 +36,11 @@ enum LibraryFilter: Hashable, CaseIterable {
 
     var label: String {
         switch self {
-        case .all: "Everything"
-        case .onDisk: "On disk"
-        case .downloading: "Downloading"
-        case .wanted: "Wanted"
-        case .notOutYet: "Not out yet"
+        case .all: String(localized: "Everything")
+        case .onDisk: String(localized: "On disk")
+        case .downloading: String(localized: "Downloading")
+        case .wanted: String(localized: "Wanted")
+        case .notOutYet: String(localized: "Not out yet")
         }
     }
 

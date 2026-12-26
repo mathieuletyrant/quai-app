@@ -9,17 +9,17 @@ struct AlertsView: View {
 
     private var summary: String? {
         guard connection.alerts != nil else { return nil }
-        return alerts.isEmpty ? "Nothing wrong" : "\(alerts.count) going on"
+        return alerts.isEmpty ? String(localized: "Nothing wrong") : String(localized: "\(alerts.count) going on")
     }
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Alerts", subtitle: summary)
+            ScreenHeader(title: String(localized: "Alerts"), subtitle: summary)
         } content: {
             if connection.alerts == nil {
                 ScreenLoading()
             } else if alerts.isEmpty {
-                MessageTile(title: "All well", message: "No alert is going on.", systemImage: "checkmark.seal.fill", color: Palette.ok)
+                MessageTile(title: String(localized: "All well"), message: String(localized: "No alert is going on."), systemImage: "checkmark.seal.fill", color: Palette.ok)
             }
             ForEach(alerts, id: \.id) { alert in
                 Card { AlertRow(alert: alert) }
@@ -89,7 +89,7 @@ struct AlertRow: View {
 
     private var testAgainButton: some View {
         Button {
-            asking.run("test", failing: "Still failing") { try await connection.testAgain(alert) }
+            asking.run("test", failing: String(localized: "Still failing")) { try await connection.testAgain(alert) }
         } label: {
             HStack(spacing: 6) {
                 if asking.isWaiting(for: "test") { ProgressView().controlSize(.small) }
@@ -104,7 +104,7 @@ struct AlertRow: View {
     /// Gluetun stops its VPN and starts it again: it takes a few seconds, the button waits.
     private var restartVpnButton: some View {
         Button {
-            asking.run("restart", failing: "The VPN wasn't restarted") { try await connection.restartVpn(alert) }
+            asking.run("restart", failing: String(localized: "The VPN wasn't restarted")) { try await connection.restartVpn(alert) }
         } label: {
             HStack(spacing: 6) {
                 if asking.isWaiting(for: "restart") { ProgressView().controlSize(.small) }

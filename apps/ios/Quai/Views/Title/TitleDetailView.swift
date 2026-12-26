@@ -22,7 +22,7 @@ struct TitleDetailView: View {
     /// What Edit is writing (its quality profile, folder, series type or tags) while Radarr or Sonarr is asked.
     @State private var editing: EditTitle?
     @State private var notice: String?
-    @State private var noticeTitle = "Added"
+    @State private var noticeTitle = String(localized: "Added")
     @State private var asking = Asking()
     @State private var siteOpening = SiteOpening()
     /// Read when the page opens: nil until then, or when it couldn't be.
@@ -84,17 +84,18 @@ struct TitleDetailView: View {
         switch item.status {
         case .available:
             if let have = item.episodes?.have, have > 0 {
-                return ("Available · \(have == 1 ? "1 episode" : "\(have) episodes") on disk", Palette.ok)
+                return ([String(localized: "Available"), String(localized: "\(have) episodes on disk")].joined(separator: " · "), Palette.ok)
             }
-            return ("Available", Palette.ok)
+            return (String(localized: "Available"), Palette.ok)
         case .downloading:
-            return (["Downloading", item.progress.map(Format.percent)].compactMap(\.self).joined(separator: " · "), Palette.downloads)
+            return ([String(localized: "Downloading"), item.progress.map(Format.percent)].compactMap(\.self).joined(separator: " · "), Palette.downloads)
         case .wanted:
-            return (item.kind == .movie ? "Wanted · no file yet" : "Wanted · episodes missing", Palette.wantedText)
+            return (item.kind == .movie ? String(localized: "Wanted · no file yet") : String(localized: "Wanted · episodes missing"), Palette.wantedText)
         case .notAvailable:
-            return (item.kind == .movie ? "Not available · not out yet" : "Nothing missing · nothing to download", Palette.secondaryText)
+            return (item.kind == .movie ? String(localized: "Not available · not out yet") : String(localized: "Nothing missing · nothing to download"), Palette.secondaryText)
         case .notMonitored:
-            return ("Not monitored", Palette.secondaryText)
+            // A series has its own key: it agrees in the feminine in French.
+            return (item.kind == .movie ? String(localized: "Not monitored") : String(localized: "Not monitored.feminine", defaultValue: "Not monitored"), Palette.secondaryText)
         }
     }
 
@@ -137,15 +138,15 @@ struct TitleDetailView: View {
             StoryCard(overview: detail?.overview ?? item.overview)
             GroupedSection {
                 if let episodesLine = item.episodesLine {
-                    ListRow(title: "Episodes", value: episodesLine)
+                    ListRow(title: String(localized: "Episodes"), value: episodesLine)
                 }
                 if let releaseDay = item.releaseDay.flatMap({ Format.day($0) }) {
-                    ListRow(title: "Release day", value: releaseDay)
+                    ListRow(title: String(localized: "Release day"), value: releaseDay)
                 }
                 if let addedAt = item.addedAt {
-                    ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
+                    ListRow(title: String(localized: "Added"), value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
                 }
-                ListRow(title: "In", value: item.serviceName)
+                ListRow(title: String(localized: "In"), value: item.serviceName)
                 // Not shown by a Quai Home older than Edit.
                 if let choices = detail?.edit {
                     TitleEditRows(title: item.title, choices: choices, writing: editing, edit: edit)
@@ -268,9 +269,9 @@ struct TitleDetailView: View {
 
     private func monitor() {
         notice = nil
-        asking.run(Self.monitorKey, failing: "Couldn't monitor it") { try await connection.monitor(item) } then: { _ in
-            noticeTitle = "Monitored"
-            notice = "\(item.serviceName) is looking for it, and grabs what it finds as it would on its own."
+        asking.run(Self.monitorKey, failing: String(localized: "Couldn't monitor it")) { try await connection.monitor(item) } then: { _ in
+            noticeTitle = String(localized: "Monitored")
+            notice = String(localized: "\(item.serviceName) is looking for it, and grabs what it finds as it would on its own.")
         }
     }
 
@@ -289,7 +290,7 @@ struct TitleDetailView: View {
     @ViewBuilder private var nextSeasonsSwitch: some View {
         if let nextSeasons = detail?.nextSeasons {
             MonitorToggle(
-                title: "Next seasons", line: MonitorSwitch.nextSeasonsLine, isOn: nextSeasons,
+                title: String(localized: "Next seasons"), line: MonitorSwitch.nextSeasonsLine, isOn: nextSeasons,
                 turningTo: switching[Self.nextSeasonsKey], serviceName: item.serviceName, identifier: "next-seasons-switch"
             ) { monitored in
                 turn(Self.nextSeasonsKey, to: monitored, failing: MonitorSwitch.nextSeasonsFailureTitle) {
@@ -320,7 +321,7 @@ struct TitleDetailView: View {
     private func edit(_ change: EditTitle) {
         editing = change
         notice = nil
-        asking.run(failing: "Couldn't edit it") { try await connection.editTitle(item.id, change) } then: { _ in
+        asking.run(failing: String(localized: "Couldn't edit it")) { try await connection.editTitle(item.id, change) } then: { _ in
             await loadDetail()
         } ended: { editing = nil }
     }
@@ -329,7 +330,7 @@ struct TitleDetailView: View {
     /// it is searched for.
     private func monitorSeason(_ id: String) {
         searching = id
-        asking.run(failing: "Couldn't monitor it") { try await connection.monitorSeason(id) } then: { _ in
+        asking.run(failing: String(localized: "Couldn't monitor it")) { try await connection.monitorSeason(id) } then: { _ in
             searched.insert(id)
             await loadDetail()
         } ended: { searching = nil }
@@ -348,7 +349,7 @@ struct TitleDetailView: View {
         } catch where error.isCancellation {
             return
         } catch {
-            detailError = "Couldn't read its files: \(error.quaiMessage)"
+            detailError = String(localized: "Couldn't read its files: \(error.quaiMessage)")
         }
     }
 
@@ -359,7 +360,7 @@ struct TitleDetailView: View {
         } catch where error.isCancellation {
             return
         } catch {
-            torrentsError = "Couldn't read its torrents: \(error.quaiMessage)"
+            torrentsError = String(localized: "Couldn't read its torrents: \(error.quaiMessage)")
         }
     }
 
@@ -371,13 +372,13 @@ struct TitleDetailView: View {
         } catch where error.isCancellation {
             return
         } catch {
-            subtitlesError = "Couldn't read its subtitles: \(error.quaiMessage)"
+            subtitlesError = String(localized: "Couldn't read its subtitles: \(error.quaiMessage)")
         }
     }
 
     private func searchSubtitles(_ id: String) {
         subtitlesSearch.running = id
-        asking.run(failing: "Couldn't search") { try await connection.searchSubtitles(id) } then: { _ in
+        asking.run(failing: String(localized: "Couldn't search")) { try await connection.searchSubtitles(id) } then: { _ in
             subtitlesSearch.asked.insert(id)
         } ended: { subtitlesSearch.running = nil }
     }
@@ -409,8 +410,8 @@ struct TitleDetailView: View {
 
     private var grabbedTile: some View {
         MessageTile(
-            title: "Grabbed",
-            message: "\(item.serviceName) is downloading it.",
+            title: String(localized: "Grabbed"),
+            message: String(localized: "\(item.serviceName) is downloading it."),
             systemImage: "checkmark.circle.fill",
             color: Palette.ok
         )
@@ -438,8 +439,8 @@ struct TitleDetailView: View {
     @ViewBuilder private var searchNowButton: some View {
         if searched.contains(item.id) {
             MessageTile(
-                title: "Searching",
-                message: "\(item.serviceName) is looking for it on the indexers, and grabs what it finds as it would on its own.",
+                title: String(localized: "Searching"),
+                message: String(localized: "\(item.serviceName) is looking for it on the indexers, and grabs what it finds as it would on its own."),
                 systemImage: "magnifyingglass.circle.fill",
                 color: Palette.ok
             )
@@ -454,7 +455,7 @@ struct TitleDetailView: View {
 
     private func searchNow(_ id: String) {
         searching = id
-        asking.run(failing: "Couldn't search") { try await connection.searchNow(id) } then: { _ in
+        asking.run(failing: String(localized: "Couldn't search")) { try await connection.searchNow(id) } then: { _ in
             searched.insert(id)
         } ended: { searching = nil }
     }

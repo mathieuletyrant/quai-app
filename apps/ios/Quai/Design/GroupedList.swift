@@ -187,7 +187,7 @@ struct MenuMultiPickerRow<Value: Hashable>: View {
     @Binding var selection: [Value]
     let options: [Value]
     /// What the row says with none picked.
-    var none = "None"
+    var none = String(localized: "None")
     /// The menu stays open from one pick to the next: for picks that write nothing yet.
     var staysOpen = false
     let label: (Value) -> String

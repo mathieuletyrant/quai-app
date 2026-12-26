@@ -45,10 +45,10 @@ enum SpottedSheet: Equatable {
     /// What it says in one line; nil when its titles say it.
     var line: String? {
         switch self {
-        case .identifying: "Identifying"
+        case .identifying: String(localized: "Identifying")
         case .titles: nil
-        case .nothingSpotted: "Nothing spotted"
-        case .noSpotarr: "This home has no Spotarr."
+        case .nothingSpotted: String(localized: "Nothing spotted")
+        case .noSpotarr: String(localized: "This home has no Spotarr.")
         case let .failed(why): why
         }
     }

@@ -120,7 +120,7 @@ struct SpottedTitleCell: View {
                         .oneLineUnlessLarge()
                 }
                 if spotted.isInLibrary {
-                    Badge(text: "In library", fill: Palette.ok.opacity(0.18), color: Palette.ok)
+                    Badge(text: String(localized: "In library"), fill: Palette.ok.opacity(0.18), color: Palette.ok)
                         .padding(.top, 4)
                 }
             }
@@ -143,7 +143,7 @@ struct SpottedTitleCell: View {
     /// Over the poster, as the Library's poster facts are: readable on any image.
     @ViewBuilder private var posterBadge: some View {
         if spotted.isInLibrary {
-            Badge(text: "In library", fill: Palette.posterFactFill, color: Palette.inkOnDeep)
+            Badge(text: String(localized: "In library"), fill: Palette.posterFactFill, color: Palette.inkOnDeep)
                 .lineLimit(1)
         }
     }

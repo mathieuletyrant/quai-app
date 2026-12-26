@@ -30,7 +30,7 @@ struct SpottedTile: View {
     }
 
     private var header: some View {
-        TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true, follows: follows ? true : nil)
+        TileHeader(title: String(localized: "Spotted"), systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true, follows: follows ? true : nil)
     }
 
     /// The latest title in full: what it is, then where its link comes from and when; the four before it under.
@@ -100,7 +100,7 @@ struct SpottedTile: View {
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), follows: follows ? true : nil)
+            TileHeader(title: String(localized: "Spotted"), systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), follows: follows ? true : nil)
             Spacer(minLength: 8)
             if let last = shown.first {
                 HStack(alignment: .center, spacing: 10) {
@@ -125,5 +125,5 @@ struct SpottedTile: View {
     }
 
     /// What the tile says in a home whose Spotarr has found no title yet.
-    static let nothingYet = "Nothing spotted yet"
+    static let nothingYet = String(localized: "Nothing spotted yet")
 }

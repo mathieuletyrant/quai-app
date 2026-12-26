@@ -27,18 +27,18 @@ struct TrackersView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Trackers", subtitle: shown?.subtitle()) { ProwlarrButton() }
+            ScreenHeader(title: String(localized: "Trackers"), subtitle: shown?.subtitle()) { ProwlarrButton() }
         } content: {
             if !entries.isEmpty {
-                SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
+                SegmentedPicker(title: String(localized: "Period"), selection: $period, options: StoragePeriod.allCases, label: \.title)
                 if let measures = shown?.measures, measures.count > 1 {
-                    SegmentedPicker(title: "Show", selection: $measure, options: measures, label: \.title)
+                    SegmentedPicker(title: String(localized: "Show"), selection: $measure, options: measures, label: \.title)
                 }
             }
-            ReadStates(\.trackers, failing: "Can't read the trackers", isEmpty: entries.isEmpty && !hasOthers) {
+            ReadStates(\.trackers, failing: String(localized: "Can't read the trackers"), isEmpty: entries.isEmpty && !hasOthers) {
                 MessageTile(
-                    title: "No tracker followed",
-                    message: "Set a tracker's key in Quai Home's console, Trackers.",
+                    title: String(localized: "No tracker followed"),
+                    message: String(localized: "Set a tracker's key in Quai Home's console, Trackers."),
                     systemImage: "arrow.up.arrow.down",
                     color: Palette.accent
                 )
@@ -61,10 +61,10 @@ extension StoragePeriod {
     /// The period in a sentence: "Last 30 days".
     var lastTitle: String {
         switch self {
-        case .week: "Last 7 days"
-        case .month: "Last 30 days"
-        case .year: "Last year"
-        case .all: "Since the first reading"
+        case .week: String(localized: "Last 7 days")
+        case .month: String(localized: "Last 30 days")
+        case .year: String(localized: "Last year")
+        case .all: String(localized: "Since the first reading")
         }
     }
 }
@@ -141,7 +141,8 @@ private struct TrackerLine: View {
                     Text(downloads.count.formatted())
                         .font(QuaiFont.value)
                         .monospacedDigit()
-                    Text(downloads.count == 1 ? "download" : "downloads")
+                    // The word alone, agreeing with the figure beside it: the catalog's plural leaves the count out.
+                    Text(String(localized: "downloads.unit", defaultValue: "\(downloads.count) downloads"))
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
                 }

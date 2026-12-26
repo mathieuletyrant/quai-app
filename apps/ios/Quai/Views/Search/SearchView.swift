@@ -108,16 +108,16 @@ struct SearchView: View {
         }
         if case .denied = dictation.state {
             MessageTile(
-                title: "Dictation is off",
-                message: "Allow the microphone in iPhone Settings, or type.",
+                title: String(localized: "Dictation is off"),
+                message: String(localized: "Allow the microphone in iPhone Settings, or type."),
                 systemImage: "mic.slash.fill",
                 color: Palette.toFix
             )
         } else if case let .failed(message) = dictation.state {
-            MessageTile(title: "Couldn't listen", message: message, systemImage: "mic.slash.fill", color: Palette.toFix)
+            MessageTile(title: String(localized: "Couldn't listen"), message: message, systemImage: "mic.slash.fill", color: Palette.toFix)
         }
         if let error {
-            MessageTile.failure("Can't search", error)
+            MessageTile.failure(String(localized: "Can't search"), error)
         }
         if trimmed.isEmpty {
             if named != nil {
@@ -128,15 +128,15 @@ struct SearchView: View {
         } else if let results {
             switch results.status {
             case .notConfigured:
-                MessageTile(title: "No Radarr or Sonarr", message: "Add Radarr or Sonarr in the console.", systemImage: "magnifyingglass", color: Palette.toFix)
+                MessageTile(title: String(localized: "No Radarr or Sonarr"), message: String(localized: "Add Radarr or Sonarr in the console."), systemImage: "magnifyingglass", color: Palette.toFix)
             case .outdated:
-                MessageTile(title: "Update Quai Home", message: "Update Quai Home to search.", systemImage: "arrow.down.circle.fill", color: Palette.toFix)
+                MessageTile(title: String(localized: "Update Quai Home"), message: String(localized: "Update Quai Home to search."), systemImage: "arrow.down.circle.fill", color: Palette.toFix)
             case .unavailable:
-                MessageTile.failure("Radarr and Sonarr didn't answer", "Try again in a moment.")
+                MessageTile.failure(String(localized: "Radarr and Sonarr didn't answer"), String(localized: "Try again in a moment."))
             case .ok:
                 if results.items.isEmpty {
                     if answered == trimmed {
-                        MessageTile(title: "Nothing found", message: "Nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
+                        MessageTile(title: String(localized: "Nothing found"), message: String(localized: "Nothing for “\(trimmed)”."), systemImage: "magnifyingglass")
                     } else if error == nil {
                         ScreenLoading()
                     }
@@ -206,7 +206,7 @@ private struct SearchHint: View {
 
     var body: some View {
         Tile {
-            TileLabel(title: "Movies and series", systemImage: "magnifyingglass", color: Palette.requests)
+            TileLabel(title: String(localized: "Movies and series"), systemImage: "magnifyingglass", color: Palette.requests)
             Text("Type or say a title.")
                 .font(QuaiFont.subheadline)
                 .foregroundStyle(Palette.secondaryText)
@@ -237,7 +237,7 @@ private struct ListeningCard: View {
                 Spacer()
                 Button("Done", action: stop).buttonStyle(FixButtonStyle(prominent: false))
             }
-            Text(transcript.isEmpty ? "Say a movie or a series." : transcript)
+            Text(transcript.isEmpty ? String(localized: "Say a movie or a series.") : transcript)
                 .font(QuaiFont.body)
                 .foregroundStyle(transcript.isEmpty ? Palette.secondaryText : Palette.primaryText)
                 .fixedSize(horizontal: false, vertical: true)

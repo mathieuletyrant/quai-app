@@ -194,15 +194,15 @@ struct HomeAlertRows: View {
         switch kind {
         case .serviceDown:
             Stepper(value: $settings.serviceDown.afterMinutes, in: 1...240) {
-                thresholdText("After \(settings.serviceDown.afterMinutes) min without an answer")
+                thresholdText(String(localized: "After \(settings.serviceDown.afterMinutes) min without an answer"))
             }
         case .diskLow:
             Stepper(value: $settings.diskLow.belowPercent, in: 1...50) {
-                thresholdText("Under \(settings.diskLow.belowPercent) % free")
+                thresholdText(String(localized: "Under \("\(settings.diskLow.belowPercent) %") free"))
             }
         case .arrHealth:
             HStack {
-                thresholdText("Reported")
+                thresholdText(String(localized: "Reported"))
                 Spacer()
                 Picker("Reported", selection: $settings.countsWarnings) {
                     Text("Errors only").tag(false)
@@ -213,11 +213,11 @@ struct HomeAlertRows: View {
             }
         case .notConnectable:
             Stepper(value: $settings.notConnectable.afterMinutes, in: 1...240) {
-                thresholdText("After \(settings.notConnectable.afterMinutes) min not connectable")
+                thresholdText(String(localized: "After \(settings.notConnectable.afterMinutes) min not connectable"))
             }
         case .vpnDown:
             Stepper(value: $settings.vpnDownAfterMinutes, in: 1...240) {
-                thresholdText("After \(settings.vpnDownAfterMinutes) min down")
+                thresholdText(String(localized: "After \(settings.vpnDownAfterMinutes) min down"))
             }
         case .noWebhook:
             EmptyView()

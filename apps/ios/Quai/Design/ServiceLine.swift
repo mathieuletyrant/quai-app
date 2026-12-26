@@ -31,7 +31,7 @@ enum ServiceLook {
 
     /// "Radarr, Sonarr"; no service: "Any service".
     static func names(_ services: [String]) -> String {
-        services.isEmpty ? "Any service" : services.map(name).joined(separator: ", ")
+        services.isEmpty ? String(localized: "Any service") : services.map(name).joined(separator: ", ")
     }
 }
 

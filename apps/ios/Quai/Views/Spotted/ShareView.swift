@@ -28,7 +28,7 @@ struct ShareView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
                 if let failure {
-                    MessageTile.failure("Can't load the share", failure)
+                    MessageTile.failure(String(localized: "Can't load the share"), failure)
                 }
                 if let share {
                     page(share)
@@ -41,7 +41,7 @@ struct ShareView: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
-        .sheetBar("Share", subtitle: "")
+        .sheetBar(String(localized: "Share.noun", defaultValue: "Share"), subtitle: "")
         .task(id: id) {
             requests.requested = { _ in await connection.loadSpotted() }
             await load()
@@ -70,7 +70,7 @@ struct ShareView: View {
             }
         }
         if let error = share.failure {
-            MessageTile.failure("Nothing spotted", error)
+            MessageTile.failure(String(localized: "Nothing spotted"), error)
         }
         if let notice = requests.notice {
             MessageTile(title: requests.noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
@@ -100,11 +100,11 @@ struct ShareView: View {
     /// The most likely first, with how sure Spotarr is, then the others.
     @ViewBuilder private func candidates(_ candidates: [Candidate]) -> some View {
         if let first = candidates.first {
-            DetailHeading(title: "Most likely")
+            DetailHeading(title: String(localized: "Most likely"))
             row(first)
         }
         if candidates.count > 1 {
-            DetailHeading(title: "Other candidates")
+            DetailHeading(title: String(localized: "Other candidates"))
             ForEach(candidates.dropFirst(), id: \.title.id) { candidate in
                 row(candidate)
             }
@@ -157,7 +157,7 @@ struct ShareView: View {
     }
 
     private func delete() {
-        asking.run(failing: "Couldn't delete it") {
+        asking.run(failing: String(localized: "Couldn't delete it")) {
             try await connection.deleteShare(id)
         } then: { _ in
             dismiss()
@@ -172,11 +172,11 @@ private struct ShareClues: View {
 
     /// Each clue it has, in order. The caption is the page's title, the author under it.
     private var clues: [ShareFact] {
-        ShareFact.given([(Self.linkName, share.url), ("Subtitles", share.clues.subtitles)])
+        ShareFact.given([(Self.linkName, share.url), (String(localized: "Subtitles"), share.clues.subtitles)])
     }
 
     /// The name of the clue that opens.
-    private static let linkName = "Link"
+    private static let linkName = String(localized: "Link")
 
     /// The Share's link, when it is a web link: the only kind the page opens.
     private var link: URL? {
@@ -185,7 +185,7 @@ private struct ShareClues: View {
 
     var body: some View {
         if !clues.isEmpty {
-            DetailHeading(title: "Clues")
+            DetailHeading(title: String(localized: "Clues"))
             GroupedSection {
                 ForEach(clues) { clue in
                     VStack(alignment: .leading, spacing: 4) {
@@ -214,7 +214,7 @@ private struct ShareClues: View {
             }
         }
         if let reasoning = share.reasoning {
-            DetailHeading(title: "Reasoning")
+            DetailHeading(title: String(localized: "Reasoning"))
             Card {
                 Text(reasoning)
                     .font(QuaiFont.subheadline)
@@ -232,14 +232,14 @@ private struct ShareIdentification: View {
     /// Each fact Spotarr gave, in order.
     private var facts: [ShareFact] {
         ShareFact.given([
-            ("Method", share.methodLabel), ("Effort", share.effort?.label),
-            ("Took", share.tookLabel), ("Hint", share.hint),
+            (String(localized: "Method"), share.methodLabel), (String(localized: "Effort"), share.effort?.label),
+            (String(localized: "Took"), share.tookLabel), (String(localized: "Hint"), share.hint),
         ])
     }
 
     var body: some View {
         if !facts.isEmpty {
-            DetailHeading(title: "Identification")
+            DetailHeading(title: String(localized: "Identification"))
             GroupedSection {
                 ForEach(facts) { fact in
                     ListRow(title: fact.name, value: fact.text)

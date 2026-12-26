@@ -406,6 +406,17 @@ so are the **Live bar** and its list, which show the flows' playbacks. None chos
 not named included. Not a **Requester**, who is Seerr's, nor someone of the house with an iPhone.
 _Avoid_: user (whose: Seerr's, the server's?), watcher, account, Unknown (for one not named)
 
+**Language**. The language the app is shown in: English or French, the iPhone's own, or the one chosen for Quai alone
+in the iPhone's Settings → Apps → Quai → Language. Quai has no setting for it. Dates and numbers follow it.
+_Avoid_: locale (that is how a number or a date is written), translation setting
+
+**Text** (`apps/ios/Shared/Localizable.xcstrings`, the catalog). Words the app shows that Quai wrote: a label, a
+sentence, a unit. Its English is its key, as the code writes it (`String(localized: "Wanted")`, or a literal given to
+SwiftUI); the catalog holds its French, and both forms of a plural. A sentence is one text, never pieces put
+together. What a service or Quai Home says (a title's name, an activity's step) is not a text. The French for this
+glossary's words is in [French words](#french-words): one French word per term, as here.
+_Avoid_: string, label (a text of one kind), wording
+
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,
 Settings → Display & Brightness), *Light* or *Dark*. Chosen in Settings → On this iPhone, kept on
 the iPhone alone: its home never sees it, so it isn't one of its iPhone preferences. The icon and the
@@ -1122,3 +1133,44 @@ deletion Reclaimerr carried out, a stuck removal or a seed cleanup Cleanuparr ma
 notification each, turned on per iPhone and per kind, even for what was let go. Not an alert:
 nothing is wrong and nothing lasts.
 _Avoid_: deleted, removed, cleanup done
+
+
+## French words
+
+The French of the app's texts (GLOSSARY: Text) uses these, and says *vous*. Names stay as they are: Quai, Quai Home,
+Quai Cloud, every service, TMDB, VPN, and the words Radarr and Sonarr keep in French too (torrent, tracker, ratio,
+seed, freeleech, release, pack, tag, strike, webhook).
+
+| English | French |
+| --- | --- |
+| Home (the tab) / a home / this home | Accueil / une maison / cette maison |
+| Library / Activity / Search / Settings | Bibliothèque / Activité / Recherche / Réglages |
+| To fix / a fix | À corriger / une correction |
+| Upcoming / coming / going | À venir / arrivées / départs |
+| For you / an idea / set aside | Pour vous / une idée / mis de côté |
+| Spotted / a share / Identifying / Hint / Clues | Repérés / un partage / Identification / Indice / Indices |
+| Requests / Request / requester | Demandes / Demander / demandeur |
+| Alerts / Transfers / Storage / Trackers / Services | Alertes / Transferts / Stockage / Trackers / Services |
+| Movie / Series / Season / Episode / a title | Film / Série / Saison / Épisode / un titre |
+| Wanted / Not out yet / Downloaded / Added to library / In library | Recherché / Pas encore sorti / Téléchargé / Ajouté à la bibliothèque / Dans la bibliothèque |
+| Monitor / Not monitored | Surveiller / Non surveillé |
+| Search now / Interactive search / grab | Rechercher maintenant / Recherche interactive / récupérer |
+| Add / Edit / Delete / Remove / Keep | Ajouter / Modifier / Supprimer / Retirer / Garder |
+| Let it go / Ignore and wait | Laisser faire / Ignorer et attendre |
+| Free up space / Space back / seeding only | Libérer de l'espace / Espace récupéré / en seed seulement |
+| Planned deletion / Seed cleanup / Stuck removal | Suppression prévue / Nettoyage des seeds / Retrait d'un téléchargement bloqué |
+| Import blocked / No source / Low ratio / Ratio back | Import bloqué / Aucune source / Ratio bas / Ratio revenu |
+| Disable / Enable | Désactiver / Activer |
+| Live now / Live Activity / Player / Viewer / playback | En direct / Activité en direct / Lecteur / Spectateur / lecture |
+| Tile / Board / Tile gallery / view | Tuile / Tableau / Galerie de tuiles / vue |
+| Pair / pairing / This iPhone | Associer / association / Cet iPhone |
+| What's new / Journal / Report | Nouveautés / Journal / Rapport |
+| Quality profile / Folder / Series type / Next seasons | Profil de qualité / Dossier / Type de série / Prochaines saisons |
+| Download client / indexer / custom format | Client de téléchargement / indexeur / format personnalisé |
+| Flow / Step / Event / Action | Flux / Étape / Événement / Action |
+| Notify me when / Quiet | Me prévenir quand / Silencieux |
+| Appearance / Theme / Custom color / Posters | Apparence / Thème / Couleur personnalisée / Affiches |
+| answers / doesn't answer / stalled | répond / ne répond pas / à l'arrêt |
+| Offline / Unavailable / Update required / Update available | Hors ligne / Indisponible / Mise à jour requise / Mise à jour disponible |
+| Disk low / media disk / free | Disque presque plein / disque des médias / libre |
+| Bonus points / seed time / mark / reading | Points bonus / durée de seed / repère / relevé |

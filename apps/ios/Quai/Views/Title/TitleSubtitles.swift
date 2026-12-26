@@ -20,7 +20,7 @@ extension SubtitlesOnDisk {
 extension MissingSubtitles {
     /// "French", "French (forced)", "French (hearing impaired)".
     func name(locale: Locale = .current) -> String {
-        let kinds = [forced ? "forced" : nil, hearingImpaired ? "hearing impaired" : nil].compactMap(\.self)
+        let kinds = [forced ? String(localized: "forced") : nil, hearingImpaired ? String(localized: "hearing impaired") : nil].compactMap(\.self)
         let name = Languages.names([language], locale: locale) ?? language
         return kinds.isEmpty ? name : "\(name) (\(kinds.joined(separator: ", ")))"
     }
@@ -45,8 +45,8 @@ struct AudioAndSubtitles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            line("Audio", audio, none: "Unknown")
-            line("Subtitles", onDisk?.languages ?? inside, missing: onDisk?.missing ?? [], none: onDisk == nil ? "None inside" : "None")
+            line(String(localized: "Audio"), audio, none: String(localized: "Unknown"))
+            line(String(localized: "Subtitles"), onDisk?.languages ?? inside, missing: onDisk?.missing ?? [], none: onDisk == nil ? String(localized: "None inside") : String(localized: "None"))
             if let onDisk, !onDisk.missing.isEmpty { SearchSubtitles(id: onDisk.id, state: state, search: search) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,7 +61,7 @@ struct AudioAndSubtitles: View {
                 }
                 if codes.isEmpty, missing.isEmpty { capsule(none, fill: Palette.raised, color: Palette.tertiaryText) }
                 ForEach(missing, id: \.self) { one in
-                    capsule("\(one.name()) missing", fill: Palette.wantedFill, color: Palette.wantedText)
+                    capsule(String(localized: "\(one.name()) missing"), fill: Palette.wantedFill, color: Palette.wantedText)
                 }
             }
         }
@@ -87,7 +87,7 @@ struct SearchSubtitles: View {
 
     var body: some View {
         SearchAction(
-            title: "Search subtitles", caption: caption, systemImage: "captions.bubble", asked: "Bazarr is searching",
+            title: String(localized: "Search subtitles"), caption: caption, systemImage: "captions.bubble", asked: String(localized: "Bazarr is searching"),
             state: state.asked.contains(id) ? .asked : state.running == id ? .running : .idle,
             identifier: "search-subtitles-\(id)"
         ) { search(id) }

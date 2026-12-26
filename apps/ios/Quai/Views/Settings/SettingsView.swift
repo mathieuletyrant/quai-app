@@ -27,7 +27,7 @@ struct SettingsView: View {
     /// The header names, never their values: "CF-Access-Client-Id, CF-Access-Client-Secret".
     private var headerSummary: String {
         let names = connection.accessHeaders.map(\.name)
-        return names.isEmpty ? "None" : names.joined(separator: ", ")
+        return names.isEmpty ? String(localized: "None.headers", defaultValue: "None") : names.joined(separator: ", ")
     }
 
     /// "3.15.2", or nothing until Quai Home answered.
@@ -35,7 +35,7 @@ struct SettingsView: View {
 
     /// "3.16.0 is out" when a newer Quai Home is.
     nonisolated static func updateLabel(_ update: Components.Schemas.HomeUpdate?) -> String? {
-        update.map { "\($0.version) is out" }
+        update.map { String(localized: "\($0.version) is out") }
     }
 
     /// "2 of 3", "None"; nil until the preferences are read: the row then shows no value rather
@@ -56,7 +56,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Screen {
-                TabHeader(eyebrow: "\(connection.status.label) · \(host)", title: "Settings")
+                TabHeader(eyebrow: "\(connection.status.label) · \(host)", title: String(localized: "Settings"))
             } content: {
                 VStack(alignment: .leading, spacing: 18) {
                     GroupedSection {
@@ -91,12 +91,12 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(header: "Live Activities") {
+                    GroupedSection(header: String(localized: "Live Activities")) {
                         NavigationLink {
                             FlowsView()
                         } label: {
                             ListRow(
-                                title: "Flows",
+                                title: String(localized: "Flows"),
                                 systemImage: "bolt.horizontal.fill",
                                 iconColor: Palette.downloads,
                                 value: connection.flows.map { "\($0.count)" } ?? "",
@@ -106,7 +106,7 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                     }
 
-                    GroupedSection(header: "Notifications") {
+                    GroupedSection(header: String(localized: "Notifications")) {
                         ForEach(NotificationRows.pages(home: connection.alerts?.services?.map(\.rawValue)), id: \.self) { page in
                             NavigationLink {
                                 NotificationSettingsView(page: page)
@@ -118,13 +118,13 @@ struct SettingsView: View {
                     }
 
                     // The Home is arranged on the Home.
-                    GroupedSection(header: "On this iPhone") {
-                        MenuPickerRow(title: "Appearance", systemImage: "circle.lefthalf.filled", selection: $appearance, options: Array(Appearance.allCases), label: \.label)
+                    GroupedSection(header: String(localized: "On this iPhone")) {
+                        MenuPickerRow(title: String(localized: "Appearance"), systemImage: "circle.lefthalf.filled", selection: $appearance, options: Array(Appearance.allCases), label: \.label)
                             .accessibilityIdentifier("appearance")
                         NavigationLink {
                             ThemeView()
                         } label: {
-                            ListRow(title: "Theme", systemImage: "paintpalette.fill", value: CurrentTheme.shared.choice.theme.label, chevron: true)
+                            ListRow(title: String(localized: "Theme"), systemImage: "paintpalette.fill", value: CurrentTheme.shared.choice.theme.label, chevron: true)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("theme")
@@ -136,7 +136,7 @@ struct SettingsView: View {
                             NavigationLink {
                                 ViewersView()
                             } label: {
-                                ListRow(title: "Viewers", systemImage: "person.2.fill", iconColor: Palette.secondaryText, chevron: true) {
+                                ListRow(title: String(localized: "Viewers"), systemImage: "person.2.fill", iconColor: Palette.secondaryText, chevron: true) {
                                     Text(connection.followedViewers.value).lineLimit(1)
                                 }
                             }
@@ -145,8 +145,8 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(header: "Posters") {
-                        ListRow(title: "Kept", value: postersBytes.map { Format.bytes(Double($0)) } ?? "…")
+                    GroupedSection(header: String(localized: "Posters")) {
+                        ListRow(title: String(localized: "Kept"), value: postersBytes.map { Format.bytes(Double($0)) } ?? "…")
                         Button {
                             Posters.shared.clear()
                             postersBytes = 0
@@ -169,13 +169,13 @@ struct SettingsView: View {
                             Button {
                                 Task { if let console = await connection.consoleToOpen() { openURL(console) } }
                             } label: {
-                                ListRow(title: "Open the console", systemImage: "macwindow", iconColor: Palette.accent, chevron: true)
+                                ListRow(title: String(localized: "Open the console"), systemImage: "macwindow", iconColor: Palette.accent, chevron: true)
                             }
                             .buttonStyle(.plain)
                         }
                     }
 
-                    GroupedSection(header: "Connection") {
+                    GroupedSection(header: String(localized: "Connection")) {
                         ForEach(connection.serverURLs, id: \.self) { url in
                             ListRow(title: url.hostAndPort) {
                                 if url == connection.serverURL { Text("In use") }
@@ -184,18 +184,18 @@ struct SettingsView: View {
                         NavigationLink {
                             AccessHeadersView()
                         } label: {
-                            ListRow(title: "Access headers", chevron: true) {
+                            ListRow(title: String(localized: "Access headers"), chevron: true) {
                                 Text(headerSummary).lineLimit(1)
                             }
                         }
                         .buttonStyle(.plain)
-                        ListRow(title: "Push server", value: Connection.apnsEnvironment == .development ? "Development (Xcode)" : "Production")
+                        ListRow(title: String(localized: "Push server"), value: Connection.apnsEnvironment == .development ? String(localized: "Development (Xcode)") : String(localized: "Production"))
                     }
 
                     HelpSection()
 
-                    GroupedSection(header: "About") {
-                        ListRow(title: "Quai app", value: Diagnostics.appVersion(.main))
+                    GroupedSection(header: String(localized: "About")) {
+                        ListRow(title: String(localized: "Quai app"), value: Diagnostics.appVersion(.main))
                         WhatsNewRow()
                         ListRow(title: "Quai Home") {
                             if let update = Self.updateLabel(connection.health?.update) {
@@ -219,7 +219,7 @@ struct SettingsView: View {
                     GroupedSection {
                         Button { confirmDisconnect = true } label: {
                             HStack {
-                                Text(isDemo ? "Leave the demo home" : "Disconnect this iPhone").font(QuaiFont.body).foregroundStyle(Palette.alert)
+                                Text(isDemo ? String(localized: "Leave the demo home") : String(localized: "Disconnect this iPhone")).font(QuaiFont.body).foregroundStyle(Palette.alert)
                                 Spacer()
                             }
                             .padding(.horizontal, 14)
@@ -230,8 +230,8 @@ struct SettingsView: View {
                     }
                 }
             }
-            .confirmationDialog(isDemo ? "Leave the demo home?" : "Disconnect from the server?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
-                Button(isDemo ? "Leave" : "Disconnect", role: .destructive) { connection.leave() }
+            .confirmationDialog(isDemo ? String(localized: "Leave the demo home?") : String(localized: "Disconnect from the server?"), isPresented: $confirmDisconnect, titleVisibility: .visible) {
+                Button(isDemo ? String(localized: "Leave") : String(localized: "Disconnect"), role: .destructive) { connection.leave() }
             }
             // Which services Quai Home reaches decides the settings worth offering.
             .task { await connection.loadAlerts() }

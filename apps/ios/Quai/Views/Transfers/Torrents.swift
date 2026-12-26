@@ -8,9 +8,9 @@ typealias TorrentAction = Components.Schemas.TorrentAction
 extension TorrentAction {
     var label: String {
         switch self {
-        case .pause: "Pause"
-        case .resume: "Resume"
-        case .remove: "Remove"
+        case .pause: String(localized: "Pause")
+        case .resume: String(localized: "Resume")
+        case .remove: String(localized: "Remove")
         }
     }
 
@@ -25,9 +25,9 @@ extension TorrentAction {
     /// Over why it wasn't done.
     var failureTitle: String {
         switch self {
-        case .pause: "Can't pause the torrent"
-        case .resume: "Can't resume the torrent"
-        case .remove: "Can't remove the torrent"
+        case .pause: String(localized: "Can't pause the torrent")
+        case .resume: String(localized: "Can't resume the torrent")
+        case .remove: String(localized: "Can't remove the torrent")
         }
     }
 }
@@ -42,10 +42,10 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: "All"
-        case .downloading: "Downloading"
-        case .seeding: "Seeding"
-        case .stopped: "Stopped"
+        case .all: String(localized: "All.torrents", defaultValue: "All")
+        case .downloading: String(localized: "Downloading")
+        case .seeding: String(localized: "Seeding")
+        case .stopped: String(localized: "Stopped.torrents", defaultValue: "Stopped")
         }
     }
 
@@ -62,12 +62,12 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
     /// What Transfers says when it keeps none, or none the search finds.
     func noneLine(search: String = "") -> String {
         let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty { return "No torrent matches \u{201C}\(text)\u{201D}." }
+        if !text.isEmpty { return String(localized: "No torrent matches \u{201C}\(text)\u{201D}.") }
         return switch self {
-        case .all: "The download clients have no torrent."
-        case .downloading: "Nothing downloads right now."
-        case .seeding: "Nothing seeds right now."
-        case .stopped: "Nothing is stopped."
+        case .all: String(localized: "The download clients have no torrent.")
+        case .downloading: String(localized: "Nothing downloads right now.")
+        case .seeding: String(localized: "Nothing seeds right now.")
+        case .stopped: String(localized: "Nothing is stopped.")
         }
     }
 }
@@ -80,12 +80,12 @@ enum TorrentSort: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .activity: "Activity"
-        case .added: "Recently added"
-        case .name: "Name"
-        case .size: "Size"
-        case .ratio: "Ratio"
-        case .progress: "Progress"
+        case .activity: String(localized: "Activity")
+        case .added: String(localized: "Recently added")
+        case .name: String(localized: "Name")
+        case .size: String(localized: "Size")
+        case .ratio: String(localized: "Ratio")
+        case .progress: String(localized: "Progress")
         }
     }
 
@@ -145,9 +145,9 @@ extension Torrent: Identifiable {
         let sends = up > 0 ? "↑ \(Format.speed(up))" : nil
         let parts: [String?] = switch state {
         case .downloading: [Format.percent(progress), takes, sends, remainingSeconds.map(Format.remaining)]
-        case .seeding: ["Seeding", sends]
-        case .paused: ["Paused", done]
-        case .error: ["Error", done]
+        case .seeding: [String(localized: "Seeding"), sends]
+        case .paused: [String(localized: "Paused"), done]
+        case .error: [String(localized: "Error"), done]
         }
         return parts.compactMap(\.self).joined(separator: " · ")
     }
@@ -156,7 +156,7 @@ extension Torrent: Identifiable {
     func detail(namesClient: Bool, locale: Locale = .current) -> String {
         let parts = [
             Format.bytes(sizeBytes),
-            "ratio " + Format.ratio(ratio, locale: locale),
+            String(localized: "ratio \(Format.ratio(ratio, locale: locale))"),
             tracker,
             namesClient ? ServiceLook.name(client.rawValue) : nil,
         ]
@@ -207,7 +207,8 @@ extension [Torrent] {
     /// "214 torrents · ↓ 12.4 MB/s · ↑ 1.1 MB/s": how many, and what they take and send together.
     var summary: String {
         let down = reduce(0) { $0 + $1.down }, up = reduce(0) { $0 + $1.up }
-        return "\(count) torrent\(count == 1 ? "" : "s") · ↓ \(Format.speed(down)) · ↑ \(Format.speed(up))"
+        let torrents = String(localized: "\(count) torrents")
+        return "\(torrents) · ↓ \(Format.speed(down)) · ↑ \(Format.speed(up))"
     }
 
     /// Several download clients have them: each row says which.
@@ -218,7 +219,8 @@ extension Torrents {
     /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.
     var unavailableLine: String? {
         guard !unavailable.isEmpty else { return nil }
-        let names = unavailable.map { ServiceLook.name($0.rawValue) }
-        return "\(names.joined(separator: ", ")) didn't answer: the torrents \(names.count == 1 ? "it has" : "they have") aren't shown."
+        let names = unavailable.map { ServiceLook.name($0.rawValue) }.joined(separator: ", ")
+        if unavailable.count == 1 { return String(localized: "\(names) didn't answer: the torrents it has aren't shown.") }
+        return String(localized: "\(names) didn't answer: the torrents they have aren't shown.")
     }
 }
