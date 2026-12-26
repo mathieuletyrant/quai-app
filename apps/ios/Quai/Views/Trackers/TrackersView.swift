@@ -141,8 +141,8 @@ private struct TrackerLine: View {
                     Text(downloads.count.formatted())
                         .font(QuaiFont.value)
                         .monospacedDigit()
-                    // The word alone, agreeing with the figure beside it: the catalog's plural leaves the count out.
-                    Text(String(localized: "downloads.unit", defaultValue: "\(downloads.count) downloads"))
+                    // The word alone, beside its figure: a plural of the catalog must say its count.
+                    Text(downloads.count == 1 ? String(localized: "download") : String(localized: "downloads"))
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
                 }

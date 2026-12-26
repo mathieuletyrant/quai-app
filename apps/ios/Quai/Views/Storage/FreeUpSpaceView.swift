@@ -154,8 +154,7 @@ struct FreeUpSpaceSheet: View {
         .buttonStyle(FixButtonStyle(prominent: !chosen.isEmpty))
         .disabled(chosen.isEmpty || removing)
         .confirmationDialog(
-            // One title: "Remove this title's torrents?", from the catalog's plural.
-            "Remove these \(chosen.count) titles' torrents?",
+            chosen.count == 1 ? String(localized: "Remove this title's torrents?") : String(localized: "Remove these \(chosen.count) titles' torrents?"),
             isPresented: $confirming,
             titleVisibility: .visible
         ) {

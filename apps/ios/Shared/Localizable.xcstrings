@@ -8848,40 +8848,10 @@
     },
     "Remove these %lld titles' torrents?" : {
       "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Remove this title's torrents?"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Remove these %lld titles' torrents?"
-                }
-              }
-            }
-          }
-        },
         "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Retirer les torrents de ce titre ?"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Retirer les torrents de ces %lld titres ?"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer les torrents de ces %lld titres ?"
           }
         }
       }
@@ -8892,6 +8862,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer ce téléchargement ?"
+          }
+        }
+      }
+    },
+    "Remove this title's torrents?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer les torrents de ce titre ?"
           }
         }
       }
@@ -11593,6 +11573,16 @@
         }
       }
     },
+    "download" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "téléchargement"
+          }
+        }
+      }
+    },
     "downloading" : {
       "localizations" : {
         "fr" : {
@@ -11603,42 +11593,12 @@
         }
       }
     },
-    "downloads.unit" : {
+    "downloads" : {
       "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "download"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "downloads"
-                }
-              }
-            }
-          }
-        },
         "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "téléchargement"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "téléchargements"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "téléchargements"
           }
         }
       }

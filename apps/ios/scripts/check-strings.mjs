@@ -33,8 +33,8 @@ for (const [key, entry] of Object.entries(catalog)) {
   const english = forms(entry.localizations?.en)
   const expected = [key, ...english].map(values).reduce((longest, found) => (found.length > longest.length ? found : longest))
   for (const text of [...english, ...french]) {
-    // A plural's "one" may leave its count out ("a title"); nothing else may differ.
-    if (values(text) !== expected && values(text) !== "") {
+    // A plural's form says its count too: Xcode refuses one that leaves it out.
+    if (values(text) !== expected) {
       errors.push(`${JSON.stringify(key)}: ${JSON.stringify(text)} doesn't take the same values (${expected})`)
     }
   }
