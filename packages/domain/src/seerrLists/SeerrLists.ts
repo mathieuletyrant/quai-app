@@ -61,59 +61,61 @@ export class SeerrLists extends Context.Service<SeerrLists, {
 
       const kept = new Map<string, Kept<unknown>>()
       /**
-       * What Seerr answers at `key`, read again once the hour is over or on a pull; silent, what
-       * it last answered there, however old. `answered`: whether Seerr did, now or within the hour.
+       * What Seerr answers to `read`, as `keep` makes it, read again once the hour is over; silent,
+       * or not asked (`ask` false: Seerr just failed to answer), what it last answered there, however
+       * old. `answered`: whether Seerr did, now or within the hour. Kept by the path asked: a row
+       * its admin changed, or what is to come on another day, is another read.
        */
-      const hourly = <A>(key: string, read: Read<A>, pull: boolean) =>
+      const hourly = <A, B>(read: Read<A>, keep: (answer: A) => B, ask = true) =>
         Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
-          const before = kept.get(key) as Kept<A> | undefined
-          if (!pull && before !== undefined && now - before.at < seerrListKeptMs) {
+          const before = kept.get(read.path) as Kept<B> | undefined
+          if (before !== undefined && now - before.at < seerrListKeptMs) {
             return { value: Option.some(before.value), answered: true }
           }
-          const answer = yield* reads.read(read)
+          const answer = ask ? yield* reads.read(read) : Option.none<A>()
           if (Option.isNone(answer)) {
             return { value: Option.map(Option.fromNullishOr(before), (last) => last.value), answered: false }
           }
           if (kept.size >= keptLimit) {
             kept.clear()
           }
-          kept.set(key, { value: answer.value, at: now })
-          return { value: answer, answered: true }
+          const value = keep(answer.value)
+          kept.set(read.path, { value, at: now })
+          return { value: Option.some(value), answered: true }
         })
+
+      /** A pull: every answer kept is past its hour, so read anew, and still there if Seerr is silent. */
+      const expire = Effect.sync(() => {
+        for (const [path, answer] of kept) kept.set(path, { value: answer.value, at: 0 })
+      })
 
       /** Seerr's rows that are lists, today's date dating what is to come. */
-      const rows = (pull: boolean) =>
-        Effect.gen(function*() {
-          const today = dayOf(yield* Clock.currentTimeMillis, yield* time.zone)
-          const { answered, value } = yield* hourly("rows", slidersRead, pull)
-          return { rows: Option.map(value, (sliders) => listedRows(sliders, today)), answered }
-        })
+      const rows = Effect.gen(function*() {
+        const today = dayOf(yield* Clock.currentTimeMillis, yield* time.zone)
+        const { answered, value } = yield* hourly(slidersRead, (sliders) => sliders)
+        return { rows: Option.map(value, (sliders) => listedRows(sliders, today)), answered }
+      })
 
-      /** A page of a row; the titles are tolerated: TMDB failing a list says nothing of Seerr's health. */
-      const pageOf = (row: ListedRow, page: number, pull: boolean) =>
+      /**
+       * A page of a row; the titles are tolerated: TMDB failing a list says nothing of Seerr's health.
+       * `ask` false: Seerr didn't list its rows a moment ago, so it is asked nothing more.
+       */
+      const pageOf = (row: ListedRow, page: number, ask = true) =>
         Effect.map(
-          hourly(`${row.id}:${page}`, {
-            service: "seerr",
-            path: row.path(page),
-            schema: SeerrListTitles,
-            tolerated: true
-          }, pull),
-          ({ answered, value }) => ({
-            answered,
-            page: Option.map(value, (titles): ReadPage => ({
-              titles: searchResults(titles),
-              more: hasMore(titles, page)
-            }))
-          })
+          hourly(
+            { service: "seerr", path: row.path(page), schema: SeerrListTitles, tolerated: true },
+            (titles): ReadPage => ({ titles: searchResults(titles), more: hasMore(titles, page) }),
+            ask
+          ),
+          ({ answered, value }) => ({ answered, page: value })
         )
 
       /** Places a page's titles: the library's and the requests waiting, as they are now. */
       const placing = Effect.gen(function*() {
-        const [{ held }, waiting] = yield* Effect.all([heldInLibrary(reads), requests.list()], {
+        const [{ held }, asked] = yield* Effect.all([heldInLibrary(reads), requests.requested], {
           concurrency: "unbounded"
         })
-        const asked = new Set(waiting.items.map((request) => `${request.kind}:${request.tmdbId}`))
         return (page: ReadPage) => ({ titles: page.titles.map((title) => placed(title, held, asked)), more: page.more })
       })
 
@@ -121,14 +123,16 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         list: (asked) =>
           Effect.gen(function*(): Effect.fn.Return<Lists, HomeOffline> {
             if (!(yield* reaches)) return { items: [], status: "notConfigured" }
-            const pull = asked?.pull === true
-            // A pull reads Seerr itself: not the answer a screen was served a moment ago.
-            if (pull) yield* reads.forget("seerr")
-            const listed = yield* rows(pull)
+            if (asked?.pull === true) {
+              // A pull reads Seerr itself: not the answer a screen was served a moment ago.
+              yield* reads.forget("seerr")
+              yield* expire
+            }
+            const listed = yield* rows
             if (Option.isNone(listed.rows)) return { items: [], status: "unavailable" }
             const [place, pages] = yield* Effect.all([
               placing,
-              Effect.forEach(listed.rows.value, (row) => pageOf(row, 1, pull), { concurrency: 4 })
+              Effect.forEach(listed.rows.value, (row) => pageOf(row, 1, listed.answered), { concurrency: 4 })
             ], { concurrency: "unbounded" })
             const items = listed.rows.value.flatMap((row, index): ReadonlyArray<SeerrList> =>
               Option.match(pages[index]!.page, {
@@ -148,9 +152,9 @@ export class SeerrLists extends Context.Service<SeerrLists, {
             if (!/^\d+$/.test(raw) || page < 2 || page > lastPage || !(yield* reaches)) {
               return yield* Effect.fail(new HttpApiError.NotFound())
             }
-            const row = Option.getOrUndefined((yield* rows(false)).rows)?.find((listed) => listed.id === id)
+            const row = Option.getOrUndefined((yield* rows).rows)?.find((listed) => listed.id === id)
             if (row === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
-            const read = (yield* pageOf(row, page, false)).page
+            const read = (yield* pageOf(row, page)).page
             // Seerr silent on a page never read: the list ends where it is.
             if (Option.isNone(read)) return { titles: [], more: false }
             return (yield* placing)(read.value)

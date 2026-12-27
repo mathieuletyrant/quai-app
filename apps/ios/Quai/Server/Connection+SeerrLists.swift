@@ -9,8 +9,9 @@ extension Connection {
 
     /// The home's Seerr lists, each with its first titles: Quai Home keeps what Seerr lists for an
     /// hour, so served at once. `now` (a pull) has Seerr read anew. Not asked of a Quai Home from
-    /// before them.
+    /// before them: its version is read first, when the app just opened.
     func loadSeerrLists(now: Bool = false) async {
+        if health == nil { await loadHealth() }
         guard readsSeerrLists else { return }
         await read(\.seerrLists) {
             try await $0.listSeerrLists(query: .init(read: now ? .now : nil)).ok.body.json

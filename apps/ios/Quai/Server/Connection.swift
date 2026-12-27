@@ -48,7 +48,9 @@ final class Connection {
     /// For you: ideas of titles to add, from the library, once loaded.
     var suggestions: Components.Schemas.Suggestions?
     /// The home's Seerr lists (GLOSSARY: Seerr list), each with its first titles, once loaded.
-    var seerrLists: Components.Schemas.SeerrLists?
+    var seerrLists: Components.Schemas.SeerrLists? {
+        didSet { placeFirstSeerrList() }
+    }
     /// Spotted: what Spotarr found behind the home's Shares, once loaded.
     var spotted: Components.Schemas.Spotted?
     /// What's coming and going, once loaded.
@@ -66,7 +68,21 @@ final class Connection {
     /// The trackers and the other indexers, as the Home's Trackers tile reads them: over its week, not the screen's period.
     var trackersTile: Components.Schemas.Trackers?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
-    var homeLayout = HomeLayout.standard
+    var homeLayout = HomeLayout.standard {
+        didSet { placeFirstSeerrList() }
+    }
+
+    /// The home's first Seerr list, by its id: the one that takes their place on the Home.
+    var firstSeerrList: String? { seerrLists?.items.first?.id }
+
+    /// The Home as it is drawn: `homeLayout` with the home's first Seerr list where their place is
+    /// held. Worked out when either changes, not each time a tile asks.
+    private(set) var homeShown = HomeLayout.standard
+
+    private func placeFirstSeerrList() {
+        let placed = homeLayout.placing(firstSeerrList: firstSeerrList)
+        if placed != homeShown { homeShown = placed }
+    }
     /// This iPhone's own flows, as last read; nil until read once.
     var flows: [Components.Schemas.Flow]?
     /// This iPhone's preferences as last read (notifications, Home tiles); nil until read once.

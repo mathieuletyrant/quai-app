@@ -174,26 +174,26 @@ struct HomeTilesTests {
 
     @Test func theGalleryAddsATileAtTheSizeItDrawsItAndMarksThatSizeAlone() {
         let standard = HomeLayout.standard
-        #expect(!standard.isOn(.transfersSpeeds, small: true))
-        #expect(!standard.isOn(.transfersSpeeds, small: false))
-        let small = standard.adding(.transfersSpeeds, small: true, toBoard: 0)
-        #expect(small.isOn(.transfersSpeeds, small: true))
-        #expect(!small.isOn(.transfersSpeeds, small: false))
-        let large = standard.adding(.upcomingCalendar, small: false, toBoard: 0)
-        #expect(large.isOn(.upcomingCalendar, small: false))
+        #expect(!standard.isOn(.transfersSpeeds, size: .small))
+        #expect(!standard.isOn(.transfersSpeeds, size: .large))
+        let small = standard.adding(.transfersSpeeds, size: .small, toBoard: 0)
+        #expect(small.isOn(.transfersSpeeds, size: .small))
+        #expect(!small.isOn(.transfersSpeeds, size: .large))
+        let large = standard.adding(.upcomingCalendar, size: .large, toBoard: 0)
+        #expect(large.isOn(.upcomingCalendar, size: .large))
         #expect(large.order.last == .upcomingCalendar)
         // Already on the Home at its other size: it takes this one, where it is.
-        let resized = standard.adding(.upcoming, small: true, toBoard: 0)
+        let resized = standard.adding(.upcoming, size: .small, toBoard: 0)
         #expect(resized.order == standard.order)
-        #expect(resized.isOn(.upcoming, small: true))
+        #expect(resized.isOn(.upcoming, size: .small))
         // A tile small before any choice, added large.
-        let wanted = standard.hiding(.wanted).adding(.wanted, small: false, toBoard: 0)
-        #expect(wanted.isOn(.wanted, small: false))
+        let wanted = standard.hiding(.wanted).adding(.wanted, size: .large, toBoard: 0)
+        #expect(wanted.isOn(.wanted, size: .large))
         // A view that needs the whole width is large, whatever is asked.
-        let trend = standard.adding(.storageTrend, small: true, toBoard: 0)
-        #expect(trend.isOn(.storageTrend, small: false))
+        let trend = standard.adding(.storageTrend, size: .small, toBoard: 0)
+        #expect(trend.isOn(.storageTrend, size: .large))
         // Hidden, it is at neither size.
-        #expect(!standard.hiding(.upcoming).isOn(.upcoming, small: false))
+        #expect(!standard.hiding(.upcoming).isOn(.upcoming, size: .large))
     }
 
     @Test func aTilesMenuOffersItsViewAndThoseOfItsKindNotOnTheHome() {
@@ -251,7 +251,7 @@ struct HomeTilesTests {
         #expect(calendar.rows().first == [.upcomingCalendar])
         #expect(!calendar.isOn(.upcoming))
         #expect(calendar.replacing(.upcomingCalendar, with: .upcoming) == standard)
-        #expect(standard.resizing(.trackers).replacing(.trackers, with: .trackersRatio).isSmall(.trackersRatio))
+        #expect(standard.sizing(.trackers, .small).replacing(.trackers, with: .trackersRatio).isSmall(.trackersRatio))
         #expect(!standard.replacing(.trackers, with: .trackersRatio).isSmall(.trackersRatio))
         // A tile that isn't on the Home is shown as nothing.
         let hidden = standard.hiding(.upcoming)
@@ -272,13 +272,13 @@ struct HomeTilesTests {
         #expect(!HomeTile.kinds.contains(.radarr))
         #expect(!standard.isOn(.radarr))
         // Small whatever the preferences say, and never resized.
-        let added = standard.adding(.radarr, small: true, toBoard: 0)
-        #expect(added.isOn(.radarr, small: true))
-        #expect(added.resizing(.radarr) == added)
-        #expect(standard.adding(.radarr, small: false, toBoard: 0).isSmall(.radarr))
-        #expect(!HomeTile.radarr.resizes)
-        #expect(HomeTile.services.resizes)
-        #expect(!HomeTile.storageTrend.resizes)
+        let added = standard.adding(.radarr, size: .small, toBoard: 0)
+        #expect(added.isOn(.radarr, size: .small))
+        #expect(added.sizing(.radarr, .large) == added)
+        #expect(standard.adding(.radarr, size: .large, toBoard: 0).isSmall(.radarr))
+        #expect(HomeTile.radarr.sizes == [.small])
+        #expect(HomeTile.services.sizes == [.small, .large])
+        #expect(HomeTile.storageTrend.sizes == [.large])
         // Kept by name, and read back.
         #expect(added.preferences.order.last == "services:radarr")
         #expect(HomeLayout(added.preferences) == added)
@@ -300,9 +300,9 @@ struct HomeTilesTests {
         #expect(HomeTile.storage.views == [.storage, .storageTrend, .storageFills])
         #expect(!HomeTile.storageFills.isLargeOnly)
         let added = standard.adding(.storageTrend, toBoard: 0)
-        #expect(added.resizing(.storageTrend) == added)
+        #expect(added.sizing(.storageTrend, .small) == added)
         // In place of a small Storage tile, it is large; back as now, it stays so.
-        let trend = standard.resizing(.storage).replacing(.storage, with: .storageTrend)
+        let trend = standard.sizing(.storage, .small).replacing(.storage, with: .storageTrend)
         #expect(!trend.isSmall(.storageTrend))
         #expect(trend.preferences.small?.contains("storage:trend") == false)
         // Kept small by an app that knew no better: large all the same.
@@ -330,7 +330,7 @@ struct HomeTilesTests {
     }
 
     @Test func resizingHidingAndShowingAreKeptAsPreferences() {
-        let mine = HomeLayout.standard.resizing(.storage).resizing(.wanted).hiding(.trackers)
+        let mine = HomeLayout.standard.sizing(.storage, .small).sizing(.wanted, .large).hiding(.trackers)
         #expect(mine.isSmall(.storage))
         #expect(!mine.isSmall(.wanted))
         #expect(mine.preferences.small == ["recentlyAdded", "storage"])
@@ -443,6 +443,28 @@ struct HomeTilesTests {
         #expect(!removed.isOn(trending))
     }
 
+    @Test func theFirstSeerrListWhereTheirPlaceIsHeldIsNotKeptAsAChoice() {
+        let standard = HomeLayout.standard
+        let trending = HomeTile.seerrList("trending")
+        let placed = standard.placing(firstSeerrList: "trending")
+        // Untouched, or arranged elsewhere: their place is held again, so Seerr's next first list takes it.
+        #expect(placed.holdingPlace(ofFirstSeerrList: "trending") == standard)
+        let elsewhere = placed.sizing(.storage, .small)
+        #expect(elsewhere.holdingPlace(ofFirstSeerrList: "trending") == standard.sizing(.storage, .small))
+        // Its size is the place's: small, extra large.
+        let sized = placed.sizing(trending, .extraLarge).holdingPlace(ofFirstSeerrList: "trending")
+        #expect(sized.size(of: .seerrLists) == .extraLarge)
+        #expect(sized.placing(firstSeerrList: "popularMovies").isOn(.seerrList("popularMovies"), size: .extraLarge))
+        // Shown as another list, or removed: this iPhone chose, kept as it is.
+        let other = placed.replacing(trending, with: .seerrList("popularMovies"))
+        #expect(other.holdingPlace(ofFirstSeerrList: "trending") == other)
+        let removed = placed.hiding(trending)
+        #expect(removed.holdingPlace(ofFirstSeerrList: "trending") == removed)
+        // A home without a Seerr list, or a Home that never had their place taken.
+        #expect(placed.holdingPlace(ofFirstSeerrList: nil) == placed)
+        #expect(standard.holdingPlace(ofFirstSeerrList: "trending") == standard)
+    }
+
     @Test func aTileOfPostersHasAThirdSizeExtraLarge() {
         let standard = HomeLayout.standard
         #expect(HomeTile.addedToLibrary.sizes == [.small, .large, .extraLarge])
@@ -456,7 +478,7 @@ struct HomeTilesTests {
         let extraLarge = standard.sizing(.downloaded, .extraLarge)
         #expect(extraLarge.size(of: .downloaded) == .extraLarge)
         #expect(extraLarge.isOn(.downloaded, size: .extraLarge))
-        #expect(!extraLarge.isOn(.downloaded, small: true))
+        #expect(!extraLarge.isOn(.downloaded, size: .small))
         // Large to an app from before: neither small nor unknown to it.
         #expect(extraLarge.preferences.extraLarge == ["downloaded"])
         #expect(extraLarge.preferences.small == standard.preferences.small)
@@ -465,7 +487,6 @@ struct HomeTilesTests {
         #expect(standard.preferences.extraLarge == nil)
         // Small again, or large: no longer extra large.
         #expect(extraLarge.sizing(.downloaded, .small).extraLarge.isEmpty)
-        #expect(extraLarge.resizing(.downloaded).size(of: .downloaded) == .small)
         #expect(extraLarge.sizing(.downloaded, .large) == standard)
         // A tile that has no such size keeps its own; one kept both small and extra large is small.
         #expect(standard.sizing(.storage, .extraLarge) == standard)

@@ -710,6 +710,18 @@ const didNotAnswer = say("seerr.didNotAnswer")
 /** A decision on a request that no longer waits: approved, declined or deleted meanwhile. */
 export class NotPending extends Data.TaggedError("NotPending")<{ readonly id: number }> {}
 
+/** A title's key among the requests waiting for approval: its kind and its TMDB id. */
+export const waitingKey = (kind: TitleKind, tmdbId: number) => `${kind}:${tmdbId}`
+
+/**
+ * A title free to request stands as requested while a request for it waits for approval in Seerr
+ * (`waiting`, by `waitingKey`): Radarr, Sonarr and a list of Seerr's don't say so themselves.
+ */
+export const requestedWhileWaiting = <Title extends SearchResult>(title: Title, waiting: ReadonlySet<string>): Title =>
+  title.state === "requestable" && title.tmdbId !== undefined && waiting.has(waitingKey(title.kind, title.tmdbId))
+    ? { ...title, state: "requested" }
+    : title
+
 /**
  * Seerr's requests as Quai uses them, read through Quai Home: those waiting, one as it is now, and
  * the decision on one. The titles requests ask for are read from Seerr once and kept in memory (a

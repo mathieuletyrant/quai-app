@@ -44,7 +44,7 @@ enum TileFont {
     /// A row's name that leads it: a title.
     static let nameEmphasized = QuaiFont.subheadline.weight(.semibold)
     /// A title under its poster: a row's name on a small tile, a caption's size in a large one's quarter of the width.
-    static func posterTitle(small: Bool) -> Font { small ? nameEmphasized : captionEmphasized }
+    static let posterTitle = nameEmphasized
     /// A row's value, at its end (a ratio), or a reading on a large tile's header line.
     static let value = Font.system(.body, weight: .bold)
     /// A note under a value (its change this week).
@@ -405,10 +405,19 @@ extension SearchResult {
 /// A large tile's posters, four side by side on each of its rows: one row large, two extra large
 /// (GLOSSARY: Home tiles). A poster opens its title.
 struct TilePosters: View {
-    let posters: [TilePoster]
-    var rows = 1
-    /// A poster tapped, by its id. Nil where the tile is only drawn (the gallery).
-    var open: ((String) -> Void)?
+    private let posters: [TilePoster]
+    private let rows: Int
+    /// A poster tapped, by its place. Nil where the tile is only drawn (the gallery).
+    private let open: ((Int) -> Void)?
+
+    /// The posters of `items`, each drawn as `poster` says; `open` is given the item whose poster was tapped.
+    init<Item>(_ items: [Item], rows: Int = 1, open: ((Item) -> Void)? = nil, poster: (Item) -> TilePoster) {
+        posters = items.map(poster)
+        self.rows = rows
+        self.open = open.map { open in
+            { place in open(items[place]) }
+        }
+    }
 
     /// How many posters a row holds.
     nonisolated static let row = 4
@@ -427,9 +436,9 @@ struct TilePosters: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(Self.lines(of: posters, rows: rows).enumerated()), id: \.offset) { _, line in
+            ForEach(Array(Self.lines(of: Array(posters.enumerated()), rows: rows).enumerated()), id: \.offset) { _, line in
                 HStack(alignment: .top, spacing: 10) {
-                    ForEach(line) { cell($0) }
+                    ForEach(line, id: \.element.id) { cell($0.element, at: $0.offset) }
                     // Four columns, however many titles: a poster keeps its size.
                     ForEach(line.count..<Self.row, id: \.self) { _ in
                         Color.clear.frame(maxWidth: .infinity)
@@ -439,9 +448,9 @@ struct TilePosters: View {
         }
     }
 
-    @ViewBuilder private func cell(_ poster: TilePoster) -> some View {
+    @ViewBuilder private func cell(_ poster: TilePoster, at place: Int) -> some View {
         if let open {
-            Button { open(poster.id) } label: { card(poster) }
+            Button { open(place) } label: { card(poster) }
                 .buttonStyle(TileButtonStyle(isPart: true))
         } else {
             card(poster)
@@ -470,6 +479,25 @@ struct TilePosters: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(poster.title), \(poster.spoken ?? poster.line)"))
+    }
+}
+
+/// A small tile's one title: its poster, its name and its rating and year beside it.
+struct TileTitle: View {
+    let title: SearchResult
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Poster(url: PosterSize.small.url(title.posterUrl), title: title.title, cornerRadius: 8)
+                .frame(width: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title.title)
+                    .font(TileFont.nameEmphasized)
+                    .foregroundStyle(TileInk.text)
+                    .lineLimit(2)
+                TileCaption(text: title.cardLine)
+            }
+        }
     }
 }
 

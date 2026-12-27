@@ -118,14 +118,6 @@ struct HomeTileCell<Content: View>: View {
         nextSize == sizes.first ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
     }
 
-    private var resizeLabel: String {
-        switch nextSize {
-        case .small: String(localized: "Make \(name) small")
-        case .large: String(localized: "Make \(name) large")
-        case .extraLarge: String(localized: "Make \(name) extra large")
-        }
-    }
-
     private var editable: some View {
         // Nothing in the tile opens while the Home is edited, yet the tile still takes the finger:
         // where no view takes a touch, the drag never begins.
@@ -139,7 +131,7 @@ struct HomeTileCell<Content: View>: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if sizes.count > 1 {
-                    CornerButton(systemImage: resizeSymbol, label: resizeLabel, offset: CGSize(width: 20, height: 20)) {
+                    CornerButton(systemImage: resizeSymbol, label: nextSize.resizeLabel(of: name), offset: CGSize(width: 20, height: 20)) {
                         edit(.size(tile, nextSize))
                     }
                 }

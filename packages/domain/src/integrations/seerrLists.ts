@@ -1,7 +1,7 @@
 import { say, type SearchResult, type TitleKind, type TitleState } from "@quai/api"
 import { Schema } from "effect"
 import type { Read } from "../home/HomeReads.ts"
-import { SeerrSearchResult } from "./seerr.ts"
+import { requestedWhileWaiting, SeerrSearchResult } from "./seerr.ts"
 
 /**
  * Seerr lists (GLOSSARY): the rows of titles of Seerr's own home page. `GET /api/v1/settings/discover`
@@ -173,10 +173,7 @@ export const placed = <Title extends SearchResult & { readonly tmdbId: number }>
   held: (kind: TitleKind, tmdbId: number) => boolean,
   asked: ReadonlySet<string>
 ): Title => {
-  const state: TitleState = held(title.kind, title.tmdbId)
-    ? title.state === "partial" ? "partial" : "available"
-    : title.state === "requestable" && asked.has(`${title.kind}:${title.tmdbId}`)
-    ? "requested"
-    : title.state
+  if (!held(title.kind, title.tmdbId)) return requestedWhileWaiting(title, asked)
+  const state: TitleState = title.state === "partial" ? "partial" : "available"
   return state === title.state ? title : { ...title, state }
 }

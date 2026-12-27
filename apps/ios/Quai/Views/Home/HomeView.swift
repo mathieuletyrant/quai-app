@@ -121,10 +121,9 @@ struct HomeView: View {
     }
 
     /// The Home as this iPhone arranged it, the home's first Seerr list where their place is held.
-    private var layout: HomeLayout { connection.homeLayout.placing(firstSeerrList: firstSeerrList) }
+    private var layout: HomeLayout { connection.homeShown }
     /// The Home of an iPhone that arranged nothing.
-    private var standard: HomeLayout { HomeLayout.standard.placing(firstSeerrList: firstSeerrList) }
-    private var firstSeerrList: String? { connection.seerrLists?.items.first?.id }
+    private var standard: HomeLayout { HomeLayout.standard.placing(firstSeerrList: connection.firstSeerrList) }
     /// A tile for each Seerr list of the home, in Seerr's order.
     private var seerrTiles: [HomeTile] { (connection.seerrLists?.items ?? []).map { .seerrList($0.id) } }
 
@@ -233,6 +232,10 @@ struct HomeView: View {
             .task(id: layout.isOn(.storageTrend) || showsGallery) {
                 // The gallery reads them each time it opens: closed, nothing reads them again unless the tile is on the Home.
                 if showsGallery || (layout.isOn(.storageTrend) && connection.storageWeek == nil) { await connection.loadStorageWeek() }
+            }
+            // For you's ideas, once its tile is on the Home or the gallery opens: the Home reads them only for the tile.
+            .task(id: layout.isOn(.forYou) || showsGallery) {
+                if layout.isOn(.forYou) || showsGallery, connection.suggestions == nil { await connection.loadSuggestions() }
             }
             // The gallery draws the Spotted tile even off the Home: read for it, when the Home didn't.
             .task(id: showsGallery) {
@@ -464,7 +467,7 @@ struct HomeView: View {
         // A service tile: once its service is one the home has.
         if let service = tile.service { return connection.services?.items.contains { $0.id == service } == true }
         // A Seerr list's: while Seerr has the list, and one of its first titles is free to request.
-        if let id = tile.seerrListId { return connection.seerrList(id).map { !SeerrListTile.free(of: $0).isEmpty } ?? false }
+        if let id = tile.seerrListId { return connection.seerrList(id)?.titles.contains(where: SeerrListTile.isFree) ?? false }
         return has(kind: tile.kind)
     }
 
@@ -775,7 +778,7 @@ struct HomeView: View {
         switch change {
         case .start: editing = true
         case .done: editing = false
-        case .reset: save(standard)
+        case .reset: save(.standard)
         case let .size(tile, size): save(layout.sizing(tile, size))
         case let .hide(tile): save(layout.hiding(tile))
         case .gallery: showsGallery = true
@@ -795,7 +798,9 @@ struct HomeView: View {
             } else {
                 try await connection.preferences()
             }
-            preferences.homeTiles = next == .standard ? nil : next.preferences
+            // The first Seerr list where their place is held is the app's doing, not this iPhone's choice.
+            let kept = next.holdingPlace(ofFirstSeerrList: connection.firstSeerrList)
+            preferences.homeTiles = kept == .standard ? nil : kept.preferences
             try await connection.save(preferences)
         }
     }

@@ -267,7 +267,7 @@ describe("Seerr lists routes", () => {
   it.effect("Seerr silent: what was last read stays, past the hour too; a list never read is left out", () =>
     Effect.gen(function*() {
       const answers = { down: false, heist: { status: 500 } as Answer }
-      const { api } = yield* setUp({
+      const { api, home } = yield* setUp({
         services,
         answer: (call) => {
           if (call.service === "seerr" && answers.down) return { status: 503 }
@@ -283,8 +283,11 @@ describe("Seerr lists routes", () => {
 
       answers.down = true
       yield* TestClock.adjust(seerrListKeptMs * 3)
+      const before = listReads(home.calls).length
       const kept = yield* api.list({ query: {} })
       expect(kept.status).toBe("unavailable")
+      // Seerr didn't list its rows: it is asked for none of their titles.
+      expect(listReads(home.calls).slice(before)).toEqual(["/api/v1/settings/discover"])
       expect(kept.items.map((list) => list.id)).toEqual(read.items.map((list) => list.id))
       expect(kept.items[0]!.titles.map((title) => title.title)).toEqual(
         read.items[0]!.titles.map((title) => title.title)
@@ -360,6 +363,10 @@ describe("Seerr lists routes", () => {
       ])
       yield* api.page({ params: { id: "trending" }, query: { page: "2" } })
       expect(listReads(home.calls)).toEqual(["/api/v1/settings/discover", "/api/v1/discover/trending?page=2"])
+      // A pull reads a list anew, its next pages with it.
+      yield* api.list({ query: { read: "now" } })
+      yield* api.page({ params: { id: "trending" }, query: { page: "2" } })
+      expect(listReads(home.calls).filter((path) => path === "/api/v1/discover/trending?page=2")).toHaveLength(2)
       // A custom list, by Seerr's number for it.
       const hbo = yield* api.page({ params: { id: "custom-14" }, query: { page: "3" } })
       expect(hbo.more).toBe(false)
@@ -388,6 +395,16 @@ describe("Seerr lists routes", () => {
         answer: (call) => call.path.includes("page=2") ? { status: 500 } : seerr()(call)
       })
       expect(yield* api.page({ params: { id: "trending" }, query: { page: "2" } })).toEqual({ titles: [], more: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("what is to come is read anew on another day, within the hour too", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: seerr() }, Date.parse("2026-12-09T23:45:00Z"))
+      yield* api.list({ query: {} })
+      yield* TestClock.adjust(30 * 60_000)
+      yield* api.list({ query: {} })
+      // Its rows and its other lists are the hour's; yesterday's titles to come are not today's.
+      expect(listReads(home.calls).slice(9)).toEqual(["/api/v1/discover/tv?firstAirDateGte=2026-12-10&page=1"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the home's day, not the server's, dates what is to come", () =>

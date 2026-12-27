@@ -26,15 +26,6 @@ struct SpottedTile: View {
     private var shown: [SpottedTitle] { Self.latest(of: titles, small: small, shownAs: shownAs, rows: rows) }
     private var hint: String { String(localized: "Opens Spotted") }
 
-    /// A poster tapped, by its title's id.
-    private var opening: ((String) -> Void)? {
-        open.map { open in
-            { id in
-                if let spotted = shown.first(where: { $0.id == id }) { open(spotted) }
-            }
-        }
-    }
-
     /// The titles a tile shows, the latest first: the four spotted last on each of its rows, one more
     /// than four as Latest (the last one in full, four small posters under it), or the last one alone
     /// on a small tile.
@@ -99,7 +90,7 @@ struct SpottedTile: View {
         Tile {
             TileHeaderButton(header: header, hint: hint, open: openList)
             if shown.isEmpty { TileCaption(text: Self.nothingYet) }
-            TilePosters(posters: shown.map { TilePoster(id: $0.id, title: $0.title.title, posterUrl: $0.title.posterUrl, line: $0.title.cardLine, short: $0.title.shortCardLine) }, rows: rows, open: opening)
+            TilePosters(shown, rows: rows, open: open) { $0.title.tilePoster }
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .readsAsOneTile(openList == nil, hint: hint)
@@ -110,25 +101,14 @@ struct SpottedTile: View {
             TileHeader(title: String(localized: "Spotted"), systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), follows: follows ? true : nil)
             Spacer(minLength: 8)
             if let last = shown.first {
-                HStack(alignment: .center, spacing: 10) {
-                    Poster(url: PosterSize.small.url(last.title.posterUrl), title: last.title.title, cornerRadius: 8)
-                        .frame(width: 48)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(last.title.title)
-                            .font(TileFont.nameEmphasized)
-                            .foregroundStyle(TileInk.text)
-                            .lineLimit(2)
-                        TileCaption(text: last.title.cardLine)
-                    }
-                }
+                TileTitle(title: last.title)
                 Spacer(minLength: 8)
             } else {
                 TileCaption(text: Self.nothingYet)
                 Spacer(minLength: 8)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Spotted")
+        .readsAsOneTile(true, hint: hint)
     }
 
     /// What the tile says in a home whose Spotarr has found no title yet.

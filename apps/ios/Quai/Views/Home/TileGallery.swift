@@ -107,15 +107,7 @@ private struct TileGalleryItem<Preview: View>: View {
     let preview: (HomeTile, TileSize) -> Preview
 
     /// "Transfers, Speeds, small"; "Services, large" for a kind's name alone.
-    private var spoken: String { (name == tile.title ? name : "\(tile.title), \(name)") + ", " + sizeSpoken }
-
-    private var sizeSpoken: String {
-        switch size {
-        case .small: String(localized: "small")
-        case .large: String(localized: "large")
-        case .extraLarge: String(localized: "extra large")
-        }
-    }
+    private var spoken: String { (name == tile.title ? name : "\(tile.title), \(name)") + ", " + size.spoken }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

@@ -93,7 +93,7 @@ enum HomeTile: Hashable, Identifiable {
     /// A tile of posters: it has a third size, extra large, two rows of them.
     var hasExtraLarge: Bool {
         switch self {
-        case .seerrList, .forYou, .spotted, .addedToLibrary, .downloaded: true
+        case .seerrLists, .seerrList, .forYou, .spotted, .addedToLibrary, .downloaded: true
         default: false
         }
     }
@@ -110,9 +110,6 @@ enum HomeTile: Hashable, Identifiable {
 
     /// A view drawn as a square alone: a service tile, never large.
     var isSmallOnly: Bool { service != nil }
-
-    /// Whether it has two sizes to choose from.
-    var resizes: Bool { !isLargeOnly && !isSmallOnly }
 
     /// The kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
@@ -193,6 +190,24 @@ enum TileSize: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Said aloud after a tile's name in the gallery: "Services, large".
+    var spoken: String {
+        switch self {
+        case .small: String(localized: "small")
+        case .large: String(localized: "large")
+        case .extraLarge: String(localized: "extra large")
+        }
+    }
+
+    /// What the button that gives a tile this size says: "Make Storage small".
+    func resizeLabel(of name: String) -> String {
+        switch self {
+        case .small: String(localized: "Make \(name) small")
+        case .large: String(localized: "Make \(name) large")
+        case .extraLarge: String(localized: "Make \(name) extra large")
+        }
+    }
+
     var symbol: String {
         switch self {
         case .small: "square"
@@ -270,7 +285,7 @@ struct HomeLayout: Equatable {
         let swapped = { (tiles: Set<HomeTile>) in tiles.contains(.forYou) ? tiles.subtracting([.forYou]).union([.seerrLists]) : tiles }
         return HomeLayout(
             boards: listed.map { $0.map { $0 == .forYou ? .seerrLists : $0 } },
-            hidden: swapped(hidden), small: swapped(small), extraLarge: []
+            hidden: swapped(hidden), small: swapped(small), extraLarge: extraLarge
         )
     }
 
@@ -281,6 +296,14 @@ struct HomeLayout: Equatable {
         guard let id, isOn(.seerrLists) else { return self }
         let first = HomeTile.seerrList(id)
         return isOn(first) ? hiding(.seerrLists) : replacing(.seerrLists, with: first)
+    }
+
+    /// As this iPhone keeps it: the first Seerr list's tile, where `placing` drew it, is no choice of
+    /// its own, so their place is held again, at the tile's size. As it is once the Home shows
+    /// another list, or none.
+    func holdingPlace(ofFirstSeerrList id: String?) -> HomeLayout {
+        guard let id, hidden.contains(.seerrLists) else { return self }
+        return replacing(.seerrList(id), with: .seerrLists)
     }
 
     /// The boards as the Home keeps them: a tile once, on the first board that lists it; a kind no
@@ -341,9 +364,7 @@ struct HomeLayout: Equatable {
         return extraLarge.contains(tile) && tile.hasExtraLarge ? .extraLarge : .large
     }
 
-    /// Whether a tile is on the Home at this size: the gallery marks the size it has, not its other one.
-    func isOn(_ tile: HomeTile, small: Bool) -> Bool { isOn(tile) && isSmall(tile) == small }
-
+    /// Whether a tile is on the Home at this size: the gallery marks the size it has, not its other ones.
     func isOn(_ tile: HomeTile, size: TileSize) -> Bool { isOn(tile) && self.size(of: tile) == size }
 
     /// The board a tile is on.
@@ -392,10 +413,6 @@ struct HomeLayout: Equatable {
 
     /// With a tile the gallery adds at the size it draws it: one already on the Home takes that size,
     /// where it is. A view that needs the whole width stays large.
-    func adding(_ tile: HomeTile, small: Bool, toBoard board: Int) -> HomeLayout {
-        adding(tile, size: small ? .small : .large, toBoard: board)
-    }
-
     func adding(_ tile: HomeTile, size: TileSize, toBoard board: Int) -> HomeLayout {
         adding(tile, toBoard: board).sizing(tile, size)
     }
@@ -419,11 +436,6 @@ struct HomeLayout: Equatable {
         if upcomingShownAs == UpcomingShownAs.calendar.rawValue { next = next.replacing(.upcoming, with: .upcomingCalendar) }
         if trackersShownAs == TrackersShownAs.ratio.rawValue { next = next.replacing(.trackers, with: .trackersRatio) }
         return next
-    }
-
-    /// Small made large, large made small; a view that needs the whole width stays large, a service tile small.
-    func resizing(_ tile: HomeTile) -> HomeLayout {
-        sizing(tile, isSmall(tile) ? .large : .small)
     }
 
     /// At another size, one its kind has: else as it is.

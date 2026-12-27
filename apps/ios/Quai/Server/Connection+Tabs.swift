@@ -16,6 +16,10 @@ extension Connection {
             if tab == .home, homeLayout.isOn(.storageTrend) {
                 group.addTask { await self.loadStorageWeek() }
             }
+            // For you's ideas, only for its tile: off the Home until this iPhone adds it.
+            if tab == .home, homeLayout.isOn(.forYou) {
+                group.addTask { await self.loadSuggestions(now: now) }
+            }
             // What Spotarr found, only for its tile.
             if tab == .home, HomeTile.spotted.views.contains(where: homeLayout.isOn) {
                 group.addTask { await self.loadSpottedForHome() }
@@ -28,7 +32,7 @@ extension Connection {
         case .fixes: await loadFixes(now: now)
         case .homeTiles: await loadPreferences()
         case .requests: await loadRequests(now: now)
-        case .suggestions, .seerrLists: await loadTitlesToAdd(read, now: now)
+        case .seerrLists: await loadSeerrLists(now: now)
         case .upcoming: await loadUpcoming(now: now)
         case .library, .downloaded: await loadTitles(read)
         case .journal: await loadJournal()
@@ -36,11 +40,6 @@ extension Connection {
         case .trackers: await loadTrackersTile()
         case .seedingOnly: await loadSeedingOnly()
         }
-    }
-
-    /// The titles to add: For you's ideas, or the Seerr lists.
-    private func loadTitlesToAdd(_ read: TabRead, now: Bool) async {
-        if read == .seerrLists { await loadSeerrLists(now: now) } else { await loadSuggestions(now: now) }
     }
 
     /// The library's titles, or those of them that arrived lately.
@@ -61,7 +60,7 @@ extension Connection {
 
 /// What a tab shows, read each time it opens.
 enum TabRead: Equatable {
-    case fixes, homeTiles, requests, suggestions, seerrLists, upcoming, library, downloaded, journal, services, trackers, seedingOnly
+    case fixes, homeTiles, requests, seerrLists, upcoming, library, downloaded, journal, services, trackers, seedingOnly
 }
 
 extension AppTab {
@@ -69,7 +68,7 @@ extension AppTab {
     var reads: [TabRead] {
         switch self {
         // What only seeds, for the large Storage tile's line: the list Quai Home keeps, served at once.
-        case .home: [.fixes, .homeTiles, .requests, .suggestions, .seerrLists, .upcoming, .library, .downloaded, .services, .trackers, .seedingOnly]
+        case .home: [.fixes, .homeTiles, .requests, .seerrLists, .upcoming, .library, .downloaded, .services, .trackers, .seedingOnly]
         case .library: [.library]
         // The library: a running activity shows its title's poster and opens its page.
         case .activity: [.journal, .library]

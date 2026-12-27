@@ -184,15 +184,16 @@ private struct PostersTile: View {
     private var largeBody: some View {
         Tile {
             TileHeaderButton(header: TileHeader(title: title, systemImage: systemImage, color: color, detail: detail, opens: true), hint: hint, open: openList)
-            TilePosters(
-                posters: posters.map { TilePoster(id: $0.id, title: $0.item.title, posterUrl: $0.item.posterUrl, line: $0.line, color: $0.color, spoken: $0.spoken) },
-                rows: rows,
-                open: open.map { open in
-                    { id in
-                        if let entry = posters.first(where: { $0.id == id }) { open(entry.item) }
-                    }
-                }
-            )
+            TilePosters(posters, rows: rows, open: openEntry) {
+                TilePoster(id: $0.id, title: $0.item.title, posterUrl: $0.item.posterUrl, line: $0.line, color: $0.color, spoken: $0.spoken)
+            }
+        }
+    }
+
+    /// A poster tapped: its title.
+    private var openEntry: ((Entry) -> Void)? {
+        open.map { open in
+            { open($0.item) }
         }
     }
 
@@ -211,7 +212,7 @@ private struct PostersTile: View {
     private func caption(of entry: Entry) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(entry.item.title)
-                .font(TileFont.posterTitle(small: true))
+                .font(TileFont.posterTitle)
                 .foregroundStyle(TileInk.text)
                 .lineLimit(1)
             Text(entry.line)

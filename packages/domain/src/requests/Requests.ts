@@ -25,7 +25,7 @@ import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { inTurn } from "../integrations/arr.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { foundMovie, movieSearchRead } from "../integrations/radarr.ts"
-import { regionOf, Seerr } from "../integrations/seerr.ts"
+import { regionOf, requestedWhileWaiting, Seerr, waitingKey } from "../integrations/seerr.ts"
 import { foundSeries, seriesSearchRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 
@@ -92,6 +92,8 @@ export class Requests extends Context.Service<Requests, {
    * is requested. Each service that doesn't answer adds nothing.
    */
   readonly search: (query: string) => Effect.Effect<SearchResults, HomeOffline>
+  /** The titles waiting for approval in Seerr, by `waitingKey`, as last worked out: none without Seerr. */
+  readonly requested: Effect.Effect<ReadonlySet<string>, HomeOffline>
   readonly seasons: (tmdbId: string) => Effect.Effect<SeriesSeasons, RequestError>
   readonly users: Effect.Effect<SeerrUsers, HomeOffline>
   /** A title's info, with where it streams in `region` (the iPhone's). */
@@ -188,7 +190,11 @@ export class Requests extends Context.Service<Requests, {
       const requested = Effect.gen(function*() {
         if (!(yield* reaches)) return new Set<string>()
         const { value } = yield* waiting.latest()
-        return new Set(value.list.items.map((request) => `${request.kind}:${request.tmdbId}`))
+        return new Set(
+          value.list.items.flatMap((request) =>
+            request.tmdbId === undefined ? [] : [waitingKey(request.kind, request.tmdbId)]
+          )
+        )
       })
 
       const users = Effect.gen(function*(): Effect.fn.Return<SeerrUsers, HomeOffline> {
@@ -234,6 +240,7 @@ export class Requests extends Context.Service<Requests, {
             })
           ),
 
+        requested,
         search: (raw) =>
           Effect.gen(function*() {
             const services = yield* reads.services
@@ -252,11 +259,7 @@ export class Requests extends Context.Service<Requests, {
             const items = inTurn(
               Option.getOrElse(values.movies, () => []).map(foundMovie),
               Option.getOrElse(values.series, () => []).map(foundSeries)
-            ).map((item) =>
-              item.state === "requestable" && asked.has(`${item.kind}:${item.tmdbId}`)
-                ? { ...item, state: "requested" as const }
-                : item
-            )
+            ).map((item) => requestedWhileWaiting(item, asked))
             if (found.size >= 500) found.clear()
             for (const item of items) {
               if (item.tmdbId !== undefined) found.set(`${item.kind}:${item.tmdbId}`, item.title)

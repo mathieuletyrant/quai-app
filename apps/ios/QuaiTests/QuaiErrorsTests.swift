@@ -79,11 +79,11 @@ struct QuaiErrorsTests {
 @MainActor
 struct TabReadTests {
     @Test func eachTabReadsWhatItShows() {
-        #expect(AppTab.home.reads == [.fixes, .homeTiles, .requests, .suggestions, .upcoming, .library, .downloaded, .services, .trackers, .seedingOnly])
+        #expect(AppTab.home.reads == [.fixes, .homeTiles, .requests, .seerrLists, .upcoming, .library, .downloaded, .services, .trackers, .seedingOnly])
         #expect(AppTab.library.reads == [.library])
         #expect(AppTab.activity.reads == [.journal, .library])
         #expect(AppTab.settings.reads.isEmpty)
-        #expect(AppTab.search.reads.isEmpty)
+        #expect(AppTab.search.reads == [.seerrLists])
     }
 
     @Test func theServerOutOfReachIsTheServersStatus() {

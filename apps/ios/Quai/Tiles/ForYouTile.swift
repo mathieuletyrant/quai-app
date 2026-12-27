@@ -76,11 +76,7 @@ struct ForYouTile: View {
                 header: TileHeader(title: String(localized: "For you"), systemImage: Self.symbol, color: Palette.library, opens: true),
                 hint: hint, open: openList
             )
-            TilePosters(posters: shown.map(\.title.tilePoster), rows: rows, open: open.map { open in
-                { id in
-                    if let idea = shown.first(where: { $0.title.id == id }) { open(idea) }
-                }
-            })
+            TilePosters(shown, rows: rows, open: open) { $0.title.tilePoster }
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .readsAsOneTile(openList == nil, hint: hint)
@@ -91,24 +87,13 @@ struct ForYouTile: View {
             TileHeader(title: String(localized: "For you"), systemImage: Self.symbol, color: Palette.library)
             Spacer(minLength: 8)
             if let first = shown.first {
-                HStack(alignment: .center, spacing: 10) {
-                    Poster(url: PosterSize.small.url(first.title.posterUrl), title: first.title.title, cornerRadius: 8)
-                        .frame(width: 48)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(first.title.title)
-                            .font(TileFont.nameEmphasized)
-                            .foregroundStyle(TileInk.text)
-                            .lineLimit(2)
-                        TileCaption(text: first.title.cardLine)
-                    }
-                }
+                TileTitle(title: first.title)
                 Spacer(minLength: 8)
                 if let because = Because.line(for: first) {
                     TileCaption(text: because)
                 }
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens For you")
+        .readsAsOneTile(true, hint: hint)
     }
 }
