@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { workedOutList, type WorkingOut } from "@quai/domain/home/WorkedOutList.ts"
-import { Deferred, Effect, Fiber } from "effect"
+import { Deferred, Effect, Fiber, Logger } from "effect"
 import { TestClock } from "effect/testing"
 
 /** A list whose working out is its number, each logged with why it was worked out. */
@@ -60,6 +60,45 @@ describe("a worked-out list", () => {
       yield* Deferred.succeed(slow, undefined)
       expect((yield* Fiber.join(reader)).value).toBe(2)
       expect(workings).toBe(2)
+    }))
+
+  it.effect("outdated: nothing is worked out until a reader asks, who never gets the one from before", () =>
+    Effect.gen(function*() {
+      const { list, why } = yield* counting
+      yield* list.latest()
+      yield* list.outdate
+      yield* TestClock.adjust("1 second")
+      expect(why).toEqual(["served"])
+      expect((yield* list.latest()).value).toBe(2)
+      expect((yield* list.latest()).value).toBe(2)
+      expect(why).toEqual(["served", "served"])
+    }))
+
+  it.effect("how long a reader waited is logged; a working out nobody waited for isn't", () => {
+    const lines: Array<string> = []
+    const captured = Logger.layer([Logger.make(({ message }) => void lines.push(String(message)))])
+    return Effect.gen(function*() {
+      const list = yield* workedOutList<number, never, never>({
+        name: "numbers",
+        everyMs: 60_000,
+        workOut: () => Effect.as(TestClock.adjust("3 seconds"), 1)
+      })
+      yield* list.latest()
+      yield* list.latest({ pull: true })
+      yield* list.check
+      expect(lines).toEqual([
+        "numbers worked out for a reader in 3000 ms",
+        "numbers worked out for a reader in 3000 ms"
+      ])
+    }).pipe(Effect.provide(captured))
+  })
+
+  it.effect("nobody asking: it is never worked out by itself", () =>
+    Effect.gen(function*() {
+      const { list, why } = yield* counting
+      yield* list.latest()
+      yield* TestClock.adjust("1 day")
+      expect(why).toEqual(["served"])
     }))
 
   it.effect("an action that fails still works the list out again", () =>

@@ -19,7 +19,7 @@ import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome, settle } from "../fakeHome.ts"
+import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { TestApp } from "../testApp.ts"
 
@@ -482,8 +482,7 @@ describe("For you routes", () => {
       )
       expect(yield* because).toEqual(new Set(["Runner", "Nero", "Severance"]))
       yield* fixes.delete({ params: { id: "unmonitored-movie-48" } })
-      // Worked out in the background: an hour before the next on its own.
-      yield* settle
+      // Outdated by the delete: worked out again for this reader.
       expect(yield* because).toEqual(new Set(["Nero", "Severance"]))
     }).pipe(Effect.provide(TestApp)))
 

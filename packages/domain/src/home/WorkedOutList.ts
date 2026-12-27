@@ -2,8 +2,8 @@ import { Clock, Effect, Schedule, Semaphore } from "effect"
 
 /**
  * Why a worked-out list is worked out (GLOSSARY: worked-out list): a reader found none recent
- * enough (`served`), a pull, an action that changed what it holds (`change`), or its own pace
- * (`check`).
+ * enough (`served`), a pull, an action that changed what it holds (`change`), or, for a list
+ * something comes from while nobody looks, its own pace (`check`).
  */
 export type WorkingOut = "served" | "pull" | "change" | "check"
 
@@ -27,12 +27,19 @@ export interface WorkedOutList<A, E, R> {
    * waits for the new one. When that one fails, the one kept is dropped.
    */
   readonly changing: <B, F, S>(effect: Effect.Effect<B, F, S>) => Effect.Effect<B, F, S | R>
+  /**
+   * Something changed what the list holds, and nobody reads it right after: the one kept is never
+   * served again, and nothing is read until a reader asks, who waits for the new one.
+   */
+  readonly outdate: Effect.Effect<void>
 }
 
 /**
  * Keeps a worked-out list: `workOut` reads the services anew (`before`: the last working out, for
  * what a silent service keeps). A working out a reader takes is at most `everyMs` old, or began
- * after they asked: a pull or an action never gets one read before it.
+ * after they asked: a pull or an action never gets one read before it. By itself it reads nothing
+ * while nobody asks: only a list something comes from while nobody looks (a notification, what is
+ * remembered at night) is also worked out `atItsOwnPace`. How long a reader waited is logged.
  */
 export const workedOutList = <A, E, R>(options: {
   /** What it lists, for the log: "fixes". */
@@ -61,6 +68,11 @@ export const workedOutList = <A, E, R>(options: {
           const number = begun
           const value = yield* options.workOut(why, kept, startedAt)
           kept = { value, startedAt, number }
+          // What an iPhone waited for: the figure to judge a list's pace on, in Quai Home's log.
+          if (why === "served" || why === "pull") {
+            const tookMs = (yield* Clock.currentTimeMillis) - startedAt
+            yield* Effect.logInfo(`${options.name} worked out for a reader in ${tookMs} ms`)
+          }
           return kept
         }))
       })
@@ -88,11 +100,17 @@ export const workedOutList = <A, E, R>(options: {
               Effect.forkDetach({ startImmediately: true })
             )
           })
-        )
+        ),
+      outdate: Effect.sync(() => {
+        outdated = begun
+      })
     }
   })
 
-/** Works a list out at once, then every `everyMs`, for as long as Quai Home runs, whether anyone reads it or not. */
+/**
+ * Works a list out at once, then every `everyMs`, for as long as Quai Home runs, whether anyone
+ * reads it or not: only for a list something comes from while nobody looks.
+ */
 export const atItsOwnPace = (name: string, everyMs: number, check: Effect.Effect<void>) =>
   check.pipe(
     Effect.catchCause((cause) => Effect.logError(`${name} not worked out`, cause)),

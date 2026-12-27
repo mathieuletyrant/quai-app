@@ -3,7 +3,7 @@ import OpenAPIRuntime
 
 // For you (GLOSSARY): ideas of titles to add.
 extension Connection {
-    /// The ideas as Quai Home last worked them out (every hour, and after an add): served at once. `now` (a pull)
+    /// The ideas as Quai Home last worked them out, or works them out now when they are over an hour old or a title was added since. `now` (a pull)
     /// works them out again.
     func loadSuggestions(now: Bool = false) async {
         await read(\.suggestions) {

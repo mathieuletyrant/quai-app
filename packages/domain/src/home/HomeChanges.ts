@@ -17,8 +17,8 @@ export type HomeChange =
 export type Following =
   /** The app reads the list right after: worked out again before the action answers (`WorkedOutList.changing`). */
   | { readonly waited: <A, E, R>(action: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R> }
-  /** Worked out again in the background, once the action succeeded. */
-  | { readonly after: Effect.Effect<void> }
+  /** Outdated once the action succeeded, before it answers: worked out again for its next reader (`WorkedOutList.outdate`). */
+  | { readonly outdated: Effect.Effect<void> }
 
 /**
  * Which worked-out lists a home change has worked out again: each list says the changes it follows,
@@ -43,8 +43,8 @@ export class HomeChanges extends Context.Service<HomeChanges, {
             (changed, list) => "waited" in list ? list.waited(changed) : changed,
             action
           )
-          const after = following.flatMap((list) => "after" in list ? [list.after] : [])
-          return Effect.tap(waited, () => Effect.forkDetach(Effect.all(after, { discard: true })))
+          const outdated = following.flatMap((list) => "outdated" in list ? [list.outdated] : [])
+          return Effect.tap(waited, () => Effect.all(outdated, { discard: true }))
         })
     }
   })

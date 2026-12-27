@@ -87,10 +87,10 @@ export const testAppWith = <E>(
         DeleteTitle.layer.pipe(Layer.provide(Seerr.layer)),
         TitleSubtitles.layer,
         Storage.layer,
-        FreeUpSpace.layerWithoutLoop,
+        FreeUpSpace.layer,
         // The Seerr lists read the requests waiting: the same list as the routes'.
-        SeerrLists.layer.pipe(Layer.provideMerge(Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)))),
-        Suggestions.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
+        SeerrLists.layer.pipe(Layer.provideMerge(Requests.layer.pipe(Layer.provide(Seerr.layer)))),
+        Suggestions.layer.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layerWithoutLoop,
         AlertActions.layer,
         Services.layer,

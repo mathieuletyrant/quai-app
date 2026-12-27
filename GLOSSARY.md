@@ -189,11 +189,14 @@ that service's: what changed is read again.
 while its Identification runs), sending a snapshot when the answer changes. The Hub sets the list.
 _Avoid_: subscription, poller
 
-**Worked-out list**. A list Quai Home works out on its own, at its own pace, again after an action
-that changes it and on a pull, and that every screen reads as it is; so does a notification of
+**Worked-out list**. A list Quai Home works out and keeps, again after an action that changes it
+and on a pull, and that every screen reads as it is; so does a notification of
 *To fix*: what the app shows and what is notified come from one working out (the requests waiting
-notify from the request flow's watch). *To fix* and the requests waiting (every 2 minutes), Upcoming's
-own reads (every 10 minutes) and *Free up space* (every 15 minutes) are; Upcoming's deletions and
+notify from the request flow's watch). One something comes from while nobody looks is also worked
+out at its own pace: *To fix* (every 2 minutes: its notifications) and Upcoming's own reads (every
+10 minutes: the space back remembered at night). One that is only shown is worked out when it is
+read and the one kept is too old, and reads nothing while nobody looks: the requests waiting (kept
+2 minutes), *Free up space* (15 minutes) and *For you* (an hour). Upcoming's deletions and
 removals are the To fix list's. A service that didn't answer keeps its last items, with since when it is
 silent.
 _Avoid_: snapshot (a watch's), cache, kept list
@@ -656,7 +659,7 @@ recommendations (through Seerr) for the 15 titles the home watched last on its m
 series) and, after them, added last to Radarr and Sonarr, each idea once with the titles that recommend
 it (its *because*, and *watched* for those watched, which weigh double), most recommended first, then
 the best rated. Only titles free to request: none the library has, Seerr was asked for, or anyone
-played on a media server. Worked out by Quai Home every hour and right after a title is added or deleted, the 100 best
+played on a media server. A worked-out list, worked out when read and kept an hour, or until a title is added or deleted, the 100 best
 kept; the iPhone lists them all, the best first: its tile shows the best four, the screen it opens
 every one. A pull works them out again. The screen's filters keep the ideas of a kind, of a genre
 (TMDB's, as Seerr names it for movies or for series; an idea's `genres`), rated 7 or 8 and more, or
@@ -751,8 +754,8 @@ _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead tor
 
 **Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one
 go: their torrents leave the download client with their files. Opened from Storage (a row there while anything
-only seeds, whatever the free space), from the Home's large Storage tile, whichever its view (a line under it, the same while) and from a Disk low alert. Quai Home works it out every 15 minutes (its
-*check*, whose time the sheet shows), so it shows at once; a pull, and a removal, work it out again. A
+only seeds, whatever the free space), from the Home's large Storage tile, whichever its view (a line under it, the same while) and from a Disk low alert. Quai Home works it out when it is read and keeps it 15 minutes (its
+*check*, whose time the sheet shows); a pull, and a removal, work it out again. A
 worked-out list: Radarr or Sonarr not answering keeps the titles of the check before, with since when
 (none right after a removal); without a download client, nothing is listed.
 A tool, not a fix: nothing notifies.
@@ -807,7 +810,7 @@ _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
-The screen's are a worked-out list, every 2 minutes. One approved on the screen stays under them, *Approved*,
+The screen's are a worked-out list, worked out when read and kept 2 minutes. One approved on the screen stays under them, *Approved*,
 until the screen is left: **Open** goes to its *Title page* (*Search now* and *Interactive search* are there),
 once Seerr has sent the title to Radarr or Sonarr.
 
