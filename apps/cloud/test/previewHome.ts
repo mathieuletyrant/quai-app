@@ -178,10 +178,10 @@ const previewFiles: FakeHomeOptions["disk"] = Object.fromEntries(previewTorrents
 
 /** A language as Bazarr says it. */
 const subtitlesIn = (code2: string) => ({ code2, forced: false, hi: false })
-/** Sintel: Spanish beside its file, German missing. */
+/** Sintel: Spanish beside its file, for the hearing impaired, German missing. */
 const previewBazarrMovies = (call: { readonly path: string }) => {
   const radarrId = Number(new URL(call.path, "http://home").searchParams.get("radarrid[]"))
-  const sintel = { radarrId, subtitles: [subtitlesIn("es")], missing_subtitles: [subtitlesIn("de")] }
+  const sintel = { radarrId, subtitles: [{ ...subtitlesIn("es"), hi: true }], missing_subtitles: [subtitlesIn("de")] }
   return { json: { data: radarrId === 57 ? [sintel] : [] } }
 }
 /** Every series: English beside each episode, but the seventh of a season and after, where it is missing. */

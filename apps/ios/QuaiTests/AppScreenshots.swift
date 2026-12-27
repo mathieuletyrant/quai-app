@@ -600,6 +600,23 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(detail, "02-library-title")
+
+        // Its file, further down its page: the subtitles beside it, those for the hearing impaired said so.
+        let file = try #require(try await connection.titleDetail(item).file, "Sintel has no file in the preview")
+        let subtitles = try await connection.titleSubtitles(item)
+        let fileSection = try Self.show(
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    MediaFileSection(file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: SubtitlesSearch(), searchSubtitles: { _ in })
+                }
+                .padding()
+            }
+            .tint(.quaiAccent)
+            .preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(fileSection, "02-library-title-file")
         guard everyScreen else { return }
 
         // A series of the library: its Add more seasons button, for the seasons not in Sonarr yet.
