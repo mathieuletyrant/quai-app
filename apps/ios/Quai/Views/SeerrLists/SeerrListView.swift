@@ -9,7 +9,7 @@ struct SeerrListPages: Equatable {
     private(set) var titles: [SearchResult] = []
     /// The page read next: the first one came with the list.
     private(set) var next = 2
-    /// No page follows the last one read, or it couldn't be read.
+    /// No page follows the last one read.
     private(set) var ended = false
 
     /// Whether a page is left to read, for a list that says it has more than its first titles.
@@ -21,9 +21,6 @@ struct SeerrListPages: Equatable {
         next += 1
         ended = !page.more
     }
-
-    /// The page couldn't be read: the list ends where it is.
-    mutating func end() { ended = true }
 
     /// Every title listed, the first ones then the pages': each once, as TMDB may list one on two pages.
     func all(after first: [SearchResult]) -> [SearchResult] {
@@ -93,14 +90,10 @@ struct SeerrListView: View {
 
     private func readNext() async {
         guard footShown else { return }
-        do {
-            let page = try await connection.seerrListPage(of: id, page: pages.next)
-            guard !Task.isCancelled else { return }
-            pages.took(page)
-        } catch {
-            // Seerr's own lists say nothing when it is silent: the list ends where it is.
-            if !Task.isCancelled { pages.end() }
-        }
+        // A page that couldn't be read is asked again the next time the foot comes on screen: the
+        // list isn't cut short for a call that failed.
+        guard let page = try? await connection.seerrListPage(of: id, page: pages.next), !Task.isCancelled else { return }
+        pages.took(page)
     }
 }
 

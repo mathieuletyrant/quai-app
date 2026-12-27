@@ -4884,12 +4884,12 @@
         }
       }
     },
-    "Drag a tile onto another to move it. The corner arrows make it large or small." : {
+    "Drag a tile onto another to move it. The corner arrows change its size." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glissez une tuile sur une autre pour la déplacer. Les flèches du coin l'agrandissent ou la réduisent."
+            "value" : "Glissez une tuile sur une autre pour la déplacer. Les flèches du coin changent sa taille."
           }
         }
       }

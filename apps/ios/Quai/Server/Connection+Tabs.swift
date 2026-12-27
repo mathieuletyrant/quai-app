@@ -72,7 +72,6 @@ extension AppTab {
         case .library: [.library]
         // The library: a running activity shows its title's poster and opens its page.
         case .activity: [.journal, .library]
-        // The Seerr lists, shown before a search.
         case .search: [.seerrLists]
         case .settings: []
         }

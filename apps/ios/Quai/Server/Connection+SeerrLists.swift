@@ -30,9 +30,11 @@ extension Connection {
     var seerrListsOnSearch: SeerrListsOnSearch { SeerrListsOnSearch(devicePreferences?.seerrListsOnSearch) }
 
     /// Keeps what this iPhone chose for its Search tab's Seerr lists. Shown at once; back to what it
-    /// was when the server didn't save it.
+    /// was when the server didn't save it. Its preferences are read first when the Search tab opened
+    /// before they were: a choice made then is kept too, or said not to be.
     func choose(_ lists: SeerrListsOnSearch) async throws {
-        guard var next = devicePreferences, seerrListsOnSearch != lists else { return }
+        var next = if let devicePreferences { devicePreferences } else { try await preferences() }
+        guard SeerrListsOnSearch(next.seerrListsOnSearch) != lists else { return }
         let before = next.seerrListsOnSearch
         next.seerrListsOnSearch = lists.preferences
         do {

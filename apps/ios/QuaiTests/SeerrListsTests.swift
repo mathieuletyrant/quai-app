@@ -85,14 +85,15 @@ struct SeerrListsTests {
         #expect(pages.all(after: first.titles).count == 4)
     }
 
-    @Test func aListWithNoMoreOrAPageThatCouldNotBeReadEndsWhereItIs() throws {
+    @Test func aListWithNoMoreEndsWhereItIsAndAPageNotReadIsStillToRead() throws {
         // All its titles came with it, or Seerr dropped it meanwhile: nothing to read.
         #expect(try !SeerrListPages().hasMore(after: list("custom-13", [title(1)])))
         #expect(!SeerrListPages().hasMore(after: nil))
         let more = try list("trending", [title(1)], more: true)
-        var pages = SeerrListPages()
-        pages.end()
-        #expect(!pages.hasMore(after: more))
+        // A page that couldn't be read took nothing: the same page is still the next one.
+        let pages = SeerrListPages()
+        #expect(pages.hasMore(after: more))
+        #expect(pages.next == 2)
         #expect(pages.all(after: more.titles).map(\.tmdbId) == [1])
         // An empty page ends it too when Seerr says no page follows.
         var empty = SeerrListPages()

@@ -55,7 +55,6 @@ struct SearchView: View {
                 .padding(.bottom, Metrics.tabBarClearance)
             }
             .scrollDismissesKeyboard(.immediately)
-            // The Seerr lists, read anew from Seerr.
             .refreshable { await connection.loadSeerrLists(now: true) }
             .background(Palette.background.ignoresSafeArea())
             .navigationTitle("Search")
@@ -107,7 +106,6 @@ struct SearchView: View {
         .task(id: named) { await open(named) }
         .onAppear {
             dictation.finished = { text in query = text }
-            // A title requested from a Seerr list stands as requested there at once.
             requests.requested = { _ in await connection.loadSeerrLists() }
         }
         .onDisappear { dictation.cancel() }

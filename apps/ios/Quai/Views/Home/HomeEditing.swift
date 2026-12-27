@@ -192,7 +192,7 @@ struct HomeEditBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
-                Text("Drag a tile onto another to move it. The corner arrows make it large or small.")
+                Text("Drag a tile onto another to move it. The corner arrows change its size.")
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
