@@ -33,7 +33,6 @@ import { series } from "./series.ts"
 export const deletionsWithPosters = (reads: HomeReads["Service"], planned: ReadonlyArray<Planned>) =>
   Effect.gen(function*(): Effect.fn.Return<ReadonlyArray<Detected>, HomeOffline> {
     if (planned.length === 0) return []
-    // The libraries, for their posters.
     const { values } = yield* reads.all({
       movies: planned.some((entry) => entry.media === "movie") ? radarrMoviesRead : null,
       series: planned.some((entry) => entry.media === "series") ? sonarrSeriesRead : null

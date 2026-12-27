@@ -13,7 +13,7 @@ import { Journal } from "../journal/Journal.ts"
 import { Channels } from "../push/Channels.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { departureOf, DiskReadings } from "../storage/DiskReadings.ts"
-import { historyWatchId } from "./arrHistory.ts"
+import { isHistoryWatch } from "./arrHistory.ts"
 import {
   type Integration,
   Integrations,
@@ -231,8 +231,7 @@ export class Hub extends Context.Service<Hub, {
         (ctx) => owner.watcher.read({ watch: owner.watch, status: event.status, body: event.body }, ctx)
       )
       // A history read instead of a webhook says the same: something changed, what was read before is forgotten.
-      const service = (["radarr", "sonarr"] as const).find((watched) => historyWatchId(watched) === event.watchId)
-      return service === undefined ? read : Effect.andThen(reads.forget(service), read)
+      return isHistoryWatch(event.watchId) ? Effect.andThen(reads.forget(owner.watch.service), read) : read
     }
 
     const watchFailed = (event: EventOf<"WatchFailed">) => {
