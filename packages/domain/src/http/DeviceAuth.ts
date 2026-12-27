@@ -1,4 +1,4 @@
-import { appReadsHeader, CurrentDevice, DeviceAuth, InvalidSignature, RequestSignature } from "@quai/api"
+import { appReads, appReadsHeader, CurrentDevice, DeviceAuth, InvalidSignature, RequestSignature } from "@quai/api"
 import { Clock, Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiError } from "effect/http-api"
@@ -12,6 +12,14 @@ const bodyOf = (request: HttpServerRequest.HttpServerRequest) =>
   request.method === "GET" || request.method === "HEAD"
     ? Effect.succeed("")
     : Effect.orElseSucceed(request.text, () => "")
+
+/**
+ * Temporary (docs/temporary-code.md): the Library read by an app from before `appReads.libraryPull`,
+ * which can't say its pull (`read=now`). Each of its reads is taken as one, or its pull would show
+ * a library up to 10 minutes old.
+ */
+export const isLibraryReadWithoutPull = (url: string, reads: string | undefined) =>
+  /\/library(\?|$)/.test(url) && !(reads ?? "").split(",").includes(appReads.libraryPull)
 
 /** A pull, as every list's route says it in its query: `read=now`. */
 export const isPull = (url: string) => {
@@ -59,7 +67,8 @@ export const DeviceAuthLive = Layer.effect(
           if (device.value.deviceKey !== null) yield* signed(device.value.deviceKey)
           const request = yield* HttpServerRequest.HttpServerRequest
           // What acts decides on what the services say now (a grab over a file that just arrived), as a pull does.
-          const readsAnew = isPull(request.url) || request.method !== "GET"
+          const readsAnew = isPull(request.url) || request.method !== "GET" ||
+            isLibraryReadWithoutPull(request.url, request.headers[appReadsHeader])
           const pulledAt = readsAnew ? yield* reads.readSoFar : null
           return yield* httpEffect.pipe(
             Effect.provideService(CurrentDevice, {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
-import { builtInFlows, DeviceAuth, type DeviceId, type Library, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, builtInFlows, DeviceAuth, type DeviceId, type Library, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { slowAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
+import { isLibraryReadWithoutPull } from "@quai/domain/http/DeviceAuth.ts"
 import { libraryMovie, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, librarySeries, sonarrEvents, SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
 import { downloadsOf, versionOf } from "@quai/domain/library/Library.ts"
@@ -30,7 +31,7 @@ const recorded = recordedHome(routes)
 const movies = Schema.decodeUnknownEffect(RadarrMovies)(fixture("radarr/movies.json"))
 
 /** Connects a fake home, pairs an iPhone, and returns its signed-in client. */
-const phoneOn = (options: FakeHomeOptions) =>
+const phoneOn = (options: FakeHomeOptions & { readonly appReads?: string }) =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome(options)
     yield* home.connect
@@ -40,9 +41,16 @@ const phoneOn = (options: FakeHomeOptions) =>
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { ...iphone, code: qr.code }
     })
+    // As the app of today: its Library's pull says so (`appReads.libraryPull`).
     const api = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-        next(HttpClientRequest.bearerToken(request, token))))
+        next(
+          HttpClientRequest.setHeader(
+            HttpClientRequest.bearerToken(request, token),
+            appReadsHeader,
+            options.appReads ?? appReads.libraryPull
+          )
+        )))
     )
     return { home, api }
   })
@@ -330,6 +338,19 @@ describe("GET /api/library", () => {
       yield* TestClock.adjust(slowAnswerKeptMs)
       yield* listed(api)
       expect([asked("/api/v3/movie"), asked("/api/v3/series")]).toEqual([3, 3])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before the Library's pull: each of its reads has Radarr and Sonarr read anew", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* phoneOn({ answer: recorded, appReads: "downloadClients,spotarr" })
+      yield* listed(api)
+      yield* listed(api)
+      expect(home.calls.filter((call) => call.path === "/api/v3/movie")).toHaveLength(2)
+      expect(isLibraryReadWithoutPull("/api/library?unless=abc", undefined)).toBe(true)
+      expect(isLibraryReadWithoutPull("/api/library", "spotarr,libraryPull")).toBe(false)
+      // Only the Library: a title's page, what was downloaded are read as kept.
+      expect(isLibraryReadWithoutPull("/api/library/movie:1", undefined)).toBe(false)
+      expect(isLibraryReadWithoutPull("/api/library/downloaded", undefined)).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the same library has the same version; one with a service that didn't answer, its own", () =>

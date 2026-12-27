@@ -16,7 +16,8 @@ export const appReadsHeader = "x-quai-reads"
  * (`noWebhook`). Maintainerr (`maintainerr`), whose planned deletions an app from before reads only
  * Reclaimerr's of. Downloaded (`downloaded`), a flow's event an app from before reads as Imported. The players and
  * the viewers a playback flow follows (`flowFollows`), in its filter: an app from before reads a filter of nothing else.
- * Spotarr (`spotarr`), among the services.
+ * Spotarr (`spotarr`), among the services. The Library's pull (`libraryPull`): not something read, but
+ * an app that says it asks `read=now` when its Library is pulled; one from before can't.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -28,7 +29,8 @@ export const appReads = {
   noWebhook: "noWebhook",
   downloaded: "downloaded",
   flowFollows: "flowFollows",
-  spotarr: "spotarr"
+  spotarr: "spotarr",
+  libraryPull: "libraryPull"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */
