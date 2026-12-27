@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.55.0](https://github.com/mathieuletyrant/quai-app/compare/v3.54.0...v3.55.0) (2026-12-27)
+
+
+### ✨ Features
+
+* a title's page says which subtitles are for the hearing impaired ([3dc81f4](https://github.com/mathieuletyrant/quai-app/commit/3dc81f426faf4e5da4cdf5a3d8c77741d59c590b))
+* **console:** the console follows the browser's language ([47ba9c1](https://github.com/mathieuletyrant/quai-app/commit/47ba9c128e1bed5fd5a7739973b8614ee4588ef9))
+* **console:** the console in English and in French ([6d1c91d](https://github.com/mathieuletyrant/quai-app/commit/6d1c91d358048c1c5a6d6bc32abbb31aa3342fdd))
+* **home:** Quai Home answers and notifies each iPhone in its language ([4061149](https://github.com/mathieuletyrant/quai-app/commit/406114981a2846d10c2d205216e817e3df6389dc))
+* **home:** Quai Home's texts in English and in French ([4d29f17](https://github.com/mathieuletyrant/quai-app/commit/4d29f1710087f5954a90a28c8c4d9f19094017f3))
+* **ios:** the app in English and in French ([#554](https://github.com/mathieuletyrant/quai-app/issues/554)) ([1c36e80](https://github.com/mathieuletyrant/quai-app/commit/1c36e804cead8c89d2fcee2f9e9eeae1b85d4b12))
+* Seerr's lists on the Home and in Search, in place of For you ([caae468](https://github.com/mathieuletyrant/quai-app/commit/caae468869bf736f8089c061275ab952d5f428f7)), refs [#557](https://github.com/mathieuletyrant/quai-app/issues/557)
+
+
+### 🐛 Fixes
+
+* a failure is told apart by what it is, not by its words ([664e8a0](https://github.com/mathieuletyrant/quai-app/commit/664e8a0eab184b497c143c0992a95e7bf1c5513c))
+* a Seerr list's page asked again, and a Search choice made before the preferences were read ([acd6dfc](https://github.com/mathieuletyrant/quai-app/commit/acd6dfc1e6f30c1efb625d66ae42d9b6fd3122d8))
+* a title without a release after 30 days is only wanted, not a fix ([#561](https://github.com/mathieuletyrant/quai-app/issues/561)) ([6694d8e](https://github.com/mathieuletyrant/quai-app/commit/6694d8ed6c2f91a5de1adeae60405560d0fc4685))
+* **ios:** the Added to library tile reads "Ajouts récents" in French ([9f522c4](https://github.com/mathieuletyrant/quai-app/commit/9f522c42daa946bebcfda64972257510d05d0f6b))
+* **ios:** the journal's time reads "16 min ago" in French, not "-16 min" ([53182ff](https://github.com/mathieuletyrant/quai-app/commit/53182ff44940828d1262a135de1409cc71f6dd0a))
+* one function named has on the Home ([af0536e](https://github.com/mathieuletyrant/quai-app/commit/af0536e69f16c8e4651a98d4bd6ee7632fdc5aa9))
+* Seerr's lists read at launch, and a silent Seerr asked once ([f949b0a](https://github.com/mathieuletyrant/quai-app/commit/f949b0a012048b1214efa36af8fa1f36869ffd97))
+* the Home's title pages under a name of their own ([e224fe9](https://github.com/mathieuletyrant/quai-app/commit/e224fe9d7082444a2da904930dd7ba6b1704ba9d))
+* the kind's own check keeps its parameter ([f6597ef](https://github.com/mathieuletyrant/quai-app/commit/f6597ef5f9f90017101dec69dd84f2c38ad034e1))
+
 ## [3.54.0](https://github.com/mathieuletyrant/quai-app/compare/v3.53.2...v3.54.0) (2026-12-26)
 
 
