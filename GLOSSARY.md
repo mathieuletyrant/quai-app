@@ -1032,6 +1032,8 @@ _Avoid_: problem, issue
 interaction, or a pending import with a warning.
 
 **No source**. A monitored title out for 2 hours, with no file, nothing in the queue and no grab.
+For 30 days: a title still without a release after them isn't a fix any more, it is only *wanted*
+(an episode leaves its season's fix, the others staying).
 
 **Not monitored** (`notMonitored`). What nothing will ever download: a movie Radarr doesn't
 monitor, with no file and nothing in the queue; a series Sonarr doesn't monitor, with aired

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultFixSettings, DeviceAuth, type DeviceId, inLanguage, QuaiApi } from "@quai/api"
-import { noSourceAfterMs } from "@quai/domain/fixes/Detected.ts"
+import { noSourceAfterMs, noSourceForMs } from "@quai/domain/fixes/Detected.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
 import { plannedDeletionFixes, plannedPoster, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
@@ -249,6 +249,32 @@ describe("To fix rules", () => {
       .not.toContain("missing-movie-52")
     expect(moviesWithoutSource(missing, queue, grabs, arco + noSourceAfterMs).map((detected) => detected.fix.id))
       .toContain("missing-movie-52")
+  })
+
+  it("no source: a movie still without a release after 30 days is only wanted", () => {
+    const [runner] = decode(RadarrMissing, "radarr/wanted-missing.json").records.filter((movie) => movie.id === 48)
+    const since = Date.parse(runner!.added!)
+    const ids = (nowMs: number) => moviesWithoutSource([runner!], [], [], nowMs).map((detected) => detected.fix.id)
+    // To the last instant of its 30 days, then never again: 271 days later it is no fix either.
+    expect(ids(since + noSourceForMs - 1)).toEqual(["missing-movie-48"])
+    expect(ids(since + noSourceForMs)).toEqual([])
+    expect(ids(since + 271 * 86_400_000)).toEqual([])
+    // Added long ago, out since yesterday: its 30 days start when it came out.
+    const early = { ...runner!, added: "2026-01-01T00:00:00Z", digitalRelease: "2026-11-18T12:00:00Z" }
+    expect(moviesWithoutSource([early], [], [], now).map((detected) => detected.fix.id)).toEqual(["missing-movie-48"])
+  })
+
+  it("no source: an episode aired over 30 days ago leaves its season's fix, the last one with it", () => {
+    const missing = decode(SonarrMissing, "sonarr/wanted-missing.json").records
+    const old = missing.find((episode) => episode.id === 309)
+    const recent = missing.find((episode) => episode.id === 310)
+    const aired = Date.parse(recent!.airDateUtc!)
+    const longAgo = { ...old!, airDateUtc: new Date(aired - noSourceForMs).toISOString() }
+    const codes = (episodes: typeof missing, nowMs: number) =>
+      episodesWithoutSource(episodes, [], [], nowMs).map((detected) => detected.fix.missing?.episodes)
+    expect(codes([longAgo, recent!], aired + noSourceAfterMs)).toEqual([["S02E10"]])
+    expect(codes([longAgo, recent!], aired + noSourceForMs - 1)).toEqual([["S02E10"]])
+    expect(codes([longAgo, recent!], aired + noSourceForMs)).toEqual([])
   })
 
   it("no source: never a title Radarr or Sonarr isn't monitoring", () => {

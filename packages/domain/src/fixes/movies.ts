@@ -28,7 +28,7 @@ import {
   searchMovie
 } from "../integrations/radarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
-import { type Detected, noSourceAfterMs } from "./Detected.ts"
+import { type Detected, withoutSourceFor } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 import {
   type ImportCommandFile,
@@ -113,7 +113,8 @@ export const blockedMovie = (record: QueueRecord): Detected<MovieTarget> => {
 
 /**
  * Monitored movies Radarr considers available, still without a file, with nothing in the queue and
- * no grab since they became available, for over 2 hours.
+ * no grab since they became available, for over 2 hours and under 30 days: after them, a movie is
+ * only wanted.
  */
 export const moviesWithoutSource = (
   missing: ReadonlyArray<MissingMovie>,
@@ -130,7 +131,7 @@ export const moviesWithoutSource = (
       return []
     }
     const since = availableSince(movie)
-    if (since === undefined || nowMs - since * 1000 < noSourceAfterMs) return []
+    if (since === undefined || !withoutSourceFor(since, nowMs)) return []
     if (grabbedSince(grabbed, movie.id, since)) return []
     const year = knownYear(movie.year)
     const posterUrl = posterOf(movie.images)

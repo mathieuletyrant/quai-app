@@ -36,7 +36,7 @@ import {
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
-import { type Detected, noSourceAfterMs } from "./Detected.ts"
+import { type Detected, withoutSourceFor } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 import {
   type ImportCommandFile,
@@ -129,8 +129,9 @@ export const blockedEpisodes = (record: QueueRecord): Detected<SeriesTarget> => 
 
 /**
  * Aired, monitored episodes still without a file, with nothing in the queue and no grab since they
- * aired (or since the series was added, when later), for over 2 hours. Grouped by season: one
- * problem per series and season, searched for together.
+ * aired (or since the series was added, when later), for over 2 hours and under 30 days: after
+ * them, an episode is only wanted. Grouped by season: one problem per series and season, searched
+ * for together.
  */
 export const episodesWithoutSource = (
   missing: ReadonlyArray<MissingEpisode>,
@@ -151,7 +152,7 @@ export const episodesWithoutSource = (
     const added = epochSeconds(episode.series.added)
     if (aired === undefined) continue
     const since = added === undefined ? aired : Math.max(added, aired)
-    if (nowMs - since * 1000 < noSourceAfterMs) continue
+    if (!withoutSourceFor(since, nowMs)) continue
     if (grabbedSince(grabbed, episode.id, since)) continue
     const key = `${episode.seriesId}-${episode.seasonNumber}`
     const season = seasons.get(key) ?? { since, aired: since === aired, episodes: [] }

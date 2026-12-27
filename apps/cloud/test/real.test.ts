@@ -249,9 +249,9 @@ describe("to fix", () => {
   it("movies out with no release grabbed since; the announced one isn't due yet", () => {
     const missing = real(RadarrMissing, "real/radarr/wanted-missing").records
     const fixes = moviesWithoutSource(missing, [], real(RadarrGrabs, "real/radarr/history-since"), now)
+    // Union County, out since 2 October with no release either, is past its 30 days: only wanted.
     expect(fixes.map((detected) => [detected.fix.id, detected.fix.title, detected.fix.reason])).toEqual([
-      ["missing-movie-285", "Warrior Kid", "No release grabbed since it came out"],
-      ["missing-movie-232", "Union County", "No release grabbed since it came out"]
+      ["missing-movie-285", "Warrior Kid", "No release grabbed since it came out"]
     ])
   })
 

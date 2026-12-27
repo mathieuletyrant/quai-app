@@ -39,3 +39,12 @@ export interface Detected<T = FixTarget> {
 
 /** A missing title waits this long for a grab before it's a problem. */
 export const noSourceAfterMs = 2 * 3600_000
+
+/** A missing title is a problem for this long: still without a release after it, it is only wanted. */
+export const noSourceForMs = 30 * 86_400_000
+
+/** Whether a title missing since then (epoch seconds) is in the days when no grab is a problem. */
+export const withoutSourceFor = (since: number, nowMs: number): boolean => {
+  const waited = nowMs - since * 1000
+  return waited >= noSourceAfterMs && waited < noSourceForMs
+}
