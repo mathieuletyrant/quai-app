@@ -14,7 +14,10 @@ const bodyOf = (request: HttpServerRequest.HttpServerRequest) =>
     : Effect.orElseSucceed(request.text, () => "")
 
 /** A pull, as every list's route says it in its query: `read=now`. */
-export const isPull = (url: string) => new URLSearchParams(url.split("?")[1] ?? "").get("read") === "now"
+export const isPull = (url: string) => {
+  const query = url.indexOf("?")
+  return query !== -1 && new URLSearchParams(url.slice(query + 1)).get("read") === "now"
+}
 
 /**
  * Checks the iPhone's token against the paired iPhones of the home (a hash, never the token), and,

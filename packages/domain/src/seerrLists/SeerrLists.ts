@@ -124,8 +124,8 @@ export class SeerrLists extends Context.Service<SeerrLists, {
           Effect.gen(function*(): Effect.fn.Return<Lists, HomeOffline> {
             if (!(yield* reaches)) return { items: [], status: "notConfigured" }
             if (asked?.pull === true) {
-              // The pages kept the hour are past it, and read from Seerr itself when next asked,
-              // by a request that isn't the pull: not from an answer a screen was served before it.
+              // A list's next pages are asked later, by requests that aren't a pull: Seerr's answers
+              // are forgotten, so those read Seerr itself and not an answer from before the pull.
               yield* reads.forget("seerr")
               yield* expire
             }

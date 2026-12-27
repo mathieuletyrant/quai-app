@@ -6,6 +6,7 @@ import {
   AnswersKeptFor,
   HomeReads,
   makeKeptGets,
+  ReadSince,
   screenAnswerKeptMs
 } from "@quai/domain/home/HomeReads.ts"
 import { isPull } from "@quai/domain/http/DeviceAuth.ts"
@@ -228,6 +229,27 @@ describe("HomeReads, the same GET read again", () => {
       expect(statusCalls(home)).toBe(2)
     }).pipe(Effect.provide(reads)))
 
+  it.effect("a pull reads anew what is kept, once for its whole request, and whoever reads next gets its answer", () =>
+    Effect.gen(function*() {
+      let version = 1
+      const home = yield* homeAnswering(() => ({ json: { version: String(version) } }))
+      const homeReads = yield* HomeReads
+      expect(yield* homeReads.read(status)).toEqual(Option.some({ version: "1" }))
+      version = 2
+      // Not a pull: the answer kept.
+      expect(yield* homeReads.read(status)).toEqual(Option.some({ version: "1" }))
+      const pulled = Effect.provideService(
+        Effect.all([homeReads.read(status), homeReads.read(status)]),
+        ReadSince,
+        yield* homeReads.readSoFar
+      )
+      expect(yield* pulled).toEqual([Option.some({ version: "2" }), Option.some({ version: "2" })])
+      expect(statusCalls(home)).toBe(2)
+      version = 3
+      expect(yield* homeReads.read(status)).toEqual(Option.some({ version: "2" }))
+      expect(statusCalls(home)).toBe(2)
+    }).pipe(Effect.provide(reads)))
+
   it.effect("another query is another GET", () =>
     Effect.gen(function*() {
       const home = yield* homeAnswering({ json: { version: "5.2" } })
@@ -411,6 +433,8 @@ describe("a pull, where a request comes in", () => {
     expect(isPull("/api/fixes")).toBe(false)
     expect(isPull("/api/fixes?read=later")).toBe(false)
     expect(isPull("/api/search?query=read%3Dnow")).toBe(false)
+    // A `?` inside a value doesn't end the query.
+    expect(isPull("/api/fixes?unavailable=a?b&read=now")).toBe(true)
   })
 })
 

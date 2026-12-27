@@ -341,6 +341,20 @@ describe("For you routes", () => {
       expect(list.items[1]).toMatchObject({ because: ["Severance"], title: { title: "Silo", rating: 8.1 } })
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a pull works the ideas out again, Seerr and the libraries read anew within the minute", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: library() })
+      yield* api.suggestions({ query: {} })
+      const asked = home.calls.length
+      // Not a pull: the ideas kept, nothing read.
+      yield* api.suggestions({ query: {} })
+      expect(home.calls.length).toBe(asked)
+      yield* api.suggestions({ query: { read: "now" } })
+      const anew = home.calls.slice(asked).map((call) => `${call.service} ${call.path.split("?")[0]}`)
+      expect(anew).toContain("radarr /api/v3/movie")
+      expect(anew).toContain("seerr /api/v1/movie/1084199/recommendations")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("each idea's genres, as TMDB names its kind's", () =>
     Effect.gen(function*() {
       const { api, home } = yield* setUp({ services, answer: library() })
