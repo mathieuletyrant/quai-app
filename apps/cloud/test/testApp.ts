@@ -16,6 +16,7 @@ import { AppJournalHandlers, JournalHandlers } from "@quai/domain/http/JournalHa
 import { LibraryHandlers } from "@quai/domain/http/LibraryHandlers.ts"
 import { PushHandlers } from "@quai/domain/http/PushHandlers.ts"
 import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
+import { SeerrListsHandlers } from "@quai/domain/http/SeerrListsHandlers.ts"
 import { ServicesHandlers } from "@quai/domain/http/ServicesHandlers.ts"
 import { SpottedHandlers } from "@quai/domain/http/SpottedHandlers.ts"
 import { StorageHandlers } from "@quai/domain/http/StorageHandlers.ts"
@@ -31,6 +32,7 @@ import { TitleSubtitles } from "@quai/domain/library/TitleSubtitles.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Requests } from "@quai/domain/requests/Requests.ts"
+import { SeerrLists } from "@quai/domain/seerrLists/SeerrLists.ts"
 import { Services } from "@quai/domain/services/Services.ts"
 import { Transfers } from "@quai/domain/services/Transfers.ts"
 import { Spotted } from "@quai/domain/spotted/Spotted.ts"
@@ -72,7 +74,8 @@ export const testAppWith = <E>(
     TrackersHandlers,
     TransfersHandlers,
     ReportHandlers,
-    SpottedHandlers
+    SpottedHandlers,
+    SeerrListsHandlers
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, RatioReadings.layerWithoutLoop)
@@ -85,7 +88,8 @@ export const testAppWith = <E>(
         TitleSubtitles.layer,
         Storage.layer,
         FreeUpSpace.layerWithoutLoop,
-        Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
+        // The Seerr lists read the requests waiting: the same list as the routes'.
+        SeerrLists.layer.pipe(Layer.provideMerge(Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)))),
         Suggestions.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layerWithoutLoop,
         AlertActions.layer,

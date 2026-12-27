@@ -27,6 +27,7 @@ import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
 import { TodaysReleases } from "./releases/TodaysReleases.ts"
 import { Requests } from "./requests/Requests.ts"
+import { SeerrLists } from "./seerrLists/SeerrLists.ts"
 import { Services } from "./services/Services.ts"
 import { TransferReadings } from "./services/TransferReadings.ts"
 import { Transfers } from "./services/Transfers.ts"
@@ -53,7 +54,8 @@ const HomeData = FlowStore.layer.pipe(
  */
 export const HomeServices = Layer.mergeAll(
   ActionRunner.layer,
-  Requests.layer,
+  // The Seerr lists say which of their titles wait for approval: the requests' own list.
+  SeerrLists.layer.pipe(Layer.provideMerge(Requests.layer)),
   Suggestions.layer,
   AlertActions.layer,
   RatioReadings.layer,

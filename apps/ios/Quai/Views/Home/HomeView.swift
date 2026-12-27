@@ -106,6 +106,10 @@ struct HomeView: View {
     @State private var isCovered = false
     /// The titles a Library tile opened, on their screen.
     @State private var tileTitles: TileTitles?
+    /// The list a large tile of posters opened from its header: For you, Spotted, a Seerr list.
+    @State private var openedList: HomeTile?
+    /// The title a poster of a large tile opened: its page, or its preview.
+    @State private var requests = TitleRequests()
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
@@ -116,7 +120,13 @@ struct HomeView: View {
         _showsGallery = State(initialValue: gallery)
     }
 
-    private var layout: HomeLayout { connection.homeLayout }
+    /// The Home as this iPhone arranged it, the home's first Seerr list where their place is held.
+    private var layout: HomeLayout { connection.homeLayout.placing(firstSeerrList: firstSeerrList) }
+    /// The Home of an iPhone that arranged nothing.
+    private var standard: HomeLayout { HomeLayout.standard.placing(firstSeerrList: firstSeerrList) }
+    private var firstSeerrList: String? { connection.seerrLists?.items.first?.id }
+    /// A tile for each Seerr list of the home, in Seerr's order.
+    private var seerrTiles: [HomeTile] { (connection.seerrLists?.items ?? []).map { .seerrList($0.id) } }
 
     private var follow: HomeFollow {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
@@ -165,7 +175,7 @@ struct HomeView: View {
                     } else {
                         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
                         if editing {
-                            HomeEditBar(isStandard: layout == .standard, status: saving.failure, edit: edit)
+                            HomeEditBar(isStandard: layout == standard, status: saving.failure, edit: edit)
                                 .transition(.opacity)
                         } else if !counts.isEmpty {
                             HomeCountsRow(counts: counts)
@@ -204,7 +214,13 @@ struct HomeView: View {
                 isCovered = tab == .home
             }
             .sheet(isPresented: $showsGallery) {
-                TileGallery(layout: layout, differ: viewsDiffer, offered: offers, add: { edit(.add($0, small: $1)) }, preview: galleryPreview)
+                TileGallery(
+                    layout: layout, differ: viewsDiffer, offered: offers,
+                    // For you, once the home has ideas.
+                    seerr: seerrTiles + (has(.forYou) || layout.isOn(.forYou) ? [.forYou] : []),
+                    sizes: TileSize.allCases.filter(keeps), name: name,
+                    add: { edit(.add($0, $1)) }, preview: galleryPreview
+                )
             }
             // On the Home, not a Storage tile's line: several views can carry it, and once all is removed
             // the line goes, the sheet saying what came back stays. Closed, the disk's free space read again.
@@ -238,6 +254,10 @@ struct HomeView: View {
             .navigationDestination(item: $tileTitles) { titles in
                 TileTitlesView(shows: titles).zooms(from: titles.tile, in: zoom)
             }
+            .navigationDestination(item: $openedList) { tile in
+                list(of: tile).zooms(from: tile, in: zoom)
+            }
+            .titleRequests(requests)
             // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers, which
             // is followed: Quai Home works the To fix list out every 2 minutes; a pull has it worked out again.
             .refreshable {
@@ -443,7 +463,16 @@ struct HomeView: View {
     private func has(_ tile: HomeTile) -> Bool {
         // A service tile: once its service is one the home has.
         if let service = tile.service { return connection.services?.items.contains { $0.id == service } == true }
-        return switch tile.kind {
+        // A Seerr list's: while Seerr has the list, and one of its first titles is free to request.
+        if let id = tile.seerrListId { return connection.seerrList(id).map { !SeerrListTile.free(of: $0).isEmpty } ?? false }
+        return has(kind: tile.kind)
+    }
+
+    /// Whether a kind has something to show now, whichever of its views draws it.
+    private func has(kind: HomeTile) -> Bool {
+        switch kind {
+        // Their place alone: the first Seerr list's tile is drawn there (`HomeLayout.placing`).
+        case .seerrLists: false
         // Only undated cleanups (by ratio) would leave the tile empty: Upcoming still lists them.
         case .upcoming: upcoming?.items.contains { $0.at != nil } == true
         case .addedToLibrary, .wanted: highlights.map { !$0.isEmpty } ?? false
@@ -461,13 +490,32 @@ struct HomeView: View {
     }
 
     private func cell(_ tile: HomeTile) -> some View {
-        let small = layout.isSmall(tile)
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, views: layout.menuViews(of: tile, differ: viewsDiffer(tile), among: offers), boardMoves: boardMoves(tile)) {
-            content(tile, small: small)
+        let size = layout.size(of: tile)
+        return HomeTileCell(
+            tile: tile, name: name(tile), size: size, sizes: tile.sizes.filter(keeps), editing: editing, edit: edit,
+            views: menuViews(of: tile), viewName: name, boardMoves: boardMoves(tile)
+        ) {
+            content(tile, size: size)
                 .matchedTransitionSource(id: tile, in: zoom) {
                     $0.clipShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 }
         }
+    }
+
+    /// What a tile is called: its Seerr list's name, its view's, or its kind's.
+    private func name(_ tile: HomeTile) -> String {
+        tile.seerrListId.flatMap { connection.seerrList($0)?.name } ?? tile.viewName ?? tile.title
+    }
+
+    /// Whether a size is one this Quai Home keeps: one from before the Seerr lists drops extra large at the next read.
+    private func keeps(_ size: TileSize) -> Bool { size != .extraLarge || connection.readsSeerrLists }
+
+    /// The views a tile's menu offers to show it as. A Seerr list's tile: the home's other Seerr
+    /// lists with a title to show, not yet on the Home; For you isn't one of them.
+    private func menuViews(of tile: HomeTile) -> [HomeTile] {
+        guard tile.seerrListId != nil else { return layout.menuViews(of: tile, differ: viewsDiffer(tile), among: offers) }
+        let lists = seerrTiles.filter { $0 == tile || (!layout.isOn($0) && has($0)) }
+        return lists.count > 1 ? lists : []
     }
 
     /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
@@ -489,10 +537,10 @@ struct HomeView: View {
     }
 
     /// A tile in the gallery: as the Home draws it at this size, or its name alone while it has nothing to show.
-    @ViewBuilder private func galleryPreview(_ tile: HomeTile, small: Bool) -> some View {
+    @ViewBuilder private func galleryPreview(_ tile: HomeTile, size: TileSize) -> some View {
         if has(tile) {
-            content(tile, small: small)
-        } else if small {
+            content(tile, size: size)
+        } else if size == .small {
             SquareTile { galleryName(tile) }
         } else {
             Tile { galleryName(tile) }
@@ -500,7 +548,7 @@ struct HomeView: View {
     }
 
     private func galleryName(_ tile: HomeTile) -> some View {
-        Text(tile.title)
+        Text(name(tile))
             .font(TileFont.label)
             .foregroundStyle(TileInk.muted)
     }
@@ -516,25 +564,28 @@ struct HomeView: View {
         if next != layout { save(next) }
     }
 
-    @ViewBuilder private func content(_ tile: HomeTile, small: Bool) -> some View {
+    @ViewBuilder private func content(_ tile: HomeTile, size: TileSize) -> some View {
         if let service = tile.service {
             serviceTile(tile, of: service)
+        } else if let id = tile.seerrListId {
+            seerrListTile(tile, of: id, size: size)
         } else {
-            kindContent(tile, small: small)
+            kindContent(tile, size: size)
         }
     }
 
-    @ViewBuilder private func kindContent(_ tile: HomeTile, small: Bool) -> some View {
+    @ViewBuilder private func kindContent(_ tile: HomeTile, size: TileSize) -> some View {
+        let small = size == .small
         switch tile {
         case .upcoming, .upcomingCalendar: upcomingTile(tile, small: small)
-        case .addedToLibrary, .wanted, .downloaded: libraryTile(tile, small: small)
+        case .addedToLibrary, .wanted, .downloaded: libraryTile(tile, size: size)
         case .storage, .storageTrend, .storageFills: storageTile(tile, small: small)
         case .services: servicesTile(small: small)
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
-        case .forYou: forYouTile(small: small)
-        case .spotted, .spottedLatest: spottedTile(tile, small: small)
-        // A service tile is drawn by `content`.
+        case .forYou: forYouTile(size: size)
+        case .spotted, .spottedLatest: spottedTile(tile, size: size)
+        // A service tile and a Seerr list's are drawn by `content`.
         default: EmptyView()
         }
     }
@@ -548,20 +599,53 @@ struct HomeView: View {
     }
 
     /// Added to library, Wanted or Downloaded: each opens its titles on a screen of their own, the Library tab left
-    /// as the iPhone set it.
-    @ViewBuilder private func libraryTile(_ tile: HomeTile, small: Bool) -> some View {
+    /// as the iPhone set it. Large, the two tiles of posters open them from their header, and a poster opens its title.
+    @ViewBuilder private func libraryTile(_ tile: HomeTile, size: TileSize) -> some View {
         if let highlights {
-            switch tile {
-            case .wanted:
-                WantedTileButtons(highlights: highlights, small: small) { tileTitles = $0 }
-            case .downloaded:
-                Button { tileTitles = .downloaded } label: { DownloadedTile(highlights: highlights, small: small) }
+            let rows = TilePosters.rows(size)
+            switch (tile, size) {
+            case (.wanted, _):
+                WantedTileButtons(highlights: highlights, small: size == .small) { tileTitles = $0 }
+            case (.downloaded, .small):
+                Button { tileTitles = .downloaded } label: { DownloadedTile(highlights: highlights, small: true) }
                     .buttonStyle(TileButtonStyle())
                     .accessibilityIdentifier("downloaded-tile")
-            default:
-                Button { tileTitles = .addedToLibrary } label: { AddedToLibraryTile(highlights: highlights, small: small) }
+            case (.downloaded, _):
+                DownloadedTile(highlights: highlights, small: false, rows: rows, openList: { tileTitles = .downloaded }, open: { requests.opened = $0 })
+                    .accessibilityIdentifier("downloaded-tile")
+            case (_, .small):
+                Button { tileTitles = .addedToLibrary } label: { AddedToLibraryTile(highlights: highlights, small: true) }
                     .buttonStyle(TileButtonStyle())
+            default:
+                AddedToLibraryTile(highlights: highlights, small: false, rows: rows, openList: { tileTitles = .addedToLibrary }, open: { requests.opened = $0 })
             }
+        }
+    }
+
+    /// The screen a large tile of posters opens from its header.
+    @ViewBuilder private func list(of tile: HomeTile) -> some View {
+        if let id = tile.seerrListId {
+            SeerrListView(id: id, name: name(tile))
+        } else if tile.kind == .spotted {
+            SpottedView()
+        } else {
+            ForYouView()
+        }
+    }
+
+    /// A Seerr list's tile, only while one of its first titles is free to request. Small, it opens
+    /// the list; large, its header does, and a poster opens its title.
+    @ViewBuilder private func seerrListTile(_ tile: HomeTile, of id: String, size: TileSize) -> some View {
+        if let list = connection.seerrList(id) {
+            let free = SeerrListTile.free(of: list)
+            Group {
+                if size == .small {
+                    opening(tile) { SeerrListView(id: id, name: list.name) } label: { SeerrListTile(name: list.name, titles: free, size: .small) }
+                } else {
+                    SeerrListTile(name: list.name, titles: free, size: size, openList: { openedList = tile }, open: { requests.open($0, in: connection) })
+                }
+            }
+            .accessibilityIdentifier("seerr-list-tile-\(id)")
         }
     }
 
@@ -645,18 +729,35 @@ struct HomeView: View {
             .accessibilityIdentifier("vpn-tile")
     }
 
-    /// Only while Quai Home has ideas: the best of them. It opens For you.
-    @ViewBuilder private func forYouTile(small: Bool) -> some View {
+    /// Only while Quai Home has ideas: the best of them. Small, it opens For you; large, its header
+    /// does, and a poster opens its title.
+    @ViewBuilder private func forYouTile(size: TileSize) -> some View {
         if let ideas = connection.suggestions?.items, !ideas.isEmpty {
-            opening(.forYou) { ForYouView() } label: { ForYouTile(ideas: ideas, small: small) }
+            if size == .small {
+                opening(.forYou) { ForYouView() } label: { ForYouTile(ideas: ideas, small: true) }
+            } else {
+                ForYouTile(ideas: ideas, rows: TilePosters.rows(size), openList: { openedList = .forYou }, open: { requests.open($0.title, in: connection) })
+            }
         }
     }
 
     /// The titles spotted last, or that nothing is yet: the only way into Spotted and its Link.
-    @ViewBuilder private func spottedTile(_ tile: HomeTile, small: Bool) -> some View {
+    /// Small, it opens Spotted; large, its header does, and a poster opens its title.
+    @ViewBuilder private func spottedTile(_ tile: HomeTile, size: TileSize) -> some View {
         if let titles = connection.spotted?.items {
-            opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small, shownAs: tile == .spottedLatest ? .latest : .posters, follows: connection.spotted?.isIdentifying == true) }
-                .accessibilityIdentifier("spotted-tile")
+            let shownAs: SpottedShownAs = tile == .spottedLatest ? .latest : .posters
+            let follows = connection.spotted?.isIdentifying == true
+            Group {
+                if size == .small {
+                    opening(tile) { SpottedView() } label: { SpottedTile(titles: titles, small: true, shownAs: shownAs, follows: follows) }
+                } else {
+                    SpottedTile(
+                        titles: titles, shownAs: shownAs, follows: follows, rows: TilePosters.rows(size),
+                        openList: { openedList = tile }, open: { requests.open($0.title, in: connection) }
+                    )
+                }
+            }
+            .accessibilityIdentifier("spotted-tile")
         }
     }
 
@@ -674,11 +775,11 @@ struct HomeView: View {
         switch change {
         case .start: editing = true
         case .done: editing = false
-        case .reset: save(.standard)
-        case let .resize(tile): save(layout.resizing(tile))
+        case .reset: save(standard)
+        case let .size(tile, size): save(layout.sizing(tile, size))
         case let .hide(tile): save(layout.hiding(tile))
         case .gallery: showsGallery = true
-        case let .add(tile, small): save(layout.adding(tile, small: small, toBoard: boardOnScreen ?? 0))
+        case let .add(tile, size): save(layout.adding(tile, size: size, toBoard: boardOnScreen ?? 0))
         case let .showAs(tile, view): save(layout.replacing(tile, with: view))
         case let .move(tile, target): save(layout.moving(tile, to: target))
         case let .moveToBoard(tile, board):

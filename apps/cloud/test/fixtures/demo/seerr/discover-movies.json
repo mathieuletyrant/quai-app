@@ -1,0 +1,128 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 8,
+  "results": [
+    {
+      "id": 841,
+      "mediaType": "movie",
+      "title": "Coffee Run",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2020-05-29",
+      "posterPath": "https://quai.stream/posters/coffee-run.jpg",
+      "overview": "A life in memories, one cup after another.",
+      "voteAverage": 7.1,
+      "voteCount": 900
+    },
+    {
+      "id": 910002,
+      "mediaType": "movie",
+      "title": "Glass Orchard",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2024-03-08",
+      "posterPath": "https://quai.stream/posters/glass-orchard.jpg",
+      "overview": "An orchard where every tree rings like a bell.",
+      "voteAverage": 7.2,
+      "voteCount": 900
+    },
+    {
+      "id": 910004,
+      "mediaType": "movie",
+      "title": "Agent 327: Operation Barbershop",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2017-05-15",
+      "posterPath": "https://quai.stream/posters/agent-327.jpg",
+      "overview": "A secret agent, a barbershop, and a trap.",
+      "voteAverage": 7.3,
+      "voteCount": 900
+    },
+    {
+      "id": 910001,
+      "mediaType": "movie",
+      "title": "Paper Comets",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2025-09-19",
+      "posterPath": "https://quai.stream/posters/paper-comets.jpg",
+      "overview": "Two kids build a rocket from the town's old newspapers.",
+      "voteAverage": 7.6,
+      "voteCount": 900
+    },
+    {
+      "id": 910005,
+      "mediaType": "movie",
+      "title": "Cosmos Laundromat",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2015-08-10",
+      "posterPath": "https://quai.stream/posters/cosmos-laundromat.jpg",
+      "overview": "A sheep is offered every life it never had.",
+      "voteAverage": 7.0,
+      "voteCount": 900
+    },
+    {
+      "id": 693134,
+      "mediaType": "movie",
+      "title": "Big Buck Bunny",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2008-05-30",
+      "posterPath": "https://quai.stream/posters/big-buck-bunny.jpg",
+      "overview": "A gentle rabbit and three rodents who went too far.",
+      "voteAverage": 7.5,
+      "voteCount": 900,
+      "mediaInfo": {
+        "status": 5
+      }
+    },
+    {
+      "id": 438631,
+      "mediaType": "movie",
+      "title": "Sintel",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2010-09-27",
+      "posterPath": "https://quai.stream/posters/sintel.jpg",
+      "overview": "A girl searches the world for the dragon she raised.",
+      "voteAverage": 7.8,
+      "voteCount": 900,
+      "mediaInfo": {
+        "status": 5
+      }
+    },
+    {
+      "id": 516729,
+      "mediaType": "movie",
+      "title": "Sprite Fright",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2021-10-29",
+      "posterPath": "https://quai.stream/posters/sprite-fright.jpg",
+      "overview": "Teenagers meet the forest's small and merciless people.",
+      "voteAverage": 7.4,
+      "voteCount": 900,
+      "mediaInfo": {
+        "status": 2
+      }
+    }
+  ]
+}

@@ -42,18 +42,28 @@ enum Because {
     }
 }
 
-/// The Home's For you tile: large, four ideas' posters; small, one idea and the titles it comes
-/// from. The best ideas, the ones For you lists first. Hidden while Quai Home has no idea.
+/// The Home's For you tile: large, four ideas' posters, eight on two rows extra large; small, one
+/// idea and the titles it comes from. The best ideas, the ones For you lists first. Hidden while
+/// Quai Home has no idea. Large, its header opens For you, a poster its title.
 struct ForYouTile: View {
     let ideas: [Suggestion]
     var small = false
+    /// The rows of posters of a large tile: two, extra large.
+    var rows = 1
+    /// The header tapped, on a large tile.
+    var openList: (() -> Void)?
+    /// A poster tapped, on a large tile.
+    var open: ((Suggestion) -> Void)?
 
-    static let symbol = "sparkle"
+    static let symbol = SeerrListTile.symbol
 
-    private var shown: [Suggestion] { Self.best(of: ideas, small: small) }
+    private var shown: [Suggestion] { Self.best(of: ideas, small: small, rows: rows) }
+    private var hint: String { String(localized: "Opens For you") }
 
-    /// The ideas a tile shows: the best four, or the best one on a small tile.
-    nonisolated static func best(of ideas: [Suggestion], small: Bool) -> [Suggestion] { Array(ideas.prefix(small ? 1 : 4)) }
+    /// The ideas a tile shows: the best four on each of its rows, or the best one on a small tile.
+    nonisolated static func best(of ideas: [Suggestion], small: Bool, rows: Int = 1) -> [Suggestion] {
+        Array(ideas.prefix(small ? 1 : TilePosters.count(rows: rows)))
+    }
 
     var body: some View {
         if small { smallBody } else { largeBody }
@@ -62,37 +72,18 @@ struct ForYouTile: View {
     private var largeBody: some View {
         Tile {
             // No "Because you watched…" line: four ideas come from many titles, and the posters say enough.
-            TileHeader(title: String(localized: "For you"), systemImage: Self.symbol, color: Palette.library, opens: true)
-            HStack(alignment: .top, spacing: 10) {
-                ForEach(shown) { idea in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Poster(url: PosterSize.small.url(idea.title.posterUrl), title: idea.title.title, cornerRadius: 8)
-                        Text(idea.title.title)
-                            .font(TileFont.captionEmphasized)
-                            .foregroundStyle(TileInk.text)
-                            .lineLimit(1)
-                        // A quarter of the tile: "★ 7.1 · 2006" when it fits, else the year alone,
-                        // never a year cut to "20…".
-                        ViewThatFits(in: .horizontal) {
-                            Text(idea.title.cardLine)
-                            Text(idea.title.shortCardLine)
-                        }
-                        .font(TileFont.caption)
-                        .foregroundStyle(TileInk.muted)
-                        .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .largestTextSizeInFixedRoom()
+            TileHeaderButton(
+                header: TileHeader(title: String(localized: "For you"), systemImage: Self.symbol, color: Palette.library, opens: true),
+                hint: hint, open: openList
+            )
+            TilePosters(posters: shown.map(\.title.tilePoster), rows: rows, open: open.map { open in
+                { id in
+                    if let idea = shown.first(where: { $0.title.id == id }) { open(idea) }
                 }
-                // Four columns, however many ideas: a poster keeps its size.
-                ForEach(shown.count..<4, id: \.self) { _ in
-                    Color.clear.frame(maxWidth: .infinity)
-                }
-            }
+            })
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens For you")
+        .readsAsOneTile(openList == nil, hint: hint)
     }
 
     private var smallBody: some View {

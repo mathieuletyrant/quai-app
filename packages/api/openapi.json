@@ -7801,6 +7801,171 @@
           "required": true
         }
       }
+    },
+    "/api/seerr-lists": {
+      "get": {
+        "tags": [
+          "seerrLists"
+        ],
+        "operationId": "listSeerrLists",
+        "parameters": [
+          {
+            "name": "read",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SeerrLists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeerrLists"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seerr-lists/{id}": {
+      "get": {
+        "tags": [
+          "seerrLists"
+        ],
+        "operationId": "getSeerrListPage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SeerrListPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeerrListPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7897,6 +8062,153 @@
         },
         "required": [
           "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "SeerrListPage": {
+        "type": "object",
+        "properties": {
+          "titles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "titles",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tvdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "overview": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TitleState"
+          },
+          "rating": {
+            "type": "number"
+          },
+          "runtimeMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "network": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "TitleState": {
+        "type": "string",
+        "enum": [
+          "requestable",
+          "requested",
+          "partial",
+          "available"
+        ]
+      },
+      "TitleKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series"
+        ]
+      },
+      "SeerrLists": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeerrList"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestsStatus"
+          }
+        },
+        "required": [
+          "items",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RequestsStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "unavailable",
+          "notConfigured"
+        ]
+      },
+      "SeerrList": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "titles",
+          "more"
         ],
         "additionalProperties": false
       },
@@ -8013,80 +8325,6 @@
         ],
         "additionalProperties": false
       },
-      "SearchResult": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/TitleKind"
-          },
-          "tmdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "tvdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "title": {
-            "type": "string"
-          },
-          "year": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "posterUrl": {
-            "type": "string"
-          },
-          "overview": {
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/TitleState"
-          },
-          "rating": {
-            "type": "number"
-          },
-          "runtimeMinutes": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "genres": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "network": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "title",
-          "state"
-        ],
-        "additionalProperties": false
-      },
-      "TitleState": {
-        "type": "string",
-        "enum": [
-          "requestable",
-          "requested",
-          "partial",
-          "available"
-        ]
-      },
-      "TitleKind": {
-        "type": "string",
-        "enum": [
-          "movie",
-          "series"
-        ]
-      },
       "IdentificationState": {
         "type": "string",
         "enum": [
@@ -8164,14 +8402,6 @@
         "enum": [
           "radarr",
           "sonarr"
-        ]
-      },
-      "RequestsStatus": {
-        "type": "string",
-        "enum": [
-          "ok",
-          "unavailable",
-          "notConfigured"
         ]
       },
       "ShareWithoutTitle": {
@@ -12675,8 +12905,30 @@
           },
           "homeTiles": {
             "$ref": "#/components/schemas/HomeTiles"
+          },
+          "seerrListsOnSearch": {
+            "$ref": "#/components/schemas/SeerrListsOnSearch"
           }
         },
+        "additionalProperties": false
+      },
+      "SeerrListsOnSearch": {
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          },
+          "unchecked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "shown",
+          "unchecked"
+        ],
         "additionalProperties": false
       },
       "HomeTiles": {
@@ -12695,6 +12947,12 @@
             }
           },
           "small": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "extraLarge": {
             "type": "array",
             "items": {
               "type": "string"
@@ -13109,6 +13367,9 @@
     },
     {
       "name": "spotted"
+    },
+    {
+      "name": "seerrLists"
     }
   ]
 }

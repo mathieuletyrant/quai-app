@@ -59,6 +59,8 @@ The app is for living with Quai and shaping it (the home's alerts, each iPhone's
   or request.
 - 📤 **Share a link to Quai**: from Instagram, TikTok, YouTube or Safari, Share → Quai sends the link to Spotarr and
   shows the titles it spots, each In library or with Add (or Request), which opens it in Quai. Needs Spotarr.
+- ✨ **Seerr's lists**: Trending, Popular, Upcoming and the lists you made in Seerr, each a Home tile and all of
+  them on the Search tab before you type, every title with where it stands. Needs Seerr.
 - ✨ **For you**: ideas of what to add next, from what the home added last (TMDB's recommendations,
   through Seerr), filtered by kind, genre, rating or to the ideas from what the home watched, each
   requested in a tap or hidden for the whole home.

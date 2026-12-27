@@ -10,6 +10,7 @@ import type {
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
+import type { InLibrary } from "../library/Held.ts"
 
 /**
  * Spotarr: the title behind a link (GLOSSARY: Spotted). It speaks Connect-RPC: every call is a POST
@@ -151,9 +152,6 @@ export const deleteShareCall = (id: string): CallRequest => ({
   path: rpcPath("DeleteShare"),
   body: { id }
 })
-
-/** Whether the library holds a title, by its kind and its TMDB id. */
-export type InLibrary = (kind: TitleKind, tmdbId: number) => boolean
 
 /**
  * A Candidate as a title the app opens: in the library or not, by Quai's own library, whatever

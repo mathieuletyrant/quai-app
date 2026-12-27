@@ -380,3 +380,133 @@ struct TileFootnote: View {
             .rolls(with: text)
     }
 }
+
+// MARK: Posters
+
+/// A title on a tile of posters: its poster, its name and a line under it.
+struct TilePoster: Identifiable {
+    let id: String
+    let title: String
+    let posterUrl: String?
+    /// Under its name.
+    let line: String
+    /// In the line's place where it doesn't fit a quarter of the tile: "2006" for "★ 7.1 · 2006".
+    var short: String?
+    var color = TileInk.muted
+    /// What the line says aloud, when it isn't what it shows.
+    var spoken: String?
+}
+
+extension SearchResult {
+    /// On a tile of posters: its rating and year under its name, the year alone where both don't fit.
+    var tilePoster: TilePoster { TilePoster(id: id, title: title, posterUrl: posterUrl, line: cardLine, short: shortCardLine) }
+}
+
+/// A large tile's posters, four side by side on each of its rows: one row large, two extra large
+/// (GLOSSARY: Home tiles). A poster opens its title.
+struct TilePosters: View {
+    let posters: [TilePoster]
+    var rows = 1
+    /// A poster tapped, by its id. Nil where the tile is only drawn (the gallery).
+    var open: ((String) -> Void)?
+
+    /// How many posters a row holds.
+    nonisolated static let row = 4
+
+    /// How many titles a tile holds on that many rows.
+    nonisolated static func count(rows: Int) -> Int { row * max(rows, 1) }
+
+    /// The rows of posters a tile of that size has.
+    nonisolated static func rows(_ size: TileSize) -> Int { size == .extraLarge ? 2 : 1 }
+
+    /// The posters row by row: a row only once it has one.
+    nonisolated static func lines<Title>(of titles: [Title], rows: Int) -> [[Title]] {
+        let shown = Array(titles.prefix(count(rows: rows)))
+        return stride(from: 0, to: shown.count, by: row).map { Array(shown[$0..<min($0 + row, shown.count)]) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(Self.lines(of: posters, rows: rows).enumerated()), id: \.offset) { _, line in
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(line) { cell($0) }
+                    // Four columns, however many titles: a poster keeps its size.
+                    ForEach(line.count..<Self.row, id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func cell(_ poster: TilePoster) -> some View {
+        if let open {
+            Button { open(poster.id) } label: { card(poster) }
+                .buttonStyle(TileButtonStyle(isPart: true))
+        } else {
+            card(poster)
+        }
+    }
+
+    private func card(_ poster: TilePoster) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Poster(url: PosterSize.small.url(poster.posterUrl), title: poster.title, cornerRadius: 8)
+            Text(poster.title)
+                .font(TileFont.captionEmphasized)
+                .foregroundStyle(TileInk.text)
+                .lineLimit(1)
+            // A quarter of the tile: the whole line when it fits, else its short form, never a year cut to "20…".
+            ViewThatFits(in: .horizontal) {
+                Text(poster.line)
+                if let short = poster.short { Text(short) }
+            }
+            .font(TileFont.caption)
+            .foregroundStyle(poster.color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .largestTextSizeInFixedRoom()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(poster.title), \(poster.spoken ?? poster.line)"))
+    }
+}
+
+/// A large tile's header as a button of its own: it opens the tile's list, while each poster under
+/// it opens its title.
+struct TileHeaderButton: View {
+    let header: TileHeader
+    /// "Opens For you".
+    let hint: String
+    /// Nil where the tile is only drawn (the gallery), or opens as a whole.
+    var open: (() -> Void)?
+
+    var body: some View {
+        if let open {
+            Button(action: open) {
+                header
+                    // A finger finds it beyond the line.
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(TileButtonStyle(isPart: true))
+            .padding(.vertical, -10)
+            .accessibilityHint(Text(verbatim: hint))
+        } else {
+            header
+        }
+    }
+}
+
+extension View {
+    /// A tile that opens as a whole reads as one element, with what it opens; one whose header and
+    /// posters open apart keeps them apart.
+    @ViewBuilder func readsAsOneTile(_ whole: Bool, hint: String) -> some View {
+        if whole {
+            accessibilityElement(children: .combine).accessibilityHint(Text(verbatim: hint))
+        } else {
+            self
+        }
+    }
+}

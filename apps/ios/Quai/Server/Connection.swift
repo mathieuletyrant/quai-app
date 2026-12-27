@@ -47,6 +47,8 @@ final class Connection {
     var requests: Components.Schemas.MediaRequests?
     /// For you: ideas of titles to add, from the library, once loaded.
     var suggestions: Components.Schemas.Suggestions?
+    /// The home's Seerr lists (GLOSSARY: Seerr list), each with its first titles, once loaded.
+    var seerrLists: Components.Schemas.SeerrLists?
     /// Spotted: what Spotarr found behind the home's Shares, once loaded.
     var spotted: Components.Schemas.Spotted?
     /// What's coming and going, once loaded.
@@ -254,6 +256,7 @@ final class Connection {
         fixes = nil
         requests = nil
         suggestions = nil
+        seerrLists = nil
         spotted = nil
         upcoming = nil
         storage = nil

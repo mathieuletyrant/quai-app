@@ -1,37 +1,62 @@
 import SwiftUI
 
 /// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles): the
-/// ten kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
-/// a service tile among them for each service (`services:radarr`).
-enum HomeTile: String, CaseIterable, Identifiable {
-    case upcoming
-    /// Named as it was first called: the name iPhones' preferences hold.
-    case addedToLibrary = "recentlyAdded"
-    case wanted, downloaded, forYou, spotted, storage, services, transfers, trackers
-    case upcomingCalendar = "upcoming:calendar"
-    case transfersSpeeds = "transfers:speeds"
-    case trackersRatio = "trackers:ratio"
-    case storageTrend = "storage:trend"
-    case storageFills = "storage:fills"
-    case spottedLatest = "spotted:latest"
+/// kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
+/// a service tile among them for each service (`services:radarr`), and a tile for each Seerr list
+/// (`seerr:trending`).
+enum HomeTile: Hashable, Identifiable {
+    case upcoming, addedToLibrary, wanted, downloaded
+    /// The first Seerr list of the home, where For you was: it holds that list's place on a Home that
+    /// never chose a Seerr list, and is never drawn itself (`HomeLayout.placing`).
+    case seerrLists
+    case forYou, spotted, storage, services, transfers, trackers
+    case upcomingCalendar, transfersSpeeds, trackersRatio, storageTrend, storageFills, spottedLatest
     // The service tiles (GLOSSARY), in the Services tile's order.
-    case radarr = "services:radarr"
-    case sonarr = "services:sonarr"
-    case prowlarr = "services:prowlarr"
-    case qbittorrent = "services:qbittorrent"
-    case transmission = "services:transmission"
-    case deluge = "services:deluge"
-    case rtorrent = "services:rtorrent"
-    case jellyfin = "services:jellyfin"
-    case plex = "services:plex"
-    case silo = "services:silo"
-    case seerr = "services:seerr"
-    case reclaimerr = "services:reclaimerr"
-    case maintainerr = "services:maintainerr"
-    case cleanuparr = "services:cleanuparr"
-    case bazarr = "services:bazarr"
-    case spotarr = "services:spotarr"
-    case gluetun = "services:gluetun"
+    case radarr, sonarr, prowlarr, qbittorrent, transmission, deluge, rtorrent, jellyfin, plex, silo, seerr
+    case reclaimerr, maintainerr, cleanuparr, bazarr, spotarr, gluetun
+    /// One Seerr list's tile (GLOSSARY: Seerr list), by the list's id.
+    case seerrList(String)
+
+    /// Every tile but a Seerr list's, with its name, in the app's order.
+    private static let named: [(tile: HomeTile, name: String)] = [
+        (.upcoming, "upcoming"),
+        // Named as it was first called: the name iPhones' preferences hold.
+        (.addedToLibrary, "recentlyAdded"),
+        (.wanted, "wanted"), (.downloaded, "downloaded"), (.seerrLists, "seerr"), (.forYou, "forYou"),
+        (.spotted, "spotted"), (.storage, "storage"), (.services, "services"), (.transfers, "transfers"),
+        (.trackers, "trackers"),
+        (.upcomingCalendar, "upcoming:calendar"), (.transfersSpeeds, "transfers:speeds"),
+        (.trackersRatio, "trackers:ratio"), (.storageTrend, "storage:trend"), (.storageFills, "storage:fills"),
+        (.spottedLatest, "spotted:latest"),
+        (.radarr, "services:radarr"), (.sonarr, "services:sonarr"), (.prowlarr, "services:prowlarr"),
+        (.qbittorrent, "services:qbittorrent"), (.transmission, "services:transmission"), (.deluge, "services:deluge"),
+        (.rtorrent, "services:rtorrent"), (.jellyfin, "services:jellyfin"), (.plex, "services:plex"),
+        (.silo, "services:silo"), (.seerr, "services:seerr"), (.reclaimerr, "services:reclaimerr"),
+        (.maintainerr, "services:maintainerr"), (.cleanuparr, "services:cleanuparr"), (.bazarr, "services:bazarr"),
+        (.spotarr, "services:spotarr"), (.gluetun, "services:gluetun"),
+    ]
+    private static let tiles = Dictionary(uniqueKeysWithValues: named.map { ($0.name, $0.tile) })
+    private static let names = Dictionary(uniqueKeysWithValues: named.map { ($0.tile, $0.name) })
+    private static let seerrListPrefix = "seerr:"
+
+    /// Every tile the app has by itself: a Seerr list's is known only once its home's lists are read.
+    static let allCases = named.map(\.tile)
+
+    /// Nil for a name the app doesn't know (a tile of a newer app).
+    init?(rawValue: String) {
+        if let tile = Self.tiles[rawValue] {
+            self = tile
+        } else if rawValue.hasPrefix(Self.seerrListPrefix), rawValue.count > Self.seerrListPrefix.count {
+            self = .seerrList(String(rawValue.dropFirst(Self.seerrListPrefix.count)))
+        } else {
+            return nil
+        }
+    }
+
+    var rawValue: String {
+        if case let .seerrList(id) = self { return Self.seerrListPrefix + id }
+        return Self.names[self] ?? ""
+    }
 
     var id: String { rawValue }
 
@@ -45,6 +70,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     var kind: HomeTile {
         if service != nil { return .services }
         return switch self {
+        case .seerrList: .seerrLists
         case .upcomingCalendar: .upcoming
         case .transfersSpeeds: .transfers
         case .trackersRatio: .trackers
@@ -54,8 +80,30 @@ enum HomeTile: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The Seerr list a Seerr list's tile is of, by its id; nil for any other tile.
+    var seerrListId: String? {
+        if case let .seerrList(id) = self { return id }
+        return nil
+    }
+
     /// Another view of a kind: on the Home only once added from the gallery, and gone when removed.
-    var isOtherView: Bool { kind != self }
+    /// For you too, since the Seerr lists took its place.
+    var isOtherView: Bool { kind != self || self == .forYou }
+
+    /// A tile of posters: it has a third size, extra large, two rows of them.
+    var hasExtraLarge: Bool {
+        switch self {
+        case .seerrList, .forYou, .spotted, .addedToLibrary, .downloaded: true
+        default: false
+        }
+    }
+
+    /// The sizes it can have, the smallest first.
+    var sizes: [TileSize] {
+        if isSmallOnly { return [.small] }
+        if isLargeOnly { return [.large] }
+        return hasExtraLarge ? TileSize.allCases : [.small, .large]
+    }
 
     /// A view that needs the whole width: never small.
     var isLargeOnly: Bool { self == .storageTrend || self == .spottedLatest }
@@ -66,7 +114,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     /// Whether it has two sizes to choose from.
     var resizes: Bool { !isLargeOnly && !isSmallOnly }
 
-    /// The ten kinds, in the app's order: each is on a board, shown or hidden.
+    /// The kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
 
     /// Every view of this tile's kind, the kind's own first.
@@ -83,6 +131,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .transfers: String(localized: "Transfers")
         case .trackers: String(localized: "Trackers")
         case .spotted: String(localized: "Spotted")
+        case .seerrLists: ServiceLook.name("seerr")
         default: String(localized: "For you")
         }
     }
@@ -123,13 +172,46 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .storageFills: "square.stack.3d.up"
         case .spotted: "rectangle.grid.1x2"
         case .spottedLatest: "star"
+        case .seerrList, .seerrLists, .forYou: SeerrListTile.symbol
         default: "square"
         }
     }
 }
 
+/// A tile's size on the Home (GLOSSARY: Home tiles): small, half the width; large, the whole width;
+/// extra large, a tile of posters with two rows of them.
+enum TileSize: String, CaseIterable, Identifiable {
+    case small, large, extraLarge
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .small: String(localized: "Small")
+        case .large: String(localized: "Large")
+        case .extraLarge: String(localized: "Extra Large")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .small: "square"
+        case .large: "rectangle"
+        case .extraLarge: "rectangle.portrait"
+        }
+    }
+
+    /// The size after this one among those a tile can have, the smallest first: the next one up, and
+    /// from the largest back to the smallest.
+    func next(among sizes: [TileSize]) -> TileSize {
+        guard let place = sizes.firstIndex(of: self) else { return sizes.first ?? self }
+        return sizes[(place + 1) % sizes.count]
+    }
+}
+
 /// The Home as this iPhone arranged it, on the Home itself (GLOSSARY: Home tiles, Board): its boards
-/// and their tiles in order, the ones it hid, and the ones it shows small, half the width.
+/// and their tiles in order, the ones it hid, the ones it shows small, half the width, and the tiles
+/// of posters it shows extra large.
 struct HomeLayout: Equatable {
     /// Its boards, left to right: each one's tiles top to bottom, hidden ones included where they
     /// were. Every kind is on one board, another view only once added, and every board has a tile
@@ -137,6 +219,7 @@ struct HomeLayout: Equatable {
     let boards: [[HomeTile]]
     let hidden: Set<HomeTile>
     let small: Set<HomeTile>
+    let extraLarge: Set<HomeTile>
 
     /// Small before any choice: Added to library and Wanted, side by side as they always were.
     static let defaultSmall: Set<HomeTile> = [.addedToLibrary, .wanted]
@@ -145,23 +228,59 @@ struct HomeLayout: Equatable {
     /// From the iPhone's preferences: its boards (one, its order, when it says none), then any tile
     /// it doesn't list yet (a tile added since) in the app's order; names it doesn't know skipped.
     init(_ tiles: Components.Schemas.HomeTiles?) {
-        let listed = tiles?.boards ?? [tiles?.order ?? []]
-        self.init(
-            boards: listed.map { $0.compactMap(HomeTile.init(rawValue:)) },
-            hidden: Set((tiles?.hidden ?? []).compactMap(HomeTile.init(rawValue:))),
-            small: tiles?.small.map { Set($0.compactMap(HomeTile.init(rawValue:))) } ?? Self.defaultSmall
+        let named = { (names: [String]?) in Set((names ?? []).compactMap(HomeTile.init(rawValue:))) }
+        let listed = (tiles?.boards ?? [tiles?.order ?? []]).map { $0.compactMap(HomeTile.init(rawValue:)) }
+        let before = HomeLayout(
+            boards: listed, hidden: named(tiles?.hidden), small: tiles?.small.map { named($0) } ?? Self.defaultSmall,
+            extraLarge: named(tiles?.extraLarge), kept: false
         )
+        self = before.withSeerrListsInForYousPlace(listed: listed)
     }
 
     /// One board, in this order.
-    init(order: [HomeTile], hidden: Set<HomeTile>, small: Set<HomeTile>) {
-        self.init(boards: [order], hidden: hidden, small: small)
+    init(order: [HomeTile], hidden: Set<HomeTile>, small: Set<HomeTile>, extraLarge: Set<HomeTile> = []) {
+        self.init(boards: [order], hidden: hidden, small: small, extraLarge: extraLarge)
     }
 
-    init(boards: [[HomeTile]], hidden: Set<HomeTile>, small: Set<HomeTile>) {
-        self.boards = Self.kept(boards, hidden: hidden)
+    init(boards: [[HomeTile]], hidden: Set<HomeTile>, small: Set<HomeTile>, extraLarge: Set<HomeTile> = []) {
+        self.init(boards: boards, hidden: hidden, small: small, extraLarge: extraLarge, kept: true)
+    }
+
+    /// `kept` false: the boards as they are listed, before the kinds none of them lists are added.
+    private init(boards: [[HomeTile]], hidden: Set<HomeTile>, small: Set<HomeTile>, extraLarge: Set<HomeTile>, kept: Bool) {
+        self.boards = kept ? Self.kept(boards, hidden: hidden) : boards
         self.hidden = hidden
         self.small = small
+        // Never both: small wins, as an app from before reads it.
+        self.extraLarge = extraLarge.subtracting(small).filter(\.hasExtraLarge)
+    }
+
+    /// As it is, but for what is given.
+    private func with(boards: [[HomeTile]]? = nil, hidden: Set<HomeTile>? = nil, small: Set<HomeTile>? = nil, extraLarge: Set<HomeTile>? = nil) -> HomeLayout {
+        HomeLayout(boards: boards ?? self.boards, hidden: hidden ?? self.hidden, small: small ?? self.small, extraLarge: extraLarge ?? self.extraLarge)
+    }
+
+    /// Temporary (docs/temporary-code.md): a Home arranged before the Seerr lists had For you as a
+    /// kind. The first Seerr list takes its place, shown or hidden and at the size For you was, and
+    /// For you leaves the Home: it is back from the gallery. A Home that already lists a Seerr list,
+    /// or their place, chose since: as it is.
+    private func withSeerrListsInForYousPlace(listed: [[HomeTile]]) -> HomeLayout {
+        let chose = listed.joined().contains { $0.kind == .seerrLists }
+        guard !chose, listed.joined().contains(.forYou) else { return with() }
+        let swapped = { (tiles: Set<HomeTile>) in tiles.contains(.forYou) ? tiles.subtracting([.forYou]).union([.seerrLists]) : tiles }
+        return HomeLayout(
+            boards: listed.map { $0.map { $0 == .forYou ? .seerrLists : $0 } },
+            hidden: swapped(hidden), small: swapped(small), extraLarge: []
+        )
+    }
+
+    /// With the home's first Seerr list where their place is held, while this Home never chose one:
+    /// that list's tile, at the place's size. As it is in a home without a Seerr list, once the
+    /// place is hidden, or when that list is already on the Home (the place then goes).
+    func placing(firstSeerrList id: String?) -> HomeLayout {
+        guard let id, isOn(.seerrLists) else { return self }
+        let first = HomeTile.seerrList(id)
+        return isOn(first) ? hiding(.seerrLists) : replacing(.seerrLists, with: first)
     }
 
     /// The boards as the Home keeps them: a tile once, on the first board that lists it; a kind no
@@ -216,8 +335,16 @@ struct HomeLayout: Equatable {
 
     func isSmall(_ tile: HomeTile) -> Bool { tile.isSmallOnly || (small.contains(tile) && !tile.isLargeOnly) }
 
+    /// A tile's size: one its kind has.
+    func size(of tile: HomeTile) -> TileSize {
+        if isSmall(tile) { return .small }
+        return extraLarge.contains(tile) && tile.hasExtraLarge ? .extraLarge : .large
+    }
+
     /// Whether a tile is on the Home at this size: the gallery marks the size it has, not its other one.
     func isOn(_ tile: HomeTile, small: Bool) -> Bool { isOn(tile) && isSmall(tile) == small }
+
+    func isOn(_ tile: HomeTile, size: TileSize) -> Bool { isOn(tile) && self.size(of: tile) == size }
 
     /// The board a tile is on.
     func board(of tile: HomeTile) -> Int? { boards.firstIndex { $0.contains(tile) } }
@@ -245,8 +372,8 @@ struct HomeLayout: Equatable {
 
     /// Off the Home: a kind hidden where it is, another view gone from its board.
     func hiding(_ tile: HomeTile) -> HomeLayout {
-        guard tile.isOtherView else { return HomeLayout(boards: boards, hidden: hidden.union([tile]), small: small) }
-        return HomeLayout(boards: boards.map { $0.filter { $0 != tile } }, hidden: hidden, small: small.subtracting([tile]))
+        guard tile.isOtherView else { return with(hidden: hidden.union([tile])) }
+        return with(boards: boards.map { $0.filter { $0 != tile } }, small: small.subtracting([tile]), extraLarge: extraLarge.subtracting([tile]))
     }
 
     /// With a tile the gallery adds, at the end of `board`; the board just past the last one (the new
@@ -260,14 +387,17 @@ struct HomeLayout: Equatable {
         } else {
             moved[moved.indices.contains(board) ? board : 0].append(tile)
         }
-        return HomeLayout(boards: moved, hidden: hidden.subtracting([tile]), small: small)
+        return with(boards: moved, hidden: hidden.subtracting([tile]))
     }
 
     /// With a tile the gallery adds at the size it draws it: one already on the Home takes that size,
     /// where it is. A view that needs the whole width stays large.
     func adding(_ tile: HomeTile, small: Bool, toBoard board: Int) -> HomeLayout {
-        let added = adding(tile, toBoard: board)
-        return added.isSmall(tile) == small ? added : added.resizing(tile)
+        adding(tile, size: small ? .small : .large, toBoard: board)
+    }
+
+    func adding(_ tile: HomeTile, size: TileSize, toBoard board: Int) -> HomeLayout {
+        adding(tile, toBoard: board).sizing(tile, size)
     }
 
     /// With `tile` shown as `other`, another view of its kind: `other` takes its place and its size,
@@ -277,8 +407,9 @@ struct HomeLayout: Equatable {
         var moved = boards.map { $0.filter { $0 != other } }
         guard let place = moved[board].firstIndex(of: tile) else { return self }
         moved[board].insert(other, at: place)
-        let sized = isSmall(tile) && other.resizes ? small.union([other]) : small.subtracting([other])
-        return HomeLayout(boards: moved, hidden: hidden.subtracting([other]), small: sized).hiding(tile)
+        // Its size, when the other has it: else large.
+        let size = other.sizes.contains(size(of: tile)) ? size(of: tile) : .large
+        return with(boards: moved, hidden: hidden.subtracting([other])).sizing(other, size).hiding(tile)
     }
 
     /// With the views an iPhone chose before each was a tile of its own: its Upcoming tile shown as a
@@ -292,8 +423,16 @@ struct HomeLayout: Equatable {
 
     /// Small made large, large made small; a view that needs the whole width stays large, a service tile small.
     func resizing(_ tile: HomeTile) -> HomeLayout {
-        guard tile.resizes else { return self }
-        return HomeLayout(boards: boards, hidden: hidden, small: small.symmetricDifference([tile]))
+        sizing(tile, isSmall(tile) ? .large : .small)
+    }
+
+    /// At another size, one its kind has: else as it is.
+    func sizing(_ tile: HomeTile, _ size: TileSize) -> HomeLayout {
+        guard tile.sizes.contains(size) else { return self }
+        return with(
+            small: size == .small ? small.union([tile]) : small.subtracting([tile]),
+            extraLarge: size == .extraLarge ? extraLarge.union([tile]) : extraLarge.subtracting([tile])
+        )
     }
 
     /// With `tile` moved to where `target` is, on `target`'s board: before it when it comes from
@@ -305,7 +444,7 @@ struct HomeLayout: Equatable {
         var moved = boards
         moved[from].removeAll { $0 == tile }
         moved[to].insert(tile, at: index)
-        return HomeLayout(boards: moved, hidden: hidden, small: small)
+        return with(boards: moved)
     }
 
     /// With `tile` moved to the end of another board; a board past the last one is made for it. The
@@ -319,7 +458,7 @@ struct HomeLayout: Equatable {
         } else {
             moved.append([tile])
         }
-        return HomeLayout(boards: moved, hidden: hidden, small: small)
+        return with(boards: moved)
     }
 
     /// Whether a tile can leave its board for a new one: alone on its board, it would only make the same board again.
@@ -337,13 +476,18 @@ struct HomeLayout: Equatable {
         return boards.indices.contains(next) ? boards[next] : nil
     }
 
-    /// As the preferences keep it: every tile in order, the hidden and the small ones by name, and
-    /// its boards once it has a second one.
+    /// As the preferences keep it: every tile in order, the hidden, the small and the extra large
+    /// ones by name (none extra large: unsaid), and its boards once it has a second one.
     var preferences: Components.Schemas.HomeTiles {
-        .init(
+        // In the app's order, then the Seerr lists' tiles in the Home's.
+        let named = { (tiles: Set<HomeTile>) in
+            (HomeTile.allCases.filter(tiles.contains) + order.filter { $0.seerrListId != nil && tiles.contains($0) }).map(\.rawValue)
+        }
+        return .init(
             order: order.map(\.rawValue),
-            hidden: HomeTile.allCases.filter(hidden.contains).map(\.rawValue),
-            small: HomeTile.allCases.filter(small.contains).map(\.rawValue),
+            hidden: named(hidden),
+            small: named(small),
+            extraLarge: extraLarge.isEmpty ? nil : named(extraLarge),
             boards: boards.count > 1 ? boards.map { $0.map(\.rawValue) } : nil
         )
     }

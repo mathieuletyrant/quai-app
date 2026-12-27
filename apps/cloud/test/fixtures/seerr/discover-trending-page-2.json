@@ -1,0 +1,46 @@
+{
+  "page": 2,
+  "totalPages": 500,
+  "totalResults": 10000,
+  "results": [
+    {
+      "id": 872585,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Oppenheimer",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "2023-07-19",
+      "title": "Oppenheimer",
+      "video": false,
+      "voteAverage": 8.1,
+      "voteCount": 9000,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    },
+    {
+      "id": 136315,
+      "mediaType": "tv",
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalName": "The Bear",
+      "originCountry": [
+        "US"
+      ],
+      "overview": "A series.",
+      "popularity": 98.2,
+      "firstAirDate": "2022-06-23",
+      "name": "The Bear",
+      "voteAverage": 8.2,
+      "voteCount": 1800,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    }
+  ]
+}

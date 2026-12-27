@@ -1,0 +1,65 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 4,
+  "results": [
+    {
+      "id": 90228,
+      "mediaType": "tv",
+      "name": "The Quiet Station",
+      "genreIds": [
+        18
+      ],
+      "firstAirDate": "2024-01-12",
+      "posterPath": "https://quai.stream/posters/the-quiet-station.jpg",
+      "overview": "The night crew of a station no train stops at.",
+      "voteAverage": 8.1,
+      "voteCount": 640
+    },
+    {
+      "id": 910003,
+      "mediaType": "tv",
+      "name": "Saltwater Hours",
+      "genreIds": [
+        18
+      ],
+      "firstAirDate": "2025-04-03",
+      "posterPath": "https://quai.stream/posters/saltwater-hours.jpg",
+      "overview": "A lighthouse family, tide after tide.",
+      "voteAverage": 7.9,
+      "voteCount": 640
+    },
+    {
+      "id": 95396,
+      "mediaType": "tv",
+      "name": "Harbor Lights",
+      "genreIds": [
+        18
+      ],
+      "firstAirDate": "2022-02-17",
+      "posterPath": "https://quai.stream/posters/harbor-lights.jpg",
+      "overview": "A harbour town keeps its secrets after dark.",
+      "voteAverage": 8.4,
+      "voteCount": 640,
+      "mediaInfo": {
+        "status": 5
+      }
+    },
+    {
+      "id": 136315,
+      "mediaType": "tv",
+      "name": "Northbound",
+      "genreIds": [
+        18
+      ],
+      "firstAirDate": "2022-06-23",
+      "posterPath": "https://quai.stream/posters/northbound.jpg",
+      "overview": "A train kitchen heading north, service after service.",
+      "voteAverage": 8.2,
+      "voteCount": 640,
+      "mediaInfo": {
+        "status": 5
+      }
+    }
+  ]
+}

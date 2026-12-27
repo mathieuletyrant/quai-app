@@ -286,7 +286,7 @@ that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPh
 paired.
 
 **iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: what
-it is notified of (alerts, fixes, gone, today's releases), its Home tiles, its requester. Its flows are its own, not
+it is notified of (alerts, fixes, gone, today's releases), its Home tiles, the **Seerr lists** of its Search tab, its requester. Its flows are its own, not
 preferences.
 
 **This home / This iPhone**. The app's words for whose a setting is. *This home*: the same for every
@@ -301,14 +301,16 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone); *Today's releases*, with its time; *Spotted*.
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, *Added to
-library*, Wanted, *Downloaded*, *For you*, *Spotted*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
+library*, Wanted, *Downloaded*, the home's first **Seerr list**, *Spotted*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Added to library and Wanted small until chosen otherwise).
+A tile of posters (a Seerr list's, *For you*, Spotted's posters, Added to library, Downloaded) has a third size, *extra large*: two rows of four posters where a large one has one (`HomeTiles.extraLarge`; large to an app from before). Nothing scrolls inside a tile: a swipe there changes the board. Large or extra large, its header opens its list and each poster its title (its *Title page*, or its *Title preview*); small, the whole tile opens its list.
 Added to library, Downloaded and Wanted open their titles on a screen of their own (`TileTitles`), newest first: the **Library**'s order and filter stay the iPhone's.
+A **Seerr list** has a tile of its own (`seerr:trending`), added from the **Tile gallery**: the first one of the home is on every Home until its iPhone chooses, where *For you* was, and For you is a tile to add from the gallery.
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
 Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also at the foot of the Home), where tiles
-are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it; Spotted: posters, latest (large only); Services: all, and a **Service tile** for each service the home has (small only)), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it; Spotted: posters, latest (large only); Services: all, and a **Service tile** for each service the home has (small only)), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*, *Extra Large*). A Seerr list's tile is shown as another Seerr list the same way; For you isn't one of them. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets; variant (a view)
@@ -323,7 +325,7 @@ the Services tile, in the same call. It opens the Services screen.
 _Avoid_: service card, service widget
 
 **Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as
-the Home draws it now, small or large as chosen at its top (*Small*, *Large*); the size a tile has on the Home is marked, and its other one gives it that size. Views that draw the same now (Transfers' with a Quai Home
+the Home draws it now, at the size chosen at its top (*Small*, *Large*, *Extra Large* for the tiles of posters); the size a tile has on the Home is marked, and another one gives it that size. Under *Seerr*, a tile for each **Seerr list** of the home, then *For you*. Views that draw the same now (Transfers' with a Quai Home
 that keeps no **Transfer readings**, Trackers' before its downloads are counted) are one tile. A tap on + adds one
 at the end of the board on screen, at the size it is drawn. Opened from a tile's long press (*Add a Tile*) and by + while the Home is edited. A
 tile removed from the Home is added again there.
@@ -626,7 +628,8 @@ _Avoid_: metadata, details
 
 **Search** (`searchTitles`). Radarr and Sonarr looking up titles by name, had or not: each in its
 own order, a movie and a series in turn. Seerr has no part in it: in a home with Seerr, it only says
-which of them were already requested.
+which of them were already requested. The Search *tab* shows the **Seerr lists** before a search, while
+nothing is typed: they are not results of it.
 _Avoid_: discover, lookup (Radarr's and Sonarr's word for it)
 
 **Title preview**. What the app shows of a title the *Library* doesn't have, from what Radarr or
@@ -658,9 +661,26 @@ every one. A pull works them out again. The screen's filters keep the ideas of a
 (TMDB's, as Seerr names it for movies or for series; an idea's `genres`), rated 7 or 8 and more, or
 from a title watched: every idea that passes is listed, on this iPhone, until the screen closes.
 *Already seen*
-and *Not interested* hide an idea for good, for the whole home (*Seen* and *Skip* under a swipe's buttons, round over a short word). A Home tile and its screen.
+and *Not interested* hide an idea for good, for the whole home (*Seen* and *Skip* under a swipe's buttons, round over a short word). A Home tile and its screen: the tile is added from the **Tile gallery**, under Seerr, since the **Seerr lists** took its place on the Home. Not one of the Seerr lists, and not on the Search tab.
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover
+
+**Seerr list** (`SeerrList`, `GET /api/seerr-lists`). A list of titles Seerr's own Discover page has, as Seerr
+lists it: its five fixed ones (*Trending*, *Popular movies*, *Upcoming movies*, *Popular series*, *Upcoming
+series*) and every one the admin made there (by keyword, genre, studio, network, search or streaming service,
+under the name they gave it). Only the ones enabled in Seerr, in Seerr's order; its rows that list no title
+(genres, studios, networks) or that Quai has of its own (recently added, recent requests, a watchlist) are not
+Seerr lists. Not worked out by Quai: Quai Home reads a list in Seerr when an iPhone shows it and keeps it an hour
+(a pull reads it anew), and keeps the last one read while Seerr is silent; a list never read is left out, with no
+message. Each title says where it stands (*In library*, *Requested*), from the **Library** and the requests
+waiting. On the Home, a tile for each (**Home tiles**), which shows only the titles free to request among its
+first 20 and stays out when none is; opened, the list shows every title, up to 100, movies or series alone when
+it has both. On the Search tab, before a search, a row of posters scrolling sideways for each, every title with
+where it stands: the button beside the microphone shows or hides them, its long press checks the ones shown, both
+kept in the iPhone's preferences (`seerrListsOnSearch`; shown, every one, until it chooses, a new list too).
+Nothing is done to a title there but opening it. Any iPhone sees them, with a requester or not. Only in a home
+with Seerr.
+_Avoid_: discover (Seerr's page), slider (Seerr's word), row, category, recommendations, ideas (those are **For you**'s)
 
 **Idea source** (`IdeaSource`, an idea's `sources`). A title For you's ideas come from: one the home
 watched last or added last, named as the library names it. **Set aside** (`setAside`,
@@ -1156,6 +1176,8 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | To fix / a fix | À corriger / une correction |
 | Upcoming / coming / going | À venir / arrivées / départs |
 | For you / an idea / set aside | Pour vous / une idée / mis de côté |
+| Seerr list / Trending / Popular / Upcoming (a list) | Liste Seerr / Tendances / Populaires / À venir |
+| Small / Large / Extra Large (a tile) | Petite / Grande / Très grande |
 | Spotted / a share / Identifying / Hint / Clues | Repérés / un partage / Identification / Indice / Indices |
 | Requests / Request / requester | Demandes / Demander / demandeur |
 | Alerts / Transfers / Storage / Trackers / Services | Alertes / Transferts / Stockage / Trackers / Services |

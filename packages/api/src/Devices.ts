@@ -157,6 +157,8 @@ export const HomeTiles = Schema.Struct({
   hidden: Schema.Array(Schema.String),
   /** The tiles shown small, half the width; the others large. Absent: Added to library and Wanted small. */
   small: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** The tiles of posters shown extra large, two rows of them. Absent: none; an app from before shows them large. */
+  extraLarge: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
    * Its boards (GLOSSARY: Board), left to right: each one's tiles, top to bottom. Absent: one board,
    * `order`. With it, `order` is still every tile, board after board, for an app from before boards.
@@ -164,6 +166,16 @@ export const HomeTiles = Schema.Struct({
   boards: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String)))
 }).annotate({ identifier: "HomeTiles" })
 export type HomeTiles = typeof HomeTiles.Type
+
+/**
+ * The Seerr lists (GLOSSARY) on this iPhone's Search tab, before a search: whether it shows them,
+ * and the ones it unchecked, by id. A list it never unchecked shows: one new in Seerr does.
+ */
+export const SeerrListsOnSearch = Schema.Struct({
+  shown: Schema.Boolean,
+  unchecked: Schema.Array(Schema.String)
+}).annotate({ identifier: "SeerrListsOnSearch" })
+export type SeerrListsOnSearch = typeof SeerrListsOnSearch.Type
 
 /** What this iPhone set for itself. Its flows are its own documents (`FlowsGroup`), not preferences. */
 export const DevicePreferences = Schema.Struct({
@@ -208,7 +220,9 @@ export const DevicePreferences = Schema.Struct({
    */
   viewers: Schema.optionalKey(FollowedViewers),
   /** The Home tab's tiles, ordered and hidden. Absent: every tile, in the app's order. */
-  homeTiles: Schema.optionalKey(HomeTiles)
+  homeTiles: Schema.optionalKey(HomeTiles),
+  /** The Seerr lists on its Search tab. Absent: shown, every one. */
+  seerrListsOnSearch: Schema.optionalKey(SeerrListsOnSearch)
 }).annotate({ identifier: "DevicePreferences" })
 export type DevicePreferences = typeof DevicePreferences.Type
 

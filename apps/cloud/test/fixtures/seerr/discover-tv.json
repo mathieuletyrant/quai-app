@@ -1,0 +1,53 @@
+{
+  "page": 1,
+  "totalPages": 3,
+  "totalResults": 60,
+  "results": [
+    {
+      "id": 125988,
+      "mediaType": "tv",
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalName": "Silo",
+      "originCountry": [
+        "US"
+      ],
+      "overview": "A series.",
+      "popularity": 98.2,
+      "firstAirDate": "2023-05-04",
+      "name": "Silo",
+      "voteAverage": 8.1,
+      "voteCount": 1500,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    },
+    {
+      "id": 42009,
+      "mediaType": "tv",
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalName": "Black Mirror",
+      "originCountry": [
+        "US"
+      ],
+      "overview": "A series.",
+      "popularity": 98.2,
+      "firstAirDate": "2011-12-04",
+      "name": "Black Mirror",
+      "voteAverage": 8.3,
+      "voteCount": 5000,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg",
+      "mediaInfo": {
+        "id": 45,
+        "tmdbId": 42009,
+        "tvdbId": 253463,
+        "status": 2
+      }
+    }
+  ]
+}

@@ -5154,6 +5154,26 @@
         }
       }
     },
+    "Extra Large" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très grande"
+          }
+        }
+      }
+    },
+    "extra large" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "très grande"
+          }
+        }
+      }
+    },
     "Failing" : {
       "localizations" : {
         "fr" : {
@@ -5576,6 +5596,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masquer les rejetées"
+          }
+        }
+      }
+    },
+    "Hide Seerr's lists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les listes Seerr"
           }
         }
       }
@@ -6252,6 +6282,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ratio bas"
+          }
+        }
+      }
+    },
+    "Make %@ extra large" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrandir %@ en très grande"
           }
         }
       }
@@ -9036,6 +9076,26 @@
         }
       }
     },
+    "Seerr's lists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les listes Seerr"
+          }
+        }
+      }
+    },
+    "Show Seerr's lists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les listes Seerr"
+          }
+        }
+      }
+    },
     "STORY" : {
       "localizations" : {
         "fr" : {
@@ -10876,6 +10936,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tendance"
+          }
+        }
+      }
+    },
+    "Trending, Popular, Upcoming and the lists you made in Seerr: each a Home tile, and all of them on the Search tab before you type." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendances, Populaires, À venir et les listes que vous avez créées dans Seerr : chacune en tuile sur l'accueil, et toutes dans l'onglet Recherche avant de taper."
           }
         }
       }

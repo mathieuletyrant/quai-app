@@ -3,8 +3,10 @@ import Testing
 @testable import Quai
 
 struct HomeTilesTests {
-    private func layout(_ order: [String], hidden: [String] = [], small: [String]? = nil, boards: [[String]]? = nil) -> HomeLayout {
-        HomeLayout(.init(order: order, hidden: hidden, small: small, boards: boards))
+    private func layout(
+        _ order: [String], hidden: [String] = [], small: [String]? = nil, extraLarge: [String]? = nil, boards: [[String]]? = nil
+    ) -> HomeLayout {
+        HomeLayout(.init(order: order, hidden: hidden, small: small, extraLarge: extraLarge, boards: boards))
     }
 
     @Test func anIPhoneThatMadeNoSecondBoardHasOneAndSaysNoneInItsPreferences() {
@@ -15,18 +17,18 @@ struct HomeTilesTests {
 
     @Test func itsBoardsLeftToRightATileOnceAndTheTilesNoBoardListsAtTheEndOfTheFirst() {
         let mine = layout([], boards: [["upcoming", "wanted"], ["storage", "upcoming", "aNewTile", "services"]])
-        #expect(mine.boards == [[.upcoming, .wanted, .addedToLibrary, .downloaded, .forYou, .spotted, .transfers, .trackers], [.storage, .services]])
+        #expect(mine.boards == [[.upcoming, .wanted, .addedToLibrary, .downloaded, .seerrLists, .spotted, .transfers, .trackers], [.storage, .services]])
         #expect(mine.order == mine.boards[0] + mine.boards[1])
         #expect(mine.board(of: .services) == 1)
         #expect(mine.rows(on: 1) == [[.storage], [.services]])
         #expect(mine.rows(on: 2).isEmpty)
-        #expect(mine.preferences.boards == [["upcoming", "wanted", "recentlyAdded", "downloaded", "forYou", "spotted", "transfers", "trackers"], ["storage", "services"]])
+        #expect(mine.preferences.boards == [["upcoming", "wanted", "recentlyAdded", "downloaded", "seerr", "spotted", "transfers", "trackers"], ["storage", "services"]])
         #expect(mine.preferences.order == mine.order.map(\.rawValue))
         #expect(HomeLayout(mine.preferences) == mine)
     }
 
     @Test func aBoardLeftWithNoTileShownGoesItsHiddenTilesOnTheBoardBeforeIt() {
-        let mine = layout([], hidden: ["trackers"], boards: [["trackers"], ["upcoming", "recentlyAdded", "wanted", "downloaded", "forYou", "spotted", "transfers"], [], ["storage", "services"]])
+        let mine = layout([], hidden: ["trackers"], boards: [["trackers"], ["upcoming", "recentlyAdded", "wanted", "downloaded", "seerr", "spotted", "transfers"], [], ["storage", "services"]])
         // The first board has nothing shown: its hidden tile waits on the next one.
         #expect(mine.boards.count == 2)
         #expect(mine.boards[0].prefix(2) == [.trackers, .upcoming])
@@ -95,26 +97,26 @@ struct HomeTilesTests {
     }
 
     @Test func theHomeShowsOnlyTheBoardsWithSomethingToShow() {
-        let two = HomeLayout.standard.moving(.forYou, toBoard: 1).moving(.trackers, toBoard: 1)
+        let two = HomeLayout.standard.moving(.seerrLists, toBoard: 1).moving(.trackers, toBoard: 1)
         #expect(two.boardsShown() == [0, 1])
-        #expect(two.boardsShown { $0 != .forYou && $0 != .trackers } == [0])
-        #expect(two.hiding(.forYou).boardsShown { $0 != .trackers } == [0])
+        #expect(two.boardsShown { $0 != .seerrLists && $0 != .trackers } == [0])
+        #expect(two.hiding(.seerrLists).boardsShown { $0 != .trackers } == [0])
     }
 
     @Test func withoutPreferencesTheAppsOrderEveryTileShownRecentlyAddedAndWantedSmallSideBySide() {
         #expect(HomeLayout.standard.order == HomeTile.kinds)
         #expect(HomeLayout.standard.hidden.isEmpty)
-        #expect(HomeLayout.standard.rows() == [[.upcoming], [.addedToLibrary, .wanted], [.downloaded], [.forYou], [.spotted], [.storage], [.services], [.transfers], [.trackers]])
+        #expect(HomeLayout.standard.rows() == [[.upcoming], [.addedToLibrary, .wanted], [.downloaded], [.seerrLists], [.spotted], [.storage], [.services], [.transfers], [.trackers]])
     }
 
     @Test func theIPhonesOrderThenTheTilesItDoesntListAndNamesItDoesntKnowSkipped() {
         let mine = layout(["storage", "aNewTile", "services", "storage"])
-        #expect(mine.order == [.storage, .services, .upcoming, .addedToLibrary, .wanted, .downloaded, .forYou, .spotted, .transfers, .trackers])
+        #expect(mine.order == [.storage, .services, .upcoming, .addedToLibrary, .wanted, .downloaded, .seerrLists, .spotted, .transfers, .trackers])
     }
 
     @Test func twoSmallTilesInARowShareItASmallOneBeforeALargeOneStaysAloneOnItsHalf() {
         let mine = layout(["storage", "upcoming", "services", "trackers", "wanted"], small: ["storage", "services", "trackers"])
-        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.addedToLibrary], [.downloaded], [.forYou], [.spotted], [.transfers]])
+        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.addedToLibrary], [.downloaded], [.seerrLists], [.spotted], [.transfers]])
         #expect(mine.isSmall(.storage))
         #expect(!mine.isSmall(.wanted))
     }
@@ -133,14 +135,14 @@ struct HomeTilesTests {
     }
 
     @Test func aKindHasItsViewsItsOwnFirstAndEachIsATileOfItsOwn() {
-        #expect(HomeTile.kinds == [.upcoming, .addedToLibrary, .wanted, .downloaded, .forYou, .spotted, .storage, .services, .transfers, .trackers])
+        #expect(HomeTile.kinds == [.upcoming, .addedToLibrary, .wanted, .downloaded, .seerrLists, .spotted, .storage, .services, .transfers, .trackers])
         #expect(HomeTile.upcomingCalendar.kind == .upcoming)
         #expect(HomeTile.upcoming.views == [.upcoming, .upcomingCalendar])
         #expect(HomeTile.transfersSpeeds.views == [.transfers, .transfersSpeeds])
-        #expect(HomeTile.forYou.views == [.forYou])
+        #expect(HomeTile.seerrLists.views == [.seerrLists])
         #expect(HomeTile.trackersRatio.title == "Trackers")
         #expect(HomeTile.trackersRatio.viewName == "Ratio")
-        #expect(HomeTile.forYou.viewName == nil)
+        #expect(HomeTile.seerrLists.viewName == nil)
         #expect(HomeTile.spotted.title == "Spotted")
         #expect(HomeTile.spotted.views == [.spotted, .spottedLatest])
         #expect(HomeTile.spotted.viewName == "Posters")
@@ -206,7 +208,7 @@ struct HomeTilesTests {
         #expect(standard.adding(.storageTrend, toBoard: 0).menuViews(of: .storage, differ: true) == [.storage, .storageFills])
         // Views that draw the same now, or a kind with one view: no choice.
         #expect(standard.menuViews(of: .transfers, differ: false).isEmpty)
-        #expect(standard.menuViews(of: .forYou, differ: true).isEmpty)
+        #expect(standard.menuViews(of: .seerrLists, differ: true).isEmpty)
     }
 
     @Test func anotherViewIsOnTheHomeOnlyOnceAddedAtTheEndOfTheBoardAskedFor() {
@@ -323,7 +325,7 @@ struct HomeTilesTests {
     @Test func movingATileTakesThePlaceItIsDroppedOn() {
         let standard = HomeLayout.standard
         #expect(standard.moving(.trackers, to: .upcoming).order.prefix(2) == [.trackers, .upcoming])
-        #expect(standard.moving(.upcoming, to: .storage).order.prefix(7) == [.addedToLibrary, .wanted, .downloaded, .forYou, .spotted, .storage, .upcoming])
+        #expect(standard.moving(.upcoming, to: .storage).order.prefix(7) == [.addedToLibrary, .wanted, .downloaded, .seerrLists, .spotted, .storage, .upcoming])
         #expect(standard.moving(.upcoming, to: .upcoming) == standard)
     }
 
@@ -344,6 +346,145 @@ struct HomeTilesTests {
         #expect(before.rows().prefix(2) == [[.services], [.wanted, .addedToLibrary]])
         // One that chose every tile large says so with an empty list.
         #expect(layout([], small: []).small.isEmpty)
+    }
+
+    @Test func aSeerrListHasATileOfItsOwnKeptByTheListsId() {
+        let trending = HomeTile.seerrList("trending")
+        #expect(trending.rawValue == "seerr:trending")
+        #expect(HomeTile(rawValue: "seerr:custom-13") == .seerrList("custom-13"))
+        #expect(HomeTile(rawValue: "seerr") == .seerrLists)
+        // No list named, or a name the app doesn't know: no tile.
+        #expect(HomeTile(rawValue: "seerr:") == nil)
+        #expect(HomeTile(rawValue: "aNewTile") == nil)
+        #expect(HomeTile(rawValue: "services:seerr") == .seerr)
+        #expect(trending.seerrListId == "trending")
+        #expect(HomeTile.seerr.seerrListId == nil)
+        #expect(trending.kind == .seerrLists)
+        #expect(trending.title == "Seerr")
+        #expect(trending.viewSymbol == "sparkles")
+        #expect(HomeTile.forYou.viewSymbol == "sparkles")
+        // Not a kind: on the Home only once added, and gone when removed. The app knows none by itself.
+        #expect(trending.isOtherView)
+        #expect(!HomeTile.allCases.contains(trending))
+        let added = HomeLayout.standard.adding(trending, size: .small, toBoard: 0)
+        #expect(added.isOn(trending, size: .small))
+        #expect(added.preferences.order.last == "seerr:trending")
+        #expect(added.preferences.small?.last == "seerr:trending")
+        #expect(HomeLayout(added.preferences) == added)
+        #expect(!added.hiding(trending).order.contains(trending))
+        // Shown as another Seerr list: that one takes its place and its size.
+        let popular = added.replacing(trending, with: .seerrList("popularMovies"))
+        #expect(popular.order.last == .seerrList("popularMovies"))
+        #expect(popular.isOn(.seerrList("popularMovies"), size: .small))
+        #expect(!popular.isOn(trending))
+    }
+
+    @Test func forYouIsATileOfItsOwnOffTheHomeUntilAdded() {
+        #expect(!HomeTile.kinds.contains(.forYou))
+        #expect(HomeTile.forYou.isOtherView)
+        #expect(HomeTile.forYou.title == "For you")
+        #expect(HomeTile.forYou.kind == .forYou)
+        #expect(!HomeLayout.standard.isOn(.forYou))
+        let added = HomeLayout.standard.adding(.forYou, toBoard: 0)
+        #expect(added.isOn(.forYou))
+        #expect(HomeLayout(added.preferences) == added)
+        #expect(!added.hiding(.forYou).order.contains(.forYou))
+    }
+
+    @Test func aHomeArrangedBeforeTheSeerrListsHasThemInForYousPlace() {
+        // Shown, at the size For you was.
+        let mine = layout(["storage", "forYou", "upcoming"], small: ["forYou", "storage"])
+        #expect(mine.order.prefix(3) == [.storage, .seerrLists, .upcoming])
+        #expect(!mine.order.contains(.forYou))
+        #expect(mine.isOn(.seerrLists, size: .small))
+        // Hidden, where For you was hidden.
+        let hidden = layout(["forYou", "storage"], hidden: ["forYou"])
+        #expect(hidden.order.first == .seerrLists)
+        #expect(hidden.hidden == [.seerrLists])
+        // On its board.
+        let boards = layout([], boards: [["upcoming"], ["forYou", "storage"]])
+        #expect(boards.boards[1] == [.seerrLists, .storage])
+        // A Home that chose since keeps For you where it put it back.
+        let chose = layout(["seerr", "forYou", "storage"], hidden: ["seerr"])
+        #expect(chose.isOn(.forYou))
+        #expect(chose.order.prefix(2) == [.seerrLists, .forYou])
+        let list = layout(["seerr:trending", "forYou"])
+        #expect(list.isOn(.forYou))
+        #expect(list.order.prefix(2) == [.seerrList("trending"), .forYou])
+        // Once saved, read back as it is.
+        #expect(HomeLayout(mine.preferences) == mine)
+    }
+
+    @Test func theHomesFirstSeerrListTakesTheirPlaceUntilTheIPhoneChooses() {
+        let standard = HomeLayout.standard
+        let trending = HomeTile.seerrList("trending")
+        let placed = standard.placing(firstSeerrList: "trending")
+        #expect(placed.shown == standard.shown.map { $0 == .seerrLists ? trending : $0 })
+        #expect(!placed.isOn(.seerrLists))
+        #expect(placed.isOn(trending, size: .large))
+        // At the place's size.
+        #expect(standard.sizing(.seerrLists, .small).placing(firstSeerrList: "trending").isOn(trending, size: .small))
+        // A home without a Seerr list: as it is.
+        #expect(standard.placing(firstSeerrList: nil) == standard)
+        // The place hidden: no list comes back by itself.
+        let hidden = standard.hiding(.seerrLists)
+        #expect(hidden.placing(firstSeerrList: "trending") == hidden)
+        // That list already on the Home: once, where the iPhone put it.
+        let already = standard.adding(trending, toBoard: 0).placing(firstSeerrList: "trending")
+        #expect(already.shown.filter { $0 == trending }.count == 1)
+        #expect(already.order.last == trending)
+        #expect(!already.isOn(.seerrLists))
+        // Placed, it stays the iPhone's: removed, or Seerr's first list another one, nothing takes the place again.
+        let saved = HomeLayout(placed.preferences)
+        #expect(saved == placed)
+        #expect(saved.placing(firstSeerrList: "popularMovies") == saved)
+        let removed = HomeLayout(saved.hiding(trending).preferences)
+        #expect(removed.placing(firstSeerrList: "trending") == removed)
+        #expect(!removed.isOn(trending))
+    }
+
+    @Test func aTileOfPostersHasAThirdSizeExtraLarge() {
+        let standard = HomeLayout.standard
+        #expect(HomeTile.addedToLibrary.sizes == [.small, .large, .extraLarge])
+        #expect(HomeTile.seerrList("trending").sizes == [.small, .large, .extraLarge])
+        #expect(HomeTile.forYou.hasExtraLarge && HomeTile.spotted.hasExtraLarge && HomeTile.downloaded.hasExtraLarge)
+        #expect(HomeTile.storage.sizes == [.small, .large])
+        #expect(HomeTile.radarr.sizes == [.small])
+        #expect(HomeTile.spottedLatest.sizes == [.large])
+        #expect(standard.size(of: .addedToLibrary) == .small)
+        #expect(standard.size(of: .downloaded) == .large)
+        let extraLarge = standard.sizing(.downloaded, .extraLarge)
+        #expect(extraLarge.size(of: .downloaded) == .extraLarge)
+        #expect(extraLarge.isOn(.downloaded, size: .extraLarge))
+        #expect(!extraLarge.isOn(.downloaded, small: true))
+        // Large to an app from before: neither small nor unknown to it.
+        #expect(extraLarge.preferences.extraLarge == ["downloaded"])
+        #expect(extraLarge.preferences.small == standard.preferences.small)
+        #expect(HomeLayout(extraLarge.preferences) == extraLarge)
+        // None extra large: unsaid, as before the size.
+        #expect(standard.preferences.extraLarge == nil)
+        // Small again, or large: no longer extra large.
+        #expect(extraLarge.sizing(.downloaded, .small).extraLarge.isEmpty)
+        #expect(extraLarge.resizing(.downloaded).size(of: .downloaded) == .small)
+        #expect(extraLarge.sizing(.downloaded, .large) == standard)
+        // A tile that has no such size keeps its own; one kept both small and extra large is small.
+        #expect(standard.sizing(.storage, .extraLarge) == standard)
+        #expect(layout([], small: ["downloaded"], extraLarge: ["downloaded", "storage"]).extraLarge.isEmpty)
+        // Removed, another view forgets its size; the gallery adds it at the size it drew it.
+        let list = HomeTile.seerrList("trending")
+        let added = standard.adding(list, size: .extraLarge, toBoard: 0)
+        #expect(added.preferences.extraLarge == ["seerr:trending"])
+        #expect(added.hiding(list).extraLarge.isEmpty)
+        // Shown as a view without that size: large.
+        #expect(standard.sizing(.spotted, .extraLarge).replacing(.spotted, with: .spottedLatest).size(of: .spottedLatest) == .large)
+        // The corner arrows: the next size up, and from the largest back to the smallest.
+        #expect(TileSize.small.next(among: [.small, .large, .extraLarge]) == .large)
+        #expect(TileSize.large.next(among: [.small, .large, .extraLarge]) == .extraLarge)
+        #expect(TileSize.extraLarge.next(among: [.small, .large, .extraLarge]) == .small)
+        #expect(TileSize.large.next(among: [.small, .large]) == .small)
+        // Extra large on a Quai Home that doesn't keep it: back among the sizes it has.
+        #expect(TileSize.extraLarge.next(among: [.small, .large]) == .small)
+        #expect(TileSize.small.next(among: [.small]) == .small)
     }
 
     @Test func toFixRequestsAlertsAndTheVpnAreNoLongerTilesToArrangeAndTheirOldNamesAreSkipped() {

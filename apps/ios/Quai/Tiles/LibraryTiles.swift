@@ -3,8 +3,10 @@ import SwiftUI
 /// What the Home's Library tiles say: the latest titles added, how many this week, those downloaded,
 /// how many wanted and how many not out yet.
 struct LibraryHighlights {
-    /// The latest titles added to Radarr or Sonarr, newest first, at most 4.
+    /// The latest titles added to Radarr or Sonarr, newest first, at most `latestLimit`.
     let latest: [LibraryItem]
+    /// What an extra large Added to library tile holds: two rows of posters.
+    static let latestLimit = TilePosters.count(rows: 2)
     /// Added in the last 7 days.
     let addedThisWeek: Int
     /// The titles whose files arrived lately, last first.
@@ -33,8 +35,8 @@ struct LibraryHighlights {
                 if addedAt >= weekAgo { addedThisWeek += 1 }
                 // After those added at the same time: a tie keeps the library's order.
                 let place = latest.firstIndex { ($0.addedAt ?? 0) < addedAt } ?? latest.endIndex
-                if place < 4 { latest.insert(item, at: place) }
-                if latest.count > 4 { latest.removeLast() }
+                if place < Self.latestLimit { latest.insert(item, at: place) }
+                if latest.count > Self.latestLimit { latest.removeLast() }
             }
             if LibraryFilter.notOutYet.includes(item) { notOutYet += 1 }
             if item.status == .wanted {
@@ -103,17 +105,22 @@ final class HighlightsShown {
 struct AddedToLibraryTile: View {
     let highlights: LibraryHighlights
     var small = true
+    /// The rows of posters of a large tile: two, extra large.
+    var rows = 1
+    /// The header tapped, on a large tile.
+    var openList: (() -> Void)?
+    /// A poster tapped, on a large tile.
+    var open: ((LibraryItem) -> Void)?
 
     var body: some View {
         PostersTile(
             title: String(localized: "Added to library"), systemImage: "film.stack", color: Palette.library, detail: highlights.addedCaption,
-            posters: highlights.latest.map {
+            posters: highlights.latest.prefix(TilePosters.count(rows: rows)).map {
                 let pill = $0.statusPill
                 return .init(item: $0, line: pill.text, spoken: pill.text, color: pill.color)
             },
-            small: small
+            small: small, rows: rows, hint: String(localized: "Opens the titles added, newest first"), openList: openList, open: open
         )
-        .accessibilityHint("Opens the titles added, newest first")
     }
 }
 
@@ -122,22 +129,28 @@ struct AddedToLibraryTile: View {
 struct DownloadedTile: View {
     let highlights: LibraryHighlights
     var small = true
+    /// The rows of posters of a large tile: two, extra large.
+    var rows = 1
+    /// The header tapped, on a large tile.
+    var openList: (() -> Void)?
+    /// A poster tapped, on a large tile.
+    var open: ((LibraryItem) -> Void)?
 
     var body: some View {
         PostersTile(
             title: String(localized: "Downloaded"), systemImage: "arrow.down.to.line", color: Palette.downloads, detail: highlights.downloadedCaption,
-            posters: highlights.downloaded.prefix(4).map {
+            posters: highlights.downloaded.prefix(TilePosters.count(rows: rows)).map {
                 // A quarter of the width has no room for both.
                 .init(item: $0.item, line: small ? $0.arrival() : $0.episodes ?? $0.ago(), spoken: $0.arrival())
             },
-            small: small
+            small: small, rows: rows, hint: String(localized: "Opens the titles downloaded, last first"), openList: openList, open: open
         )
-        .accessibilityHint("Opens the titles downloaded, last first")
     }
 }
 
 /// A tile of titles by their posters: small, the first three fanned out over the first one's title and
-/// line; large, four side by side, each with its own.
+/// line; large, four side by side on each of its rows, each with its own. Large, its header opens its
+/// titles, a poster its own.
 private struct PostersTile: View {
     struct Entry: Identifiable {
         let item: LibraryItem
@@ -155,31 +168,31 @@ private struct PostersTile: View {
     let detail: String?
     let posters: [Entry]
     let small: Bool
+    var rows = 1
+    /// What the tile opens, said aloud.
+    let hint: String
+    var openList: (() -> Void)?
+    var open: ((LibraryItem) -> Void)?
 
     var body: some View {
         Group {
             if small { smallBody } else { largeBody }
         }
-        .accessibilityElement(children: .combine)
+        .readsAsOneTile(small || openList == nil, hint: hint)
     }
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: title, systemImage: systemImage, color: color, detail: detail, opens: true)
-            HStack(alignment: .top, spacing: 10) {
-                ForEach(posters) { entry in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Poster(url: PosterSize.small.url(entry.item.posterUrl), title: entry.item.title, cornerRadius: 8)
-                        caption(of: entry)
+            TileHeaderButton(header: TileHeader(title: title, systemImage: systemImage, color: color, detail: detail, opens: true), hint: hint, open: openList)
+            TilePosters(
+                posters: posters.map { TilePoster(id: $0.id, title: $0.item.title, posterUrl: $0.item.posterUrl, line: $0.line, color: $0.color, spoken: $0.spoken) },
+                rows: rows,
+                open: open.map { open in
+                    { id in
+                        if let entry = posters.first(where: { $0.id == id }) { open(entry.item) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .largestTextSizeInFixedRoom()
                 }
-                // Four columns, however many titles: a poster keeps its size.
-                ForEach(posters.count..<4, id: \.self) { _ in
-                    Color.clear.frame(maxWidth: .infinity)
-                }
-            }
+            )
         }
     }
 
@@ -198,7 +211,7 @@ private struct PostersTile: View {
     private func caption(of entry: Entry) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(entry.item.title)
-                .font(TileFont.posterTitle(small: small))
+                .font(TileFont.posterTitle(small: true))
                 .foregroundStyle(TileInk.text)
                 .lineLimit(1)
             Text(entry.line)

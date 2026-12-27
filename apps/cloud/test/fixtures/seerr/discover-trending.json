@@ -1,0 +1,167 @@
+{
+  "page": 1,
+  "totalPages": 500,
+  "totalResults": 10000,
+  "results": [
+    {
+      "id": 693134,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Dune: Part Two",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "2024-02-27",
+      "title": "Dune: Part Two",
+      "video": false,
+      "voteAverage": 8.149,
+      "voteCount": 7000,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg",
+      "mediaInfo": {
+        "id": 41,
+        "tmdbId": 693134,
+        "status": 5
+      }
+    },
+    {
+      "id": 95396,
+      "mediaType": "tv",
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalName": "Severance",
+      "originCountry": [
+        "US"
+      ],
+      "overview": "A series.",
+      "popularity": 98.2,
+      "firstAirDate": "2022-02-17",
+      "name": "Severance",
+      "voteAverage": 8.4,
+      "voteCount": 2100,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg",
+      "mediaInfo": {
+        "id": 32,
+        "tmdbId": 95396,
+        "tvdbId": 371980,
+        "status": 2
+      }
+    },
+    {
+      "id": 137427,
+      "mediaType": "person",
+      "name": "Denis Villeneuve",
+      "popularity": 40.1,
+      "profilePath": "/masked-profile.jpg",
+      "adult": false,
+      "knownFor": []
+    },
+    {
+      "id": 516729,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Paddington in Peru",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "2024-11-08",
+      "title": "Paddington in Peru",
+      "video": false,
+      "voteAverage": 7.0,
+      "voteCount": 1200,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    },
+    {
+      "id": 329865,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Arrival",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "2016-11-10",
+      "title": "Arrival",
+      "video": false,
+      "voteAverage": 7.6,
+      "voteCount": 18000,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    },
+    {
+      "id": 125988,
+      "mediaType": "tv",
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalName": "Silo",
+      "originCountry": [
+        "US"
+      ],
+      "overview": "A series.",
+      "popularity": 98.2,
+      "firstAirDate": "2023-05-04",
+      "name": "Silo",
+      "voteAverage": 8.1,
+      "voteCount": 1500,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    },
+    {
+      "id": 273481,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Sicario",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "2015-09-17",
+      "title": "Sicario",
+      "video": false,
+      "voteAverage": 7.4,
+      "voteCount": 9000,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg",
+      "mediaInfo": {
+        "id": 44,
+        "tmdbId": 273481,
+        "status": 3
+      }
+    },
+    {
+      "id": 1225914,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Dune: Part Three",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "",
+      "title": "Dune: Part Three",
+      "video": false,
+      "voteAverage": 0,
+      "voteCount": 0,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": null
+    }
+  ]
+}

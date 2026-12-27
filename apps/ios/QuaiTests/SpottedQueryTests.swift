@@ -50,6 +50,9 @@ struct SpottedQueryTests {
         // As Latest, one more: the last one in full, then the four before it.
         #expect(SpottedTile.latest(of: items, small: false, shownAs: .latest).count == min(items.count, 5))
         #expect(SpottedTile.latest(of: items, small: false, shownAs: .latest).first?.title.title == "The Runner")
+        // Extra large, two rows of posters: up to eight.
+        #expect(SpottedTile.latest(of: items, small: false, rows: 2).count == min(items.count, 8))
+        #expect(SpottedTile.latest(of: items, small: true, rows: 2).count == 1)
     }
 
     @Test func recentlySpottedUntilTheIPhoneChooses() throws {

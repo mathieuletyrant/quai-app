@@ -1,0 +1,20 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 1,
+  "results": [
+    {
+      "id": 910009,
+      "mediaType": "tv",
+      "name": "Small Hours",
+      "genreIds": [
+        18
+      ],
+      "firstAirDate": "2027-01-15",
+      "posterPath": "https://quai.stream/posters/small-hours.jpg",
+      "overview": "What a city's night workers see before dawn.",
+      "voteAverage": 0,
+      "voteCount": 640
+    }
+  ]
+}

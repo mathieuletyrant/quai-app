@@ -1,0 +1,49 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 3,
+  "results": [
+    {
+      "id": 910006,
+      "mediaType": "movie",
+      "title": "Charge",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2027-02-12",
+      "posterPath": "https://quai.stream/posters/charge.jpg",
+      "overview": "An old soldier breaks in for one last battery.",
+      "voteAverage": 0,
+      "voteCount": 900
+    },
+    {
+      "id": 910007,
+      "mediaType": "movie",
+      "title": "Pigeon Run",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2027-03-26",
+      "posterPath": "https://quai.stream/posters/pigeon-run.jpg",
+      "overview": "A homing pigeon that would rather not go home.",
+      "voteAverage": 0,
+      "voteCount": 900
+    },
+    {
+      "id": 910008,
+      "mediaType": "movie",
+      "title": "Hero",
+      "genreIds": [
+        16,
+        12
+      ],
+      "releaseDate": "2027-05-07",
+      "posterPath": "https://quai.stream/posters/hero.jpg",
+      "overview": "A fight drawn in ink, a frame at a time.",
+      "voteAverage": 0,
+      "voteCount": 900
+    }
+  ]
+}

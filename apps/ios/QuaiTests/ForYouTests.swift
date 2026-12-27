@@ -151,6 +151,9 @@ struct ForYouTests {
         #expect(ForYouTile.best(of: ideas, small: true).map(\.title.tmdbId) == [1])
         #expect(ForYouTile.best(of: Array(ideas.prefix(2)), small: false).map(\.title.tmdbId) == [1, 2])
         #expect(ForYouTile.best(of: [], small: false).isEmpty)
+        // Extra large, two rows of them; a small tile still shows one.
+        #expect(ForYouTile.best(of: ideas, small: false, rows: 2).map(\.title.tmdbId) == Array(1...8))
+        #expect(ForYouTile.best(of: ideas, small: true, rows: 2).count == 1)
     }
 
     @Test func seerrSilentSaysSinceWhenTheIdeasAreKept() throws {

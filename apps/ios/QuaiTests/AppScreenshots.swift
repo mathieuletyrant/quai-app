@@ -94,7 +94,7 @@ struct AppScreenshots {
         try await Self.settle()
         let asked = try await Self.requests(of: connection)
         let reads = [
-            "/api/fixes", "/api/devices/me/preferences", "/api/requests", "/api/suggestions", "/api/upcoming",
+            "/api/fixes", "/api/devices/me/preferences", "/api/requests", "/api/suggestions", "/api/seerr-lists", "/api/upcoming",
             "/api/library", "/api/library/downloaded", "/api/services", "/api/trackers", "/api/storage/seeding-only",
             "/api/spotted",
         ]

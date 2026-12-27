@@ -1,0 +1,400 @@
+import { describe, expect, it } from "@effect/vitest"
+import { DeviceAuth, QuaiApi, type SearchResult } from "@quai/api"
+import {
+  hasMore,
+  lastPage,
+  listedRows,
+  listLimit,
+  placed,
+  type SeerrSlider,
+  SliderType
+} from "@quai/domain/integrations/seerrLists.ts"
+import { seerrListKeptMs } from "@quai/domain/seerrLists/SeerrLists.ts"
+import { Effect } from "effect"
+import { HttpClientRequest } from "effect/http"
+import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { TestClock } from "effect/testing"
+import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome } from "../fakeHome.ts"
+import { fixture } from "../fixtures.ts"
+import { TestApp } from "../testApp.ts"
+
+// Noon in Paris, the day after in Auckland.
+const now = Date.parse("2026-12-09T12:00:00Z")
+
+const sliders = fixture("seerr/discover-settings.json") as ReadonlyArray<SeerrSlider>
+
+describe("Seerr lists, from Seerr's rows", () => {
+  it("the rows enabled that list titles, in Seerr's order, each where Seerr's own page reads it", () => {
+    const rows = listedRows(sliders, "2026-12-09")
+    expect(rows.map((row) => [row.id, row.name, row.path(1)])).toEqual([
+      ["trending", "Trending", "/api/v1/discover/trending?page=1"],
+      ["popularMovies", "Popular movies", "/api/v1/discover/movies?page=1"],
+      // Upcoming movies is disabled in Seerr.
+      ["popularSeries", "Popular series", "/api/v1/discover/tv?page=1"],
+      ["upcomingSeries", "Upcoming series", "/api/v1/discover/tv?firstAirDateGte=2026-12-09&page=1"],
+      ["custom-13", "Heist movies", "/api/v1/discover/movies?keywords=10051&page=1"],
+      ["custom-14", "On HBO", "/api/v1/discover/tv/network/49?page=1"],
+      ["custom-15", "Ghibli", "/api/v1/search?query=studio+ghibli&page=1"],
+      ["custom-16", "On Netflix", "/api/v1/discover/movies?watchRegion=FR&watchProviders=8&page=1"]
+    ])
+    expect(rows[0]!.path(3)).toBe("/api/v1/discover/trending?page=3")
+  })
+
+  it("every kind of row an admin makes; in Seerr's order whatever order it answers in", () => {
+    const made = (id: number, type: number, data: string, order = id): SeerrSlider => ({
+      id,
+      type,
+      order,
+      enabled: true,
+      title: `Row ${id}`,
+      data
+    })
+    const rows = listedRows([
+      made(8, SliderType.seriesStreaming, "US,337"),
+      made(1, SliderType.movieKeyword, "10051,9715"),
+      made(2, SliderType.seriesKeyword, "4565"),
+      made(3, SliderType.movieGenre, "27"),
+      made(4, SliderType.seriesGenre, "10765"),
+      made(5, SliderType.studio, "10342"),
+      { id: 9, type: SliderType.upcomingMovies, order: 0 }
+    ], "2027-01-01")
+    expect(rows.map((row) => row.path(2))).toEqual([
+      "/api/v1/discover/movies?primaryReleaseDateGte=2027-01-01&page=2",
+      "/api/v1/discover/movies?keywords=10051%2C9715&page=2",
+      "/api/v1/discover/tv?keywords=4565&page=2",
+      "/api/v1/discover/movies?genre=27&page=2",
+      "/api/v1/discover/tv?genre=10765&page=2",
+      "/api/v1/discover/movies/studio/10342?page=2",
+      "/api/v1/discover/tv?watchRegion=US&watchProviders=337&page=2"
+    ])
+  })
+
+  it("left out: the rows of categories, Quai's own, a watchlist, one disabled, unnamed, or made of nothing it takes", () => {
+    const row = (overrides: Partial<SeerrSlider>): SeerrSlider => ({
+      id: 30,
+      type: SliderType.movieKeyword,
+      enabled: true,
+      title: "Row",
+      data: "1",
+      ...overrides
+    })
+    const left = [
+      ...[
+        SliderType.recentlyAdded,
+        SliderType.recentRequests,
+        SliderType.plexWatchlist,
+        SliderType.movieGenres,
+        SliderType.studios,
+        SliderType.seriesGenres,
+        SliderType.networks,
+        // A type from a Seerr after this one.
+        99
+      ].map((type) => row({ type })),
+      row({ enabled: false }),
+      row({ title: " " }),
+      row({ title: null }),
+      row({ data: null }),
+      row({ data: "" }),
+      row({ data: "abc" }),
+      // A path is never made of what an admin typed.
+      row({ type: SliderType.studio, data: "12/../../user" }),
+      row({ type: SliderType.network, data: "49,50" }),
+      row({ type: SliderType.movieStreaming, data: "8" }),
+      row({ type: SliderType.movieStreaming, data: "FRA,8" }),
+      row({ type: SliderType.seriesStreaming, data: "FR,netflix" })
+    ]
+    expect(listedRows(left, "2026-12-09")).toEqual([])
+    expect(listedRows([], "2026-12-09")).toEqual([])
+    // A fixed row needs neither title nor data, and counts once.
+    expect(
+      listedRows([{ id: 4, type: SliderType.trending }, { id: 40, type: SliderType.trending }], "2026-12-09").map((
+        listed
+      ) => listed.id)
+    ).toEqual(["trending"])
+  })
+
+  it(`a list ends at ${listLimit} titles, or where TMDB's does`, () => {
+    expect(lastPage).toBe(5)
+    expect(hasMore({ totalPages: 500, results: [] }, 1)).toBe(true)
+    expect(hasMore({ totalPages: 500, results: [] }, 4)).toBe(true)
+    expect(hasMore({ totalPages: 500, results: [] }, 5)).toBe(false)
+    expect(hasMore({ totalPages: 2, results: [] }, 2)).toBe(false)
+    expect(hasMore({ totalPages: 1, results: [] }, 1)).toBe(false)
+    expect(hasMore({ results: [] }, 1)).toBe(false)
+    expect(hasMore({ totalPages: null, results: [] }, 1)).toBe(false)
+  })
+
+  it("where a title stands: the library's word first, then a request waiting, else Seerr's", () => {
+    const title = (state: SearchResult["state"], tmdbId = 1) => ({
+      kind: "movie" as const,
+      tmdbId,
+      title: "Title",
+      state
+    })
+    const held = (_kind: string, tmdbId: number) => tmdbId === 1
+    const asked = new Set(["movie:2", "movie:1"])
+    // In the library, whatever Seerr says; a series with seasons left stays partial.
+    expect(placed(title("requestable"), held, asked).state).toBe("available")
+    expect(placed(title("requested"), held, asked).state).toBe("available")
+    expect(placed(title("partial"), held, asked).state).toBe("partial")
+    // Not in the library: waiting for approval, or on its way as Seerr says.
+    expect(placed(title("requestable", 2), held, asked).state).toBe("requested")
+    expect(placed(title("requested", 3), held, asked).state).toBe("requested")
+    // Only the media server has it: Seerr's word.
+    expect(placed(title("available", 3), held, asked).state).toBe("available")
+    expect(placed(title("requestable", 3), held, asked).state).toBe("requestable")
+    // A series of the same number isn't that movie.
+    expect(placed({ ...title("requestable", 2), kind: "series" as const }, held, asked).state).toBe("requestable")
+    const free = title("requestable", 3)
+    expect(placed(free, held, asked)).toBe(free)
+  })
+})
+
+describe("Seerr lists routes", () => {
+  const services = ["radarr", "sonarr", "seerr"] as const
+  const iphone = { name: "iPhone de Julie", apnsEnvironment: "development" as const }
+
+  const setUp = (options: FakeHomeOptions, at = now) =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(at)
+      const home = yield* makeFakeHome(options)
+      yield* home.connect
+      const console = yield* HttpApiTest.groups(QuaiApi, ["console"])
+      const qr = yield* console.console.createPairingCode({ payload: { serverUrls: [] } })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const api = yield* HttpApiTest.groups(QuaiApi, ["seerrLists"]).pipe(
+        Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
+          next(HttpClientRequest.bearerToken(request, token))))
+      )
+      return { home, api: api.seerrLists }
+    })
+
+  /** Trending's pages; every other page of titles is the route's own recording. */
+  const trending = (call: Call): Answer =>
+    new URLSearchParams(call.path.split("?")[1]).get("page") === "2"
+      ? { json: fixture("seerr/discover-trending-page-2.json") }
+      : { json: fixture("seerr/discover-trending.json") }
+
+  // The library: Dune: Part Two, Runner, Nero; Severance, The Bear. Waiting for approval:
+  // Paddington in Peru and Severance.
+  const seerr = (overrides: Parameters<typeof recordedHome>[1] = {}) =>
+    recordedHome({
+      "radarr GET /api/v3/movie": "radarr/movies.json",
+      "sonarr GET /api/v3/series": "sonarr/series.json",
+      "seerr GET /api/v1/request": "seerr/requests-pending.json",
+      "seerr GET /api/v1/movie/516729": "seerr/movie.json",
+      "seerr GET /api/v1/tv/95396": "seerr/tv.json",
+      "seerr GET /api/v1/settings/discover": "seerr/discover-settings.json",
+      "seerr GET /api/v1/discover/trending": trending,
+      "seerr GET /api/v1/discover/movies": "seerr/discover-movies.json",
+      "seerr GET /api/v1/discover/tv": "seerr/discover-tv.json",
+      "seerr GET /api/v1/discover/tv/network/49": "seerr/discover-tv.json",
+      "seerr GET /api/v1/search": "seerr/discover-movies.json"
+    }, overrides)
+
+  /** The calls that read Seerr's rows and their titles. */
+  const listReads = (calls: ReadonlyArray<Call>) =>
+    calls.filter((call) => /^\/api\/v1\/(settings\/discover|discover\/|search)/.test(call.path)).map((call) =>
+      call.path
+    )
+
+  it.effect("the lists Seerr has enabled, in its order, each with its first titles and where they stand", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({ services, answer: seerr() })
+      const lists = yield* api.list({ query: {} })
+      expect(lists.status).toBe("ok")
+      expect(lists.items.map((list) => [list.id, list.name, list.more])).toEqual([
+        ["trending", "Trending", true],
+        ["popularMovies", "Popular movies", false],
+        ["popularSeries", "Popular series", true],
+        ["upcomingSeries", "Upcoming series", true],
+        ["custom-13", "Heist movies", false],
+        ["custom-14", "On HBO", true],
+        ["custom-15", "Ghibli", false],
+        ["custom-16", "On Netflix", false]
+      ])
+      // A person isn't a title. Dune: Part Two and Severance are in the library (Seerr has
+      // Severance as asked for); Paddington waits for approval; Sicario is on its way, says Seerr.
+      expect(lists.items[0]!.titles.map((title) => [title.title, title.kind, title.state])).toEqual([
+        ["Dune: Part Two", "movie", "available"],
+        ["Severance", "series", "available"],
+        ["Paddington in Peru", "movie", "requested"],
+        ["Arrival", "movie", "requestable"],
+        ["Silo", "series", "requestable"],
+        ["Sicario", "movie", "requested"],
+        ["Dune: Part Three", "movie", "requestable"]
+      ])
+      expect(lists.items[0]!.titles[1]).toMatchObject({ tmdbId: 95396, tvdbId: 371980, year: 2022, rating: 8.4 })
+      expect(lists.items[0]!.titles[6]).not.toHaveProperty("posterUrl")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("what is to come is dated from today in the home's time", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: seerr() })
+      yield* api.list({ query: {} })
+      expect(home.calls.map((call) => call.path)).toContain("/api/v1/discover/tv?firstAirDateGte=2026-12-09&page=1")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("kept an hour: read again past it, or on a pull; a title's place is never kept", () =>
+    Effect.gen(function*() {
+      const requests = { pending: "seerr/requests-pending.json" as string | Answer }
+      const { api, home } = yield* setUp({
+        services,
+        answer: (call) => seerr({ "seerr GET /api/v1/request": requests.pending })(call)
+      })
+      yield* api.list({ query: {} })
+      const first = listReads(home.calls).length
+      // The rows, then one page for each of the eight lists.
+      expect(first).toBe(9)
+
+      yield* TestClock.adjust(seerrListKeptMs - 1)
+      // Paddington no longer waits (declined in Seerr): its place is today's, the titles the hour's.
+      requests.pending = { json: { results: [] } }
+      const again = yield* api.list({ query: {} })
+      expect(listReads(home.calls)).toHaveLength(first)
+      expect(again.items[0]!.titles.find((title) => title.tmdbId === 516729)?.state).toBe("requestable")
+
+      yield* TestClock.adjust(1)
+      yield* api.list({ query: {} })
+      expect(listReads(home.calls)).toHaveLength(first * 2)
+
+      yield* api.list({ query: { read: "now" } })
+      expect(listReads(home.calls)).toHaveLength(first * 3)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent: what was last read stays, past the hour too; a list never read is left out", () =>
+    Effect.gen(function*() {
+      const answers = { down: false, heist: { status: 500 } as Answer }
+      const { api } = yield* setUp({
+        services,
+        answer: (call) => {
+          if (call.service === "seerr" && answers.down) return { status: 503 }
+          // Heist movies' own page: TMDB fails it while Seerr is fine.
+          if (call.path.includes("keywords=10051")) return answers.heist
+          return seerr()(call)
+        }
+      })
+      const read = yield* api.list({ query: {} })
+      expect(read.status).toBe("ok")
+      expect(read.items.map((list) => list.id)).not.toContain("custom-13")
+      expect(read.items).toHaveLength(7)
+
+      answers.down = true
+      yield* TestClock.adjust(seerrListKeptMs * 3)
+      const kept = yield* api.list({ query: {} })
+      expect(kept.status).toBe("unavailable")
+      expect(kept.items.map((list) => list.id)).toEqual(read.items.map((list) => list.id))
+      expect(kept.items[0]!.titles.map((title) => title.title)).toEqual(
+        read.items[0]!.titles.map((title) => title.title)
+      )
+      // A pull changes nothing to it.
+      expect((yield* api.list({ query: { read: "now" } })).items).toHaveLength(7)
+
+      answers.down = false
+      answers.heist = { json: fixture("seerr/discover-movies.json") }
+      yield* TestClock.adjust(seerrListKeptMs)
+      const back = yield* api.list({ query: {} })
+      expect(back.status).toBe("ok")
+      expect(back.items.map((list) => list.id)).toContain("custom-13")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr never read: no list, and it says so; no row enabled: none, and all is well", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: seerr({ "seerr GET /api/v1/settings/discover": { status: 500 } })
+      })
+      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "unavailable" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no row enabled in Seerr: no list, and all is well", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({
+        services,
+        answer: seerr({ "seerr GET /api/v1/settings/discover": { json: [] } })
+      })
+      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "ok" })
+      expect(listReads(home.calls)).toEqual(["/api/v1/settings/discover"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("every list silent though Seerr lists its rows: none, unavailable", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: (call) => /\/api\/v1\/(discover\/|search)/.test(call.path) ? { status: 500 } : seerr()(call)
+      })
+      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "unavailable" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home without Seerr has no list, and Seerr is never asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services: ["radarr", "sonarr"], answer: seerr() })
+      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "notConfigured" })
+      expect((yield* Effect.flip(api.page({ params: { id: "trending" }, query: { page: "2" } })))._tag).toBe("NotFound")
+      expect(home.calls.filter((call) => call.service === "seerr")).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the library silent: the titles stand as Seerr says, the lists all the same", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: seerr({ "radarr GET /api/v3/movie": { status: 500 }, "sonarr GET /api/v3/series": { status: 500 } })
+      })
+      const lists = yield* api.list({ query: {} })
+      expect(lists.status).toBe("ok")
+      // Seerr has Dune: Part Two on its media server, and Severance asked for.
+      expect(lists.items[0]!.titles.slice(0, 2).map((title) => title.state)).toEqual(["available", "requested"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a list's next pages, placed as the first; kept an hour too", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: seerr() })
+      const page = yield* api.page({ params: { id: "trending" }, query: { page: "2" } })
+      expect(page.more).toBe(true)
+      // The Bear is in the library.
+      expect(page.titles.map((title) => [title.title, title.state])).toEqual([
+        ["Oppenheimer", "requestable"],
+        ["The Bear", "available"]
+      ])
+      yield* api.page({ params: { id: "trending" }, query: { page: "2" } })
+      expect(listReads(home.calls)).toEqual(["/api/v1/settings/discover", "/api/v1/discover/trending?page=2"])
+      // A custom list, by Seerr's number for it.
+      const hbo = yield* api.page({ params: { id: "custom-14" }, query: { page: "3" } })
+      expect(hbo.more).toBe(false)
+      expect(home.calls.at(-1)!.path).toBe("/api/v1/discover/tv/network/49?page=3")
+      const last = yield* api.page({ params: { id: "trending" }, query: { page: "5" } })
+      expect(last.more).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no page before the second or after the fifth, none of a list Seerr doesn't have", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: seerr() })
+      for (const page of ["1", "6", "0", "-2", "2.5", "two", ""]) {
+        expect((yield* Effect.flip(api.page({ params: { id: "trending" }, query: { page } })))._tag).toBe("NotFound")
+      }
+      expect(listReads(home.calls)).toEqual([])
+      // Upcoming movies is disabled in Seerr; custom-17 too; custom-99 never was.
+      for (const id of ["upcomingMovies", "custom-17", "custom-99", "forYou"]) {
+        expect((yield* Effect.flip(api.page({ params: { id }, query: { page: "2" } })))._tag).toBe("NotFound")
+      }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent on a page never read: the list ends there", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: (call) => call.path.includes("page=2") ? { status: 500 } : seerr()(call)
+      })
+      expect(yield* api.page({ params: { id: "trending" }, query: { page: "2" } })).toEqual({ titles: [], more: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the home's day, not the server's, dates what is to come", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: seerr() }, Date.parse("2026-12-31T23:30:00Z"))
+      yield* api.list({ query: {} })
+      // No iPhone said its time zone: UTC.
+      expect(home.calls.map((call) => call.path)).toContain("/api/v1/discover/tv?firstAirDateGte=2026-12-31&page=1")
+    }).pipe(Effect.provide(TestApp)))
+})

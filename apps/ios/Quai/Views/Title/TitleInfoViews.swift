@@ -371,12 +371,14 @@ private struct WhereToWatchSection: View {
 struct TitleCard: View {
     let title: SearchResult
     var role: String?
+    /// Where it stands now, when an add or a request just changed it; nil: as the title says.
+    var state: TitleState?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Poster(url: PosterSize.small.url(title.posterUrl), title: title.title, cornerRadius: 12)
                 .overlay(alignment: .topLeading) {
-                    if let badge = title.state.badge {
+                    if let badge = (state ?? title.state).badge {
                         Badge(text: badge.text, fill: Palette.symbolSquare.opacity(0.7), color: badge.color)
                             .padding(6)
                     }

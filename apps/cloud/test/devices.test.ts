@@ -346,6 +346,30 @@ describe("preferences", () => {
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(boarded)
       yield* phone.devices.savePreferences({ payload: { homeTiles: sized } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(sized)
+
+      // The tiles of posters it shows extra large, a Seerr list's among them.
+      const extraLarge = { ...sized, order: [...sized.order, "seerr:custom-13"], extraLarge: ["seerr:custom-13"] }
+      yield* phone.devices.savePreferences({ payload: { homeTiles: extraLarge } })
+      expect((yield* phone.devices.preferences()).homeTiles).toEqual(extraLarge)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("keeps the Seerr lists of its Search tab: shown or not, and the ones it unchecked", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const phone = yield* signedIn(token)
+      // Before it chose: nothing kept, the app shows every list.
+      expect((yield* phone.devices.preferences()).seerrListsOnSearch).toBeUndefined()
+      const chosen = { shown: false, unchecked: ["popularSeries", "custom-13"] }
+      yield* phone.devices.savePreferences({ payload: { seerrListsOnSearch: chosen } })
+      expect((yield* phone.devices.preferences()).seerrListsOnSearch).toEqual(chosen)
+      yield* phone.devices.savePreferences({ payload: { seerrListsOnSearch: { shown: true, unchecked: [] } } })
+      expect((yield* phone.devices.preferences()).seerrListsOnSearch).toEqual({ shown: true, unchecked: [] })
     }).pipe(Effect.provide(TestApp)))
 })
 

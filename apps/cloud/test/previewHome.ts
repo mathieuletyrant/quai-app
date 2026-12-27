@@ -60,6 +60,16 @@ const lookedUp = (service: keyof typeof searchFixtures, path?: string): Recordin
   return { json: path === undefined ? [] : titles(path).filter((title) => bare(title.title) === named) }
 }
 
+/**
+ * A Seerr list's titles (GLOSSARY: Seerr list): what is to come when the call dates it, else the
+ * popular ones. One page of each, as recorded.
+ */
+const seerrListed = (popular: string, upcoming: string): Recording => (call) => {
+  const query = new URL(call.path, "http://home").searchParams
+  const dated = query.has("primaryReleaseDateGte") || query.has("firstAirDateGte")
+  return { json: fixture(dated ? upcoming : popular) }
+}
+
 /** Radarr's lookup of one movie by its TMDB id (adding it): the search's movie, a 404 for any other. */
 const movieByTmdbId: Recording = (call) => {
   const tmdbId = Number(new URL(call.path, "http://home").searchParams.get("tmdbId"))
@@ -309,6 +319,14 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   // The ideas' genres, named: For you is filtered by them.
   "seerr GET /api/v1/genres/movie": "demo/seerr/genres-movie.json",
   "seerr GET /api/v1/genres/tv": "demo/seerr/genres-tv.json",
+  // The Seerr lists: its five fixed rows, the others disabled.
+  "seerr GET /api/v1/settings/discover": "demo/seerr/discover-settings.json",
+  "seerr GET /api/v1/discover/trending": "demo/seerr/discover-trending.json",
+  "seerr GET /api/v1/discover/movies": seerrListed(
+    "demo/seerr/discover-movies.json",
+    "demo/seerr/discover-movies-upcoming.json"
+  ),
+  "seerr GET /api/v1/discover/tv": seerrListed("demo/seerr/discover-tv.json", "demo/seerr/discover-tv-upcoming.json"),
   "seerr GET /api/v1/person/7001": "demo/seerr/person.json",
   "seerr GET /api/v1/person/7001/combined_credits": "demo/seerr/person-credits.json",
   "seerr GET /api/v1/user": "demo/seerr/users.json",

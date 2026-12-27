@@ -343,6 +343,53 @@ describe("the demo home", () => {
       }
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("shows Seerr's five fixed lists, made-up titles only, each where it stands", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(recordedDay)
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      yield* home.connect
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+      })
+      const { seerrLists } = yield* HttpApiTest.groups(QuaiApi, ["seerrLists"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      const lists = yield* seerrLists.list({ query: {} })
+      expect(lists.status).toBe("ok")
+      expect(lists.items.map((list) => [list.name, list.titles.length, list.more])).toEqual([
+        ["Trending", 10, false],
+        ["Popular movies", 8, false],
+        ["Upcoming movies", 3, false],
+        ["Popular series", 4, false],
+        ["Upcoming series", 1, false]
+      ])
+      for (const list of lists.items) {
+        expect(
+          list.titles.filter((title) => title.posterUrl?.startsWith("https://quai.stream/posters/") !== true).map((
+            title
+          ) => title.title)
+        ).toEqual([])
+      }
+      // A tile shows the titles free to request: Trending has enough of them for its largest size.
+      const trending = lists.items[0]!.titles
+      expect(trending.filter((title) => title.state === "requestable").length).toBeGreaterThanOrEqual(6)
+      const stands = (name: string) => trending.find((title) => title.title === name)?.state
+      // Sintel and Harbor Lights are in the library; Sprite Fright waits for approval.
+      expect([stands("Sintel"), stands("Harbor Lights"), stands("Sprite Fright")]).toEqual([
+        "available",
+        "available",
+        "requested"
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("fills the add and request sheets of a series found: Sonarr's seasons, profile and folder, Seerr's seasons", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(recordedDay)

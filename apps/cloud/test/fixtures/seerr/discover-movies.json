@@ -1,0 +1,45 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 2,
+  "results": [
+    {
+      "id": 329865,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Arrival",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "2016-11-10",
+      "title": "Arrival",
+      "video": false,
+      "voteAverage": 7.6,
+      "voteCount": 18000,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    },
+    {
+      "id": 273481,
+      "mediaType": "movie",
+      "adult": false,
+      "genreIds": [
+        18
+      ],
+      "originalLanguage": "en",
+      "originalTitle": "Sicario",
+      "overview": "A movie.",
+      "popularity": 120.5,
+      "releaseDate": "2015-09-17",
+      "title": "Sicario",
+      "video": false,
+      "voteAverage": 7.4,
+      "voteCount": 9000,
+      "backdropPath": "/masked-backdrop.jpg",
+      "posterPath": "/masked-poster.jpg"
+    }
+  ]
+}

@@ -42,7 +42,7 @@ struct LibraryHighlightsTests {
         #expect(highlights.notOutYetText == nil)
     }
 
-    @Test func aTieKeepsTheLibrarysOrderAndALargeLibraryKeepsFour() throws {
+    @Test func aTieKeepsTheLibrarysOrderAndALargeLibraryKeepsTwoRowsOfPosters() throws {
         let library = try items(#"""
         [{"id":"movie:1","kind":"movie","title":"A","status":"available","addedAt":100,"sizeBytes":1},
          {"id":"movie:2","kind":"movie","title":"B","status":"available","addedAt":300,"sizeBytes":1},
@@ -50,10 +50,14 @@ struct LibraryHighlightsTests {
          {"id":"movie:4","kind":"movie","title":"D","status":"available","addedAt":200,"sizeBytes":1},
          {"id":"movie:5","kind":"movie","title":"E","status":"available","addedAt":300,"sizeBytes":1},
          {"id":"movie:6","kind":"movie","title":"F","status":"available","addedAt":50,"sizeBytes":1},
-         {"id":"movie:7","kind":"movie","title":"G","status":"available","addedAt":400,"sizeBytes":1}]
+         {"id":"movie:7","kind":"movie","title":"G","status":"available","addedAt":400,"sizeBytes":1},
+         {"id":"movie:8","kind":"movie","title":"H","status":"available","addedAt":20,"sizeBytes":1},
+         {"id":"movie:9","kind":"movie","title":"I","status":"available","addedAt":10,"sizeBytes":1}]
         """#)
         let highlights = LibraryHighlights(library, now: now)
-        #expect(highlights.latest.map(\.id) == ["movie:7", "movie:2", "movie:3", "movie:5"])
+        // What an extra large tile holds; a large one shows the first four of them.
+        #expect(LibraryHighlights.latestLimit == 8)
+        #expect(highlights.latest.map(\.id) == ["movie:7", "movie:2", "movie:3", "movie:5", "movie:4", "movie:1", "movie:6", "movie:8"])
         #expect(highlights.addedThisWeek == 0)
     }
 

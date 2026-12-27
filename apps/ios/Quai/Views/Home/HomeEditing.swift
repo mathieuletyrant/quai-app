@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// What arranging the Home does (GLOSSARY: Home tiles, Board, Tile gallery): start or end editing,
-/// open the gallery, a tile added from it, resized, removed, shown as another view of its kind, moved
+/// open the gallery, a tile added from it, given another size, removed, shown as another view of its kind, moved
 /// to where another one is, or moved to another board (one past the last makes it).
 enum HomeEdit {
     case start, done, reset, gallery
-    case resize(HomeTile)
+    case size(HomeTile, TileSize)
     case hide(HomeTile)
-    /// From the gallery, at the size it drew it: small, or large.
-    case add(HomeTile, small: Bool)
+    /// From the gallery, at the size it drew it.
+    case add(HomeTile, TileSize)
     case showAs(HomeTile, HomeTile)
     case move(HomeTile, to: HomeTile)
     case moveToBoard(HomeTile, Int)
@@ -39,11 +39,17 @@ extension String {
 /// is dragged onto another tile to take its place.
 struct HomeTileCell<Content: View>: View {
     let tile: HomeTile
-    let small: Bool
+    /// What it is called: its kind's name, or its Seerr list's.
+    let name: String
+    let size: TileSize
+    /// The sizes it can have, the smallest first; one alone, and it doesn't resize.
+    let sizes: [TileSize]
     let editing: Bool
     let edit: (HomeEdit) -> Void
     /// The views it can be shown as, in its menu, its own among them; none when it has no choice.
     var views: [HomeTile] = []
+    /// What a view is called in its menu.
+    var viewName: (HomeTile) -> String = { $0.viewName ?? $0.title }
     /// The boards it can move to, in its menu.
     var boardMoves: [BoardMove] = []
     @ViewBuilder var content: Content
@@ -75,16 +81,15 @@ struct HomeTileCell<Content: View>: View {
 
     /// What the tile looks like: its size, then its view, each a choice with the one it has checked.
     @ViewBuilder private var looks: some View {
-        if tile.resizes {
-            Picker("Size", selection: Binding(get: { small }, set: { if $0 != small { edit(.resize(tile)) } })) {
-                Label("Small", systemImage: "square").tag(true)
-                Label("Large", systemImage: "rectangle").tag(false)
+        if sizes.count > 1 {
+            Picker("Size", selection: Binding(get: { size }, set: { if $0 != size { edit(.size(tile, $0)) } })) {
+                ForEach(sizes) { Label($0.label, systemImage: $0.symbol).tag($0) }
             }
             .pickerStyle(.inline)
         }
         if !views.isEmpty {
             Picker("View", selection: Binding(get: { tile }, set: { if $0 != tile { edit(.showAs(tile, $0)) } })) {
-                ForEach(views) { Label($0.viewName ?? $0.title, systemImage: $0.viewSymbol).tag($0) }
+                ForEach(views) { Label(viewName($0), systemImage: $0.viewSymbol).tag($0) }
             }
             .pickerStyle(.inline)
         }
@@ -106,8 +111,19 @@ struct HomeTileCell<Content: View>: View {
         }
     }
 
+    /// The size the corner arrows give it: the next one up, and from its largest back to its smallest.
+    private var nextSize: TileSize { size.next(among: sizes) }
+
     private var resizeSymbol: String {
-        small ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"
+        nextSize == sizes.first ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+    }
+
+    private var resizeLabel: String {
+        switch nextSize {
+        case .small: String(localized: "Make \(name) small")
+        case .large: String(localized: "Make \(name) large")
+        case .extraLarge: String(localized: "Make \(name) extra large")
+        }
     }
 
     private var editable: some View {
@@ -117,23 +133,19 @@ struct HomeTileCell<Content: View>: View {
             // − on the top left corner, the size arrows on the bottom right one: both just outside the
             // tile, so they hide nothing of it, and two small tiles side by side keep them apart.
             .overlay(alignment: .topLeading) {
-                CornerButton(systemImage: "minus", label: String(localized: "Remove \(tile.title)"), offset: CGSize(width: -20, height: -20)) {
+                CornerButton(systemImage: "minus", label: String(localized: "Remove \(name)"), offset: CGSize(width: -20, height: -20)) {
                     edit(.hide(tile))
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if tile.resizes {
-                    CornerButton(
-                        systemImage: resizeSymbol,
-                        label: small ? String(localized: "Make \(tile.title) large") : String(localized: "Make \(tile.title) small"),
-                        offset: CGSize(width: 20, height: 20)
-                    ) {
-                        edit(.resize(tile))
+                if sizes.count > 1 {
+                    CornerButton(systemImage: resizeSymbol, label: resizeLabel, offset: CGSize(width: 20, height: 20)) {
+                        edit(.size(tile, nextSize))
                     }
                 }
             }
             .draggable(tile.rawValue) {
-                Text(tile.title)
+                Text(name)
                     .font(QuaiFont.bodyEmphasized)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)

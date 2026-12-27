@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// The Search tab: a title typed or dictated, Radarr's and Sonarr's results, and the one to add or request. Opened by
+/// The Search tab: a title typed or dictated, Radarr's and Sonarr's results, and the one to add or request. Before
+/// a search, in a home with Seerr, the Seerr lists (GLOSSARY: Seerr list) as rows of posters, which the button
+/// beside the microphone shows or hides, and its long press chooses among. Opened by
 /// the Lock Screen widget (keyboard up) and the control (already listening), and by another app: on a text, or on
 /// one title's page (GLOSSARY: Title link).
 struct SearchView: View {
@@ -19,6 +21,8 @@ struct SearchView: View {
     /// What an add or a request just changed, until the next search; the pages a result opens.
     @State private var requests = TitleRequests()
     @State private var dictation = Dictation()
+    /// Why this iPhone's choice of Seerr lists wasn't kept.
+    @State private var choosing = Asking()
     @FocusState private var fieldFocused: Bool
 
     init(link: Binding<SearchLink?>, titleLink: Binding<TitleLink?> = .constant(nil), query: String = "") {
@@ -28,6 +32,11 @@ struct SearchView: View {
     }
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The home's Seerr lists, in Seerr's order: none in a home without Seerr, or while Seerr was never read.
+    private var seerrLists: [SeerrList] { connection.seerrLists?.items ?? [] }
+    /// What this iPhone chose of them: shown or hidden, and the ones unchecked.
+    private var chosen: SeerrListsOnSearch { connection.seerrListsOnSearch }
 
     var body: some View {
         NavigationStack {
@@ -46,10 +55,15 @@ struct SearchView: View {
                 .padding(.bottom, Metrics.tabBarClearance)
             }
             .scrollDismissesKeyboard(.immediately)
+            // The Seerr lists, read anew from Seerr.
+            .refreshable { await connection.loadSeerrLists(now: true) }
             .background(Palette.background.ignoresSafeArea())
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                if !seerrLists.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) { seerrListsButton }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         if dictation.isListening { dictation.stop() } else { listen() }
@@ -93,13 +107,40 @@ struct SearchView: View {
         .task(id: named) { await open(named) }
         .onAppear {
             dictation.finished = { text in query = text }
+            // A title requested from a Seerr list stands as requested there at once.
+            requests.requested = { _ in await connection.loadSeerrLists() }
         }
         .onDisappear { dictation.cancel() }
         .task {
             // To open a result that's already there on its library page.
             if connection.library == nil { await connection.loadLibrary() }
+            // What this iPhone chose of the Seerr lists, when the Search opened before the Home was read.
+            if connection.devicePreferences == nil { try? await connection.readPreferences() }
         }
         .titleRequests(requests)
+        .failureAlert(choosing)
+    }
+
+    /// Beside the microphone: a tap shows or hides the Seerr lists, a long press chooses the ones shown.
+    private var seerrListsButton: some View {
+        Menu {
+            ForEach(seerrLists) { list in
+                Toggle(list.name, isOn: Binding(get: { chosen.isChecked(list) }, set: { choose(chosen.checking(list, $0)) }))
+            }
+        } label: {
+            Image(systemName: SeerrListTile.symbol)
+                .foregroundStyle(chosen.shown ? Palette.accent : Palette.secondaryText)
+        } primaryAction: {
+            choose(chosen.toggled())
+        }
+        // Several to check: the menu stays open.
+        .menuActionDismissBehavior(.disabled)
+        .accessibilityLabel(chosen.shown ? "Hide Seerr's lists" : "Show Seerr's lists")
+        .accessibilityIdentifier("seerr-lists-button")
+    }
+
+    private func choose(_ lists: SeerrListsOnSearch) {
+        choosing.run(felt: false) { try await connection.choose(lists) }
     }
 
     @ViewBuilder private var content: some View {
@@ -123,7 +164,13 @@ struct SearchView: View {
             if named != nil {
                 ScreenLoading()
             } else if !dictation.isListening {
-                SearchHint(listen: listen)
+                let rows = chosen.rows(of: seerrLists)
+                if rows.isEmpty {
+                    SearchHint(listen: listen)
+                }
+                ForEach(rows) { list in
+                    SeerrListRow(list: list, state: { requests.state(of: $0) }, open: { requests.open($0, in: connection) })
+                }
             }
         } else if let results {
             switch results.status {
