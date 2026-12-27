@@ -7,6 +7,8 @@ extension Connection {
     /// it is still that one, nothing is sent again, and a large library costs a few bytes.
     /// `now` (a pull to refresh) has Quai Home read Radarr and Sonarr anew.
     func loadLibrary(now: Bool = false) async {
+        // The library of the last launch is the one held.
+        await showLastRead()
         let held = library
         await read(\.library) { client in
             let answer = try await client.getLibrary(query: .init(unless: held?.version, read: now ? .now : nil))

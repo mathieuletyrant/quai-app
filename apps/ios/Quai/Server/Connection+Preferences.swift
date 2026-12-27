@@ -12,11 +12,11 @@ extension Connection {
 
     func save(_ preferences: Components.Schemas.DevicePreferences) async throws {
         // The Home follows at once; a failed save is said where it was made.
-        let held = devicePreferences
         homeLayout = HomeLayout(preferences.homeTiles)
         devicePreferences = preferences
-        keep(preferences, of: \.devicePreferences, replacing: held)
         try await preferencesSave.save { _ = try await self.requiredClient().savePreferences(body: .json(preferences)).ok }
+        // Quai Home has them: the next launch opens on these tiles.
+        remember(preferences, of: \.devicePreferences)
     }
 
     /// This iPhone's preferences (the Home's tiles, its notifications) and its flows; a failure
@@ -32,11 +32,10 @@ extension Connection {
     /// wins over what was read.
     func readPreferences() async throws {
         guard let read = try await preferencesSave.read({ try await preferences() }) else { return }
-        let held = devicePreferences
         homeLayout = HomeLayout(read.homeTiles)
         devicePreferences = read
         didRead(\.devicePreferences)
-        keep(read, of: \.devicePreferences, replacing: held)
+        remember(read, of: \.devicePreferences)
     }
 
     /// Temporary (docs/temporary-code.md): Settings offers Viewers on a Quai Home that keeps them for

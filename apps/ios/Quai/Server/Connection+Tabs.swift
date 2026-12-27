@@ -8,6 +8,8 @@ extension Connection {
     /// `now` (a pull) has the worked-out lists worked out again.
     func reload(_ tab: AppTab, now: Bool = false) async {
         guard isPaired else { return }
+        // The Home's tiles as last read say what to read.
+        await showLastRead()
         await withDiscardingTaskGroup { group in
             for read in tab.reads {
                 group.addTask { await self.load(read, now: now) }

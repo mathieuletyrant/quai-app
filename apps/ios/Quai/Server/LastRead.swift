@@ -23,24 +23,24 @@ struct LastRead: Sendable, Equatable {
     /// Writes one after the other, in the order asked: the last value read is the one kept.
     static let writes = DispatchQueue(label: "com.mathieuletyrant.quai.lastRead", qos: .utility)
 
-    /// What was read, on its way to another thread: values of the generated client, which are
-    /// plain values and Sendable; `any Encodable` alone can't say so.
-    private struct Read: @unchecked Sendable {
-        let value: any Encodable
-    }
-
     func read<Value: Decodable>(_ type: Value.Type, named name: String) -> Value? {
         guard let data = try? Data(contentsOf: file(name)) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
 
+    /// What was read, on its way to another thread: values of the generated client, which are
+    /// plain values and Sendable; `Encodable` alone can't say so.
+    private struct Read<Value: Encodable>: @unchecked Sendable {
+        let value: Value
+    }
+
     /// Kept off the main thread: a library runs to megabytes.
-    func keep(_ value: any Encodable, named name: String) {
+    func keep(_ value: some Encodable, named name: String) {
         let read = Read(value: value)
         Self.writes.async { write(read.value, named: name) }
     }
 
-    func write(_ value: any Encodable, named name: String) {
+    func write(_ value: some Encodable, named name: String) {
         guard let data = try? JSONEncoder().encode(value) else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? data.write(to: file(name), options: .atomic)

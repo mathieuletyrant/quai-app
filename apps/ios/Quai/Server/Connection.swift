@@ -85,7 +85,7 @@ final class Connection {
     }
     /// This iPhone's own flows, as last read; nil until read once.
     var flows: [Components.Schemas.Flow]?
-    /// This iPhone's preferences as last read (notifications, Home tiles); nil until read once.
+    /// This iPhone's preferences as last read (notifications, Home tiles); nil until Quai Home answered once.
     var devicePreferences: Components.Schemas.DevicePreferences?
     /// The events and buttons flows are built from, as last read; nil until read once.
     var flowCatalog: FlowCatalog?
@@ -121,8 +121,12 @@ final class Connection {
     private var lastRead: LastRead? { session.map { LastRead.of(token: $0.token) } }
     /// What was read since the app launched: what `showLastRead` put on screen wasn't.
     @ObservationIgnored private var readSinceLaunch: Set<PartialKeyPath<Connection>> = []
-    /// The lists kept between launches, by the name of each one's file.
-    private static let keptBetweenLaunches: [PartialKeyPath<Connection>: String] = [
+    /// Once what was last read is on screen, or on its way there.
+    @ObservationIgnored private var showing: Task<Void, Never>?
+    /// What each value's file holds, as far as this launch knows: shown from it, or written to it.
+    @ObservationIgnored private var inFile: [PartialKeyPath<Connection>: AnyHashable] = [:]
+    /// What stays on the iPhone between launches, by the name of each value's file.
+    private static let lastReadFiles: [PartialKeyPath<Connection>: String] = [
         \Connection.library: "library",
         \Connection.downloaded: "downloaded",
         \Connection.fixes: "fixes",
@@ -201,9 +205,15 @@ final class Connection {
     }
 
     /// At launch: what this iPhone last read of its home, on screen at once, while Quai Home is
-    /// asked again. Read off the main thread (a library runs to megabytes); what Quai Home answered
-    /// meanwhile stays.
+    /// asked again. Once per launch, and every read waits for it: a read that began before would
+    /// ask for a whole library this iPhone already has, and its answer would be shown over.
     func showLastRead() async {
+        if showing == nil { showing = Task { await self.showWhatWasLastRead() } }
+        await showing?.value
+    }
+
+    /// Read off the main thread: a library runs to megabytes.
+    private func showWhatWasLastRead() async {
         guard let lastRead else { return }
         let held = await Task.detached(priority: .userInitiated) { lastRead.lists() }.value
         // Left, or paired with another home, meanwhile: not this home's.
@@ -220,27 +230,33 @@ final class Connection {
         show(held.seedingOnly, as: \.seedingOnly)
         show(held.trackersTile, as: \.trackersTile)
         show(held.services, as: \.services)
+        // Only the Home's tiles: `devicePreferences` stays nil until Quai Home answers, so nothing
+        // is saved from what an earlier launch read.
         if devicePreferences == nil, let preferences = held.devicePreferences {
             homeLayout = HomeLayout(preferences.homeTiles)
-            devicePreferences = preferences
+            inFile[\Connection.devicePreferences] = AnyHashable(preferences)
         }
     }
 
-    /// What the last launch kept, unless Quai Home answered first.
-    private func show<Value>(_ held: Value?, as value: ReferenceWritableKeyPath<Connection, Value?>) {
-        if let held, self[keyPath: value] == nil { self[keyPath: value] = held }
+    private func show<Value: Hashable>(_ held: Value?, as value: ReferenceWritableKeyPath<Connection, Value?>) {
+        guard let held, self[keyPath: value] == nil else { return }
+        self[keyPath: value] = held
+        inFile[value] = AnyHashable(held)
     }
 
     /// Whether Quai Home answered this value since the app launched: a screen that reads something
     /// once reads it then, even when the last launch's is on screen.
     func isRead(_ value: PartialKeyPath<Connection>) -> Bool { readSinceLaunch.contains(value) }
 
-    /// Keeps what was just read for the next launch, when it is a list kept and isn't the one held.
-    func keep<Value>(_ read: Value, of value: PartialKeyPath<Connection>, replacing held: Value?) {
-        guard let lastRead, let name = Self.keptBetweenLaunches[value], let kept = read as? any Encodable else { return }
-        // The same as before (a library that hasn't changed, a poll): nothing to write.
-        if let held, let before = held as? AnyHashable, let after = read as? AnyHashable, before == after { return }
-        lastRead.keep(kept, named: name)
+    /// Writes what Quai Home just answered for the next launch, when it is one of the values that
+    /// stay and isn't what its file already holds (a library that hasn't changed, a poll). Compared
+    /// with the file, not with the screen: the screen may be ahead (a request just decided).
+    func remember(_ read: some Hashable & Encodable, of value: PartialKeyPath<Connection>) {
+        guard let lastRead, let name = Self.lastReadFiles[value] else { return }
+        let answer = AnyHashable(read)
+        guard inFile[value] != answer else { return }
+        inFile[value] = answer
+        lastRead.keep(read, named: name)
     }
 
     // MARK: Pairing
@@ -323,6 +339,7 @@ final class Connection {
         PendingReports.clear()
         LastRead.clear()
         readSinceLaunch = []
+        inFile = [:]
         session = nil
         server.forget()
         serverURL = nil
@@ -441,12 +458,14 @@ final class Connection {
         _ value: ReferenceWritableKeyPath<Connection, Value?>,
         _ call: (Client) async throws -> Value
     ) async {
+        await showLastRead()
+        let home = lastRead
         do {
             let read = try await reading(call)
-            let held = self[keyPath: value]
             self[keyPath: value] = read
             didRead(value)
-            keep(read, of: value, replacing: held)
+            // Still the home that was asked: an answer that comes after leaving it isn't written for the next one.
+            if home == lastRead, let answer = read as? any Hashable & Encodable { remember(answer, of: value) }
         } catch {
             didFail(error, value)
         }
