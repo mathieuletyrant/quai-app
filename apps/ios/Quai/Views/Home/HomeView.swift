@@ -472,7 +472,7 @@ struct HomeView: View {
     }
 
     /// Whether a kind has something to show now, whichever of its views draws it.
-    private func kindHas(HomeTile) -> Bool {
+    private func kindHas(_ kind: HomeTile) -> Bool {
         switch kind {
         // Their place alone: the first Seerr list's tile is drawn there (`HomeLayout.placing`).
         case .seerrLists: false
