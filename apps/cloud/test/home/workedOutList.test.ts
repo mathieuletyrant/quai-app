@@ -93,6 +93,31 @@ describe("a worked-out list", () => {
     }).pipe(Effect.provide(captured))
   })
 
+  it.effect("outdated while a working out is on its way: a reader after it never takes that one", () =>
+    Effect.gen(function*() {
+      const slow = yield* Deferred.make<void>()
+      let workings = 0
+      const list = yield* workedOutList<number, never, never>({
+        name: "numbers",
+        everyMs: 60_000,
+        workOut: () => {
+          workings += 1
+          const number = workings
+          return number === 1 ? Effect.as(Deferred.await(slow), number) : Effect.succeed(number)
+        }
+      })
+      const before = yield* Effect.forkChild(list.latest())
+      yield* TestClock.adjust("1 second")
+      yield* list.outdate
+      const after = yield* Effect.forkChild(list.latest())
+      yield* TestClock.adjust("1 second")
+      yield* Deferred.succeed(slow, undefined)
+      // Asked before it was outdated: the working out they waited for. Asked after: a new one.
+      expect((yield* Fiber.join(before)).value).toBe(1)
+      expect((yield* Fiber.join(after)).value).toBe(2)
+      expect((yield* list.latest()).value).toBe(2)
+    }))
+
   it.effect("nobody asking: it is never worked out by itself", () =>
     Effect.gen(function*() {
       const { list, why } = yield* counting
