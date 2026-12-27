@@ -15,21 +15,19 @@ import { strikesRead } from "../integrations/cleanuparr.ts"
 import { downloadClients } from "../integrations/downloadClients.ts"
 import { publicIpRead, readForwardedPort, vpnDetails, vpnStateOf, vpnStatusRead } from "../integrations/gluetun.ts"
 import { mediaServers } from "../integrations/mediaServers.ts"
-import { radarrMoviesRead } from "../integrations/radarr.ts"
 import { candidatesRead } from "../integrations/reclaimerr.ts"
 import { pendingRead } from "../integrations/seerr.ts"
-import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { spotarrStatusRead } from "../integrations/spotarr.ts"
 import { readServiceTile } from "./ServiceFigures.ts"
 
 /**
- * The read that says whether each service answers, in the tile's order. Each is one the Home
- * already makes (the library, the requests, To fix, Upcoming, the Transfers tile): within a minute,
- * a kept answer serves it.
+ * The read that says whether each service answers, in the tile's order: a light one, kept a
+ * minute at most, most of them made by the Home already (the requests, To fix, the Transfers tile).
  */
 export const answerReads: ReadonlyArray<Read<unknown>> = [
-  radarrMoviesRead,
-  sonarrSeriesRead,
+  // Not their libraries: those are kept 10 minutes, and would say a service answers long after it stopped.
+  healthReads.radarr,
+  healthReads.sonarr,
   healthReads.prowlarr,
   ...Object.values(downloadClients).map((client) => client.transferRead),
   ...Object.values(mediaServers).map((server) => server.playingRead),

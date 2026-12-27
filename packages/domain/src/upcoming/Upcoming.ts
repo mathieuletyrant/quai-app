@@ -40,8 +40,14 @@ import { spaceInputs } from "./SpaceInputs.ts"
 export const maxGrabLookbackMs = 400 * 24 * 3600_000
 
 /** How far back the grabs and the imports are read: a day before the oldest torrent (epoch seconds added), at most `maxGrabLookbackMs`. */
-export const grabsSince = (addedOn: ReadonlyArray<number>, now: number) =>
-  Math.max(Math.min(now, ...addedOn.map((seconds) => seconds * 1000)) - 24 * 3600_000, now - maxGrabLookbackMs)
+export const grabsSince = (addedOn: ReadonlyArray<number>, now: number) => {
+  const since = Math.max(
+    Math.min(now, ...addedOn.map((seconds) => seconds * 1000)) - 24 * 3600_000,
+    now - maxGrabLookbackMs
+  )
+  // On the hour: the grabs' path holds that instant, and an answer is kept by its path.
+  return Math.floor(since / 3600_000) * 3600_000
+}
 
 /** A read's value as space back takes it: `null` when its service isn't reached, `undefined` when it didn't answer. */
 const known = <A>(reached: boolean, value: Option.Option<A>): A | null | undefined =>

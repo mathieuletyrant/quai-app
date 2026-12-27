@@ -1,4 +1,5 @@
 import { Clock, Effect, Schedule, Semaphore } from "effect"
+import { ReadSince } from "./HomeReads.ts"
 
 /**
  * Why a worked-out list is worked out (GLOSSARY: worked-out list): a reader found none recent
@@ -35,7 +36,7 @@ export interface WorkedOutList<A, E, R> {
 }
 
 /**
- * Keeps a worked-out list: `workOut` reads the services anew (`before`: the last working out, for
+ * Keeps a worked-out list: `workOut` reads the services (`before`: the last working out, for
  * what a silent service keeps). A working out a reader takes is at most `everyMs` old, or began
  * after they asked: a pull or an action never gets one read before it. By itself it reads nothing
  * while nobody asks: only a list something comes from while nobody looks (a notification, what is
@@ -95,6 +96,8 @@ export const workedOutList = <A, E, R>(options: {
           Effect.suspend(() => {
             outdated = begun
             return workOutKept("change").pipe(
+              // Not the action's pull: what the action wrote is forgotten already, the rest is read as kept.
+              Effect.provideService(ReadSince, null),
               Effect.tapError(() => Effect.sync(() => (kept = undefined))),
               Effect.ignore,
               Effect.forkDetach({ startImmediately: true })

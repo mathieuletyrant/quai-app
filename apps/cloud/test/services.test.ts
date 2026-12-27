@@ -88,6 +88,8 @@ const allServices: ReadonlyArray<HomeProtocol.HomeService> = [
 const routes: Readonly<Record<string, Recording>> = {
   "radarr GET /api/v3/movie": "radarr/movies.json",
   "sonarr GET /api/v3/series": "sonarr/series.json",
+  "radarr GET /api/v3/health": { json: [] },
+  "sonarr GET /api/v3/health": { json: [] },
   "prowlarr GET /api/v1/health": { json: [] },
   "qbittorrent GET /api/v2/transfer/info": "qbittorrent/transfer-info.json",
   "jellyfin GET /Sessions": { json: [{ Id: "s1", NowPlayingItem: { Id: "i1", Name: "Dune" } }] },

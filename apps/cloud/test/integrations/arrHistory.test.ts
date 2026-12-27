@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
+import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import {
   historyEverySeconds,
   HistoryPage,
@@ -14,8 +15,20 @@ import {
 } from "@quai/domain/integrations/arrHistory.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
-import { radarr, radarrEvents, radarrHistoryEvents, RadarrWebhook } from "@quai/domain/integrations/radarr.ts"
-import { sonarr, sonarrEvents, sonarrHistoryEvents, SonarrWebhook } from "@quai/domain/integrations/sonarr.ts"
+import {
+  radarr,
+  radarrEvents,
+  radarrHistoryEvents,
+  radarrMoviesRead,
+  RadarrWebhook
+} from "@quai/domain/integrations/radarr.ts"
+import {
+  sonarr,
+  sonarrEvents,
+  sonarrHistoryEvents,
+  sonarrSeriesRead,
+  SonarrWebhook
+} from "@quai/domain/integrations/sonarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -142,6 +155,26 @@ describe("when the history is read", () => {
       .toBe(false)
     expect(readsHistory({ ...missing, flows: [] }, "radarr")).toBe(false)
   })
+
+  it.effect("no webhook: a history that changed forgets what was read of its service, as a webhook does", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({
+        services: ["radarr", "sonarr"],
+        answer: () => ({ json: [] })
+      })
+      yield* home.connect
+      yield* pairIphone
+      yield* (yield* Hub).sync
+      yield* home.webhookSetup("radarr", "QUAI_INTERNAL_URL isn't set")
+      const reads = yield* HomeReads
+      yield* reads.all({ movies: radarrMoviesRead, series: sonarrSeriesRead })
+      yield* home.snapshot(historyWatchId("radarr"), page(recordsOf("radarr/history.json")))
+      const before = home.calls.length
+      // The movies are read again, kept 10 minutes otherwise; Sonarr's series are still kept.
+      yield* reads.all({ movies: radarrMoviesRead, series: sonarrSeriesRead })
+      expect(home.calls.slice(before).map((call) => `${call.service} ${call.path}`)).toContain("radarr /api/v3/movie")
+      expect(home.calls.slice(before).map((call) => call.service)).not.toContain("sonarr")
+    }).pipe(Effect.provide(layer)))
 
   it.effect("no webhook: the history is watched every minute, and a grab found there starts the activity", () =>
     Effect.gen(function*() {

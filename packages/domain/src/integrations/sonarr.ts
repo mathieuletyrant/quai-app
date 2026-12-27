@@ -423,8 +423,7 @@ export type SonarrEpisode = (typeof SonarrEpisodes.Type)[number]
 export const episodesRead = (seriesId: number): Read<typeof SonarrEpisodes.Type> & { readonly service: "sonarr" } => ({
   service: "sonarr",
   path: episodesPath(seriesId),
-  schema: SonarrEpisodes,
-  keptMs: slowAnswerKeptMs
+  schema: SonarrEpisodes
 })
 
 /** Every episode file of a series: what its seasons say of their quality and languages. */

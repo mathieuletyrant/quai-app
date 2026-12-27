@@ -144,16 +144,17 @@ export const makeKeptGets = <A>() => {
     /** How many GETs have left so far. */
     mark: (): ReadMark => left,
     /**
-     * The GET on its way, or its answer while it is kept; for a pull, only one that left after `since`.
+     * The GET on its way, or its answer while it is kept (`kept`); for a pull, only one that left after `since`.
      */
     find: (
       service: HomeProtocol.HomeService,
       path: string,
       { now, since = null }: { readonly now: number; readonly since?: ReadMark | null }
-    ): A | undefined => {
+    ): { readonly answer: A; readonly kept: boolean } | undefined => {
       const found = gets.get(keyOf(service, path))
       if (found === undefined || (since !== null && found.number <= since)) return undefined
-      return found.at === null || now - found.at < found.keptMs ? found.answer : undefined
+      if (found.at === null) return { answer: found.answer, kept: false }
+      return now - found.at < found.keptMs ? { answer: found.answer, kept: true } : undefined
     },
     /**
      * A GET leaves: until it settles, every reader waits for it. What is kept no longer goes. Gives
@@ -335,7 +336,7 @@ export class HomeReads extends Context.Service<HomeReads, {
           const now = yield* Clock.currentTimeMillis
           const asked = readTarget({ path, body })
           const found = gets.find(service, asked, { now, since: yield* ReadSince })
-          if (found !== undefined) return yield* Deferred.await(found)
+          if (found !== undefined) return { outcome: yield* Deferred.await(found.answer), kept: found.kept }
           const answer = yield* Deferred.make<Outcome, HomeOffline>()
           const settle = gets.begin(service, asked, answer, { now, ...(keptMs === undefined ? {} : { keptMs }) })
           yield* Effect.forkIn(
@@ -347,7 +348,7 @@ export class HomeReads extends Context.Service<HomeReads, {
             }),
             scope
           )
-          return yield* Deferred.await(answer)
+          return { outcome: yield* Deferred.await(answer), kept: false }
         })
 
       const services = Effect.map(linkedHome(link), (home) => home.services)
@@ -355,10 +356,11 @@ export class HomeReads extends Context.Service<HomeReads, {
 
       const read = <A>(spec: Read<A>) =>
         Effect.gen(function*() {
-          const answer = yield* get(spec)
+          const { kept, outcome: answer } = yield* get(spec)
           const value = valueOf(spec, answer)
           if (Option.isSome(value)) {
-            yield* observed(spec.service, null)
+            // An answer kept says nothing of the service now: it may have stopped answering since.
+            if (!kept) yield* observed(spec.service, null)
           } else {
             const path = spec.path.split("?")[0]!
             const why = whyUnread(answer)

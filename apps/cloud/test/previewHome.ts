@@ -351,6 +351,8 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
       up_info_data: previewCounted(Date.now()).uploaded
     }
   }),
+  "radarr GET /api/v3/health": { json: [] },
+  "sonarr GET /api/v3/health": { json: [] },
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
   // What each service says of itself for its service tile: its version, and what Quai reads nowhere else.
   "radarr GET /api/v3/system/status": "radarr/system-status.json",

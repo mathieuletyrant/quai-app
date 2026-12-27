@@ -309,6 +309,21 @@ describe("HomeReads, the same GET read again", () => {
       expect(asked(slow)).toBe(2)
     }).pipe(Effect.provide(reads)))
 
+  it.effect("an answer kept says nothing of the service now: one that stopped answering isn't said to answer again", () =>
+    Effect.gen(function*() {
+      let down = false
+      yield* homeAnswering(() => down ? { status: 500, body: "" } : { json: { version: "5.2" } })
+      const homeReads = yield* HomeReads
+      const library = { ...status, path: `${status.path}&library`, keptMs: slowAnswerKeptMs }
+      yield* homeReads.read(library)
+      down = true
+      expect(yield* homeReads.read(status)).toEqual(Option.none())
+      // Served from what is kept: Radarr still doesn't answer.
+      expect(yield* homeReads.read(library)).toEqual(Option.some({ version: "5.2" }))
+      const kinds = (yield* (yield* Journal).since(undefined)).entries.map((entry) => entry.kind)
+      expect(kinds.filter((kind) => kind.startsWith("service."))).toEqual(["service.unavailable"])
+    }).pipe(Effect.provide(reads)))
+
   it.effect("forgets a service's answers when it says something changed, and only that service's", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome({
@@ -445,13 +460,13 @@ describe("the answers kept", () => {
     expect(gets.find("radarr", "/queue", { now })).toBeUndefined()
     const settle = gets.begin("radarr", "/queue", "answer", { now, keptMs: 5_000 })
     // On its way: however long it takes, every reader waits for this one.
-    expect(gets.find("radarr", "/queue", { now: now + 90_000 })).toBe("answer")
+    expect(gets.find("radarr", "/queue", { now: now + 90_000 })?.answer).toBe("answer")
     settle(now + 100, true)
-    expect(gets.find("radarr", "/queue", { now: now + 5_099 })).toBe("answer")
+    expect(gets.find("radarr", "/queue", { now: now + 5_099 })?.answer).toBe("answer")
     expect(gets.find("radarr", "/queue", { now: now + 5_100 })).toBeUndefined()
     // A read that says nothing is kept a minute.
     gets.begin("radarr", "/calendar", "calendar", { now })(now, true)
-    expect(gets.find("radarr", "/calendar", { now: now + 59_999 })).toBe("calendar")
+    expect(gets.find("radarr", "/calendar", { now: now + 59_999 })?.answer).toBe("calendar")
     expect(gets.find("radarr", "/calendar", { now: now + 60_000 })).toBeUndefined()
     // Another service, another path: another GET.
     expect(gets.find("sonarr", "/calendar", { now: now + 200 })).toBeUndefined()
@@ -471,10 +486,10 @@ describe("the answers kept", () => {
     gets.forget()
     const second = gets.begin("radarr", "/movie", "second", { now: now + 10 })
     first(now + 20, false)
-    expect(gets.find("radarr", "/movie", { now: now + 20 })).toBe("second")
+    expect(gets.find("radarr", "/movie", { now: now + 20 })?.answer).toBe("second")
     second(now + 30, true)
     first(now + 40, true)
-    expect(gets.find("radarr", "/movie", { now: now + 50 })).toBe("second")
+    expect(gets.find("radarr", "/movie", { now: now + 50 })?.answer).toBe("second")
   })
 
   it("forget one service's, or all", () => {
@@ -484,7 +499,7 @@ describe("the answers kept", () => {
     gets.begin("sonarr", "/series", "series", { now })(now, true)
     gets.forget("radarr")
     expect(gets.size()).toBe(1)
-    expect(gets.find("sonarr", "/series", { now: now })).toBe("series")
+    expect(gets.find("sonarr", "/series", { now: now })?.answer).toBe("series")
     gets.forget()
     expect(gets.size()).toBe(0)
   })
@@ -497,10 +512,10 @@ describe("the answers kept", () => {
     gets.begin("radarr", "/movie", "read again for the pull", { now })(now, true)
     expect(gets.find("radarr", "/calendar", { now: now, since: pulled })).toBeUndefined()
     expect(gets.find("radarr", "/queue", { now: now, since: pulled })).toBeUndefined()
-    expect(gets.find("radarr", "/movie", { now: now, since: pulled })).toBe("read again for the pull")
+    expect(gets.find("radarr", "/movie", { now: now, since: pulled })?.answer).toBe("read again for the pull")
     // Whoever doesn't pull is served what is kept, as ever.
-    expect(gets.find("radarr", "/calendar", { now: now })).toBe("calendar")
-    expect(gets.find("radarr", "/queue", { now: now })).toBe("on its way")
+    expect(gets.find("radarr", "/calendar", { now: now })?.answer).toBe("calendar")
+    expect(gets.find("radarr", "/queue", { now: now })?.answer).toBe("on its way")
   })
 
   it("what hardly moves stays as long as its read says, whoever reads it: a library, 10 minutes", () => {
@@ -510,7 +525,7 @@ describe("the answers kept", () => {
     // Another GET, 5 minutes on, clears what is kept no longer: the queue goes, the library stays.
     const later = now + 5 * 60_000
     gets.begin("sonarr", "/queue", "queue", { now: later })(later, true)
-    expect(gets.find("radarr", "/movie", { now: later })).toBe("movies")
+    expect(gets.find("radarr", "/movie", { now: later })?.answer).toBe("movies")
     expect(gets.find("radarr", "/queue", { now: later })).toBeUndefined()
     expect(gets.size()).toBe(2)
     expect(gets.find("radarr", "/movie", { now: now + 600_000 })).toBeUndefined()
@@ -526,7 +541,7 @@ describe("the answers kept", () => {
     // One still on its way is never dropped, however long it takes.
     gets.begin("sonarr", "/slow", "waiting", { now })
     gets.begin("radarr", "/movie", "movies", { now: now + 10 * 3_600_000 })
-    expect(gets.find("sonarr", "/slow", { now: now + 10 * 3_600_000 })).toBe("waiting")
+    expect(gets.find("sonarr", "/slow", { now: now + 10 * 3_600_000 })?.answer).toBe("waiting")
   })
 
   describe("a read by POST (Transmission's RPC)", () => {
