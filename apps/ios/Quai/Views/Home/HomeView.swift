@@ -468,11 +468,11 @@ struct HomeView: View {
         if let service = tile.service { return connection.services?.items.contains { $0.id == service } == true }
         // A Seerr list's: while Seerr has the list, and one of its first titles is free to request.
         if let id = tile.seerrListId { return connection.seerrList(id)?.titles.contains(where: SeerrListTile.isFree) ?? false }
-        return has(kind: tile.kind)
+        return kindHas(tile.kind)
     }
 
     /// Whether a kind has something to show now, whichever of its views draws it.
-    private func has(kind: HomeTile) -> Bool {
+    private func kindHas(HomeTile) -> Bool {
         switch kind {
         // Their place alone: the first Seerr list's tile is drawn there (`HomeLayout.placing`).
         case .seerrLists: false
