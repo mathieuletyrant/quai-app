@@ -1,10 +1,11 @@
 import {
   CurrentDevice,
   type DeviceId,
+  DownloadClientService,
   type Fix,
   type Fixes as FixList,
   FixFailed,
-  type FixService,
+  FixService,
   FixSettings,
   type GrabRelease,
   HomeOffline,
@@ -103,6 +104,9 @@ const withLibraryId = (fix: Fix): Fix => {
   if (ref?._tag === "NotMonitoredSeries") return { ...fix, libraryId: LibraryId.series(ref.seriesId) }
   return fix
 }
+
+/** The services To fix reads: a write to one of them outdates the list worked out before it. */
+const fixServices = [...FixService.literals, ...DownloadClientService.literals, "seerr"] as const
 
 /**
  * The To fix list (packages/api `Fixes.ts`): fixed rules run on what Quai Home reads, a worked-out
@@ -389,9 +393,9 @@ export class Fixes extends Context.Service<Fixes, {
       const toFix = yield* workedOutList<WorkedOut, HomeOffline, never>({
         name: "fixes",
         everyMs: workedOutEveryMs,
-        // It reads nearly every service: a title deleted takes its fixes with it; a release grabbed,
-        // its No source; a tracker enabled, its Ratio back.
-        changed: reads.writtenSoFar(),
+        // A title deleted takes its fixes with it; a release grabbed, its No source; a tracker
+        // enabled, its Ratio back. Not what it never reads: a playback paused, a subtitle searched.
+        changed: reads.writtenSoFar(fixServices),
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             const next = carryOver(before?.value, yield* detect(), startedAt)
@@ -653,7 +657,7 @@ export class Fixes extends Context.Service<Fixes, {
           )),
 
         deleteTitle: (id) =>
-          Effect.flatMap(
+          changing(Effect.flatMap(
             offering(id, "delete"),
             (found) =>
               acted(
@@ -665,7 +669,7 @@ export class Fixes extends Context.Service<Fixes, {
                     ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
                     : undefined)
               )
-          ),
+          )),
 
         releases: (id) =>
           offering(id, "searchReleases").pipe(
@@ -674,22 +678,23 @@ export class Fixes extends Context.Service<Fixes, {
           ),
 
         disable: (id) =>
-          onTracker(
+          changing(onTracker(
             id,
             "disable",
             say("fixes.trackerDisabled")
-          ),
-        enable: (id) => onTracker(id, "enable", say("fixes.trackerEnabled")),
+          )),
+        enable: (id) => changing(onTracker(id, "enable", say("fixes.trackerEnabled"))),
 
         grab: (id, release) =>
-          // Still without a file now: a title that got one in the meantime is no longer a problem (404).
-          Effect.flatMap(offering(id, "searchReleases"), (found) =>
-            acted(
-              "grab",
-              say("fixes.grabbed"),
-              found,
-              Effect.flatMap(wantedBy(found), (wanted) => grabRelease(searcher, wanted, release))
-            ))
+          changing( // Still without a file now: a title that got one in the meantime is no longer a problem (404).
+            Effect.flatMap(offering(id, "searchReleases"), (found) =>
+              acted(
+                "grab",
+                say("fixes.grabbed"),
+                found,
+                Effect.flatMap(wantedBy(found), (wanted) => grabRelease(searcher, wanted, release))
+              ))
+          )
       } satisfies Fixes["Service"]
     })
   )

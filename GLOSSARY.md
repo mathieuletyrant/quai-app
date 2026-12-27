@@ -192,7 +192,7 @@ while its Identification runs), sending a snapshot when the answer changes. The 
 _Avoid_: subscription, poller
 
 **Worked-out list**. A list Quai Home works out and keeps, again after an action that changes it
-and on a pull, and that every screen reads as it is; so does a notification of
+(its own, at once; another screen's, a *home change*, for its next reader) and on a pull, and that every screen reads as it is; so does a notification of
 *To fix*: what the app shows and what is notified come from one working out (the requests waiting
 notify from the request flow's watch). One something comes from while nobody looks is also worked
 out at its own pace: *To fix* (every 2 minutes: its notifications) and Upcoming's own reads (every

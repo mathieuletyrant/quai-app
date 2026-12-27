@@ -395,6 +395,25 @@ describe("requests routes", () => {
       expect(yield* ids).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("Approve on one decided in Seerr meanwhile is refused, and the list is worked out again all the same", () =>
+    Effect.gen(function*() {
+      const state = {
+        request12: "pending" as "pending" | "approved" | "gone",
+        pending: [12, 13] as ReadonlyArray<number>
+      }
+      const { api } = yield* setUp({ services, answer: seerrAnswers(state) })
+      const ids = Effect.map(api.list({ query: {} }), (list) => list.items.map((request) => request.id))
+      expect(yield* ids).toEqual([12, 13])
+      // Approved in Seerr's own page: nothing is written by Quai, the action alone says the list is outdated.
+      state.request12 = "approved"
+      state.pending = [13]
+      // Seerr's answers are kept a minute, the list two.
+      yield* TestClock.adjust(60_000)
+      expect(yield* ids).toEqual([12, 13])
+      yield* Effect.flip(api.approve({ params: { id: "12" } }))
+      expect(yield* ids).toEqual([13])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("one approved or declined on its Live Activity leaves the list at once too", () =>
     Effect.gen(function*() {
       const state = {

@@ -757,9 +757,9 @@ export class Library extends Context.Service<Library, {
         torrents,
         search,
         releases,
-        grab: (libraryId, release) => grab(libraryId, release),
+        grab,
         choices,
-        add: (device, request) => add(device, request),
+        add,
         monitor,
         setMonitored,
         setNextSeasons

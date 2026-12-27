@@ -25,7 +25,10 @@ The rules each worked-out list follows:
    (`HomeReads.writtenSoFar`): a list worked out before a write to a service it follows is never
    served again, and its next reader has it worked out. No list names the actions it follows.
 4. A pull works it out again, reading the services anew. The other iPhones are notified of what's
-   new; the one that pulled isn't: it has just seen it.
+   new; the one that pulled isn't: it has just seen it. After a change made from another screen,
+   whoever reads the list first has seen what's new: when that is the list's own pace, the iPhone
+   that acted is notified like the others of a fix its action brought (a tracker enabled with a
+   ratio still low).
 5. A service that didn't answer keeps its last items, with since when it is silent, and isn't
    notified again when it answers. A service removed from the configuration loses its items at once.
 6. An item is notified when it enters the list, to each iPhone that wants its kind. A planned

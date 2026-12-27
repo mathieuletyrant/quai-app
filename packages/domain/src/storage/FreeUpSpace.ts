@@ -246,7 +246,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       name: "seeding only",
       everyMs: seedingOnlyKeptMs,
       // A title deleted's torrents, left seeding, only seed now; a torrent removed no longer does.
-      changed: reads.writtenSoFar(),
+      changed: reads.writtenSoFar(["radarr", "sonarr", ...DownloadClientService.literals]),
       workOut: (why, before, startedAt) =>
         Effect.gen(function*() {
           const reached = downloadClientsOf(yield* reads.services).some(canRemove)

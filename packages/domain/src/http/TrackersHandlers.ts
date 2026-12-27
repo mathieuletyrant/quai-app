@@ -27,7 +27,6 @@ export const TrackersHandlers = HttpApiBuilder.group(QuaiApi, "trackers", (handl
             true,
             (message) => new TrackerActionFailed({ message })
           ))
-      // Not a `trackerSwitched`: the app's other indexers have no ratio, so no fix in To fix.
       .handle("enableIndexer", ({ params }) => enableIndexer({ reads, documents }, params.id))
       .handle("testIndexerAgain", ({ params }) =>
         // Passed or not, every indexer was tested: the alerts of those that passed end now, not at the next watch.

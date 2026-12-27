@@ -209,7 +209,7 @@ export class Requests extends Context.Service<Requests, {
               : value.list),
 
         decide: (raw, decision) =>
-          Effect.gen(function*() {
+          waiting.changing(Effect.gen(function*() {
             const id = Number(raw)
             if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
               return yield* Effect.fail(new HttpApiError.NotFound())
@@ -228,7 +228,7 @@ export class Requests extends Context.Service<Requests, {
               )
             )
             yield* hub.refresh("seerr")
-          }),
+          })),
 
         requested,
         search: (raw) =>
