@@ -81,9 +81,9 @@ struct SeerrListView: View {
         .task {
             // A title requested stands as requested at once, here and on the Home.
             requests.requested = { _ in await connection.loadSeerrLists() }
-            if connection.seerrLists == nil { await connection.loadSeerrLists() }
+            if !connection.isRead(\.seerrLists) { await connection.loadSeerrLists() }
             // To open a title that's already there on its library page.
-            if connection.library == nil { await connection.loadLibrary() }
+            if !connection.isRead(\.library) { await connection.loadLibrary() }
         }
         .titleRequests(requests)
     }

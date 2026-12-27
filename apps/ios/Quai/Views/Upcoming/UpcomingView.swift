@@ -57,11 +57,11 @@ struct UpcomingView: View {
         }
         .refreshable {
             await connection.loadUpcoming(now: true)
-            if connection.library == nil { await connection.loadLibrary() }
+            if !connection.isRead(\.library) { await connection.loadLibrary() }
         }
         .task {
             await connection.loadUpcoming()
-            if connection.library == nil { await connection.loadLibrary() }
+            if !connection.isRead(\.library) { await connection.loadLibrary() }
         }
         .navigationDestination(isPresented: $opensFixes) { FixesView() }
         .sheet(item: $selected) { title in

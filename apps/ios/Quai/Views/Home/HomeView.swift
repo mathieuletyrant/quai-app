@@ -231,15 +231,15 @@ struct HomeView: View {
             // The disk's last 7 days, once a tile draws them: on the Home, or in the gallery.
             .task(id: layout.isOn(.storageTrend) || showsGallery) {
                 // The gallery reads them each time it opens: closed, nothing reads them again unless the tile is on the Home.
-                if showsGallery || (layout.isOn(.storageTrend) && connection.storageWeek == nil) { await connection.loadStorageWeek() }
+                if showsGallery || (layout.isOn(.storageTrend) && !connection.isRead(\.storageWeek)) { await connection.loadStorageWeek() }
             }
             // For you's ideas, once its tile is on the Home or the gallery opens: the Home reads them only for the tile.
             .task(id: layout.isOn(.forYou) || showsGallery) {
-                if layout.isOn(.forYou) || showsGallery, connection.suggestions == nil { await connection.loadSuggestions() }
+                if layout.isOn(.forYou) || showsGallery, !connection.isRead(\.suggestions) { await connection.loadSuggestions() }
             }
             // The gallery draws the Spotted tile even off the Home: read for it, when the Home didn't.
             .task(id: showsGallery) {
-                if showsGallery, connection.spotted == nil { await connection.loadSpottedForHome() }
+                if showsGallery, !connection.isRead(\.spotted) { await connection.loadSpottedForHome() }
             }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
@@ -276,7 +276,7 @@ struct HomeView: View {
                     await connection.loadAlerts()
                     // The alerts failed when the Home opened, so Spotted went unread: read as soon as they say the home has
                     // Spotarr. Not on the first turn, when the Home's own read is still on its way.
-                    if !opening, connection.offersSpotted, connection.spotted == nil { await connection.loadSpotted() }
+                    if !opening, connection.offersSpotted, !connection.isRead(\.spotted) { await connection.loadSpotted() }
                     opening = false
                     try? await Task.sleep(for: .seconds(15))
                 }

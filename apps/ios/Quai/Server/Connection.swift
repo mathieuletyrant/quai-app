@@ -117,6 +117,26 @@ final class Connection {
     /// What Quai Home said of itself, read through the Cloud: its version, the Cloud's, the update out.
     private(set) var health: Components.Schemas.Health?
     private var session: ServerSession?
+    /// Where what this iPhone reads of its home is kept between launches; none while it isn't paired.
+    private var lastRead: LastRead? { session.map { LastRead.of(token: $0.token) } }
+    /// What was read since the app launched: what `showLastRead` put on screen wasn't.
+    @ObservationIgnored private var readSinceLaunch: Set<PartialKeyPath<Connection>> = []
+    /// The lists kept between launches, by the name of each one's file.
+    private static let keptBetweenLaunches: [PartialKeyPath<Connection>: String] = [
+        \Connection.library: "library",
+        \Connection.downloaded: "downloaded",
+        \Connection.fixes: "fixes",
+        \Connection.requests: "requests",
+        \Connection.suggestions: "suggestions",
+        \Connection.seerrLists: "seerrLists",
+        \Connection.spotted: "spotted",
+        \Connection.upcoming: "upcoming",
+        \Connection.storageWeek: "storageWeek",
+        \Connection.seedingOnly: "seedingOnly",
+        \Connection.trackersTile: "trackersTile",
+        \Connection.services: "services",
+        \Connection.devicePreferences: "devicePreferences",
+    ]
     var pendingPlayback = PendingPlayback()
     /// The server at the address that answers, kept until a call can't reach it, the network changes or
     /// the app comes back in front.
@@ -178,6 +198,49 @@ final class Connection {
     init() {
         session = ServerSession.stored()
         serverURL = session?.urls.first
+    }
+
+    /// At launch: what this iPhone last read of its home, on screen at once, while Quai Home is
+    /// asked again. Read off the main thread (a library runs to megabytes); what Quai Home answered
+    /// meanwhile stays.
+    func showLastRead() async {
+        guard let lastRead else { return }
+        let held = await Task.detached(priority: .userInitiated) { lastRead.lists() }.value
+        // Left, or paired with another home, meanwhile: not this home's.
+        guard self.lastRead == lastRead else { return }
+        show(held.library, as: \.library)
+        show(held.downloaded, as: \.downloaded)
+        show(held.fixes, as: \.fixes)
+        show(held.requests, as: \.requests)
+        show(held.suggestions, as: \.suggestions)
+        show(held.seerrLists, as: \.seerrLists)
+        show(held.spotted, as: \.spotted)
+        show(held.upcoming, as: \.upcoming)
+        show(held.storageWeek, as: \.storageWeek)
+        show(held.seedingOnly, as: \.seedingOnly)
+        show(held.trackersTile, as: \.trackersTile)
+        show(held.services, as: \.services)
+        if devicePreferences == nil, let preferences = held.devicePreferences {
+            homeLayout = HomeLayout(preferences.homeTiles)
+            devicePreferences = preferences
+        }
+    }
+
+    /// What the last launch kept, unless Quai Home answered first.
+    private func show<Value>(_ held: Value?, as value: ReferenceWritableKeyPath<Connection, Value?>) {
+        if let held, self[keyPath: value] == nil { self[keyPath: value] = held }
+    }
+
+    /// Whether Quai Home answered this value since the app launched: a screen that reads something
+    /// once reads it then, even when the last launch's is on screen.
+    func isRead(_ value: PartialKeyPath<Connection>) -> Bool { readSinceLaunch.contains(value) }
+
+    /// Keeps what was just read for the next launch, when it is a list kept and isn't the one held.
+    func keep<Value>(_ read: Value, of value: PartialKeyPath<Connection>, replacing held: Value?) {
+        guard let lastRead, let name = Self.keptBetweenLaunches[value], let kept = read as? any Encodable else { return }
+        // The same as before (a library that hasn't changed, a poll): nothing to write.
+        if let held, let before = held as? AnyHashable, let after = read as? AnyHashable, before == after { return }
+        lastRead.keep(kept, named: name)
     }
 
     // MARK: Pairing
@@ -258,6 +321,8 @@ final class Connection {
     func disconnect() {
         ServerSession.clear()
         PendingReports.clear()
+        LastRead.clear()
+        readSinceLaunch = []
         session = nil
         server.forget()
         serverURL = nil
@@ -377,8 +442,11 @@ final class Connection {
         _ call: (Client) async throws -> Value
     ) async {
         do {
-            self[keyPath: value] = try await reading(call)
+            let read = try await reading(call)
+            let held = self[keyPath: value]
+            self[keyPath: value] = read
             didRead(value)
+            keep(read, of: value, replacing: held)
         } catch {
             didFail(error, value)
         }
@@ -422,7 +490,10 @@ final class Connection {
     /// Why a value couldn't be read, for its screen; nil once it was, or while the server is out of reach.
     func failure(of value: PartialKeyPath<Connection>) -> String? { failures[value] }
 
-    func didRead(_ value: PartialKeyPath<Connection>) { say(nil, of: value) }
+    func didRead(_ value: PartialKeyPath<Connection>) {
+        readSinceLaunch.insert(value)
+        say(nil, of: value)
+    }
 
     func didFail(_ error: any Error, _ value: PartialKeyPath<Connection>) {
         switch ReadFailure(error, shown: failure(of: value)) {
