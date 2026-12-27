@@ -29,18 +29,18 @@ struct LastRead: Sendable, Equatable {
     }
 
     /// What was read, on its way to another thread: values of the generated client, which are
-    /// plain values and Sendable; `Encodable` alone can't say so.
-    private struct Read<Value: Encodable>: @unchecked Sendable {
-        let value: Value
+    /// plain values and Sendable; `any Encodable` alone can't say so.
+    private struct Read: @unchecked Sendable {
+        let value: any Encodable
     }
 
     /// Kept off the main thread: a library runs to megabytes.
-    func keep(_ value: some Encodable, named name: String) {
+    func keep(_ value: any Encodable, named name: String) {
         let read = Read(value: value)
         Self.writes.async { write(read.value, named: name) }
     }
 
-    func write(_ value: some Encodable, named name: String) {
+    func write(_ value: any Encodable, named name: String) {
         guard let data = try? JSONEncoder().encode(value) else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? data.write(to: file(name), options: .atomic)
