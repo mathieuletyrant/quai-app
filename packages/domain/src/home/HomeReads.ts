@@ -279,7 +279,7 @@ export class HomeReads extends Context.Service<HomeReads, {
   /** Where the reads stand now, for a pull's `ReadSince`. */
   readonly readSoFar: Effect.Effect<ReadMark>
   /**
-   * How many writes to these services, or to any, came back so far: what Quai itself changed at
+   * How many writes to these services, or to any, the service didn't refuse so far: what Quai itself changed at
    * home, from whichever screen or Live Activity. The one signal a worked-out list is outdated by:
    * a list worked out at another count holds what was read before the change. What a service says
    * it changed by itself (a webhook) only forgets its answers: a list is as old as it allows.
@@ -407,17 +407,20 @@ export class HomeReads extends Context.Service<HomeReads, {
       /** How many writes to each service came back. */
       const writes = new Map<HomeProtocol.HomeService, number>()
 
-      /** A write: what was kept before it, or read while it ran, may be what it changes. */
-      const forgetting = <A, E>(service: HomeProtocol.HomeService, effect: Effect.Effect<A, E>) =>
+      /**
+       * A write: what was kept before it, or read while it ran, may be what it changes. Counted as a
+       * change unless the service refused it (it answered, and not 2xx): one that failed on its way
+       * may have got there.
+       */
+      const forgetting = <E>(service: HomeProtocol.HomeService, effect: Effect.Effect<Outcome, E>) =>
         Effect.suspend(() => {
           gets.forget()
-          return Effect.ensuring(
-            effect,
+          return Effect.onExit(effect, (exit) =>
             Effect.sync(() => {
               gets.forget()
-              writes.set(service, (writes.get(service) ?? 0) + 1)
-            })
-          )
+              const refused = Exit.isSuccess(exit) && exit.value._tag === "Answered" && !isSuccess(exit.value.status)
+              if (!refused) writes.set(service, (writes.get(service) ?? 0) + 1)
+            }))
         })
 
       const write = <E>(

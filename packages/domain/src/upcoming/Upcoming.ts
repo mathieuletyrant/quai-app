@@ -39,13 +39,12 @@ import { spaceInputs } from "./SpaceInputs.ts"
 /** A torrent older than this is never looked up in the *arr history. */
 export const maxGrabLookbackMs = 400 * 24 * 3600_000
 
-/** How far back the grabs and the imports are read: a day before the oldest torrent (epoch seconds added), at most `maxGrabLookbackMs`. */
+/** How far back the grabs and the imports are read: a day before the oldest torrent (epoch seconds added), at most `maxGrabLookbackMs`, on the hour (their path holds that instant, and an answer is kept by its path). */
 export const grabsSince = (addedOn: ReadonlyArray<number>, now: number) => {
   const since = Math.max(
     Math.min(now, ...addedOn.map((seconds) => seconds * 1000)) - 24 * 3600_000,
     now - maxGrabLookbackMs
   )
-  // On the hour: the grabs' path holds that instant, and an answer is kept by its path.
   return Math.floor(since / 3600_000) * 3600_000
 }
 

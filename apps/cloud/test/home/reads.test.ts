@@ -355,26 +355,30 @@ describe("HomeReads, the same GET read again", () => {
       expect(statusCalls(home)).toBe(2)
     }).pipe(Effect.provide(reads)))
 
-  it.effect("counts the writes to each service that came back, refused or not: a GET, or a webhook, isn't one", () =>
+  it.effect("counts the writes to each service it didn't refuse: a GET, a webhook or a refused write isn't one", () =>
     Effect.gen(function*() {
-      yield* homeAnswering({ json: { version: "5.2" } })
+      let refuses = false
+      yield* makeFakeHome({
+        services: ["radarr", "sonarr"],
+        answer: () => refuses ? { status: 404, body: "Not Found" } : { json: { version: "5.2" } }
+      }).pipe(Effect.flatMap((home) => home.connect))
       const homeReads = yield* HomeReads
       const written = Effect.all([
         homeReads.writtenSoFar(),
         homeReads.writtenSoFar(["radarr"]),
         homeReads.writtenSoFar(["sonarr"])
       ])
-      expect(yield* written).toEqual([0, 0, 0])
-      yield* homeReads.read(status)
-      yield* Effect.ignore(
-        homeReads.write({ service: "radarr", method: "GET", path: status.path }, (message) => message)
-      )
-      yield* homeReads.forget("radarr")
-      expect(yield* written).toEqual([0, 0, 0])
       const grab = { service: "radarr", method: "POST", path: "/api/v3/release", body: { guid: "g" } } as const
-      yield* Effect.ignore(homeReads.write(grab, (message) => message))
+      yield* homeReads.read(status)
+      yield* homeReads.write({ service: "radarr", method: "GET", path: status.path }, (message) => message)
+      yield* homeReads.forget("radarr")
+      refuses = true
+      yield* Effect.flip(homeReads.write(grab, (message) => message))
+      expect(yield* written).toEqual([0, 0, 0])
+      refuses = false
+      yield* homeReads.write(grab, (message) => message)
       expect(yield* written).toEqual([1, 1, 0])
-      yield* Effect.ignore(homeReads.write({ ...grab, service: "sonarr" }, (message) => message))
+      yield* homeReads.write({ ...grab, service: "sonarr" }, (message) => message)
       expect(yield* written).toEqual([2, 1, 1])
     }).pipe(Effect.provide(reads)))
 
