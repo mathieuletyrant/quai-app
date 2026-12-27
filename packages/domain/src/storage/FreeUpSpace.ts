@@ -249,13 +249,6 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       everyMs: seedingOnlyKeptMs,
       workOut: (why, before, startedAt) =>
         Effect.gen(function*() {
-          // A pull reads again what was read a moment ago: what it pulls for may be there.
-          if (why === "pull") {
-            yield* Effect.forEach(
-              [...DownloadClientService.literals, "radarr", "sonarr"] as const,
-              (service) => reads.forget(service)
-            )
-          }
           const reached = downloadClientsOf(yield* reads.services).some(canRemove)
           const { owners: _, ...list } = yield* workOut({ posters: true })
           return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })

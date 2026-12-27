@@ -1,5 +1,4 @@
 import {
-  DownloadClientService,
   HomeOffline,
   type IndexerState,
   type JournalNote,
@@ -274,15 +273,8 @@ export class RatioReadings extends Context.Service<RatioReadings, {
       )
     const check = checkEvery(hourMs)
 
-    /** A pull reads again what was read a moment ago: an indexer deleted in Prowlarr since is gone. */
-    const pulled = Effect.gen(function*() {
-      yield* Effect.forEach(
-        [...DownloadClientService.literals, "prowlarr"] as const,
-        (service) => reads.forget(service),
-        { discard: true }
-      )
-      yield* checkEvery(pulledAgainAfterMs)
-    })
+    /** A pull reads the services anew (`ReadSince`: an indexer deleted in Prowlarr since is gone), and each ratio again. */
+    const pulled = checkEvery(pulledAgainAfterMs)
 
     const readingsOf = (id: TrackerId, from: number) =>
       Effect.map(

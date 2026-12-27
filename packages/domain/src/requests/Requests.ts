@@ -172,7 +172,6 @@ export class Requests extends Context.Service<Requests, {
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             if (!(yield* reaches)) return nextRequests(before?.value, "notConfigured", startedAt)
-            if (why === "pull") yield* reads.forget("seerr")
             const next = nextRequests(before?.value, yield* seerr.pending, startedAt)
             if (next.list.status === "ok") {
               listed.clear()

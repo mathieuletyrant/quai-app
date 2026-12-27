@@ -278,7 +278,6 @@ export class Suggestions extends Context.Service<Suggestions, {
           Effect.gen(function*() {
             const home = yield* linkedHome(link)
             if (!home.services.includes("seerr")) return { list: { items: [], status: "notConfigured" as const } }
-            if (why === "pull") yield* reads.forget("seerr")
             const silent = (): SuggestionsWorkedOut => ({
               list: { ...(before?.value.list ?? { items: [] }), status: "unavailable" },
               silentSince: before?.value.silentSince ?? startedAt

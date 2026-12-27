@@ -343,7 +343,6 @@ export const spaceBackOfCarriedOut = (
 
 /** The services Upcoming reads of its own, beside the To fix list. */
 export type OwnService = "radarr" | "sonarr" | "cleanuparr" | DownloadClientService
-const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr", ...DownloadClientService.literals]
 
 /**
  * How often Quai Home works Upcoming's own reads out: every 10 minutes. They are the calendars, the
@@ -541,19 +540,13 @@ export class Upcoming extends Context.Service<Upcoming, {
       const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
         Effect.gen(function*(): Effect.fn.Return<UpcomingList, HomeOffline> {
           const reach = yield* linked
-          const pulledAt = yield* reads.readSoFar
           // Upcoming shows only part of the To fix list: its reader is still notified of the rest.
           const toFix = yield* fixes.workedOut({ pull: asked?.pull === true }).pipe(
             Effect.provideService(ReaderSeesToFix, false)
           )
           const listed = yield* fixes.listedOf(toFix)
-          // A pull reads Upcoming's own services again, but what To fix just read again for it
-          // (the libraries, megabytes) serves as it is.
-          if (asked?.pull === true) {
-            yield* Effect.forEach(ownServices, (service) => reads.forget(service, { readBefore: pulledAt }), {
-              discard: true
-            })
-          }
+          // A pull reads Upcoming's own services again (`ReadSince`); what To fix just read again
+          // for it (the libraries, megabytes) serves as it is.
           const day = yield* today
           let ownReads = (yield* own.latest(asked)).value
           // A new day changes what the calendars hold: read from it, however recent the last working out.

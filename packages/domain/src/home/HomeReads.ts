@@ -109,6 +109,17 @@ export const AnswersKeptFor = Context.Reference<number>("quai/AnswersKeptFor", {
   defaultValue: () => answerKeptMs
 })
 
+/** How many GETs had left at some moment: a pull takes no answer of one that left by then. */
+export type ReadMark = number
+
+/**
+ * Set by a pull, where its request comes in (`DeviceAuthLive`): the answer of a GET that had left
+ * by then serves no read of that request, whatever its reader allows; one that left since does, so
+ * a pull that reads two lists reads a library once. Counted in GETs, not in time: a screen read
+ * the same millisecond is still from before. Null: not a pull.
+ */
+export const ReadSince = Context.Reference<ReadMark | null>("quai/ReadSince", { defaultValue: () => null })
+
 /** A GET on its way (`at` null), or answered at `at` and kept `keptMs`; the `number`th to leave. */
 interface KeptGet<A> {
   readonly service: HomeProtocol.HomeService
@@ -117,9 +128,6 @@ interface KeptGet<A> {
   readonly number: number
   at: number | null
 }
-
-/** How many GETs had left at some moment: `forget` given it leaves those that left after. */
-export type ReadMark = number
 
 /**
  * The GETs on their way and their 2xx answers, by service and path, each kept `keptMs` at most, or
@@ -134,10 +142,22 @@ export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
   return {
     /** How many GETs have left so far. */
     mark: (): ReadMark => left,
-    /** The GET on its way, or its answer when it is at most `maxAgeMs` old. */
-    find: (service: HomeProtocol.HomeService, path: string, now: number, maxAgeMs: number): A | undefined => {
+    /**
+     * The GET on its way, or its answer when it is at most `maxAgeMs` old; for a pull, only one that
+     * left after `since`.
+     */
+    find: (
+      service: HomeProtocol.HomeService,
+      path: string,
+      { maxAgeMs, now, since = null }: {
+        readonly now: number
+        readonly maxAgeMs: number
+        readonly since?: ReadMark | null
+      }
+    ): A | undefined => {
       const found = gets.get(keyOf(service, path))
-      return found !== undefined && (found.at === null || now - found.at < maxAgeMs) ? found.answer : undefined
+      if (found === undefined || (since !== null && found.number <= since)) return undefined
+      return found.at === null || now - found.at < maxAgeMs ? found.answer : undefined
     },
     /**
      * A GET leaves: until it settles, every reader waits for it. What is too old to serve anyone
@@ -167,12 +187,10 @@ export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
         else gets.delete(key)
       }
     },
-    /** Forgets a service's answers, or every answer; only the GETs that left by `mark`, when given. */
-    forget: (service?: HomeProtocol.HomeService, mark?: ReadMark) => {
+    /** Forgets a service's answers, or every answer. */
+    forget: (service?: HomeProtocol.HomeService) => {
       for (const [key, kept] of gets) {
-        if ((service === undefined || kept.service === service) && (mark === undefined || kept.number <= mark)) {
-          gets.delete(key)
-        }
+        if (service === undefined || kept.service === service) gets.delete(key)
       }
     },
     size: () => gets.size
@@ -230,7 +248,7 @@ const countsAgainstService = (outcome: Outcome) =>
  * same GET at once share one call, and its 2xx answer serves those that follow for as long as each
  * allows (`AnswersKeptFor`: `answerKeptMs`, a minute for the app's screens); a write forgets every
  * answer kept (but a GET, which changes nothing), and a service's webhook its own (`forget`), so
- * what changed is read again.
+ * what changed is read again. A pull's reads take no answer from before it (`ReadSince`).
  */
 export class HomeReads extends Context.Service<HomeReads, {
   /** The services the connected Quai Home reaches. */
@@ -261,16 +279,9 @@ export class HomeReads extends Context.Service<HomeReads, {
     refused: (message: string, body?: string) => E,
     options?: { readonly timeoutMs?: number }
   ) => Effect.Effect<string, HomeOffline | E>
-  /**
-   * Forgets the answers kept of a service: it said something changed (a webhook), or a pull reads
-   * it again. With `readBefore`, only what was read before then (`readSoFar`): what another list
-   * read again for the same pull stays.
-   */
-  readonly forget: (
-    service: HomeProtocol.HomeService,
-    options?: { readonly readBefore?: ReadMark }
-  ) => Effect.Effect<void>
-  /** Where the reads stand now: for `forget` to leave what is read from now on. */
+  /** Forgets the answers kept of a service: it said something changed (a webhook), or Quai changed it without a write. */
+  readonly forget: (service: HomeProtocol.HomeService) => Effect.Effect<void>
+  /** Where the reads stand now, for a pull's `ReadSince`. */
   readonly readSoFar: Effect.Effect<ReadMark>
 }>()("quai/HomeReads") {
   static readonly layer = Layer.effect(
@@ -331,7 +342,7 @@ export class HomeReads extends Context.Service<HomeReads, {
           const now = yield* Clock.currentTimeMillis
           const allows = yield* AnswersKeptFor
           const asked = readTarget({ path, body })
-          const found = gets.find(service, asked, now, allows)
+          const found = gets.find(service, asked, { now, maxAgeMs: allows, since: yield* ReadSince })
           if (found !== undefined) return yield* Deferred.await(found)
           const answer = yield* Deferred.make<Outcome, HomeOffline>()
           const settle = gets.begin(service, asked, answer, { now, allows })
@@ -414,8 +425,8 @@ export class HomeReads extends Context.Service<HomeReads, {
               : Effect.fail(refused(serviceError(answer.status, answer.body), answer.body))
         )
 
-      const forget = (service: HomeProtocol.HomeService, options?: { readonly readBefore?: ReadMark }) =>
-        Effect.sync(() => gets.forget(service, options?.readBefore))
+      const forget = (service: HomeProtocol.HomeService) => Effect.sync(() => gets.forget(service))
+
       const readSoFar = Effect.sync(() => gets.mark())
 
       return { services, webUrls, read, all, write, forget, readSoFar } satisfies HomeReads["Service"]

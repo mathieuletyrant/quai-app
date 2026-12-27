@@ -81,16 +81,6 @@ const decodeHidden = Schema.decodeUnknownOption(Hidden)
 
 type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
-/** The services the To fix rules read: a pull reads them all again. */
-const fixServices: ReadonlyArray<FixService> = [
-  "radarr",
-  "sonarr",
-  "reclaimerr",
-  "maintainerr",
-  "cleanuparr",
-  "prowlarr"
-]
-
 /**
  * Whether the iPhone asking sees the To fix list it has worked out: what's new on it isn't
  * notified to that iPhone. Off for another screen built on it (Upcoming), which shows only part.
@@ -403,10 +393,6 @@ export class Fixes extends Context.Service<Fixes, {
         everyMs: workedOutEveryMs,
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
-            // A pull reads every service again: what was read a moment ago may be what it pulls for.
-            if (why === "pull") {
-              yield* Effect.forEach(fixServices, (service) => reads.forget(service), { discard: true })
-            }
             const next = carryOver(before?.value, yield* detect(), startedAt)
             const shown = yield* shownOf(next)
             const device = yield* Effect.serviceOption(CurrentDevice)

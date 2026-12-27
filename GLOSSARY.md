@@ -182,7 +182,7 @@ service and path, never what it answered), or a refusal in words for a write. Re
 GET at once share one call, and its 2xx answer serves those that follow for as long as each allows
 (`AnswersKeptFor`): a minute for the app's screens (`screenAnswerKeptMs`), a few seconds for what
 acts on what it reads and for what the app follows (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
-that service's: what changed is read again.
+that service's: what changed is read again. A pull's request, whichever list it is for, takes no answer read before it (`ReadSince`).
 
 **Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
 (or the journal: Cleanuparr's removals, while Quai Home reaches it; or a **Share** sent through Quai,
