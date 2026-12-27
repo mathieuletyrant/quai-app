@@ -109,7 +109,7 @@ struct HomeView: View {
     /// The list a large tile of posters opened from its header: For you, Spotted, a Seerr list.
     @State private var openedList: HomeTile?
     /// The title a poster of a large tile opened: its page, or its preview.
-    @State private var requests = TitleRequests()
+    @State private var titlePages = TitleRequests()
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
@@ -257,7 +257,7 @@ struct HomeView: View {
             .navigationDestination(item: $openedList) { tile in
                 list(of: tile).zooms(from: tile, in: zoom)
             }
-            .titleRequests(requests)
+            .titleRequests(titlePages)
             // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers, which
             // is followed: Quai Home works the To fix list out every 2 minutes; a pull has it worked out again.
             .refreshable {
@@ -611,13 +611,13 @@ struct HomeView: View {
                     .buttonStyle(TileButtonStyle())
                     .accessibilityIdentifier("downloaded-tile")
             case (.downloaded, _):
-                DownloadedTile(highlights: highlights, small: false, rows: rows, openList: { tileTitles = .downloaded }, open: { requests.opened = $0 })
+                DownloadedTile(highlights: highlights, small: false, rows: rows, openList: { tileTitles = .downloaded }, open: { titlePages.opened = $0 })
                     .accessibilityIdentifier("downloaded-tile")
             case (_, .small):
                 Button { tileTitles = .addedToLibrary } label: { AddedToLibraryTile(highlights: highlights, small: true) }
                     .buttonStyle(TileButtonStyle())
             default:
-                AddedToLibraryTile(highlights: highlights, small: false, rows: rows, openList: { tileTitles = .addedToLibrary }, open: { requests.opened = $0 })
+                AddedToLibraryTile(highlights: highlights, small: false, rows: rows, openList: { tileTitles = .addedToLibrary }, open: { titlePages.opened = $0 })
             }
         }
     }
@@ -642,7 +642,7 @@ struct HomeView: View {
                 if size == .small {
                     opening(tile) { SeerrListView(id: id, name: list.name) } label: { SeerrListTile(name: list.name, titles: free, size: .small) }
                 } else {
-                    SeerrListTile(name: list.name, titles: free, size: size, openList: { openedList = tile }, open: { requests.open($0, in: connection) })
+                    SeerrListTile(name: list.name, titles: free, size: size, openList: { openedList = tile }, open: { titlePages.open($0, in: connection) })
                 }
             }
             .accessibilityIdentifier("seerr-list-tile-\(id)")
@@ -736,7 +736,7 @@ struct HomeView: View {
             if size == .small {
                 opening(.forYou) { ForYouView() } label: { ForYouTile(ideas: ideas, small: true) }
             } else {
-                ForYouTile(ideas: ideas, rows: TilePosters.rows(size), openList: { openedList = .forYou }, open: { requests.open($0.title, in: connection) })
+                ForYouTile(ideas: ideas, rows: TilePosters.rows(size), openList: { openedList = .forYou }, open: { titlePages.open($0.title, in: connection) })
             }
         }
     }
@@ -753,7 +753,7 @@ struct HomeView: View {
                 } else {
                     SpottedTile(
                         titles: titles, shownAs: shownAs, follows: follows, rows: TilePosters.rows(size),
-                        openList: { openedList = tile }, open: { requests.open($0.title, in: connection) }
+                        openList: { openedList = tile }, open: { titlePages.open($0.title, in: connection) }
                     )
                 }
             }
