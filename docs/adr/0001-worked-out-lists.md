@@ -13,9 +13,10 @@ The rules each worked-out list follows:
    (its notifications), every 10 minutes for Upcoming's own reads (the space back it remembers at
    night). A list that is only shown (the requests waiting, Free up space, For you) has none: it is
    worked out when it is read and the one kept is too old (2 minutes, 15 minutes, an hour), and
-   reads nothing while nobody looks. Within a list, what moves least (To fix's libraries, what's
-   missing, the grabs) is read again every 10 minutes only. A pull and an action read it all anew;
-   a service's webhook reads its own anew.
+   reads nothing while nobody looks. How old a service's answer may be is said by the read itself,
+   the same for every list (`Read.keptMs`): a few seconds for what moves (the queues, the torrents),
+   a minute by default, 10 minutes for what moves least (the libraries, what's missing, the grabs).
+   A pull and an action read it all anew; a service's webhook reads its own anew.
 2. One with its own pace is worked out at startup. The app waits for a working out rather than
    seeing an empty list; how long a reader waited is in Quai Home's log.
 3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds

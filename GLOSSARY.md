@@ -179,10 +179,12 @@ by its code; with no home to send it to, 503, but the Cloud's own `/api/health`.
 needs the answer now: a GET (`read`, `all`) or a write (`write`). One policy for all of them: Quai Home gone
 is *offline*; a service that didn't answer as expected is *unavailable* (None, logged with its
 service and path, never what it answered), or a refusal in words for a write. Reads of the same
-GET at once share one call, and its 2xx answer serves those that follow for as long as each allows
-(`AnswersKeptFor`): a minute for the app's screens (`screenAnswerKeptMs`), a few seconds for what
-acts on what it reads and for what the app follows (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
-that service's: what changed is read again. A pull's request, whichever list it is for, takes no answer read before it (`ReadSince`).
+GET at once share one call, and its 2xx answer serves those that follow for as long as the read
+itself says (`Read.keptMs`), the same for every reader: a minute (`answerKeptMs`), a few seconds for
+what moves and is followed (`movingAnswerKeptMs`: the queues, the torrents), 10 minutes for the
+heaviest and what moves least (`slowAnswerKeptMs`: the libraries, what's missing, the grabs, a
+series' episodes, Cleanuparr's settings). A write forgets every answer kept, and a service's webhook
+that service's: what changed is read again. A pull's request, whichever list it is for, and one that acts (anything but a GET) take no answer read before them (`ReadSince`).
 
 **Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
 (or the journal: Cleanuparr's removals, while Quai Home reaches it; or a **Share** sent through Quai,

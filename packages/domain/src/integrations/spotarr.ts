@@ -18,6 +18,12 @@ import type { InLibrary } from "../library/Held.ts"
  */
 export const spotarrService = "spotarr"
 
+/**
+ * How long Spotarr's answer about the Shares serves whoever reads it again: an Identification is
+ * followed every few seconds, and what is read must be what Spotarr says now.
+ */
+export const spottedKeptMs = 2_000
+
 /** The path of one of its methods. */
 export const rpcPath = (method: string) => `/api/spotarr.v1.SpotarrService/${method}`
 
@@ -85,7 +91,8 @@ export const candidatesRead: Read<SpotarrCandidates> = {
   service: spotarrService,
   path: rpcPath("ListCandidates"),
   body: {},
-  schema: SpotarrCandidates
+  schema: SpotarrCandidates,
+  keptMs: spottedKeptMs
 }
 
 /** A Share as `GetShare`, `CreateShare` and `RetryIdentification` answer it. */
@@ -122,7 +129,8 @@ export const shareRead = (id: string): Read<SpotarrShare | "unknown"> => ({
   path: rpcPath("GetShare"),
   body: { id },
   schema: SpotarrShare,
-  notFound: "unknown"
+  notFound: "unknown",
+  keptMs: spottedKeptMs
 })
 
 export const createShareCall = (url: string): CallRequest => ({

@@ -3,7 +3,7 @@ import { Clock, Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiError } from "effect/http-api"
 import { Devices } from "../home/Devices.ts"
-import { answerKeptMs, AnswersKeptFor, HomeReads, ReadSince, screenAnswerKeptMs } from "../home/HomeReads.ts"
+import { HomeReads, ReadSince } from "../home/HomeReads.ts"
 import { makeNonces, problemMessages, signatureProblem } from "../home/RequestSignature.ts"
 import { AppReads, appReadsOf } from "./AppReads.ts"
 
@@ -58,7 +58,9 @@ export const DeviceAuthLive = Layer.effect(
           if (Option.isNone(device)) return yield* Effect.fail(new HttpApiError.Unauthorized())
           if (device.value.deviceKey !== null) yield* signed(device.value.deviceKey)
           const request = yield* HttpServerRequest.HttpServerRequest
-          const pulledAt = isPull(request.url) ? yield* reads.readSoFar : null
+          // What acts decides on what the services say now (a grab over a file that just arrived), as a pull does.
+          const readsAnew = isPull(request.url) || request.method !== "GET"
+          const pulledAt = readsAnew ? yield* reads.readSoFar : null
           return yield* httpEffect.pipe(
             Effect.provideService(CurrentDevice, {
               id: device.value.id,
@@ -66,9 +68,7 @@ export const DeviceAuthLive = Layer.effect(
               signs: device.value.deviceKey !== null
             }),
             Effect.provideService(AppReads, appReadsOf(request.headers[appReadsHeader])),
-            // A screen may show what was read within the minute; what acts reads again.
-            Effect.provideService(AnswersKeptFor, request.method === "GET" ? screenAnswerKeptMs : answerKeptMs),
-            // A pull, whichever list it is for, reads the services anew: said once, here.
+            // A pull, whichever list it is for, and what acts read the services anew: said once, here.
             Effect.provideService(ReadSince, pulledAt)
           )
         })

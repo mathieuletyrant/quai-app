@@ -3,7 +3,7 @@ import { Clock, Effect, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, seriesKey } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { Read } from "../home/HomeReads.ts"
+import { type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
@@ -292,7 +292,8 @@ export const foundSeries = (series: FoundSeries): SearchResult => {
 export const sonarrSeriesRead: Read<typeof SonarrSeries.Type> & { readonly service: "sonarr" } = {
   service: "sonarr",
   path: "/api/v3/series",
-  schema: SonarrSeries
+  schema: SonarrSeries,
+  keptMs: slowAnswerKeptMs
 }
 
 const OneSeries = Schema.NullOr(LibrarySeries)
@@ -401,7 +402,8 @@ export const SonarrGrabs = Schema.Array(Schema.Struct({
 export const sonarrGrabsRead = (ms: number): Read<typeof SonarrGrabs.Type> & { readonly service: "sonarr" } => ({
   service: "sonarr",
   path: grabsSincePath(ms),
-  schema: SonarrGrabs
+  schema: SonarrGrabs,
+  keptMs: slowAnswerKeptMs
 })
 
 export const SonarrEpisodes = Schema.Array(Schema.Struct({
@@ -421,7 +423,8 @@ export type SonarrEpisode = (typeof SonarrEpisodes.Type)[number]
 export const episodesRead = (seriesId: number): Read<typeof SonarrEpisodes.Type> & { readonly service: "sonarr" } => ({
   service: "sonarr",
   path: episodesPath(seriesId),
-  schema: SonarrEpisodes
+  schema: SonarrEpisodes,
+  keptMs: slowAnswerKeptMs
 })
 
 /** Every episode file of a series: what its seasons say of their quality and languages. */

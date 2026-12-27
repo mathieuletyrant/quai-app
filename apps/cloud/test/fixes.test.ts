@@ -6,8 +6,9 @@ import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/dom
 import { plannedDeletionFixes, plannedPoster, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { blockedEpisodes, episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import { fixSettingsKey } from "@quai/domain/fixes/settings.ts"
-import { slowReadsKeptMs, workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
+import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
+import { slowAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
 import { isImportBlocked, QueuePage } from "@quai/domain/integrations/arr.ts"
 import { RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { type Candidate, CandidatePage, plannedDeletions, plannedOf } from "@quai/domain/integrations/reclaimerr.ts"
@@ -661,7 +662,7 @@ describe("To fix's reads, by what moves", () => {
       expect(asked(before)).not.toContain("sonarr /api/v3/history/since")
 
       before = home.calls.length
-      yield* TestClock.adjust(slowReadsKeptMs)
+      yield* TestClock.adjust(slowAnswerKeptMs)
       yield* (yield* Fixes).check
       expect(asked(before)).toEqual(
         expect.arrayContaining([

@@ -1,6 +1,6 @@
 import { type GrabRelease, type HomeOffline, type Releases, say } from "@quai/api"
 import { Effect, Option } from "effect"
-import { answerKeptMs, AnswersKeptFor, type HomeReads } from "../home/HomeReads.ts"
+import type { HomeReads } from "../home/HomeReads.ts"
 import {
   isStillDownloading,
   type QueueRecord,
@@ -79,12 +79,8 @@ export const searchReleases = <E>(
     const library = libraryServiceOf(wanted.kind)
     const [body, queue] = yield* Effect.all([
       reads.write(library.releasesCall(searched(wanted)), failed, { timeoutMs: searchTimeoutMs }),
-      // What a grab would double: not the queue of a minute ago, which a screen may be shown.
-      Effect.provideService(
-        reads.read(library.queueRowsRead),
-        AnswersKeptFor,
-        answerKeptMs
-      )
+      // What a grab would double.
+      reads.read(library.queueRowsRead)
     ], { concurrency: "unbounded" })
     const records = readJson(ReleaseRecords, body)
     if (Option.isNone(records)) {

@@ -3,7 +3,7 @@ import { Clock, Effect, Option, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, movieKey } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
-import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { HomeReads, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
 import { AddedToPick } from "../library/AddedToPick.ts"
 import * as LibraryId from "../library/LibraryId.ts"
@@ -235,7 +235,8 @@ export const foundMovie = (movie: FoundMovie): SearchResult => ({
 export const radarrMoviesRead: Read<typeof RadarrMovies.Type> & { readonly service: "radarr" } = {
   service: "radarr",
   path: "/api/v3/movie",
-  schema: RadarrMovies
+  schema: RadarrMovies,
+  keptMs: slowAnswerKeptMs
 }
 
 const OneMovie = Schema.NullOr(LibraryMovie)
@@ -359,7 +360,8 @@ export const RadarrGrabs = Schema.Array(Schema.Struct({
 export const radarrGrabsRead = (ms: number): Read<typeof RadarrGrabs.Type> & { readonly service: "radarr" } => ({
   service: "radarr",
   path: grabsSincePath(ms),
-  schema: RadarrGrabs
+  schema: RadarrGrabs,
+  keptMs: slowAnswerKeptMs
 })
 
 // Today's releases: the movies out today, `GET /api/v3/calendar`.

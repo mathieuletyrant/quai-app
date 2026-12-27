@@ -1,6 +1,6 @@
 import { say } from "@quai/api"
 import { Option, Schema, SchemaGetter } from "effect"
-import type { Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
   Connection,
   type DownloadClient,
@@ -223,7 +223,7 @@ const refusal = (body: string) =>
 export const transmissionClient = {
   service,
   progressRead: (hashes) => rpc("torrent-get", { ids: hashes, fields: progress.fields }, progress.schema),
-  transferRead: rpc("session-stats", undefined, TransferOfStats),
+  transferRead: { ...rpc("session-stats", undefined, TransferOfStats), keptMs: movingAnswerKeptMs },
   versionRead: {
     ...rpc(
       "session-get",
@@ -232,7 +232,7 @@ export const transmissionClient = {
     ),
     tolerated: true
   },
-  torrentsRead: rpc("torrent-get", { fields: listed.fields }, listed.schema),
+  torrentsRead: { ...rpc("torrent-get", { fields: listed.fields }, listed.schema), keptMs: movingAnswerKeptMs },
   seeding: {
     finishedRead: rpc("torrent-get", { fields: finished.fields }, finished.schema),
     filesRead: (hash) => rpc("torrent-get", { ids: [hash], fields: files.fields }, files.schema)

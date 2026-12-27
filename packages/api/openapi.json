@@ -856,6 +856,17 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "name": "read",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            },
+            "required": false
           }
         ],
         "security": [

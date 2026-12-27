@@ -1,7 +1,7 @@
 import { type EpisodeChoice, FixFailed, InvalidFix, say, sayCount, type UnmonitoredSeason } from "@quai/api"
 import { Effect, Option, Result } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
+import { type HomeReads, movingAnswerKeptMs, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import {
   echoed,
   epochSeconds,
@@ -45,7 +45,7 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { grabsLookedBackFrom, slowly } from "./WorkedOut.ts"
+import { grabsLookedBackFrom } from "./WorkedOut.ts"
 
 /** What a series' problem acts on: its blocked download, or a season's episodes without a source. */
 export type SeriesTarget =
@@ -91,7 +91,12 @@ export const queuedEpisodes = (records: ReadonlyArray<QueueRecord>): QueuedMedia
 }
 
 /** Sonarr's queue, with the series and episodes. */
-export const sonarrQueue: Read<typeof QueuePage.Type> = { service: "sonarr", path: sonarrQueuePath, schema: QueuePage }
+export const sonarrQueue: Read<typeof QueuePage.Type> = {
+  service: "sonarr",
+  path: sonarrQueuePath,
+  schema: QueuePage,
+  keptMs: movingAnswerKeptMs
+}
 
 /** A finished download Sonarr won't import. Import anyway needs the series: then the episode can be chosen. */
 export const blockedEpisodes = (record: QueueRecord): Detected<SeriesTarget> => {
@@ -393,18 +398,18 @@ export const series: MediaFixes<SeriesTarget> = {
     Effect.gen(function*() {
       const [queuePage, { values }] = yield* Effect.all([
         reads.read(sonarrQueue),
-        // What's missing, the grabs and the library move least: read as old as To fix allows.
-        slowly(reads.all({
-          missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing },
+        reads.all({
+          // What's missing moves as little as the grabs and the library.
+          missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing, keptMs: slowAnswerKeptMs },
           grabs: sonarrGrabsRead(grabsLookedBackFrom(nowMs)),
           series: sonarrSeriesRead
-        }))
+        })
       ], { concurrency: "unbounded" })
       // The rules need every read, the episodes of the series nothing downloads too.
       const read = Option.all([queuePage, values.missing, values.grabs, values.series])
       if (Option.isNone(read)) return Option.none()
       const [queue, missing, grabs, shows] = read.value
-      const notMonitored = yield* slowly(readNotMonitored(reads, shows))
+      const notMonitored = yield* readNotMonitored(reads, shows)
       return Option.map(notMonitored, ({ episodesOf, shows: candidates }) => [
         ...queue.records.filter(isImportBlocked).map(blockedEpisodes),
         ...episodesWithoutSource(missing.records, queue.records, grabs, nowMs),

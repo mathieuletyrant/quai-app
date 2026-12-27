@@ -34,7 +34,7 @@ extension Connection {
         case .requests: await loadRequests(now: now)
         case .seerrLists: await loadSeerrLists(now: now)
         case .upcoming: await loadUpcoming(now: now)
-        case .library, .downloaded: await loadTitles(read)
+        case .library, .downloaded: await loadTitles(read, now: now)
         case .journal: await loadJournal()
         case .services: await loadServices()
         case .trackers: await loadTrackersTile()
@@ -43,8 +43,8 @@ extension Connection {
     }
 
     /// The library's titles, or those of them that arrived lately.
-    private func loadTitles(_ read: TabRead) async {
-        if read == .downloaded { await loadDownloaded() } else { await loadLibrary() }
+    private func loadTitles(_ read: TabRead, now: Bool) async {
+        if read == .downloaded { await loadDownloaded() } else { await loadLibrary(now: now) }
     }
 
     /// A read that hasn't answered yet: no value, no failure of its own, and the server not out of
