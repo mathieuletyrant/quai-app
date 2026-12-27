@@ -12,7 +12,6 @@ import {
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
@@ -168,7 +167,6 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const journal = yield* Journal
     const diskReadings = yield* DiskReadings
     const finishedTorrents = yield* FinishedTorrents
-    const changes = yield* HomeChanges
 
     /**
      * Each lookup's poster (none when the title wasn't found), kept once Radarr or Sonarr
@@ -247,6 +245,8 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const kept = yield* workedOutList<SeedingOnlyWorkedOut, HomeOffline, never>({
       name: "seeding only",
       everyMs: seedingOnlyKeptMs,
+      // A title deleted's torrents, left seeding, only seed now; a torrent removed no longer does.
+      changed: reads.writtenSoFar(),
       workOut: (why, before, startedAt) =>
         Effect.gen(function*() {
           const reached = downloadClientsOf(yield* reads.services).some(canRemove)
@@ -262,8 +262,6 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const served = last.reached === reached ? last : yield* kept.workOut("change")
         return asAsked(served.list, asked)
       })
-    // A title deleted's torrents, left seeding, only seed now: worked out again for whoever reads it next.
-    yield* changes.follow(["titleDeleted"], { outdated: kept.outdate })
     const remove = (ids: ReadonlyArray<string>) =>
       kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.

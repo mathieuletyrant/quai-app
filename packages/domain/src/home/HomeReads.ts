@@ -106,7 +106,7 @@ export const movingAnswerKeptMs = 5_000
 
 /**
  * For the heaviest and what moves least, megabytes a webhook already forgets when they change: the
- * libraries, what's missing, the grabs, a series' episodes, Cleanuparr's settings. Without the
+ * libraries, what's missing, the grabs, Cleanuparr's settings. Without the
  * webhook, a change made in the service's own page shows after this long at most, or on a pull.
  */
 export const slowAnswerKeptMs = 10 * 60_000
@@ -278,6 +278,13 @@ export class HomeReads extends Context.Service<HomeReads, {
   readonly forget: (service: HomeProtocol.HomeService) => Effect.Effect<void>
   /** Where the reads stand now, for a pull's `ReadSince`. */
   readonly readSoFar: Effect.Effect<ReadMark>
+  /**
+   * How many writes to these services, or to any, came back so far: what Quai itself changed at
+   * home, from whichever screen or Live Activity. The one signal a worked-out list is outdated by:
+   * a list worked out at another count holds what was read before the change. What a service says
+   * it changed by itself (a webhook) only forgets its answers: a list is as old as it allows.
+   */
+  readonly writtenSoFar: (services?: ReadonlyArray<HomeProtocol.HomeService>) => Effect.Effect<number>
 }>()("quai/HomeReads") {
   static readonly layer = Layer.effect(
     HomeReads,
@@ -397,11 +404,20 @@ export class HomeReads extends Context.Service<HomeReads, {
           return { values: values as Values<R>, unavailable }
         })
 
+      /** How many writes to each service came back. */
+      const writes = new Map<HomeProtocol.HomeService, number>()
+
       /** A write: what was kept before it, or read while it ran, may be what it changes. */
-      const forgetting = <A, E>(effect: Effect.Effect<A, E>) =>
+      const forgetting = <A, E>(service: HomeProtocol.HomeService, effect: Effect.Effect<A, E>) =>
         Effect.suspend(() => {
           gets.forget()
-          return Effect.ensuring(effect, Effect.sync(() => gets.forget()))
+          return Effect.ensuring(
+            effect,
+            Effect.sync(() => {
+              gets.forget()
+              writes.set(service, (writes.get(service) ?? 0) + 1)
+            })
+          )
         })
 
       const write = <E>(
@@ -410,7 +426,7 @@ export class HomeReads extends Context.Service<HomeReads, {
         options?: { readonly timeoutMs?: number }
       ) =>
         Effect.flatMap(
-          request.method === "GET" ? call(request, options) : forgetting(call(request, options)),
+          request.method === "GET" ? call(request, options) : forgetting(request.service, call(request, options)),
           (answer): Effect.Effect<string, E> =>
             answer._tag === "Failed"
               ? Effect.fail(refused(`Quai Home: ${answer.message}`))
@@ -421,9 +437,16 @@ export class HomeReads extends Context.Service<HomeReads, {
 
       const forget = (service: HomeProtocol.HomeService) => Effect.sync(() => gets.forget(service))
 
+      const writtenSoFar = (services?: ReadonlyArray<HomeProtocol.HomeService>) =>
+        Effect.sync(() => {
+          let count = 0
+          for (const [service, times] of writes) if (services?.includes(service) !== false) count += times
+          return count
+        })
+
       const readSoFar = Effect.sync(() => gets.mark())
 
-      return { services, webUrls, read, all, write, forget, readSoFar } satisfies HomeReads["Service"]
+      return { services, webUrls, read, all, write, forget, readSoFar, writtenSoFar } satisfies HomeReads["Service"]
     })
   )
 }

@@ -182,8 +182,8 @@ service and path, never what it answered), or a refusal in words for a write. Re
 GET at once share one call, and its 2xx answer serves those that follow for as long as the read
 itself says (`Read.keptMs`), the same for every reader: a minute (`answerKeptMs`), a few seconds for
 what moves and is followed (`movingAnswerKeptMs`: the queues, the torrents), 10 minutes for the
-heaviest and what moves least (`slowAnswerKeptMs`: the libraries, what's missing, the grabs, a
-series' episodes, Cleanuparr's settings). A write forgets every answer kept, and a service's webhook
+heaviest and what moves least (`slowAnswerKeptMs`: the libraries, what's missing, the grabs,
+Cleanuparr's settings). A write forgets every answer kept, and a service's webhook
 that service's: what changed is read again. A pull's request, whichever list it is for, and one that acts (anything but a GET) take no answer read before them (`ReadSince`).
 
 **Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
@@ -203,11 +203,11 @@ removals are the To fix list's. A service that didn't answer keeps its last item
 silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 
-**Home change** (`HomeChange`). What something done in Quai has just changed at home: a title added, a
-title (or only its files) deleted, a release grabbed from an interactive search, a tracker disabled or enabled, a request approved or declined. Each
-*worked-out list* says which ones it follows, and is worked out again after them, or, one that is
-only shown (*For you*, *Free up space*), outdated for its next reader, whichever screen,
-notification or Live Activity the action came from.
+**Home change** (`HomeReads.writtenSoFar`). What something done in Quai has just changed at home: a write
+to a service that came back, whichever screen, notification or Live Activity it came from. A
+*worked-out list* says which services' writes it follows (all of them, for *To fix* and *Free up
+space*): one worked out before such a write is never served again, and its next reader has it
+worked out. What a service changes by itself (a webhook) only forgets its kept answers.
 _Avoid_: event (a service's), action (a Live Activity's button)
 
 **Offline** (`HomeOffline`, 503). Quai Home and Quai Cloud aren't linked (no `QUAI_CLOUD_URL`, the

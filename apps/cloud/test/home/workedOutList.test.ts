@@ -62,11 +62,18 @@ describe("a worked-out list", () => {
       expect(workings).toBe(2)
     }))
 
-  it.effect("outdated: nothing is worked out until a reader asks, who never gets the one from before", () =>
+  it.effect("what it reads changed: nothing is worked out until a reader asks, who never gets the one from before", () =>
     Effect.gen(function*() {
-      const { list, why } = yield* counting
+      let written = 0
+      const why: Array<WorkingOut> = []
+      const list = yield* workedOutList<number, never, never>({
+        name: "numbers",
+        everyMs: 60_000,
+        changed: Effect.sync(() => written),
+        workOut: (reason) => Effect.sync(() => why.push(reason))
+      })
       yield* list.latest()
-      yield* list.outdate
+      written += 1
       yield* TestClock.adjust("1 second")
       expect(why).toEqual(["served"])
       expect((yield* list.latest()).value).toBe(2)
@@ -93,13 +100,15 @@ describe("a worked-out list", () => {
     }).pipe(Effect.provide(captured))
   })
 
-  it.effect("outdated while a working out is on its way: a reader after it never takes that one", () =>
+  it.effect("what it reads changed while a working out is on its way: a reader after it never takes that one", () =>
     Effect.gen(function*() {
       const slow = yield* Deferred.make<void>()
       let workings = 0
+      let written = 0
       const list = yield* workedOutList<number, never, never>({
         name: "numbers",
         everyMs: 60_000,
+        changed: Effect.sync(() => written),
         workOut: () => {
           workings += 1
           const number = workings
@@ -108,11 +117,11 @@ describe("a worked-out list", () => {
       })
       const before = yield* Effect.forkChild(list.latest())
       yield* TestClock.adjust("1 second")
-      yield* list.outdate
+      written += 1
       const after = yield* Effect.forkChild(list.latest())
       yield* TestClock.adjust("1 second")
       yield* Deferred.succeed(slow, undefined)
-      // Asked before it was outdated: the working out they waited for. Asked after: a new one.
+      // Asked before the change: the working out they waited for. Asked after: a new one.
       expect((yield* Fiber.join(before)).value).toBe(1)
       expect((yield* Fiber.join(after)).value).toBe(2)
       expect((yield* list.latest()).value).toBe(2)

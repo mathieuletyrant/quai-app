@@ -28,11 +28,6 @@ export interface WorkedOutList<A, E, R> {
    * waits for the new one. When that one fails, the one kept is dropped.
    */
   readonly changing: <B, F, S>(effect: Effect.Effect<B, F, S>) => Effect.Effect<B, F, S | R>
-  /**
-   * Something changed what the list holds, and nobody reads it right after: the one kept is never
-   * served again, and nothing is read until a reader asks, who waits for the new one.
-   */
-  readonly outdate: Effect.Effect<void>
 }
 
 /**
@@ -46,29 +41,37 @@ export const workedOutList = <A, E, R>(options: {
   /** What it lists, for the log: "fixes". */
   readonly name: string
   readonly everyMs: number
+  /**
+   * How much Quai has changed what it reads so far (`HomeReads.writtenSoFar`, of the services it
+   * reads): a working out from before a change is never served again, and nothing is read until a
+   * reader asks, who waits for the new one.
+   */
+  readonly changed?: Effect.Effect<number>
   readonly workOut: (why: WorkingOut, before: Kept<A> | undefined, startedAt: number) => Effect.Effect<A, E, R>
 }): Effect.Effect<WorkedOutList<A, E, R>> =>
   Effect.map(Semaphore.make(1), (oneAtATime) => {
-    /** The last working out, and its number: how many had begun once it did. */
-    let kept: (Kept<A> & { readonly number: number }) | undefined
+    /** The last working out, its number (how many had begun once it did) and how much had changed by then. */
+    let kept: (Kept<A> & { readonly number: number; readonly changed: number }) | undefined
     let begun = 0
     /** The last working out begun before the last action: it, and those before it, are outdated. */
     let outdated = 0
-    const isRecent = (last: NonNullable<typeof kept>, now: number) =>
-      last.number > outdated && now - last.startedAt < options.everyMs
+    const changed = options.changed ?? Effect.succeed(0)
+    const isRecent = (last: NonNullable<typeof kept>, now: { readonly at: number; readonly changed: number }) =>
+      last.number > outdated && last.changed === now.changed && now.at - last.startedAt < options.everyMs
 
     const workOutKept = (why: WorkingOut) =>
       Effect.gen(function*() {
         const askedAfter = begun
         return yield* Semaphore.withPermit(oneAtATime)(Effect.gen(function*() {
           const startedAt = yield* Clock.currentTimeMillis
-          if (kept !== undefined && (kept.number > askedAfter || (why === "served" && isRecent(kept, startedAt)))) {
+          const now = { at: startedAt, changed: yield* changed }
+          if (kept !== undefined && (kept.number > askedAfter || (why === "served" && isRecent(kept, now)))) {
             return kept
           }
           begun += 1
           const number = begun
           const value = yield* options.workOut(why, kept, startedAt)
-          kept = { value, startedAt, number }
+          kept = { value, startedAt, number, changed: now.changed }
           // What an iPhone waited for: the figure to judge a list's pace on, in Quai Home's log.
           if (why === "served" || why === "pull") {
             const tookMs = (yield* Clock.currentTimeMillis) - startedAt
@@ -86,7 +89,7 @@ export const workedOutList = <A, E, R>(options: {
       ),
       latest: (asked) =>
         Effect.gen(function*() {
-          const now = yield* Clock.currentTimeMillis
+          const now = { at: yield* Clock.currentTimeMillis, changed: yield* changed }
           if (asked?.pull !== true && kept !== undefined && isRecent(kept, now)) return kept
           return yield* workOutKept(asked?.pull === true ? "pull" : "served")
         }),
@@ -103,10 +106,7 @@ export const workedOutList = <A, E, R>(options: {
               Effect.forkDetach({ startImmediately: true })
             )
           })
-        ),
-      outdate: Effect.sync(() => {
-        outdated = begun
-      })
+        )
     }
   })
 

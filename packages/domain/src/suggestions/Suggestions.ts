@@ -1,7 +1,6 @@
 import { type HomeOffline, type Suggestion, type Suggestions as SuggestionsList, type TitleKind } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeDocuments, HomeLink, linkedHome, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
@@ -223,7 +222,6 @@ export class Suggestions extends Context.Service<Suggestions, {
       const link = yield* HomeLink
       const seerr = yield* Seerr
       const documents = yield* HomeDocuments
-      const changes = yield* HomeChanges
 
       /** The library's titles with a TMDB id: an idea from Radarr and Sonarr each, whichever answers. */
       const library = Effect.gen(function*() {
@@ -274,6 +272,9 @@ export class Suggestions extends Context.Service<Suggestions, {
       const workedOut = yield* workedOutList<SuggestionsWorkedOut, HomeOffline, never>({
         name: "suggestions",
         everyMs: suggestionsKeptMs,
+        // For you leaves out a title added or asked for, and its recommendations count; a title
+        // deleted's no longer do: worked out again for whoever reads it next, not once per change.
+        changed: reads.writtenSoFar(["radarr", "sonarr", "seerr"]),
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             const home = yield* linkedHome(link)
@@ -328,10 +329,6 @@ export class Suggestions extends Context.Service<Suggestions, {
             }
           })
       })
-
-      // For you leaves out a title added, and its recommendations count; a title deleted's no longer do:
-      // worked out again for whoever reads it next, not once per title added while nobody looks.
-      yield* changes.follow(["titleAdded", "titleDeleted"], { outdated: workedOut.outdate })
 
       return {
         list: (asked) =>

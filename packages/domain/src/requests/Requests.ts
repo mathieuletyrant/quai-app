@@ -18,7 +18,6 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { requestKey } from "../flows/Events.ts"
 import { Devices } from "../home/Devices.ts"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
@@ -114,7 +113,6 @@ export class Requests extends Context.Service<Requests, {
       const hub = yield* Hub
       const journal = yield* Journal
       const devices = yield* Devices
-      const changes = yield* HomeChanges
 
       const reaches = Effect.map(reads.services, (services) => services.includes("seerr"))
       /** Whether the search, the users and new requests can go: `ok`, or why not. */
@@ -169,6 +167,8 @@ export class Requests extends Context.Service<Requests, {
       const waiting = yield* workedOutList<RequestsWorkedOut, HomeOffline, never>({
         name: "requests",
         everyMs: requestsKeptMs,
+        // A request decided, from a Live Activity too.
+        changed: reads.writtenSoFar(["seerr"]),
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             if (!(yield* reaches)) return nextRequests(before?.value, "notConfigured", startedAt)
@@ -180,8 +180,6 @@ export class Requests extends Context.Service<Requests, {
             return next
           })
       })
-
-      yield* changes.follow(["requestDecided"], { waited: waiting.changing })
 
       /** The titles waiting for approval in Seerr, by kind and TMDB id: none without Seerr. */
       const requested = Effect.gen(function*() {
@@ -211,29 +209,26 @@ export class Requests extends Context.Service<Requests, {
               : value.list),
 
         decide: (raw, decision) =>
-          changes.changing(
-            "requestDecided",
-            Effect.gen(function*() {
-              const id = Number(raw)
-              if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
-                return yield* Effect.fail(new HttpApiError.NotFound())
-              }
-              // Only a request that still waits: one approved or declined meanwhile is a 404.
-              yield* journal.outcome(
-                {
-                  level: "info",
-                  source: "seerr",
-                  kind: `request.${decision}`,
-                  subject: requestKey(id),
-                  ...named(id, decision)
-                },
-                seerr.decide(id, decision).pipe(
-                  Effect.catchTag("NotPending", () => Effect.fail(new HttpApiError.NotFound()))
-                )
+          Effect.gen(function*() {
+            const id = Number(raw)
+            if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
+              return yield* Effect.fail(new HttpApiError.NotFound())
+            }
+            // Only a request that still waits: one approved or declined meanwhile is a 404.
+            yield* journal.outcome(
+              {
+                level: "info",
+                source: "seerr",
+                kind: `request.${decision}`,
+                subject: requestKey(id),
+                ...named(id, decision)
+              },
+              seerr.decide(id, decision).pipe(
+                Effect.catchTag("NotPending", () => Effect.fail(new HttpApiError.NotFound()))
               )
-              yield* hub.refresh("seerr")
-            })
-          ),
+            )
+            yield* hub.refresh("seerr")
+          }),
 
         requested,
         search: (raw) =>

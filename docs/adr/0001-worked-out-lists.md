@@ -21,8 +21,9 @@ The rules each worked-out list follows:
    seeing an empty list; how long a reader waited is in Quai Home's log.
 3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds
    watched…). The action answers without waiting for it; whoever reads the list meanwhile does, and never
-   gets the one from before the action. A change made from another screen (a title added or
-   deleted, for For you and Free up space) only outdates the list: its next reader has it worked out.
+   gets the one from before the action. A change made from another screen is a write to a service
+   (`HomeReads.writtenSoFar`): a list worked out before a write to a service it follows is never
+   served again, and its next reader has it worked out. No list names the actions it follows.
 4. A pull works it out again, reading the services anew. The other iPhones are notified of what's
    new; the one that pulled isn't: it has just seen it.
 5. A service that didn't answer keeps its last items, with since when it is silent, and isn't
