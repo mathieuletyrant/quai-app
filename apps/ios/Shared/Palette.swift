@@ -60,7 +60,7 @@ enum Palette {
         "reclaimerr": Color(light: "#4F46E5", dark: "#6366F1"), "maintainerr": Color(light: "#B45309", dark: "#F59E0B"),
         "cleanuparr": Color(light: "#8A3FCB", dark: "#9B4DDB"),
         "transmission": Color(light: "#B50D0D", dark: "#E0392F"), "deluge": Color(light: "#2E5C8A", dark: "#5B9BD5"),
-        "rtorrent": Color(light: "#2E7D32", dark: "#5CB860"), "sabnzbd": Color(light: "#A66F00", dark: "#FFB300"),
+        "rtorrent": Color(light: "#2E7D32", dark: "#5CB860"), "sabnzbd": Color(light: "#A66F00", dark: "#FFB300"), "nzbget": Color(light: "#2E7D4F", dark: "#37D134"),
         "gluetun": Color(light: "#0E7C86", dark: "#3FC1C9"),
         "bazarr": Color(light: "#A21CAF", dark: "#D65BE0"), "spotarr": Color(light: "#A66A00", dark: "#E9A020"),
     ]

@@ -19,11 +19,11 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
-            id: "sabnzbd",
+            id: "usenet",
             systemImage: "arrow.down",
-            title: String(localized: "Usenet downloads, with SABnzbd"),
-            line: String(localized: "A download SABnzbd takes shows its progress on its Live Activity, and its speed in Transfers. Add SABnzbd on the console's Services page."),
-            needsHome: sabnzbdHome
+            title: String(localized: "Usenet downloads, with SABnzbd or NZBGet"),
+            line: String(localized: "A download SABnzbd or NZBGet takes shows its progress on its Live Activity, and its speed in Transfers. Add yours on the console's Services page."),
+            needsHome: usenetHome
         ),
         Novelty(
             id: "seerrLists",
@@ -305,8 +305,8 @@ struct WhatsNew {
     static let languageHome = "3.55.0"
     /// The first Quai Home that reads Seerr's lists, and keeps an iPhone's extra large tiles.
     static let seerrListsHome = "3.55.0"
-    /// The first Quai Home that reads SABnzbd.
-    static let sabnzbdHome = "3.56.0"
+    /// The first Quai Home that reads the Usenet download clients, SABnzbd and NZBGet.
+    static let usenetHome = "3.56.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
     static func home(_ version: String?, has needed: String?) -> Bool {

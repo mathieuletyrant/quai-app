@@ -2494,12 +2494,12 @@
         }
       }
     },
-    "A download SABnzbd takes shows its progress on its Live Activity, and its speed in Transfers. Add SABnzbd on the console's Services page." : {
+    "A download SABnzbd or NZBGet takes shows its progress on its Live Activity, and its speed in Transfers. Add yours on the console's Services page." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un téléchargement pris par SABnzbd affiche sa progression sur son Activité en direct, et sa vitesse dans Transferts. Ajoutez SABnzbd dans la page Services de la console."
+            "value" : "Un téléchargement pris par SABnzbd ou NZBGet affiche sa progression sur son Activité en direct, et sa vitesse dans Transferts. Ajoutez le vôtre dans la page Services de la console."
           }
         }
       }
@@ -11143,12 +11143,12 @@
     "Usenet" : {
       "shouldTranslate" : false
     },
-    "Usenet downloads, with SABnzbd" : {
+    "Usenet downloads, with SABnzbd or NZBGet" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les téléchargements Usenet, avec SABnzbd"
+            "value" : "Les téléchargements Usenet, avec SABnzbd ou NZBGet"
           }
         }
       }

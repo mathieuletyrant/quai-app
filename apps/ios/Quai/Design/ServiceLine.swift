@@ -6,7 +6,7 @@ import SwiftUI
 enum ServiceLook {
     private static let knownNames: [String: String] = [
         "radarr": "Radarr", "sonarr": "Sonarr", "prowlarr": "Prowlarr", "qbittorrent": "qBittorrent", "transmission": "Transmission",
-        "deluge": "Deluge", "rtorrent": "rTorrent", "sabnzbd": "SABnzbd",
+        "deluge": "Deluge", "rtorrent": "rTorrent", "sabnzbd": "SABnzbd", "nzbget": "NZBGet",
         "jellyfin": "Jellyfin", "plex": "Plex", "silo": "Silo", "seerr": "Seerr", "reclaimerr": "Reclaimerr", "maintainerr": "Maintainerr", "cleanuparr": "Cleanuparr",
         "gluetun": "Gluetun", "bazarr": "Bazarr", "spotarr": "Spotarr",
         "apple": "Apple", "home": "Quai Home", "cloud": "Quai Cloud",
@@ -19,7 +19,7 @@ enum ServiceLook {
         "qbittorrent": "arrow.up.arrow.down", "transmission": "arrow.up.arrow.down", "deluge": "arrow.up.arrow.down",
         "rtorrent": "arrow.up.arrow.down",
         // Usenet only comes down.
-        "sabnzbd": "arrow.down",
+        "sabnzbd": "arrow.down", "nzbget": "arrow.down",
         "jellyfin": "play.rectangle", "plex": "play.rectangle", "silo": "play.rectangle",
         "seerr": "person.crop.circle.badge.questionmark", "bazarr": "captions.bubble", "spotarr": "sparkle.magnifyingglass",
         "reclaimerr": "trash", "maintainerr": "trash", "cleanuparr": "wand.and.sparkles", "gluetun": "lock.shield",

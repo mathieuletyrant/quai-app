@@ -140,6 +140,10 @@ struct TorrentsTests {
         ))
         #expect(job.detail(namesClient: false, locale: english) == Format.bytes(1000))
         #expect(job.detail(namesClient: true, locale: english) == "\(Format.bytes(1000)) · SABnzbd")
+        let numbered = try JSONDecoder().decode(Torrent.self, from: Data(
+            #"{"hash":"2","name":"A","client":"nzbget","state":"paused","progress":0,"sizeBytes":1000,"down":0,"up":0,"ratio":0,"removable":true}"#.utf8
+        ))
+        #expect(numbered.detail(namesClient: true, locale: english) == "\(Format.bytes(1000)) · NZBGet")
         // The same hash in two clients: two rows.
         #expect(one.id != other.id)
     }

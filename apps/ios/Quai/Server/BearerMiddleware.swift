@@ -11,7 +11,7 @@ struct BearerMiddleware: ClientMiddleware {
     /// the media servers after Jellyfin, the VPN (Gluetun, the VPN down alert and its button), the subtitles (Bazarr),
     /// Silo, the No webhook alert, Maintainerr, Downloaded (a flow's event), Spotarr.
     static let readsHeader = "x-quai-reads"
-    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded,flowFollows,spotarr,sabnzbd"
+    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded,flowFollows,spotarr,usenetClients"
 
     /// The language the app is shown in ("fr"): the iPhone's, or the one chosen for Quai in its Settings. Quai Home
     /// writes its answers in it, and its notifications once told (`Connection.reportDevice`).

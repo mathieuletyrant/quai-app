@@ -87,6 +87,7 @@
   "notifier.channelGone": " (son canal n'existe plus\u00a0: oublié)",
   "notifier.pushRefused": "Apple a refusé le push vers {iphone}\u00a0: {reason}{dropped}",
   "notifier.ready": "Prêt",
+  "nzbget.refused": "NZBGet l'a refusé",
   "plainNotification.cloudDidNotSend": "Quai Cloud ne l'a pas envoyée\u00a0: {reason}",
   "plainNotification.appleRefused": "Apple l'a refusée\u00a0: {reason}",
   "plainNotification.cloudDidNotSendFor": "Quai Cloud n'a pas envoyé la notification pour {name}\u00a0: {reason}",

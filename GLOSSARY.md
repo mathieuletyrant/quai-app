@@ -35,12 +35,12 @@ _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
 service that downloads what Radarr and Sonarr grab: qBittorrent, Transmission, Deluge or rTorrent,
-which take torrents and seed them, and SABnzbd, which takes Usenet's NZBs and seeds nothing. A home
+which take torrents and seed them, and SABnzbd and NZBGet, which take Usenet's NZBs and seed nothing. A home
 may have several, as Radarr
 and Sonarr do (a client per indexer, by priority, by tag): Quai reads every one Quai Home reaches
 (`downloadClientsOf`). A download is in one of them and Quai isn't told which, so it is looked for
-in each that can have it (a torrent's hash in the torrent clients, a job's id in SABnzbd; another
-Usenet client's job in none): the one that has it says its progress, and it is *removed* once none
+in each that can have it (a torrent's hash in the torrent clients, a job's id in SABnzbd, the id
+Radarr or Sonarr gave the job in NZBGet; another Usenet client's job in none): the one that has it says its progress, and it is *removed* once none
 has it, each having answered. The finished torrents of those that seed (`seedingClientsOf`) are read together (seed cleanups by the rules Cleanuparr has
 for each, *Free up space* across them, a title taken out of the client that has it), each client
 its own *Not connectable* alert, their speeds added on the Transfers tile. Everything Quai reads of a
@@ -49,21 +49,23 @@ each client answering in its own API and in the same words: its torrents' progre
 torrents, their files, its speeds, whether peers reach it, taking torrents out. Adding a client is
 writing that interface for it; what a client can't say or do is left out of it, and what needs it
 does without (rTorrent deletes no file and doesn't tell whether peers reach it: no *Free up space*,
-no *Not connectable*). SABnzbd's downloads are its jobs: one is in its queue until it has all of it,
-then in its history while it repairs and unpacks it, and after; Quai reads both, and a job is
-*removed* once it is in neither. It takes them one at a time, so its speed is one job's. Its jobs
-are listed in **Transfers** as torrents are, downloading or paused, never seeding, with no ratio and
-no tracker; it sends nothing, has no finished torrent (no seed cleanup, no *Free up space*, no torrent
-on a title's page), no *Not connectable* alert, and counts nothing in the **Transfer readings**. A
-torrent client takes a login, which it may do without, where the other services, SABnzbd among
-them, take a key. Transmission has no category: a torrent's is the last folder it downloads to, as Radarr,
+no *Not connectable*). A Usenet client's downloads are its jobs: one is in its queue, then in its
+history once the client is done with it (SABnzbd's as soon as it has all of it, while it repairs and
+unpacks; NZBGet's after that); Quai reads both, and a job is *removed* once it is in neither.
+SABnzbd takes its jobs one at a time, so its speed is one job's; NZBGet tells no job's speed: a
+job's is what it took over the time it spent downloading. Their jobs are listed in **Transfers** as
+torrents are, downloading or paused, never seeding, with no ratio and no tracker; they send nothing,
+have no finished torrent (no seed cleanup, no *Free up space*, no torrent on a title's page) and no
+*Not connectable* alert. NZBGet counts what it took for the **Transfer readings**; SABnzbd counts
+nothing Quai reads. A download client takes a login, which it may do without, where the other
+services take a key; SABnzbd takes a key too. Transmission has no category: a torrent's is the last folder it downloads to, as Radarr,
 Sonarr and Cleanuparr take it, and its labels are its tags. Deluge's category is its label (the
 Label plugin's), rTorrent's its label too (`custom1`); neither has tags. Deluge is read through its
 Web UI, which has a password and no user name; rTorrent through the web server in front of its
 XML-RPC (`/RPC2`, or the path its address names), whose login it takes.
 An app from before Transmission reads the services' names strictly: Quai sends the later download
 clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` header), and leaves
-the rows that name them out for the others; SABnzbd's, only to an app that says it reads SABnzbd.
+the rows that name them out for the others; the Usenet clients', only to an app that says it reads them.
 _Avoid_: torrent client (for a download client, whichever it is), downloader, qBittorrent (for whichever the home has)
 
 **Library service** (`LibraryServiceApi`, `packages/domain/src/integrations/libraryService.ts`; its
@@ -482,7 +484,7 @@ own events (Cleanuparr's `QueueItemDeleted`).
 no service says it, it is the client's progress reaching 100 %, when Radarr or Sonarr starts
 importing. The built-in Download flow's *Importing* step starts on it. Not *Imported*
 (`media.imported`: Radarr's or Sonarr's import done), which a flow with no step of its own on it
-takes as Downloaded: a download no client is read for (a Usenet client's other than SABnzbd), or imported between two readings.
+takes as Downloaded: a download no client is read for (a Usenet client's other than SABnzbd and NZBGet), or imported between two readings.
 _Avoid_: completed, download finished
 
 **Action** (`ActionType`). A button a step offers on the Live Activity (Play/Pause, Stop, Approve,

@@ -14,6 +14,7 @@ import type { DownloadClient, TorrentProgress } from "./downloadClient.ts"
 import { progressEvent } from "./downloadClient.ts"
 import { type Integration, readSnapshot, runningWhere, type WatchContext, watchOf } from "./Integration.ts"
 import { makeLastingState } from "./lasting.ts"
+import { nzbgetClient } from "./nzbget.ts"
 import { qbittorrentClient } from "./qbittorrent.ts"
 import { rtorrentClient } from "./rtorrent.ts"
 import { sabnzbdClient } from "./sabnzbd.ts"
@@ -25,7 +26,8 @@ export const downloadClients: Readonly<Record<DownloadClientService, DownloadCli
   transmission: transmissionClient,
   deluge: delugeClient,
   rtorrent: rtorrentClient,
-  sabnzbd: sabnzbdClient
+  sabnzbd: sabnzbdClient,
+  nzbget: nzbgetClient
 }
 
 /**

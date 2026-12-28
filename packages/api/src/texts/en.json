@@ -87,6 +87,7 @@
   "notifier.channelGone": " (its channel is gone: dropped)",
   "notifier.pushRefused": "Apple refused the push to {iphone}: {reason}{dropped}",
   "notifier.ready": "Ready",
+  "nzbget.refused": "NZBGet refused it",
   "plainNotification.cloudDidNotSend": "Quai Cloud didn't send it: {reason}",
   "plainNotification.appleRefused": "Apple refused it: {reason}",
   "plainNotification.cloudDidNotSendFor": "Quai Cloud didn't send the notification for {name}: {reason}",

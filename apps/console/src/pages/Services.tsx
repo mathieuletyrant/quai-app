@@ -74,6 +74,10 @@ const about: Record<
     key: "services.key.sabnzbd",
     example: "http://sabnzbd:8080"
   },
+  nzbget: {
+    key: "services.key.nzbget",
+    example: "http://nzbget:6789"
+  },
   jellyfin: {
     key: "services.key.jellyfin",
     example: "http://jellyfin:8096"

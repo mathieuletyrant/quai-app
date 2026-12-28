@@ -21,6 +21,8 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     transmission: probes.transmission as { readonly path: string; readonly body: unknown },
     deluge: probes.deluge as { readonly path: string; readonly body: unknown },
     rtorrent: probes.rtorrent as { readonly path: string; readonly body: unknown },
+    // Its JSON-RPC reads by POST: its version, which needs its login.
+    nzbget: probes.nzbget as { readonly path: string; readonly body: unknown },
     // Its queue, a job at most: its version, which needs the key (its `mode=version` answers without).
     sabnzbd: "/api?mode=queue&limit=1&output=json",
     jellyfin: "/System/Info",
@@ -76,8 +78,9 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.some(body.trim()).pipe(Option.filter((text) => /^v?\d[\w.-]*$/.test(text)))
     case "transmission":
       return Option.map(decodeRpcVersion(body), (decoded) => decoded.arguments.version.split(" ")[0]!)
-    // Deluge's JSON-RPC: `result` is the version.
+    // Deluge's JSON-RPC, and NZBGet's: `result` is the version.
     case "deluge":
+    case "nzbget":
       return Option.map(decodeResultVersion(body), (decoded) => decoded.result)
     case "rtorrent":
       return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>

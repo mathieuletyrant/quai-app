@@ -154,6 +154,7 @@
   "services.key.deluge": "Le mot de passe de l'interface web de Deluge (le sien, pas celui du démon).",
   "services.key.rtorrent": "Les identifiants du serveur web devant le XML-RPC de rTorrent (/RPC2), ou aucun s'il n'en demande pas.",
   "services.key.sabnzbd": "SABnzbd, Config → General → Security → API Key.",
+  "services.key.nzbget": "Les identifiants de contrôle de NZBGet, Settings → Security → ControlUsername et ControlPassword, ou aucun s'il n'en demande pas.",
   "services.key.jellyfin": "Jellyfin, Dashboard → API Keys.",
   "services.key.plex": "Le jeton du propriétaire\u00a0: dans Plex Web, le ⋯ d'un titre → Get Info → View XML, le X-Plex-Token à la fin de l'adresse.",
   "services.key.silo": "La clé API d'un administrateur\u00a0: dans Silo, Admin → Sign-in & Security → API Keys → Create Key.",

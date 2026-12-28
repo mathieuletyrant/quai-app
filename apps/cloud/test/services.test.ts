@@ -110,7 +110,7 @@ const readsOfApp = {
   beforeVpn: `${appReads.downloadClients},${appReads.mediaServers}`,
   beforeSubtitles: `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`,
   beforeSpotarr: allButOne(appReads.spotarr),
-  beforeSabnzbd: allButOne(appReads.sabnzbd)
+  beforeUsenet: allButOne(appReads.usenetClients)
 } as const
 
 /** Connects a fake home with every service, pairs an iPhone, and returns its signed-in client. */
@@ -724,11 +724,89 @@ describe("a home that downloads with SABnzbd", () => {
     Effect.gen(function*() {
       const { api, transfers } = yield* phoneOn(
         { services: ["radarr", "sabnzbd"], answer: recordedHome({ ...routes, ...sabnzbd }) },
-        "beforeSabnzbd"
+        "beforeUsenet"
       )
       expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
       expect((yield* transfers.torrents()).torrents).toEqual([])
       expect((yield* transfers.transfers()).speeds).toEqual({ down, up: 0 })
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("a home that downloads with NZBGet", () => {
+  // Recorded: one job downloading, one waiting behind it, one paused; 4.5 MB/s.
+  const rpc = (answers: Readonly<Record<string, unknown>>) => (call: { readonly body?: unknown }) => {
+    const method = (call.body as { readonly method: string }).method
+    return method in answers ? { json: answers[method] } : { status: 404 }
+  }
+  const nzbget = {
+    "nzbget POST /jsonrpc": rpc({
+      listgroups: fixture("nzbget/listgroups.json"),
+      status: fixture("nzbget/status.json"),
+      version: { version: "1.1", result: "26.0" },
+      editqueue: { version: "1.1", result: true }
+    })
+  }
+
+  it.effect("its service tile: its version and its jobs, with no seeding to count", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["nzbget"], answer: recordedHome(nzbget) })
+      expect((yield* api.overview()).items).toEqual([{
+        service: "nzbget",
+        answers: true,
+        version: "26.0",
+        figures: [{ what: "torrents", count: 3 }, { what: "size", bytes: 1_425_000_000 }]
+      }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the Transfers tile and screen: its speed, its jobs by NZBGet's own ids", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({ services: ["nzbget"], answer: recordedHome(nzbget) })
+      expect(yield* transfers.transfers()).toEqual({
+        speeds: { down: 4_532_729, up: 0 },
+        counts: { downloading: 2, seeding: 0, stopped: 1 },
+        notAnswering: []
+      })
+      expect((yield* transfers.torrents()).torrents.map((job) => [job.hash, job.state, job.down])).toEqual([
+        ["1", "downloading", Math.round(31_731_430 / 7)],
+        ["2", "downloading", 0],
+        ["3", "paused", 0]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("pauses a job and removes it with what it took, by its number", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ services: ["nzbget"], answer: recordedHome(nzbget) })
+      const job = { client: "nzbget", hash: "2" } as const
+      yield* transfers.act({ params: { action: "pause" }, payload: job })
+      expect(home.calls.at(-1)).toMatchObject({
+        method: "POST",
+        path: "/jsonrpc",
+        body: { method: "editqueue", params: ["GroupPause", "", [2]] }
+      })
+      yield* transfers.act({ params: { action: "remove" }, payload: job })
+      expect(home.calls.at(-1)?.body).toEqual({ method: "editqueue", params: ["GroupFinalDelete", "", [2]] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("NZBGet refusing its login: named, no speeds; a command it didn't run is said", () =>
+    Effect.gen(function*() {
+      const refused = yield* phoneOn({
+        services: ["nzbget"],
+        answer: recordedHome({ "nzbget POST /jsonrpc": { status: 401 } })
+      })
+      expect(yield* refused.transfers.transfers()).toEqual({ notAnswering: ["nzbget"] })
+      const { transfers } = yield* phoneOn({
+        services: ["nzbget"],
+        answer: recordedHome({
+          "nzbget POST /jsonrpc": rpc({
+            listgroups: fixture("nzbget/listgroups.json"),
+            editqueue: { version: "1.1", result: false }
+          })
+        })
+      })
+      const failed = yield* Effect.flip(
+        transfers.act({ params: { action: "pause" }, payload: { client: "nzbget", hash: "2" } })
+      )
+      expect(failed).toMatchObject({ _tag: "TorrentActionFailed", message: "NZBGet refused it" })
     }).pipe(Effect.provide(TestApp)))
 })
 

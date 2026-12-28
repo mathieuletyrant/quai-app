@@ -3,6 +3,7 @@ import { Clock, Effect } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import { rpcBody, rpcPath as delugeRpcPath } from "./deluge.ts"
 import type { Integration } from "./Integration.ts"
+import { rpcBody as nzbgetRpcBody, rpcPath as nzbgetRpcPath } from "./nzbget.ts"
 import { rpcPath as rtorrentRpcPath } from "./rtorrent.ts"
 import { spotarrStatusRead } from "./spotarr.ts"
 import { xmlRpcCall } from "./xmlRpc.ts"
@@ -26,6 +27,8 @@ export const probes: Record<
   deluge: { title: "Deluge", path: delugeRpcPath, body: rpcBody("daemon.get_version", []) },
   // Its XML-RPC, by POST.
   rtorrent: { title: "rTorrent", path: rtorrentRpcPath, body: xmlRpcCall("system.client_version", []) },
+  // Its JSON-RPC, by POST: its version, which needs its login.
+  nzbget: { title: "NZBGet", path: nzbgetRpcPath, body: nzbgetRpcBody("version") },
   // Public: answers without the key.
   sabnzbd: { title: "SABnzbd", path: "/api?mode=version&output=json" },
   // Public: answers without the key.

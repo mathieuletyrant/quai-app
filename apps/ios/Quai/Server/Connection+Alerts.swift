@@ -89,7 +89,7 @@ extension Connection {
         alerts?.services?.contains(service) ?? true
     }
 
-    /// Whether the home has a download client that seeds (a torrent client: SABnzbd, on Usenet, has no
+    /// Whether the home has a download client that seeds (a torrent client: SABnzbd and NZBGet, on Usenet, have no
     /// finished torrent to read); false until known.
     var hasDownloadClient: Bool { !downloadClientsReached.isEmpty }
 

@@ -155,14 +155,14 @@ export interface NotConnectableWords {
  * own API, answered in the same words. Adding a client is writing this for it and listing it in
  * `downloadClients.ts`; the flows, the alerts, Upcoming and Free up space follow. What a client
  * can't say or do is left out, and what needs it does without: rTorrent deletes no file (no Free up
- * space) and doesn't tell whether peers reach it (no Not connectable); SABnzbd, on Usenet, seeds
- * nothing (no seed cleanup, no Free up space, no Not connectable).
+ * space) and doesn't tell whether peers reach it (no Not connectable); SABnzbd and NZBGet, on Usenet,
+ * seed nothing (no seed cleanup, no Free up space, no Not connectable).
  */
 export interface DownloadClient {
   readonly service: DownloadClientService
   /**
    * Whether a download of this id (lowercase, as Radarr and Sonarr gave it) can be one of its own: a
-   * torrent's hash for a torrent client, a job's id for SABnzbd. A client is only asked about those.
+   * torrent's hash for a torrent client, a job's id for SABnzbd or NZBGet. A client is only asked about those.
    */
   readonly follows: (downloadId: string) => boolean
   /**
@@ -172,7 +172,7 @@ export interface DownloadClient {
   readonly progressRead: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
   /**
    * For a client that takes a download off the list `progressRead` asks once it has all of it
-   * (SABnzbd's queue, then its history while it repairs and unpacks, and after): where it is then,
+   * (SABnzbd's queue, NZBGet's, then their history): where it is then,
    * asked along with it. A download is gone from such a client once neither has it.
    */
   readonly progressAfterRead?: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>

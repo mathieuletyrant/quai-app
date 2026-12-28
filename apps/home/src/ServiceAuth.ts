@@ -125,6 +125,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                     )
                   )
               }
+              case "nzbget":
               case "maintainerr": {
                 const endpoint = endpoints[service]
                 return endpoint === null

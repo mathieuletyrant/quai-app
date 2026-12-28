@@ -28,6 +28,7 @@ export const testConfig = {
   deluge: null,
   rtorrent: null,
   sabnzbd: null,
+  nzbget: null,
   maintainerr: null,
   jellyfin: { url: "http://jellyfin:8096", apiKey: key },
   plex: null,

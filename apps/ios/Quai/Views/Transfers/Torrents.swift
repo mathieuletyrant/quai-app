@@ -153,11 +153,11 @@ extension Torrent: Identifiable {
     }
 
     /// "9.2 GB · ratio 2.41 · c411.org", and the download client's name in a home with several.
-    /// No ratio for SABnzbd's: Usenet sends nothing back.
+    /// No ratio for SABnzbd's or NZBGet's: Usenet sends nothing back.
     func detail(namesClient: Bool, locale: Locale = .current) -> String {
         let parts = [
             Format.bytes(sizeBytes),
-            client == .sabnzbd ? nil : String(localized: "ratio \(Format.ratio(ratio, locale: locale))"),
+            client == .sabnzbd || client == .nzbget ? nil : String(localized: "ratio \(Format.ratio(ratio, locale: locale))"),
             tracker,
             namesClient ? ServiceLook.name(client.rawValue) : nil,
         ]

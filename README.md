@@ -29,7 +29,7 @@ ready to watch.
 ## ✨ What it does
 
 **Live Activities**
-- ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent, Transmission, Deluge, rTorrent or SABnzbd.
+- ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent, Transmission, Deluge, rTorrent, SABnzbd or NZBGet.
 - ▶️ **Playback**: what's playing on Jellyfin, Plex or Silo, time left, and Play/Pause from the Lock Screen.
 - 🙋 **Requests**: a Seerr request waiting for your approval, with Approve and Decline buttons.
 - 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr or Maintainerr plans, what Cleanuparr will remove, and the space that really comes back.
@@ -183,6 +183,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_DELUGE_URL`, `QUAI_DELUGE_PASSWORD` | Deluge (2.x), for a home that downloads with it: the address of its Web UI (`http://deluge:8112`; Quai Home calls its `/json`) and the Web UI's password. Quai Home has the Web UI connect to its daemon when it isn't |
 | `QUAI_RTORRENT_URL`, `QUAI_RTORRENT_USERNAME`, `QUAI_RTORRENT_PASSWORD` | rTorrent, for a home that downloads with it: the address of the web server in front of its XML-RPC (`http://rtorrent:8080`; Quai Home calls its `/RPC2`, as ruTorrent and Flood setups serve it, or the path the address names when it is served elsewhere, as a seedbox's `https://box.example/xmlrpc`), and that server's login when it asks for one. No Free up space nor Not connectable alert with it |
 | `QUAI_SABNZBD_URL`, `QUAI_SABNZBD_API_KEY` | SABnzbd, for a home that downloads from Usenet: its address (`http://sabnzbd:8080`) and its API key (Config → General → Security; the full one, not the NZB key). Quai follows its downloads, lists its jobs and its speed in Transfers and pauses, resumes or removes them; it seeds nothing, so seed cleanups, Free up space and Not connectable aren't its. Also set from the console's Services page. |
+| `QUAI_NZBGET_URL`, `QUAI_NZBGET_USERNAME`, `QUAI_NZBGET_PASSWORD` | NZBGet, for a home that downloads from Usenet with it: its address (`http://nzbget:6789`) and its control login (Settings → Security: `ControlUsername`, `ControlPassword`), when it asks for one. The same as SABnzbd's, and what it took counts in the Transfers tile's 24 hours. Also set from the console's Services page. |
 | `QUAI_SEERR_URL`, `QUAI_SEERR_API_KEY` | Seerr, Jellyseerr or Overseerr (Settings → General) |
 | `QUAI_PROWLARR_URL`, `QUAI_PROWLARR_API_KEY` | Prowlarr (Settings → General), for the alerts only |
 | `QUAI_GLUETUN_URL`, `QUAI_GLUETUN_API_KEY` | Gluetun's control server (`http://gluetun:8000`) and the `apikey` of a role of its `config.toml` allowing `GET /v1/vpn/status`, `GET /v1/publicip/ip`, `GET /v1/portforward` (`GET /v1/openvpn/portforwarded` on Gluetun 3.40 and before, which refuse to start with a route they don't know) and `PUT /v1/vpn/status`: the VPN on the Home's Services tile and on the Services screen, the Home's VPN tile while it is down, the VPN down alert and Restart the VPN |

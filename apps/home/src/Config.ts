@@ -70,6 +70,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly rtorrent: LoginEndpoint | null
   /** SABnzbd: its API key, from Config > General > Security. */
   readonly sabnzbd: ServiceEndpoint | null
+  /** NZBGet: its control login (`ControlUsername`, `ControlPassword`), when it asks for one. */
+  readonly nzbget: LoginEndpoint | null
   readonly jellyfin: ServiceEndpoint | null
   /** Plex: its key is the owner's token (`X-Plex-Token`). */
   readonly plex: ServiceEndpoint | null
@@ -207,6 +209,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         transmission: yield* login("TRANSMISSION"),
         deluge: yield* login("DELUGE"),
         rtorrent: yield* login("RTORRENT"),
+        nzbget: yield* login("NZBGET"),
         maintainerr: yield* login("MAINTAINERR"),
         suggestedUrls,
         accessHeaders,

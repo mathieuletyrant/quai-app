@@ -846,6 +846,33 @@ describe("SABnzbd's API", () => {
   })
 })
 
+describe("NZBGet's JSON-RPC", () => {
+  const groups = request({
+    service: "nzbget",
+    method: "POST",
+    path: "/jsonrpc",
+    body: { method: "listgroups", params: [0] }
+  })
+
+  it.effect("its question goes as JSON, with its control login as Basic auth; without one, none is sent", () => {
+    const seen: Array<Seen> = []
+    const nzbget = { url: "http://nzbget:6789", username: "nzbget", password: Redacted.make("secret") }
+    const open = { url: "http://nzbget:6789", username: null, password: null }
+    return Effect.gen(function*() {
+      const run = Effect.flatMap(Calls, (calls) => calls.run(groups))
+      yield* run.pipe(Effect.provide(callsWith(() => ({ json: { result: [] } }), seen, configLayer({ nzbget }))))
+      expect([seen[0]!.method, seen[0]!.url.href, seen[0]!.body]).toEqual([
+        "POST",
+        "http://nzbget:6789/jsonrpc",
+        "{\"method\":\"listgroups\",\"params\":[0]}"
+      ])
+      expect(seen[0]!.headers["authorization"]).toBe(`Basic ${Buffer.from("nzbget:secret").toString("base64")}`)
+      yield* run.pipe(Effect.provide(callsWith(() => ({ json: { result: [] } }), seen, configLayer({ nzbget: open }))))
+      expect(seen[1]!.headers["authorization"]).toBeUndefined()
+    })
+  })
+})
+
 describe("rTorrent's XML-RPC", () => {
   const body =
     "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName><params></params></methodCall>"

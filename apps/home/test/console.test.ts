@@ -377,7 +377,7 @@ describe("services page", () => {
       url: "http://sabnzbd:8080"
     })
     expect(endpointOf("sabnzbd", { url: "http://sabnzbd:8080" })).toBeNull()
-    expect(takesLogin("sabnzbd")).toBe(false)
+    expect([takesLogin("sabnzbd"), takesLogin("nzbget"), takesLogin("rtorrent")]).toEqual([false, true, true])
     expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
@@ -654,6 +654,16 @@ describe("services page", () => {
     expect(verdict("sabnzbd", 403, "API Key Incorrect")).toEqual({
       outcome: "refused",
       message: "SABnzbd refused the key (HTTP 403)"
+    })
+    // NZBGet's `version`, as recorded; a wrong login is a login refused.
+    expect(verdict("nzbget", 200, "{\n\"version\" : \"1.1\",\n\"result\" : \"26.0\"\n}")).toEqual({
+      outcome: "ok",
+      message: "NZBGet 26.0",
+      version: "26.0"
+    })
+    expect(verdict("nzbget", 401, "")).toEqual({
+      outcome: "refused",
+      message: "NZBGet refused the login (HTTP 401)"
     })
     // An answer that says no version: reached all the same.
     expect(verdict("rtorrent", 200, "<html>")).toEqual({ outcome: "ok", message: "rTorrent reached" })
