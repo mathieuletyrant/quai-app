@@ -28,6 +28,7 @@ import { TodaysReleases } from "./releases/TodaysReleases.ts"
 import { Requests } from "./requests/Requests.ts"
 import { SeerrLists } from "./seerrLists/SeerrLists.ts"
 import { Machine } from "./services/Machine.ts"
+import { Restart } from "./services/Restart.ts"
 import { Services } from "./services/Services.ts"
 import { TransferReadings } from "./services/TransferReadings.ts"
 import { Transfers } from "./services/Transfers.ts"
@@ -88,6 +89,7 @@ export const HomeServices = Layer.mergeAll(
         DiskReadings.layer,
         TransferReadings.layer,
         Machine.layer,
+        Restart.layer,
         ShownSpaceBack.layer,
         FinishedTorrents.layer,
         AddedToPick.layer,

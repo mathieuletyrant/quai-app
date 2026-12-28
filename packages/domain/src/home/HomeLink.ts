@@ -234,6 +234,13 @@ export class HomeLink extends Context.Service<HomeLink, {
   readonly files: (paths: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DiskFile | undefined>, HomeError>
   /** The counters of the machine Quai Home runs on; none when it can't read them. */
   readonly machine: Effect.Effect<Option.Option<MachineCounters>, HomeError>
+  /**
+   * The services whose container (GLOSSARY) Quai Home found in Docker, from their addresses: none
+   * in a home that gave it no Docker to ask. The domain never hears a container's name.
+   */
+  readonly containers: Effect.Effect<ReadonlyArray<HomeService>, HomeError>
+  /** Has Docker restart that service's container, and waits until it has; fails with Docker's reason. */
+  readonly restartContainer: (service: HomeService) => Effect.Effect<void, HomeError>
   /** Replaces what Quai Home polls: what is new is read at once, and what is to be read `again`. */
   readonly setWatches: (watches: ReadonlyArray<Watch>, again?: ReadAgain) => Effect.Effect<void, HomeError>
   /** Hands Quai Home lines for its journal. */
@@ -258,6 +265,8 @@ export class HomeLink extends Context.Service<HomeLink, {
       readTracker: () => offline,
       files: () => offline,
       machine: offline,
+      containers: offline,
+      restartContainer: () => offline,
       setWatches: () => offline,
       appendJournal: () => offline,
       readJournal: () => offline,

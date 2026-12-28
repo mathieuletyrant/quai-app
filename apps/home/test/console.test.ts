@@ -10,6 +10,7 @@ import { type CallAnswer, Calls } from "../src/Calls.ts"
 import { CloudSeen } from "../src/CloudSeen.ts"
 import { ConsoleAuth, sessionMs, sessionToken, validToken } from "../src/ConsoleAuth.ts"
 import { ConsoleRelayLive, HomeApiLive, OpenApiLive, openApiPath } from "../src/ConsoleServer.ts"
+import { Containers } from "../src/Containers.ts"
 import { ServiceError } from "../src/Errors.ts"
 import { HomeKey } from "../src/HomeKey.ts"
 import { Link, type LinkDiagnostics } from "../src/Link.ts"
@@ -17,7 +18,7 @@ import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { checkService, verdict } from "../src/ServiceCheck.ts"
 import { endpointOf, merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
-import { configLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
+import { configLayer, NodeFileSystem, noDocker, tempDir, trackerAccountsLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
 const secret = Buffer.from("home secret")
@@ -51,6 +52,8 @@ const consoleServer = (options: {
   readonly indexers?: unknown
   /** How the trackers' sites answer; without it, they can't be reached. */
   readonly trackerSites?: Parameters<typeof fakeHttp>[0]
+  /** How Docker answers at `QUAI_DOCKER_URL`; without it, the home gave Quai Home none. */
+  readonly docker?: Parameters<typeof fakeHttp>[0]
 }) => {
   const relayed: Array<ConsoleRequest> = []
   const trackerRequests: Array<Seen> = []
@@ -68,6 +71,7 @@ const consoleServer = (options: {
     fakeHttp(options.trackerSites ?? (() => ({ unreachable: true })), trackerRequests)
   ).pipe(Layer.provide(prowlarr))
   const config = configLayer({
+    dockerUrl: options.docker === undefined ? null : "http://docker:2375",
     radarr: null,
     sonarr: null,
     reclaimerr: null,
@@ -134,6 +138,9 @@ const consoleServer = (options: {
   const layer = HttpRouter.serve(Layer.mergeAll(HomeApiLive, OpenApiLive, ConsoleRelayLive)).pipe(
     Layer.provideMerge(NodeHttpServer.layerTest),
     Layer.provide(ServiceAuth.layer.pipe(Layer.provide(radarr))),
+    Layer.provide(
+      options.docker === undefined ? noDocker : Containers.layer.pipe(Layer.provide(fakeHttp(options.docker)))
+    ),
     Layer.provideMerge(ConsoleAuth.layer),
     Layer.provideMerge(trackers),
     Layer.provideMerge(files),
@@ -330,6 +337,25 @@ describe("what Quai Home answers, as OpenAPI", () => {
 })
 
 describe("services page", () => {
+  it.effect("Docker: not set, the services whose container it found, or why it doesn't answer", () => {
+    const docker = (route?: Parameters<typeof fakeHttp>[0]) =>
+      Effect.gen(function*() {
+        const cookie = yield* signIn("pw")
+        return (yield* request("GET", "/home-api/docker", { cookie })).json
+      }).pipe(
+        Effect.provide(consoleServer({ password: "pw", ...(route === undefined ? {} : { docker: route }) }).layer)
+      )
+    return Effect.gen(function*() {
+      expect(yield* docker()).toEqual({ state: "notSet", services: [] })
+      expect(yield* docker(() => ({ json: [{ Names: ["/prowlarr"] }, { Names: ["/quai-home"] }] }))).toEqual({
+        state: "answering",
+        services: ["prowlarr"]
+      })
+      const silent = yield* docker(() => ({ status: 403, text: "Forbidden" }))
+      expect(silent).toEqual({ state: "notAnswering", reason: "Forbidden", services: [] })
+    })
+  })
+
   it("checks what it saves, and keeps the saved key when none is sent", () => {
     expect(merged("radarr", { url: "radarr:7878", secret: "k" }, undefined)).toMatchObject({ _tag: "InvalidService" })
     expect(merged("radarr", { url: "http://radarr:7878" }, undefined)).toMatchObject({ _tag: "InvalidService" })

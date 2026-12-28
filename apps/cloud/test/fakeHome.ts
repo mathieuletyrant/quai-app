@@ -31,6 +31,7 @@ import { AddedToPick } from "@quai/domain/library/AddedToPick.ts"
 import { Channels } from "@quai/domain/push/Channels.ts"
 import { Notifier } from "@quai/domain/push/Notifier.ts"
 import { Machine } from "@quai/domain/services/Machine.ts"
+import { Restart } from "@quai/domain/services/Restart.ts"
 import { TransferReadings } from "@quai/domain/services/TransferReadings.ts"
 import { WatchedShares } from "@quai/domain/spotted/WatchedShares.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
@@ -62,6 +63,13 @@ export type LinkUse =
   | { readonly _tag: "JournalRead" }
   | { readonly _tag: "TrackerRead"; readonly tracker: TrackerId }
   | { readonly _tag: "FilesRead"; readonly paths: ReadonlyArray<string> }
+  | { readonly _tag: "ContainerRestart"; readonly service: HomeProtocol.HomeService }
+
+/** How the fake home's Docker takes a restart: after how long, and why it refuses when it does. */
+export interface FakeRestart {
+  readonly afterMs?: number
+  readonly refused?: string
+}
 
 /** The home the tests' link is to: the same in every test. */
 export const testHomeId = "7".repeat(32)
@@ -84,6 +92,10 @@ export interface FakeHomeOptions {
   readonly answerTracker?: (tracker: TrackerId) => Answer
   /** The counters of Quai Home's machine at a moment. Default: none, as where it can't read them. */
   readonly machine?: (now: number) => MachineCounters | undefined
+  /** The services whose container Quai Home found. Default: none, as in a home that gave it no Docker. */
+  readonly containers?: ReadonlyArray<HomeProtocol.HomeService>
+  /** How Docker takes a restart. Default: done at once. */
+  readonly restartContainer?: (service: HomeProtocol.HomeService) => FakeRestart
   /** The files Quai Home's disk has, by path. Default: none, as when the downloads aren't mounted. */
   readonly disk?: Readonly<Record<string, Omit<DiskFile, "realPath"> & { readonly realPath?: string }>>
 }
@@ -156,6 +168,8 @@ interface UpHome {
   readonly answerTracker: (tracker: TrackerId) => Answer
   readonly fileAt: (path: string) => DiskFile | undefined
   readonly machine: (now: number) => MachineCounters | undefined
+  readonly containers: ReadonlyArray<HomeProtocol.HomeService>
+  readonly restartContainer: (service: HomeProtocol.HomeService) => FakeRestart
   readonly linked: () => LinkedHome
   readonly disconnect: Effect.Effect<void>
 }
@@ -217,6 +231,8 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
         return file === undefined ? undefined : { realPath: path, ...file }
       },
       machine: (now: number) => options.machine?.(now),
+      containers: options.containers ?? [],
+      restartContainer: (service: HomeProtocol.HomeService): FakeRestart => options.restartContainer?.(service) ?? {},
       /** Connects to the tests' link and tells the domain the home is up. */
       connect: Effect.gen(function*() {
         const slot = yield* FakeLinks
@@ -330,6 +346,18 @@ const linkOn = (slot: Slot): HomeLink["Service"] => {
       Effect.all([current, Clock.currentTimeMillis]),
       ([home, now]) => Option.fromUndefinedOr(home.machine(now))
     ),
+    containers: Effect.map(current, (home) => home.containers),
+    restartContainer: (service) =>
+      Effect.flatMap(current, (home) => {
+        home.received.push({ _tag: "ContainerRestart", service })
+        const how = home.restartContainer(service)
+        return Effect.andThen(
+          Effect.sleep(how.afterMs ?? 0),
+          how.refused === undefined
+            ? Effect.void
+            : Effect.fail(new HomeError({ reason: "failed", message: how.refused }))
+        )
+      }),
     setWatches: (watches, again) =>
       Effect.map(current, (home) => {
         home.received.push({ _tag: "SetWatches", watches, ...(again === undefined ? {} : { again }) })
@@ -409,6 +437,7 @@ export const cloud = <E, R>(
         DiskReadings.layer,
         TransferReadings.layerWithoutLoop,
         Machine.layerWithoutLoop,
+        Restart.layer,
         ShownSpaceBack.layer,
         FinishedTorrents.layer,
         AddedToPick.layer,

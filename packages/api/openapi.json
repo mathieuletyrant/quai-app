@@ -6783,6 +6783,91 @@
         }
       }
     },
+    "/api/services/{service}/restart": {
+      "post": {
+        "tags": [
+          "servicesTile"
+        ],
+        "operationId": "restartService",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Service"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "CantRestart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CantRestartEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/trackers": {
       "get": {
         "tags": [
@@ -9356,6 +9441,49 @@
           "all"
         ]
       },
+      "CantRestartEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "CantRestart"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "Service": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr",
+          "qbittorrent",
+          "transmission",
+          "deluge",
+          "rtorrent",
+          "sabnzbd",
+          "nzbget",
+          "jellyfin",
+          "plex",
+          "silo",
+          "reclaimerr",
+          "maintainerr",
+          "seerr",
+          "cleanuparr",
+          "prowlarr",
+          "gluetun",
+          "bazarr",
+          "spotarr"
+        ]
+      },
       "ServicesOverview": {
         "type": "object",
         "properties": {
@@ -9437,12 +9565,24 @@
             "items": {
               "type": "string"
             }
+          },
+          "container": {
+            "$ref": "#/components/schemas/ServiceContainer"
           }
         },
         "required": [
           "service",
           "answers"
         ],
+        "additionalProperties": false
+      },
+      "ServiceContainer": {
+        "type": "object",
+        "properties": {
+          "restartingSince": {
+            "type": "number"
+          }
+        },
         "additionalProperties": false
       },
       "ServiceFigure": {
@@ -9465,30 +9605,6 @@
           "what"
         ],
         "additionalProperties": false
-      },
-      "Service": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr",
-          "qbittorrent",
-          "transmission",
-          "deluge",
-          "rtorrent",
-          "sabnzbd",
-          "nzbget",
-          "jellyfin",
-          "plex",
-          "silo",
-          "reclaimerr",
-          "maintainerr",
-          "seerr",
-          "cleanuparr",
-          "prowlarr",
-          "gluetun",
-          "bazarr",
-          "spotarr"
-        ]
       },
       "AlertActionFailedEncoded": {
         "type": "object",

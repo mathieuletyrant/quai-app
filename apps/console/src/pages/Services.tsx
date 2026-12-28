@@ -33,7 +33,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, groupedServices } from "./services.ts"
+import { checkLabel, dockerLine, groupedServices } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -623,9 +623,26 @@ export function ServicesPage() {
             </>
           )}
         </Async>
+        <DockerSection />
         <EnvironmentNote list={services.data} />
       </PageBody>
     </>
+  )
+}
+
+/** Docker, which restarts a service's container: whether Quai Home has one to ask, and whose container it found. */
+function DockerSection() {
+  const docker = useLoad(() => callHome((api) => api.services.docker()), [])
+  if (docker.data === null) return null
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className={cx(overline, "px-1")}>Docker</h2>
+      <Panel flush>
+        <ItemList>
+          <Item title="Docker" subtitle={dockerLine(docker.data)} />
+        </ItemList>
+      </Panel>
+    </section>
   )
 }
 

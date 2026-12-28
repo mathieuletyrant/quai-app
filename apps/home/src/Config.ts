@@ -62,6 +62,11 @@ export class HomeConfig extends Context.Service<HomeConfig, {
    * (`QUAI_MACHINE_NET_DIR`, default `/machine/net`).
    */
   readonly machineNetDir: string
+  /**
+   * Where Quai Home asks Docker for the containers and a restart (`QUAI_DOCKER_URL`): a socket
+   * proxy that lets only those two through, never Docker's socket. Not set: no Restart.
+   */
+  readonly dockerUrl: string | null
   /** How Radarr and Sonarr reach Quai Home, for the webhooks it sets up in them. */
   readonly internalUrl: string | null
   readonly radarr: ServiceEndpoint | null
@@ -197,6 +202,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         dataDir: yield* Config.String("QUAI_DATA_DIR").pipe(Config.withDefault("./data")),
         downloadsDir: yield* Config.String("QUAI_DOWNLOADS_DIR").pipe(Config.withDefault("/downloads")),
         machineNetDir: yield* Config.String("QUAI_MACHINE_NET_DIR").pipe(Config.withDefault("/machine/net")),
+        dockerUrl: Option.getOrNull(Option.map(nonEmpty(yield* opt("QUAI_DOCKER_URL")), trimSlash)),
         internalUrl: Option.match(internalUrl, { onNone: () => null, onSome: trimSlash }),
         radarr: yield* endpoint("RADARR"),
         sonarr: yield* endpoint("SONARR"),

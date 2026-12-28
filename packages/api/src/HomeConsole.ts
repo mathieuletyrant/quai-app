@@ -216,8 +216,19 @@ export const SavedService = Schema.Struct({
   check: ServiceCheck
 }).annotate({ identifier: "SavedService" })
 
+/** Docker as the Services page says it: whether Quai Home has one to ask, and whose container it found there. */
+export const DockerSetup = Schema.Struct({
+  /** `notSet`: no `QUAI_DOCKER_URL`. `notAnswering`: with its `reason`. */
+  state: Schema.Literals(["notSet", "notAnswering", "answering"]),
+  reason: Schema.optionalKey(Schema.String),
+  /** The services whose container (GLOSSARY) Quai Home found: those the app offers to restart, but Gluetun. */
+  services: Schema.Array(HomeService)
+}).annotate({ identifier: "DockerSetup" })
+export type DockerSetup = typeof DockerSetup.Type
+
 export class ServicesGroup extends HttpApiGroup.make("services")
   .add(HttpApiEndpoint.get("list", "/services", { success: Schema.Array(ServiceSetup) }))
+  .add(HttpApiEndpoint.get("docker", "/docker", { success: DockerSetup }))
   .add(HttpApiEndpoint.put("save", "/services/:service", {
     params: { service: HomeService },
     payload: ServiceInput,

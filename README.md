@@ -120,6 +120,22 @@ services:
       - /path/to/downloads:/downloads:ro
       # Optional, for the Machine tile's network: the machine's network counters, read-only.
       # - /proc/1/net:/machine/net:ro
+
+  # Optional, for Restart: the only way to Docker Quai Home is given. It lets through the list of
+  # containers and a restart, from Quai Home alone. With it, set QUAI_DOCKER_URL: http://docker:2375
+  # on quai-home.
+  # docker:
+  #   image: ghcr.io/wollomatic/socket-proxy:1.10.1
+  #   restart: unless-stopped
+  #   user: "0:0"
+  #   read_only: true
+  #   command:
+  #     - -listenip=0.0.0.0
+  #     - -allowfrom=quai-home
+  #     - -allowGET=/containers/json
+  #     - -allowPOST=/containers/[a-zA-Z0-9_.-]+/restart
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock:ro
 ```
 
 Then open the console at `http://<server>:8788`, sign in with `QUAI_HOME_PASSWORD`, set the
@@ -175,6 +191,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_DATA_DIR` | Where Home keeps its data (default `./data`, `/data` in the image) |
 | `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent, Transmission, Deluge) has them (default `/downloads`): the only folder Quai Home looks at, for Free up space, for the cross-seeds on a title's page, and for the space Upcoming and Delete say comes back |
 | `QUAI_MACHINE_NET_DIR` | Where the machine's `/proc/1/net` is mounted, read-only, for the network on the Machine tile (default `/machine/net`); without it, the tile has the processor and the memory only |
+| `QUAI_DOCKER_URL` | Optional, for Restart on the app's Services screen: the address of a socket proxy in front of Docker (`http://docker:2375`) that lets through `GET /containers/json` and `POST /containers/<name>/restart`, from Quai Home alone; never Docker's socket itself. A service's container is the one its address names. Without it, the app offers no Restart |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (Settings → General). Each service can be set in the console's Services page instead; a variable set here wins |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (Settings → General) |

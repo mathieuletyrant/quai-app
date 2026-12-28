@@ -2,6 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node"
 import { Effect, FileSystem, Layer, Redacted } from "effect"
 import { join } from "node:path"
 import { HomeConfig } from "../src/Config.ts"
+import { Containers } from "../src/Containers.ts"
 import { Journal } from "../src/Journal.ts"
 import { TrackerAccounts } from "../src/TrackerAccounts.ts"
 import { fakeHttp } from "./fakeHttp.ts"
@@ -21,6 +22,7 @@ export const testConfig = {
   dataDir: "/nonexistent",
   downloadsDir: "/nonexistent",
   machineNetDir: "/nonexistent",
+  dockerUrl: null,
   internalUrl: "http://quai-home:8788",
   radarr: { url: "http://radarr:7878", apiKey: key },
   sonarr: { url: "http://sonarr:8989", apiKey: key },
@@ -56,6 +58,13 @@ export const tempDir = Effect.gen(function*() {
 })
 
 export { NodeFileSystem }
+
+/** A home that gave Quai Home no Docker to ask. */
+export const noDocker = Layer.succeed(Containers, {
+  state: Effect.succeed({ _tag: "NotSet" } as const),
+  found: Effect.succeed([]),
+  restart: () => Effect.die("no Docker in this test")
+})
 
 /** A real journal, in a temporary directory. */
 export const journalLayer = Layer.effect(Journal, Effect.flatMap(tempDir, (dir) => Journal.make(join(dir, "journal"))))

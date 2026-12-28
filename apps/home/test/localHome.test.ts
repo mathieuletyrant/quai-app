@@ -12,7 +12,7 @@ import { LocalHome, openPairingHashes, startingMessage } from "../src/LocalHome.
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { TrackerAccounts } from "../src/TrackerAccounts.ts"
 import { Watches } from "../src/Watches.ts"
-import { configLayer, journalLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
+import { configLayer, journalLayer, NodeFileSystem, noDocker, tempDir, trackerAccountsLayer } from "./config.ts"
 import { settle } from "./fakeCloud.ts"
 import { fakeHttp } from "./fakeHttp.ts"
 
@@ -47,6 +47,7 @@ const config = configLayer({ sonarr: null })
 
 /** The home answered in place, on a real store, key and journal in a temporary directory. */
 const local = LocalHome.layer.pipe(
+  Layer.provideMerge(noDocker),
   Layer.provideMerge(Watches.layer),
   Layer.provideMerge(trackerAccountsLayer(fakeHttp(() => ({ json: { ratio: "1.87" } })))),
   Layer.provideMerge(calls),
@@ -162,7 +163,10 @@ describe("the home, answered in place", () => {
       expect((yield* store.list("")).map((document) => document.key)).toEqual(["devices/a", "flows/download"])
 
       // The same store, started again: what was kept is there.
-      const restarted = Context.get(yield* Layer.build(LocalHome.layer.pipe(Layer.provide(config))), LocalHome)
+      const restarted = Context.get(
+        yield* Layer.build(LocalHome.layer.pipe(Layer.provide([config, noDocker]))),
+        LocalHome
+      )
       expect((yield* restarted.link.documents.list("")).map((document) => document.key)).toEqual([
         "devices/a",
         "flows/download"

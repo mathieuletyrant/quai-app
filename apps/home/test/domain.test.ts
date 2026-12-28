@@ -18,7 +18,15 @@ import { Link } from "../src/Link.ts"
 import { LocalHome } from "../src/LocalHome.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { Watches } from "../src/Watches.ts"
-import { configLayer, journalLayer, NodeFileSystem, serviceKey, tempDir, trackerAccountsLayer } from "./config.ts"
+import {
+  configLayer,
+  journalLayer,
+  NodeFileSystem,
+  noDocker,
+  serviceKey,
+  tempDir,
+  trackerAccountsLayer
+} from "./config.ts"
 import { cloud, type Connection, fakeSocket, settle, welcomeOf } from "./fakeCloud.ts"
 
 const movies = [{ id: 7, title: "Dune", year: 2021, tmdbId: 438631, hasFile: true, monitored: true, sizeOnDisk: 42 }]
@@ -45,6 +53,7 @@ const quaiHome = (socket: Socket.Socket) =>
   DomainLive.pipe(
     Layer.provideMerge(Link.layer.pipe(Layer.provide(Layer.succeed(Socket.Socket, socket)))),
     Layer.provideMerge(LocalHome.layer),
+    Layer.provideMerge(noDocker),
     Layer.provideMerge(Watches.layer),
     Layer.provideMerge(trackerAccountsLayer()),
     Layer.provideMerge(calls),
@@ -384,6 +393,7 @@ describe("Quai Home without a Quai Cloud", () => {
       DomainLive.pipe(
         Layer.provideMerge(Link.unlinked),
         Layer.provideMerge(LocalHome.layer),
+        Layer.provideMerge(noDocker),
         Layer.provideMerge(Watches.layer),
         Layer.provideMerge(trackerAccountsLayer()),
         Layer.provideMerge(calls),
