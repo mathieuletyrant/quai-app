@@ -5,6 +5,10 @@ import WidgetKit
 struct QuaiWidgetsBundle: WidgetBundle {
     var body: some Widget {
         QuaiLiveActivity()
+        UpcomingWidget()
+        RequestsWidget()
+        StorageWidget()
+        CountsWidget()
         SearchWidget()
         SearchControl()
     }

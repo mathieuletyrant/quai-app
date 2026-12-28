@@ -47,11 +47,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 }
 
-/// A screen a notification names (`open`), over the Home: To fix (a fix), Upcoming (today's releases).
-enum NotifiedScreen: String, Hashable {
-    case fixes, upcoming
-}
-
 /// The Share a Spotted notification names: its page opens when it's tapped.
 struct NotifiedShare: Hashable, Identifiable, Sendable {
     let id: String

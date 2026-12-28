@@ -23,6 +23,10 @@ struct ServerSession: Sendable, Equatable {
     private static let urlsKey = "serverURLs"
     private static let consoleKey = "consoleURLs"
 
+    /// What pairing stored can't be read before the iPhone's first unlock since it restarted: `stored` says nil then,
+    /// as when it isn't paired.
+    static var isLocked: Bool { Keychain.isLocked(tokenAccount) }
+
     static func stored() -> ServerSession? {
         guard let token = Keychain.read(tokenAccount) else { return nil }
         let urls = storedURLs(urlsKey)

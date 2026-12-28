@@ -1,0 +1,218 @@
+import SwiftUI
+import WidgetKit
+
+// What the Widgets are built from: the Home tiles' type and colors, in the room iOS gives a Widget. Compiled in the
+// app too, whose tests and screenshots show them.
+
+/// A color behind text or a symbol. On a tinted or clear Home Screen and on the Lock Screen iOS draws every color in one
+/// ink: a full one would hide what stands on it, so it is faint there.
+struct WidgetFill: ViewModifier {
+    let color: Color
+    let shape: AnyShape
+    @Environment(\.widgetRenderingMode) private var mode
+
+    func body(content: Content) -> some View {
+        content.background(mode == .fullColor ? color : color.opacity(0.2), in: shape)
+    }
+}
+
+extension View {
+    func widgetFill(_ color: Color, in shape: some Shape) -> some View {
+        modifier(WidgetFill(color: color, shape: AnyShape(shape)))
+    }
+
+    /// A Widget's background: a tile's.
+    func widgetSurface() -> some View {
+        containerBackground(for: .widget) { Palette.tile }
+    }
+}
+
+/// A Widget's first line, as a tile's: its symbol and name, then "· detail"; when the home doesn't answer, since when.
+struct WidgetHeader<End: View>: View {
+    let title: String
+    let systemImage: String
+    let color: Color
+    var detail: String?
+    var offlineSince: Date?
+    /// Under the title rather than beside it, on a small Widget.
+    var stacked = false
+    @ViewBuilder var end: End
+
+    private var second: String? { offlineSince.map { WidgetOffline.text(since: $0) } ?? detail }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: systemImage).font(TileFont.symbol).foregroundStyle(color).widgetAccentable()
+                Text(title).font(TileFont.label).foregroundStyle(TileInk.muted)
+                if !stacked, let second { secondLine("· \(second)") }
+                Spacer(minLength: 4)
+                end
+            }
+            if stacked, let second { secondLine(second) }
+        }
+        .lineLimit(1)
+    }
+
+    private func secondLine(_ text: String) -> some View {
+        Text(text)
+            .font(offlineSince == nil ? TileFont.caption : TileFont.captionEmphasized)
+            .foregroundStyle(offlineSince == nil ? TileInk.faint : TileInk.alert)
+            .minimumScaleFactor(0.8)
+    }
+}
+
+extension WidgetHeader where End == EmptyView {
+    init(title: String, systemImage: String, color: Color, detail: String? = nil, offlineSince: Date? = nil, stacked: Bool = false) {
+        self.init(title: title, systemImage: systemImage, color: color, detail: detail, offlineSince: offlineSince, stacked: stacked) { EmptyView() }
+    }
+}
+
+enum WidgetOffline {
+    /// "Offline · 14:32"; the day once it isn't today's: "Offline · 26 Dec".
+    static func text(since date: Date, now: Date = .now) -> String {
+        let time = Calendar.current.isDate(date, inSameDayAs: now)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.day().month(.abbreviated))
+        return String(localized: "Offline · \(time)")
+    }
+}
+
+/// A Widget with nothing to list: its header, then one short line.
+struct WidgetLine<Header: View>: View {
+    let text: String
+    @ViewBuilder var header: Header
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            Spacer(minLength: 8)
+            Text(text)
+                .font(TileFont.headline)
+                .foregroundStyle(TileInk.text)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// A figure on a small Widget and what it counts under it.
+struct WidgetFigure: View {
+    let count: Int
+    let caption: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(count, format: .number).font(TileFont.figure).foregroundStyle(count == 0 ? TileInk.faint : color).widgetAccentable()
+            Text(caption).font(TileFont.caption).foregroundStyle(TileInk.muted)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A row's poster, read before the Widget is drawn (a Widget loads nothing itself); its symbol without one.
+struct WidgetPoster: View {
+    let image: UIImage?
+    let symbol: String
+    let height: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
+            } else {
+                Image(systemName: symbol).font(TileFont.symbol).foregroundStyle(TileInk.muted)
+            }
+        }
+        .frame(width: height * 2 / 3, height: height)
+        .widgetFill(Palette.poster, in: shape)
+        .clipShape(shape)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A Widget's rows, as many as asked where they fit: on a small iPhone or in a larger text, lower ones, then fewer.
+struct WidgetRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder var row: (_ item: Item, _ height: CGFloat) -> Row
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            rows(items.count, height: 42)
+            rows(items.count, height: 36)
+            rows(items.count, height: 32)
+            rows(max(items.count - 1, 1), height: 32)
+            rows(1, height: 32)
+        }
+    }
+
+    private func rows(_ count: Int, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(items.prefix(count)) { row($0, height) }
+        }
+    }
+}
+
+/// The Lock Screen's rectangle: a symbol and a line in bold, then what is under it.
+struct LockRectangle<Content: View>: View {
+    let title: String
+    let systemImage: String
+    var offline = false
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Label(title, systemImage: offline ? "wifi.slash" : systemImage)
+                .font(.footnote.weight(.semibold))
+                .widgetAccentable()
+            content
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The Lock Screen's circle: a symbol over a short value.
+struct LockCircle: View {
+    let systemImage: String
+    let value: String
+
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Image(systemName: systemImage).font(.footnote.weight(.semibold))
+                Text(value).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit().widgetAccentable()
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(6)
+        }
+    }
+}
+
+/// What a Widget says when it has no answer to show, in the room of its family.
+struct WidgetNoAnswer: View {
+    let family: WidgetFamily
+    let title: String
+    let systemImage: String
+    let color: Color
+    let paired: Bool
+
+    private var line: String { paired ? String(localized: "Offline") : String(localized: "Pair this iPhone") }
+
+    var body: some View {
+        switch family {
+        case .accessoryInline: Label(line, systemImage: systemImage)
+        case .accessoryCircular: LockCircle(systemImage: systemImage, value: "–").accessibilityElement(children: .ignore).accessibilityLabel("\(title), \(line)")
+        case .accessoryRectangular: LockRectangle(title: title, systemImage: systemImage) { Text(line) }
+        default: WidgetLine(text: line) { WidgetHeader(title: title, systemImage: systemImage, color: color) }
+        }
+    }
+}

@@ -341,6 +341,12 @@ have nothing to show isn't shown. The Home counts and the VPN tile are on no boa
 have no name. This iPhone's, kept with its Home tiles by a Quai Home from 3.45.0; an older one keeps one board.
 _Avoid_: page (a title's, a tracker's), screen, tab, dashboard
 
+**Widget**. What Quai shows outside the app, on the iPhone's Home Screen or Lock Screen, placed and arranged in iOS: one of
+Upcoming, Requests, Storage or the **Home counts**, or the search, which only opens it. One that has a **Home
+tile** shows what the tile shows. A tap opens its screen in Quai (`quai://open/requests`). Always in Quai's own colors, whatever the **Theme**. Not a tile, which is
+inside the app, nor a **Live Activity**, which is kept up to date by pushes.
+_Avoid_: tile (the Home's), Home Screen tile, complication
+
 **Transfers** (`Transfers`, `TransfersTile`, `TransfersView`). The Home tile of what the home's download clients take
 and send now: their speeds, down and up, added up over every client that answered, whatever the
 torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
@@ -437,7 +443,7 @@ _Avoid_: theme (its colors, below), mode, design
 *accent* (what can be pressed, what is selected, today) together, each with a light and a dark value, so
 it goes with any Appearance: *Quai* (its own look), *Midnight*, *Cinema*, *Forest*, *Plum* or *Paper*. What
 a color says (to fix, an alert, all good, a service's logo, a flow) is the same in every theme. Chosen in
-Settings → On this iPhone, kept on the iPhone alone, as Appearance is; the icon and the Live Activity stay Quai's.
+Settings → On this iPhone, kept on the iPhone alone, as Appearance is; the icon, the Live Activity and the **Widgets** stay Quai's.
 _Avoid_: skin, palette, color scheme
 
 **Custom color** (`customColor`). The accent an iPhone picked in place of its theme's, kept when the theme
@@ -1196,6 +1202,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Disable / Enable | Désactiver / Activer |
 | Live now / Live Activity / Player / Viewer / playback | En direct / Activité en direct / Lecteur / Spectateur / lecture |
 | Tile / Board / Tile gallery / view | Tuile / Tableau / Galerie de tuiles / vue |
+| Widget / Home Screen / Lock Screen | Widget / écran d'accueil / écran verrouillé |
 | Pair / pairing / This iPhone | Associer / association / Cet iPhone |
 | What's new / Journal / Report | Nouveautés / Journal / Rapport |
 | Quality profile / Folder / Series type / Next seasons | Profil de qualité / Dossier / Type de série / Prochaines saisons |

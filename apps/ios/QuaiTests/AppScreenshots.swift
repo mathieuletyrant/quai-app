@@ -1,6 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
+import WidgetKit
 @testable import Quai
 
 /// Outside the suite: its `@Suite` attribute can't refer to the suite's own members.
@@ -168,6 +169,26 @@ struct AppScreenshots {
             let window = try Self.show(sheet.background(Palette.stalled).tint(.quaiAccent), connection)
             try await Self.settle(3)
             Self.screenshot(window, "09-share-sheet-\(name)")
+        }
+    }
+
+    /// The Widgets on what the preview server answers, in iOS's sizes: the Home Screen's, then the Lock Screen's.
+    @Test func widgets() async throws {
+        let connection = try await Self.pairedConnection()
+        let client = try await connection.requiredClient()
+        func read<Answer: HomeWidgetAnswer>(_: Answer.Type) async throws -> WidgetContent<Answer> {
+            try await .read(Answer.ask(client), offlineSince: nil)
+        }
+        let shown = try await WidgetSheet.Shown(
+            upcoming: read(Components.Schemas.Upcoming.self), requests: read(Components.Schemas.MediaRequests.self),
+            storage: read(Components.Schemas.Storage.self), counts: read(WidgetCounts.self)
+        )
+        for (name, style) in [("dark", UIUserInterfaceStyle.dark), ("light", .light)] {
+            for page in WidgetSheet.Page.allCases {
+                let window = try Self.show(WidgetSheet(shown: shown, page: page), connection, style: style)
+                try await Self.settle(1)
+                Self.screenshot(window, "10-widgets-\(page.rawValue)-\(name)")
+            }
         }
     }
 
@@ -1146,4 +1167,71 @@ private final class HeldFinger: NSObject, UIDragSession {
     func location(in view: UIView) -> CGPoint { view.convert(point, from: window) }
     func hasItemsConforming(toTypeIdentifiers _: [String]) -> Bool { false }
     func canLoadObjects(ofClass _: NSItemProviderReading.Type) -> Bool { false }
+}
+
+/// The Widgets side by side, each in the size iOS gives it on a 390 pt wide iPhone.
+private struct WidgetSheet: View {
+    struct Shown {
+        let upcoming: WidgetContent<Components.Schemas.Upcoming>
+        let requests: WidgetContent<Components.Schemas.MediaRequests>
+        let storage: WidgetContent<Components.Schemas.Storage>
+        let counts: WidgetContent<WidgetCounts>
+    }
+
+    enum Page: String, CaseIterable { case small, medium, large, empty }
+
+    let shown: Shown
+    let page: Page
+
+    var body: some View {
+        VStack(spacing: 14) {
+            switch page {
+            case .small:
+                HStack(spacing: 14) { upcoming(.systemSmall); requests(.systemSmall) }
+                HStack(spacing: 14) { storage(.systemSmall); counts(.systemSmall) }
+                HStack(spacing: 14) { lock(.accessoryRectangular) { UpcomingWidgetView(content: shown.upcoming, family: $0) }; lock(.accessoryCircular) { UpcomingWidgetView(content: shown.upcoming, family: $0) } }
+                HStack(spacing: 14) { lock(.accessoryRectangular) { RequestsWidgetView(content: shown.requests, family: $0) }; lock(.accessoryCircular) { RequestsWidgetView(content: shown.requests, family: $0) } }
+                HStack(spacing: 14) { lock(.accessoryRectangular) { StorageWidgetView(content: shown.storage, family: $0) }; lock(.accessoryCircular) { StorageWidgetView(content: shown.storage, family: $0) } }
+                HStack(spacing: 14) { lock(.accessoryRectangular) { CountsWidgetView(content: shown.counts, family: $0) }; lock(.accessoryCircular) { CountsWidgetView(content: shown.counts, family: $0) } }
+            case .medium:
+                upcoming(.systemMedium)
+                requests(.systemMedium)
+                storage(.systemMedium)
+                counts(.systemMedium)
+            case .large:
+                upcoming(.systemLarge)
+                requests(.systemLarge)
+            case .empty:
+                HStack(spacing: 14) {
+                    frame(.systemSmall) { UpcomingWidgetView(content: .notPaired, family: $0) }
+                    frame(.systemSmall) { StorageWidgetView(content: .silent, family: $0) }
+                }
+                HStack(spacing: 14) {
+                    frame(.systemSmall) { RequestsWidgetView(content: .read(.init(items: [], status: .notConfigured), offlineSince: nil), family: $0) }
+                    frame(.systemSmall) { CountsWidgetView(content: .read(WidgetCounts(fixes: 0, requests: 0, alerts: 0), offlineSince: nil), family: $0) }
+                }
+                frame(.systemMedium) { UpcomingWidgetView(content: .read(.sample(.now), offlineSince: .now), family: $0) }
+                frame(.systemSmall) { StorageWidgetView(content: .read(.sample(.now), offlineSince: .now), family: $0) }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background)
+    }
+
+    private func upcoming(_ family: WidgetFamily) -> some View { frame(family) { UpcomingWidgetView(content: shown.upcoming, family: $0) } }
+    private func requests(_ family: WidgetFamily) -> some View { frame(family) { RequestsWidgetView(content: shown.requests, family: $0) } }
+    private func storage(_ family: WidgetFamily) -> some View { frame(family) { StorageWidgetView(content: shown.storage, family: $0) } }
+    private func counts(_ family: WidgetFamily) -> some View { frame(family) { CountsWidgetView(content: shown.counts, family: $0) } }
+
+    private func frame(_ family: WidgetFamily, @ViewBuilder _ view: (WidgetFamily) -> some View) -> some View {
+        view(family)
+            .padding(16)
+            .frame(width: family == .systemSmall ? 158 : 338, height: family == .systemLarge ? 354 : 158)
+            .background(Palette.tile, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func lock(_ family: WidgetFamily, @ViewBuilder _ view: (WidgetFamily) -> some View) -> some View {
+        view(family)
+            .frame(width: family == .accessoryCircular ? 72 : 158, height: 72)
+    }
 }

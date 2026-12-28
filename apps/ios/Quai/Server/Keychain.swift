@@ -19,6 +19,18 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// The item is there, but iOS keeps it closed: the iPhone restarted and wasn't unlocked since.
+    static func isLocked(_ account: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+        ]
+        var item: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &item) == errSecInteractionNotAllowed
+    }
+
     /// `thisDeviceOnly`: never in a backup, never moved to another iPhone.
     /// False when the Keychain didn't keep it.
     @discardableResult

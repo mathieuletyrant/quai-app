@@ -211,7 +211,7 @@ struct Timeline: View {
             .progressViewStyle(.linear)
             .tint(model.tint)
         } else if let progress = model.state.progress {
-            ProgressBar(value: progress, tint: model.tint)
+            ActivityBar(value: progress, tint: model.tint)
         }
     }
 }
@@ -237,7 +237,7 @@ struct ActionButtons: View {
     }
 }
 
-struct ProgressBar: View {
+struct ActivityBar: View {
     let value: Double
     let tint: Color
 

@@ -1,5 +1,7 @@
 import SwiftUI
 
+typealias UpcomingItem = Components.Schemas.UpcomingItem
+
 extension Components.Schemas.UpcomingItem: Identifiable {}
 
 extension Components.Schemas.UpcomingItem {

@@ -19,6 +19,12 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "widgets",
+            systemImage: "square.text.square",
+            title: String(localized: "Widgets"),
+            line: String(localized: "Upcoming, Requests, Storage and what needs you, on the Home Screen and the Lock Screen. Approve a request without opening Quai.")
+        ),
+        Novelty(
             id: "seerrLists",
             systemImage: "sparkles",
             title: String(localized: "Seerr's lists"),
