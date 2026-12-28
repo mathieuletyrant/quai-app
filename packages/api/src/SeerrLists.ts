@@ -25,7 +25,10 @@ export const SeerrLogo = Schema.Struct({
   /** What its titles are asked by (`GET /api/seerr-lists/studio-41077?page=1`): `studio-` or `network-`, then TMDB's number. */
   id: Schema.String,
   name: Schema.String,
-  /** On TMDB, a transparent PNG in the logo's own colors. */
+  /**
+   * TMDB's transparent PNG as it is, in the logo's own colors, at `/t/p/w500/`: the app swaps that width
+   * for TMDB's duotone filter, to draw the logo in one ink.
+   */
   logoUrl: Schema.String
 }).annotate({ identifier: "SeerrLogo" })
 export type SeerrLogo = typeof SeerrLogo.Type
