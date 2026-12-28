@@ -125,20 +125,17 @@ final class Connection {
     @ObservationIgnored private var showing: Task<Void, Never>?
     /// What each value's file holds, as far as this launch knows: shown from it, or written to it.
     @ObservationIgnored private var inFile: [PartialKeyPath<Connection>: AnyHashable] = [:]
-    /// What stays on the iPhone between launches, by the name of each value's file.
+    /// What stays on the iPhone between launches, by the name of each value's file: what hardly moves, so
+    /// what Quai Home answers a moment later is nearly always the same. Never a state (To fix, the requests
+    /// waiting, the services, the disks, the trackers): shown a few seconds out of date, it would be wrong, and
+    /// acted on.
     private static let lastReadFiles: [PartialKeyPath<Connection>: String] = [
         \Connection.library: "library",
         \Connection.downloaded: "downloaded",
-        \Connection.fixes: "fixes",
-        \Connection.requests: "requests",
         \Connection.suggestions: "suggestions",
         \Connection.seerrLists: "seerrLists",
         \Connection.spotted: "spotted",
         \Connection.upcoming: "upcoming",
-        \Connection.storageWeek: "storageWeek",
-        \Connection.seedingOnly: "seedingOnly",
-        \Connection.trackersTile: "trackersTile",
-        \Connection.services: "services",
         \Connection.devicePreferences: "devicePreferences",
     ]
     var pendingPlayback = PendingPlayback()
@@ -220,16 +217,10 @@ final class Connection {
         guard self.lastRead == lastRead else { return }
         show(held.library, as: \.library)
         show(held.downloaded, as: \.downloaded)
-        show(held.fixes, as: \.fixes)
-        show(held.requests, as: \.requests)
         show(held.suggestions, as: \.suggestions)
         show(held.seerrLists, as: \.seerrLists)
         show(held.spotted, as: \.spotted)
         show(held.upcoming, as: \.upcoming)
-        show(held.storageWeek, as: \.storageWeek)
-        show(held.seedingOnly, as: \.seedingOnly)
-        show(held.trackersTile, as: \.trackersTile)
-        show(held.services, as: \.services)
         // Only the Home's tiles: `devicePreferences` stays nil until Quai Home answers, so nothing
         // is saved from what an earlier launch read.
         if devicePreferences == nil, let preferences = held.devicePreferences {

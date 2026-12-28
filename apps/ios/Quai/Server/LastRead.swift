@@ -55,20 +55,14 @@ struct LastRead: Sendable, Equatable {
 }
 
 extension LastRead {
-    /// Every list kept, read back in one go, off the main thread.
+    /// Everything kept, read back in one go, off the main thread.
     struct Lists: Sendable {
         var library: Components.Schemas.Library?
         var downloaded: Components.Schemas.Downloaded?
-        var fixes: Components.Schemas.Fixes?
-        var requests: Components.Schemas.MediaRequests?
         var suggestions: Components.Schemas.Suggestions?
         var seerrLists: Components.Schemas.SeerrLists?
         var spotted: Components.Schemas.Spotted?
         var upcoming: Components.Schemas.Upcoming?
-        var storageWeek: Components.Schemas.Storage?
-        var seedingOnly: Components.Schemas.SeedingOnly?
-        var trackersTile: Components.Schemas.Trackers?
-        var services: Components.Schemas.ServicesOverview?
         var devicePreferences: Components.Schemas.DevicePreferences?
     }
 
@@ -76,16 +70,10 @@ extension LastRead {
         Lists(
             library: read(Components.Schemas.Library.self, named: "library"),
             downloaded: read(Components.Schemas.Downloaded.self, named: "downloaded"),
-            fixes: read(Components.Schemas.Fixes.self, named: "fixes"),
-            requests: read(Components.Schemas.MediaRequests.self, named: "requests"),
             suggestions: read(Components.Schemas.Suggestions.self, named: "suggestions"),
             seerrLists: read(Components.Schemas.SeerrLists.self, named: "seerrLists"),
             spotted: read(Components.Schemas.Spotted.self, named: "spotted"),
             upcoming: read(Components.Schemas.Upcoming.self, named: "upcoming"),
-            storageWeek: read(Components.Schemas.Storage.self, named: "storageWeek"),
-            seedingOnly: read(Components.Schemas.SeedingOnly.self, named: "seedingOnly"),
-            trackersTile: read(Components.Schemas.Trackers.self, named: "trackersTile"),
-            services: read(Components.Schemas.ServicesOverview.self, named: "services"),
             devicePreferences: read(Components.Schemas.DevicePreferences.self, named: "devicePreferences")
         )
     }
