@@ -187,7 +187,9 @@ struct HomeView: View {
     private var shownNowNames: String? {
         guard connection.knowsHomeTiles, connection.lastError == nil, !layout.shown.contains(where: awaitsState) else { return nil }
         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
-        return HomeShown(tiles: layout.shown.filter(has), counts: !counts.isEmpty).names
+        return HomeShown(tiles: layout.shown.filter(has), counts: !counts.isEmpty) { tile in
+            tile.seerrListId.flatMap { connection.seerrList($0)?.name }
+        }.names
     }
 
     var body: some View {
@@ -645,7 +647,7 @@ struct HomeView: View {
         }
         let header = Self.headers[tile.kind]
         // Its kind's title, as its header says once drawn ("Storage"), not its view's name ("Trend").
-        let title = tile.seerrListId.flatMap { connection.seerrList($0)?.name } ?? tile.title
+        let title = shownBefore.listName(of: tile) ?? tile.title
         return WaitingTile(title: title, systemImage: header?.0 ?? "square", color: header?.1 ?? Palette.ok, small: small)
     }
 
