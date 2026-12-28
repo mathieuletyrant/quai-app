@@ -341,7 +341,7 @@ the Services tile, in the same call. It opens the Services screen.
 _Avoid_: service card, service widget
 
 **Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as
-the Home draws it now, at the size chosen at its top (*Small*, *Large*, *Extra Large* for the tiles of posters); the size a tile has on the Home is marked, and another one gives it that size. Under *Seerr*, a tile for each **Seerr list** of the home, then *For you*. Views that draw the same now (Transfers' with a Quai Home
+the Home draws it now, at the size chosen at its top (*Small*, *Large*, *Extra Large* for the tiles of posters); the size a tile has on the Home is marked, and another one gives it that size. Under *Seerr*, a tile for each **Seerr list** of the home, then *For you*; last, **Machine**. Views that draw the same now (Transfers' with a Quai Home
 that keeps no **Transfer readings**, Trackers' before its downloads are counted) are one tile. A tap on + adds one
 at the end of the board on screen, at the size it is drawn. Opened from a tile's long press (*Add a Tile*) and by + while the Home is edited. A
 tile removed from the Home is added again there.
@@ -364,8 +364,8 @@ the client's name when none answers; no tile in a home without a download client
 counts their torrents by what each does now: downloading, seeding, *stopped*. With the **Transfer
 readings**, it draws the last 24 hours, a bar an hour (what was sent up from the middle, what was
 taken down from it), with what they add up to: large, between the speeds and the counts; small, in
-place of the speeds; the speeds alone are its other view (**Tile gallery**), and the small tile's whenever no client answers. The one Home tile
-that is followed (**Follow**). It opens the screen of the same name: every torrent of the download
+place of the speeds; the speeds alone are its other view (**Tile gallery**), and the small tile's whenever no client answers. A followed
+tile (**Follow**). It opens the screen of the same name: every torrent of the download
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its
 speeds, the time left, its size, its ratio, its tracker, and its client in a home with several;
@@ -389,8 +389,25 @@ written without the other. The **Transfers** tile shows the last 24 hours; none 
 was kept.
 _Avoid_: traffic, volume, transfer history
 
+**Machine** (`Machine`, `MachineTile`). The machine Quai Home runs on, and its Home tile: how much of its processor
+(*CPU*, every core's together) and of its *Memory* is in use now, and what it takes and sends on its *Network*, down
+and up. Quai Home reads it by itself, from its kernel's counters (`MachineCounters`): no service is asked. In use
+leaves out the time spent waiting for a disk, and the memory the disk's cache gives back when asked. The network is the
+one of the interface the machine goes out by, everything on it (the home's own network too), and is there only once
+the machine's counters are mounted in Quai Home (`QUAI_MACHINE_NET_DIR`). Small, two rings and the two speeds; large,
+each over its last 24 hours, from the **Machine readings**. On no Home until added from the **Tile gallery**, which
+offers it with a Quai Home from 3.56.0 that can read its machine. Followed (**Follow**); it opens nothing.
+In French: *Machine*, *CPU*, *Mémoire*, *Réseau*.
+_Avoid_: server (Quai's, or a media server), host, system, NAS; bandwidth
+
+**Machine readings** (`MachineHour`, `machine/readings`). What the **Machine** did, hour by hour, each hour its
+average: the last 24 hours, kept by Quai Home. Its counters are read every 5 minutes, and what it did since goes to the
+hour of the read; nothing the first time Quai Home reads them, nor after more than an hour without a read. An hour
+nothing was kept for isn't one at zero: the curves break over it.
+_Avoid_: history, metrics
+
 **Follow**. A screen reading something again every few seconds while it is shown, and only then: the
-Home follows its Transfers tile, and Transfers its torrents, every 5 seconds. What is followed stops being read once its screen
+Home follows its Transfers and its **Machine** tiles, and Transfers its torrents, every 5 seconds. What is followed stops being read once its screen
 is covered, its tab left or the app behind. A followed tile says so by the dot at the end of its
 header (`FollowDot`).
 _Avoid_: live (the Live Activities', the Live bar's), poll, watch (a **Watch** is Quai Home's)

@@ -18,6 +18,21 @@ extension Connection {
         transfersAnswered = true
     }
 
+    /// The Machine tile's read, as `loadTransfers`.
+    func loadMachine() async {
+        guard let read = try? await requiredClient().getMachine().ok.body.json else {
+            machineAnswered = false
+            return
+        }
+        machine = read
+        machineAnswered = true
+    }
+
+    /// Whether the tile gallery offers the Machine tile: with a Quai Home that reads its machine, and can.
+    var offersMachine: Bool {
+        WhatsNew.home(health?.version, has: WhatsNew.machineHome) && machine.map { $0.now != nil } != false
+    }
+
     /// Whether this Quai Home lists its download clients' torrents: the Transfers tile opens them.
     var listsTorrents: Bool { WhatsNew.home(health?.version, has: WhatsNew.torrentsHome) }
 

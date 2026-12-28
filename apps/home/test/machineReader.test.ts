@@ -1,0 +1,81 @@
+import { NodeFileSystem } from "@effect/platform-node"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect, FileSystem, Option } from "effect"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { machineCounters } from "../src/MachineReader.ts"
+import { tempDir } from "./config.ts"
+
+const stat = `cpu  1000 50 300 8000 200 0 40 10 500 0
+cpu0 500 25 150 4000 100 0 20 5 250 0
+intr 1234
+`
+const meminfo = `MemTotal:        8000000 kB
+MemFree:          200000 kB
+MemAvailable:    3000000 kB
+Cached:          2500000 kB
+`
+const dev = `Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 9999999   80614    0    0    0     0          0         0 9999999   80614    0    0    0     0       0          0
+  eth0:5000000  197403    0    0    0     0          0         0  700000   16441    0    0    0     0       0          0
+ wlan0: 42       1    0    0    0     0          0         0       43       1    0    0    0     0       0          0
+docker0: 4000000       1    0    0    0     0          0         0  600000       1    0    0    0     0       0          0
+`
+const header = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+const lan = "eth0\t0002A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"
+const byWifi = "wlan0\t00000000\t0102A8C0\t0003\t0\t0\t600\t00000000\t0\t0\t0\n"
+const byCable = "eth0\t00000000\t0102A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
+
+/** The counters read from these files; one not given is missing. */
+const countersOf = (files: Partial<Record<"stat" | "meminfo" | "dev" | "route", string>>) =>
+  Effect.gen(function*() {
+    const dir = yield* tempDir
+    mkdirSync(join(dir, "net"))
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(join(dir, name === "dev" || name === "route" ? "net" : "", name), text)
+    }
+    return yield* machineCounters(yield* FileSystem.FileSystem, join(dir, "net"), dir)
+  }).pipe(Effect.provide(NodeFileSystem.layer))
+
+const network = (files: { readonly dev?: string; readonly route?: string }) =>
+  Effect.map(countersOf({ stat, meminfo, ...files }), (counters) => Option.getOrThrow(counters).network)
+
+describe("the counters of Quai Home's machine", () => {
+  it.effect("the processor waiting for a disk isn't busy, and the disk's cache isn't used memory", () =>
+    Effect.gen(function*() {
+      expect(yield* countersOf({ stat, meminfo })).toEqual(Option.some({
+        cpu: { busy: 1400, total: 9600 },
+        memory: { usedBytes: 5_000_000 * 1024, totalBytes: 8_000_000 * 1024 }
+      }))
+    }))
+
+  it.effect("the network is the default route's interface, the preferred one of two, never Docker's", () =>
+    Effect.gen(function*() {
+      const cable = { interface: "eth0", receivedBytes: 5_000_000, sentBytes: 700_000 }
+      expect(yield* network({ dev, route: header + lan + byWifi + byCable })).toEqual(cable)
+      expect(yield* network({ dev, route: header + byWifi })).toEqual({
+        interface: "wlan0",
+        receivedBytes: 42,
+        sentBytes: 43
+      })
+    }))
+
+  it.effect("no network: not mounted, no default route, or an interface that is gone", () =>
+    Effect.gen(function*() {
+      expect(yield* network({})).toBeUndefined()
+      expect(yield* network({ dev })).toBeUndefined()
+      expect(yield* network({ dev, route: header + lan })).toBeUndefined()
+      expect(yield* network({ dev, route: header + byCable.replace("eth0", "eth1") })).toBeUndefined()
+      expect(yield* network({ dev: "  eth0: none", route: header + byCable })).toBeUndefined()
+    }))
+
+  it.effect("no counters where there is no Linux kernel to ask, or it says less than expected", () =>
+    Effect.gen(function*() {
+      expect(yield* countersOf({})).toEqual(Option.none())
+      expect(yield* countersOf({ stat })).toEqual(Option.none())
+      expect(yield* countersOf({ meminfo })).toEqual(Option.none())
+      expect(yield* countersOf({ stat: "cpu  1 2 3\n", meminfo })).toEqual(Option.none())
+      expect(yield* countersOf({ stat, meminfo: "MemTotal: 8000000 kB\n" })).toEqual(Option.none())
+    }))
+})

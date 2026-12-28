@@ -14,6 +14,7 @@ import { FixesHandlers } from "@quai/domain/http/FixesHandlers.ts"
 import { FlowsHandlers } from "@quai/domain/http/FlowsHandlers.ts"
 import { AppJournalHandlers, JournalHandlers } from "@quai/domain/http/JournalHandlers.ts"
 import { LibraryHandlers } from "@quai/domain/http/LibraryHandlers.ts"
+import { MachineHandlers } from "@quai/domain/http/MachineHandlers.ts"
 import { PushHandlers } from "@quai/domain/http/PushHandlers.ts"
 import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
 import { SeerrListsHandlers } from "@quai/domain/http/SeerrListsHandlers.ts"
@@ -73,6 +74,7 @@ export const testAppWith = <E>(
     ServicesHandlers,
     TrackersHandlers,
     TransfersHandlers,
+    MachineHandlers,
     ReportHandlers,
     SpottedHandlers,
     SeerrListsHandlers

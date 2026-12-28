@@ -1,0 +1,83 @@
+import Foundation
+import Testing
+@testable import Quai
+
+/// The Machine tile (GLOSSARY: Machine): what it says of the machine now, and how it draws its day.
+struct MachineTests {
+    private func machine(cpu: Double = 0.23, used: Double = 5_100_000_000, network: Components.Schemas.MachineNetwork? = nil) -> Components.Schemas.Machine {
+        .init(now: .init(cpu: cpu, memory: .init(usedBytes: used, totalBytes: 8_000_000_000), network: network), hours: [])
+    }
+
+    private func hour(_ hour: Double, cpu: Double = 0.2, network: Components.Schemas.MachineNetwork? = nil) -> Components.Schemas.MachineHour {
+        .init(at: hour * 3_600_000, cpu: cpu, memory: 0.5, network: network)
+    }
+
+    @Test func itSaysTheProcessorAndTheMemoryUsedOfAll() throws {
+        let reading = try #require(MachineReading(machine()))
+        #expect(reading.cpuLine == Format.percent(0.23))
+        #expect(reading.usedLine == Format.bytes(5_100_000_000))
+        #expect(reading.totalLine == "/ \(Format.bytes(8_000_000_000))")
+        #expect(abs(reading.memory - 0.6375) < 0.0001)
+        #expect(reading.network == nil)
+        #expect(reading.spoken == "Machine, CPU \(reading.cpuLine), memory \(reading.usedLine) of \(Format.bytes(8_000_000_000))")
+    }
+
+    @Test func givenTheNetworkItSaysItsSpeedsToo() throws {
+        let reading = try #require(MachineReading(machine(network: .init(down: 5_200_000, up: 1_100_000))))
+        #expect(reading.network == MachineSpeeds(down: 5_200_000, up: 1_100_000))
+        #expect(reading.spoken.hasSuffix(", down \(Format.speed(5_200_000)), up \(Format.speed(1_100_000))"))
+    }
+
+    @Test func aMachineQuaiHomeCantReadHasNoTile() {
+        #expect(MachineReading(.init(now: nil, hours: [])) == nil)
+        // A total that isn't one draws an empty ring, not a crash.
+        let none = Components.Schemas.Machine(now: .init(cpu: 0, memory: .init(usedBytes: 0, totalBytes: 0)), hours: [])
+        #expect(MachineReading(none)?.memory == 0)
+    }
+
+    @Test func theShortSpeedsShareTheUnitOfTheLargerOne() {
+        let megabytes = MachineSpeeds(down: 5_200_000, up: 1_100_000).short
+        #expect(megabytes.unit == "MB/s")
+        #expect(megabytes.down.hasPrefix("5") && megabytes.up.hasPrefix("1"))
+        #expect(!megabytes.down.contains("MB"))
+        #expect(MachineSpeeds(down: 2000, up: 40_000).short.unit == "kB/s")
+        #expect(MachineSpeeds(down: 0, up: 1_200_000_000).short.unit == "GB/s")
+        // At rest: zeros, never a word.
+        let idle = MachineSpeeds(down: 0, up: 0).short
+        #expect(idle.down == "0" && idle.up == "0")
+    }
+
+    @Test func theDayFillsFromItsEndAndAnHourNotKeptIsAGap() throws {
+        let day = try #require(MachineDay([hour(100, cpu: 0.1), hour(102, cpu: 0.3), hour(103, cpu: 0.4)]))
+        #expect(day.cpu.count == 24)
+        #expect(day.cpu.suffix(4) == [0.1, nil, 0.3, 0.4])
+        #expect(day.cpu.prefix(20).allSatisfy { $0 == nil })
+        #expect(MachineDay([]) == nil)
+        let runs = MachineCurve.runs(day.cpu)
+        #expect(runs.map { $0.map(\.hour) } == [[20], [22, 23]])
+        #expect(MachineCurve.runs([nil, nil]).isEmpty)
+    }
+
+    @Test func theNetworksTwoCurvesShareOneScale() throws {
+        let day = try #require(MachineDay([
+            hour(1), hour(2, network: .init(down: 400, up: 100)), hour(3, network: .init(down: 0, up: 200)),
+        ]))
+        #expect(day.down.suffix(3) == [nil, 1, 0])
+        #expect(day.up.suffix(3) == [nil, 0.25, 0.5])
+        // Nothing moved all day: a flat line, at the foot.
+        let still = try #require(MachineDay([hour(1, network: .init(down: 0, up: 0))]))
+        #expect(still.down.last == 0)
+    }
+
+    @Test func aCurveStaysInsideItsRoom() {
+        let room = CGSize(width: 103, height: 50)
+        #expect(MachineCurve.point(hour: 0, share: 0, of: 24, in: room) == CGPoint(x: 1.5, y: 48))
+        #expect(MachineCurve.point(hour: 23, share: 1.4, of: 24, in: room) == CGPoint(x: 101.5, y: 2))
+    }
+
+    @Test func onlyAQuaiHomeThatReadsItsMachineOffersTheTile() {
+        #expect(WhatsNew.home("3.56.0", has: WhatsNew.machineHome))
+        #expect(!WhatsNew.home("3.55.0", has: WhatsNew.machineHome))
+        #expect(!WhatsNew.home(nil, has: WhatsNew.machineHome))
+    }
+}

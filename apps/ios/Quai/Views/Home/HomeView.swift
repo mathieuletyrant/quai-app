@@ -48,7 +48,7 @@ extension RunningActivity {
     var tint: Color { Palette.tint(tone: content.tone.rawValue, color: attributes.color) }
 }
 
-/// Whether the Home follows its Transfers tile (GLOSSARY: Follow): only while that tile can be
+/// Whether the Home follows a tile, Transfers or Machine (GLOSSARY: Follow): only while that tile can be
 /// seen, on the Home tab with no screen over it and the app in front.
 struct HomeFollow: Equatable {
     /// Between two reads: what Quai Home keeps a download client's answer for.
@@ -63,6 +63,14 @@ struct HomeFollow: Equatable {
     let hidden: Bool
 
     var follows: Bool { tab == .home && active && shown && !hidden }
+
+    /// Reads now, then every period, until its task is cancelled.
+    @MainActor static func each(_ read: @MainActor () async -> Void) async {
+        while !Task.isCancelled {
+            await read()
+            try? await Task.sleep(for: period)
+        }
+    }
 }
 
 /// The Home tab: what needs you (to fix, requests, alerts) as counts under the title, the VPN while
@@ -131,6 +139,14 @@ struct HomeView: View {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
+    /// Whether the Home follows its Machine tile: as Transfers', and while the gallery draws it.
+    private var machineFollow: HomeFollow {
+        HomeFollow(
+            tab: tab, active: scenePhase == .active, shown: isShown,
+            hidden: !layout.isOn(.machine) && !(showsGallery && connection.offersMachine)
+        )
+    }
+
     /// Whether the Home follows its Spotted tile: as Transfers', and only while an Identification is on its way.
     private var spottedFollow: HomeFollow {
         let identifying = connection.spotted?.isIdentifying == true
@@ -173,6 +189,7 @@ struct HomeView: View {
         if awaitsHome { return true }
         return switch tile.kind {
         case .transfers: connection.transfers == nil && connection.transfersAnswered && connection.lastError == nil
+        case .machine: connection.machine == nil && connection.machineAnswered && connection.lastError == nil
         case .forYou: connection.awaits(\.suggestions)
         case .spotted: connection.awaits(\.spotted)
         case .seerrLists: connection.awaits(\.seerrLists)
@@ -307,8 +324,8 @@ struct HomeView: View {
                 list(of: tile).zooms(from: tile, in: zoom)
             }
             .titleRequests(titlePages)
-            // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers, which
-            // is followed: Quai Home works the To fix list out every 2 minutes; a pull has it worked out again.
+            // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers and Machine, which
+            // are followed: Quai Home works the To fix list out every 2 minutes; a pull has it worked out again.
             .refreshable {
                 async let activities: Void = connection.refresh()
                 async let alerts: Void = connection.loadAlerts()
@@ -335,10 +352,11 @@ struct HomeView: View {
             // The Transfers tile is followed: read again every few seconds, only while it can be seen.
             .task(id: follow) {
                 guard follow.follows else { return }
-                while !Task.isCancelled {
-                    await connection.loadTransfers()
-                    try? await Task.sleep(for: HomeFollow.period)
-                }
+                await HomeFollow.each { await connection.loadTransfers() }
+            }
+            .task(id: machineFollow) {
+                guard machineFollow.follows else { return }
+                await HomeFollow.each { await connection.loadMachine() }
             }
         }
     }
@@ -514,6 +532,8 @@ struct HomeView: View {
         if let service = tile.service { return connection.services?.items.contains { $0.id == service } == true }
         // A Seerr list's: while Seerr has the list, and one of its first titles is free to request.
         if let id = tile.seerrListId { return connection.seerrList(id)?.titles.contains(where: SeerrListTile.isFree) ?? false }
+        // One that its Quai Home can't read, or doesn't yet: none.
+        if tile == .machine { return connection.machine?.now != nil }
         return kindHas(tile.kind)
     }
 
@@ -568,9 +588,10 @@ struct HomeView: View {
     }
 
     /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
-    /// service the home has, Spotted only in a home with Spotarr.
+    /// service the home has, Spotted only in a home with Spotarr, Machine only with a Quai Home that reads its own.
     private func offers(_ tile: HomeTile) -> Bool {
         if tile.kind == .spotted { return connection.offersSpotted }
+        if tile == .machine { return connection.offersMachine }
         return tile.service == nil || has(tile)
     }
 
@@ -638,6 +659,7 @@ struct HomeView: View {
         .services: ("server.rack", Palette.ok),
         .transfers: ("arrow.up.arrow.down", Palette.transfers),
         .trackers: ("arrow.up.arrow.down", Palette.trackers),
+        .machine: (MachineTile.symbol, Palette.machine),
     ]
 
     /// A tile's shape under its own header, while Quai Home is waited for.
@@ -660,6 +682,7 @@ struct HomeView: View {
         case .services: servicesTile(small: small)
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
+        case .machine: machineTile(small: small)
         case .forYou: forYouTile(size: size)
         case .spotted, .spottedLatest: spottedTile(tile, size: size)
         // A service tile and a Seerr list's are drawn by `content`.
@@ -775,6 +798,13 @@ struct HomeView: View {
     }
 
     private var transfersReading: TransfersReading? { connection.transfers.flatMap(TransfersReading.init) }
+
+    @ViewBuilder private func machineTile(small: Bool) -> some View {
+        if let machine = connection.machine, let reading = MachineReading(machine) {
+            MachineTile(reading: reading, follows: connection.machineAnswered, small: small, day: MachineDay(machine.hours))
+                .accessibilityIdentifier("machine-tile")
+        }
+    }
 
     /// It opens Transfers; with a Quai Home from before the torrents' list, nothing: no button, so
     /// nothing gives under the finger.

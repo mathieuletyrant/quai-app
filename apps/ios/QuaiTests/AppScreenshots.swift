@@ -329,6 +329,24 @@ struct AppScreenshots {
         Self.screenshot(window, "06-service-tiles-large-home")
     }
 
+    /// The Machine tile (GLOSSARY), small beside Transfers, then large.
+    @Test func homeMachine() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        for (size, name) in [(TileSize.small, "small"), (.large, "large")] {
+            let small: Set<HomeTile> = [.transfers]
+            let order: [HomeTile] = [.machine, .transfers]
+            preferences.homeTiles = HomeLayout(
+                order: order, hidden: Set(HomeTile.kinds).subtracting(order), small: size == .small ? small.union([.machine]) : small
+            ).preferences
+            try await connection.save(preferences)
+            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+            try await Self.until("the machine and the transfers") { connection.machine?.now != nil && connection.transfers != nil }
+            try await Self.settle()
+            Self.screenshot(window, "01-home-machine-\(name)")
+        }
+    }
+
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
     /// calendar already on the Home.
     @Test func tileGallery() async throws {

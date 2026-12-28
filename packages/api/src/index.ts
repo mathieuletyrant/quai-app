@@ -4,6 +4,7 @@ import { ConnectionGroup, ConsoleGroup, DevicesGroup, FlowsGroup, PushGroup } fr
 import { FixesGroup } from "./Fixes.ts"
 import { ConsoleJournalGroup, JournalGroup } from "./Journal.ts"
 import { LibraryGroup } from "./Library.ts"
+import { MachineGroup } from "./Machine.ts"
 import { ReportGroup } from "./Report.ts"
 import { RequestsGroup } from "./Requests.ts"
 import { SeerrListsGroup } from "./SeerrLists.ts"
@@ -25,6 +26,7 @@ export * as HomeProtocol from "./Home.ts"
 export * from "./Journal.ts"
 export * from "./Language.ts"
 export * from "./Library.ts"
+export * from "./Machine.ts"
 export * from "./Releases.ts"
 export * from "./Report.ts"
 export * from "./Requests.ts"
@@ -47,7 +49,7 @@ export class QuaiApi
   extends HttpApi.make("quai").add(SystemGroup).add(DevicesGroup).add(LibraryGroup).add(StorageGroup).add(FixesGroup)
     .add(RequestsGroup)
     .add(UpcomingGroup).add(ConsoleGroup).add(PushGroup).add(ConnectionGroup).add(FlowsGroup).add(ConsoleJournalGroup)
-    .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup).add(TrackersGroup).add(TransfersGroup)
+    .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup).add(TrackersGroup).add(TransfersGroup).add(MachineGroup)
     .add(ReportGroup).add(SpottedGroup).add(SeerrListsGroup)
 {}
 export * from "./HomeConsole.ts"

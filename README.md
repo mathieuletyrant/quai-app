@@ -46,6 +46,8 @@ The app is for living with Quai and shaping it (the home's alerts, each iPhone's
 
 **The app**
 - 🏠 **Home**: what to fix, requests waiting for you, what's coming, the alerts and how full the disk is (tap it for each disk's free space over time, and what freed or filled it). What plays and downloads follows you in a bar above the tabs, like Music's mini player.
+- 🖥️ **Machine**: a Home tile for the machine Quai Home runs on: its processor, its memory and its network, now and
+  over the last 24 hours. Add it from the tile gallery.
 - 🎞️ **Library**: your movies and series with their posters, and what's still missing.
 - 🛠️ **To fix**: blocked imports (remove or import anyway), titles with no release (search and pick
   one), movies and series nothing monitors, so never downloaded (monitor them, delete them, or let them go), what Reclaimerr or Maintainerr is about to delete and what Cleanuparr is about to take out of the queue
@@ -116,6 +118,8 @@ services:
       - ./quai-home:/data
       # Optional, for Free up space: the downloads, read-only, where the download client sees them.
       - /path/to/downloads:/downloads:ro
+      # Optional, for the Machine tile's network: the machine's network counters, read-only.
+      # - /proc/1/net:/machine/net:ro
 ```
 
 Then open the console at `http://<server>:8788`, sign in with `QUAI_HOME_PASSWORD`, set the
@@ -170,6 +174,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_INTERNAL_URL` | How Radarr and Sonarr reach Home, for the webhooks it sets up. Not set, or not reachable by them: a No webhook alert, and their history read every minute instead |
 | `QUAI_DATA_DIR` | Where Home keeps its data (default `./data`, `/data` in the image) |
 | `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent, Transmission, Deluge) has them (default `/downloads`): the only folder Quai Home looks at, for Free up space, for the cross-seeds on a title's page, and for the space Upcoming and Delete say comes back |
+| `QUAI_MACHINE_NET_DIR` | Where the machine's `/proc/1/net` is mounted, read-only, for the network on the Machine tile (default `/machine/net`); without it, the tile has the processor and the memory only |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (Settings → General). Each service can be set in the console's Services page instead; a variable set here wins |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (Settings → General) |

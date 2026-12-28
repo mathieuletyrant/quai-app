@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import { demoTrackers } from "@quai/domain/trackers/demo.ts"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -109,7 +109,8 @@ describe("the demo home", () => {
         "alerts",
         "servicesTile",
         "trackers",
-        "transfers"
+        "transfers",
+        "machine"
       ]).pipe(
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
@@ -159,6 +160,13 @@ describe("the demo home", () => {
       const hours = (yield* api.transfers.transfers()).hours ?? []
       expect(hours).toHaveLength(24)
       expect(hours.slice(0, -1).every((hour) => hour.uploadedBytes > 0 && hour.downloadedBytes > 0)).toBe(true)
+      // The Machine tile: what the demo's machine does now, and a day of it.
+      const reading = yield* Effect.forkChild(api.machine.machine())
+      yield* TestClock.adjust(1000)
+      const machine = yield* Fiber.join(reading)
+      expect([machine.now?.memory.totalBytes, machine.now?.network !== undefined]).toEqual([8_000_000_000, true])
+      // Read on the hour: nothing of the hour that begins is averaged yet.
+      expect(machine.hours).toHaveLength(23)
       // The Trackers tile, on made-up trackers: no real site is named.
       const { otherIndexers, trackers } = yield* api.trackers.trackers({ query: {} })
       expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexerState?.state])).toEqual([

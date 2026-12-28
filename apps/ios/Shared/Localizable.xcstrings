@@ -6296,12 +6296,52 @@
         }
       }
     },
+    "Machine" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Machine"
+          }
+        }
+      }
+    },
+    "Machine, CPU %@, memory %@ of %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Machine, CPU %@, mémoire %@ sur %@"
+          }
+        }
+      }
+    },
+    "Machine, CPU %@, memory %@ of %@, down %@, up %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Machine, CPU %@, mémoire %@ sur %@, réception %@, envoi %@"
+          }
+        }
+      }
+    },
     "Make %@ extra large" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agrandir %@ en très grande"
+          }
+        }
+      }
+    },
+    "Memory" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémoire"
           }
         }
       }
@@ -6691,6 +6731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mes demandes"
+          }
+        }
+      }
+    },
+    "Network" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réseau"
           }
         }
       }
@@ -10280,6 +10330,16 @@
         }
       }
     },
+    "The processor, the memory and the network of the machine Quai Home runs on, now and over the last 24 hours. Add the Machine tile from the tile gallery." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le processeur, la mémoire et le réseau de la machine où tourne Quai Home, en direct et sur les dernières 24 heures. Ajoutez la tuile Machine depuis la galerie de tuiles."
+          }
+        }
+      }
+    },
     "TMDB has no trailer of %@." : {
       "localizations" : {
         "fr" : {
@@ -11479,6 +11539,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous choisissez quoi récupérer"
+          }
+        }
+      }
+    },
+    "Your machine on the Home" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre machine sur l'accueil"
           }
         }
       }

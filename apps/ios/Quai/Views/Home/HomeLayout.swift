@@ -47,7 +47,7 @@ enum HomeTile: Hashable, Identifiable {
     /// The first Seerr list of the home, where For you was: it holds that list's place on a Home that
     /// never chose a Seerr list, and is never drawn itself (`HomeLayout.placing`).
     case seerrLists
-    case forYou, spotted, storage, services, transfers, trackers
+    case forYou, spotted, storage, services, transfers, trackers, machine
     case upcomingCalendar, transfersSpeeds, trackersRatio, storageTrend, storageFills, spottedLatest
     // The service tiles (GLOSSARY), in the Services tile's order.
     case radarr, sonarr, prowlarr, qbittorrent, transmission, deluge, rtorrent, sabnzbd, nzbget, jellyfin, plex, silo, seerr
@@ -62,7 +62,7 @@ enum HomeTile: Hashable, Identifiable {
         (.addedToLibrary, "recentlyAdded"),
         (.wanted, "wanted"), (.downloaded, "downloaded"), (.seerrLists, "seerr"), (.forYou, "forYou"),
         (.spotted, "spotted"), (.storage, "storage"), (.services, "services"), (.transfers, "transfers"),
-        (.trackers, "trackers"),
+        (.trackers, "trackers"), (.machine, "machine"),
         (.upcomingCalendar, "upcoming:calendar"), (.transfersSpeeds, "transfers:speeds"),
         (.trackersRatio, "trackers:ratio"), (.storageTrend, "storage:trend"), (.storageFills, "storage:fills"),
         (.spottedLatest, "spotted:latest"),
@@ -125,8 +125,8 @@ enum HomeTile: Hashable, Identifiable {
     }
 
     /// Another view of a kind: on the Home only once added from the gallery, and gone when removed.
-    /// For you too, since the Seerr lists took its place.
-    var isOtherView: Bool { kind != self || self == .forYou }
+    /// For you too, since the Seerr lists took its place, and Machine, which no Home has until asked.
+    var isOtherView: Bool { kind != self || self == .forYou || self == .machine }
 
     /// A tile of posters: it has a third size, extra large, two rows of them.
     var hasExtraLarge: Bool {
@@ -152,6 +152,9 @@ enum HomeTile: Hashable, Identifiable {
     /// The kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
 
+    /// The kinds the tile gallery lists.
+    static let galleryKinds = kinds + [.machine]
+
     /// Every view of this tile's kind, the kind's own first.
     var views: [HomeTile] { Self.allCases.filter { $0.kind == kind } }
 
@@ -167,6 +170,7 @@ enum HomeTile: Hashable, Identifiable {
         case .trackers: String(localized: "Trackers")
         case .spotted: String(localized: "Spotted")
         case .seerrLists: ServiceLook.name("seerr")
+        case .machine: String(localized: "Machine")
         default: String(localized: "For you")
         }
     }
@@ -207,6 +211,7 @@ enum HomeTile: Hashable, Identifiable {
         case .storageFills: "square.stack.3d.up"
         case .spotted: "rectangle.grid.1x2"
         case .spottedLatest: "star"
+        case .machine: MachineTile.symbol
         case .seerrList, .seerrLists, .forYou: SeerrListTile.symbol
         default: "square"
         }
