@@ -122,7 +122,8 @@ extension Components.Schemas.ServiceState {
 
 /// A service tile (GLOSSARY): one service on the Home, a square in its color. Its name and its
 /// version, the later one in green with an arrow when it can be updated; its figure and what it
-/// counts; two lines more. Not answering, "Down" in the alert red. It opens the Services screen.
+/// counts; two lines more. Not answering, "Down" in the alert red. It opens
+/// the Services screen; a download client's, Transfers.
 struct ServiceTile: View {
     let item: ServiceState
     let vpn: Components.Schemas.VpnState?

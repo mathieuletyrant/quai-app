@@ -116,6 +116,8 @@ struct HomeView: View {
     @State private var tileTitles: TileTitles?
     /// The list a large tile of posters opened from its header: For you, Spotted, a Seerr list.
     @State private var openedList: HomeTile?
+    /// The screen chosen in the Screens menu.
+    @State private var openedScreen: HomeScreen?
     /// The title a poster of a large tile opened: its page, or its preview.
     @State private var titlePages = TitleRequests()
     /// Ties each tile to the screen it opens (`opening`).
@@ -211,15 +213,12 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            Screen(fillsPage: true) {
+            Screen {
                 TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay) {
-                    if !isLoading, pages.count > 1 {
-                        BoardDots(boards: boardsShown, new: newBoard, current: boardOnScreen) {
-                            show($0)
-                        } drop: {
-                            edit(.moveToBoard($0, $1))
-                        }
-                        .transition(.opacity)
+                    // Not while the Home is edited: nothing there opens a screen then.
+                    if !editing {
+                        ScreensMenu(screens: screens, editHome: canEdit ? { edit(.start) } : nil) { openedScreen = $0 }
+                            .transition(.opacity)
                     }
                 }
             } content: {
@@ -245,11 +244,6 @@ struct HomeView: View {
                         }
                         boards
                             .transition(.opacity)
-                        // At the page's foot, with tiles only: none yet (nothing read, the server out of reach), nothing to edit. Every tile removed: the way back to the gallery.
-                        if !editing, !boardsShown.isEmpty || layout.shown.isEmpty {
-                            EditHomeButton(edit: edit)
-                                .transition(.opacity)
-                        }
                     }
                 }
                 .animation(.smooth(duration: 0.35), value: isLoading)
@@ -261,6 +255,8 @@ struct HomeView: View {
             }
             // Beside the scroll: it would take the vertical drag with it.
             .simultaneousGesture(boardSwipe, isEnabled: pages.count > 1)
+            // Over the tiles, as iOS's own Home Screen: the page scrolls past them.
+            .safeAreaInset(edge: .bottom, spacing: 0) { boardDots }
             .onAppear {
                 isShown = true
                 // Back from a screen it opened. The tab opened again reads by itself (`RootView`).
@@ -320,6 +316,7 @@ struct HomeView: View {
             .navigationDestination(item: $tileTitles) { titles in
                 TileTitlesView(shows: titles).zooms(from: titles.tile, in: zoom)
             }
+            .navigationDestination(item: $openedScreen) { $0.view }
             .navigationDestination(item: $openedList) { tile in
                 list(of: tile).zooms(from: tile, in: zoom)
             }
@@ -359,6 +356,34 @@ struct HomeView: View {
                 await HomeFollow.each { await connection.loadMachine() }
             }
         }
+    }
+
+    /// What the Screens menu lists: the services say whether the home has a download client, even with no Transfers tile.
+    private var screens: [HomeScreen] {
+        HomeScreen.offered(
+            opensTransfers: connection.listsTorrents && connection.services?.downloadClients != nil,
+            offersSpotted: connection.offersSpotted
+        )
+    }
+
+    /// With tiles only: none yet (nothing read, the server out of reach), nothing to edit. Every tile removed: the way
+    /// back to the gallery.
+    private var canEdit: Bool { !isLoading && (!boardsShown.isEmpty || layout.shown.isEmpty) }
+
+    /// The boards' dots, once there are two boards.
+    private var boardDots: some View {
+        Group {
+            if !isLoading, pages.count > 1 {
+                BoardDots(boards: boardsShown, new: newBoard, current: boardOnScreen) {
+                    show($0)
+                } drop: {
+                    edit(.moveToBoard($0, $1))
+                }
+                .padding(.bottom, 8)
+                .transition(.opacity)
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: pages)
     }
 
     /// The boards with something to show, left to right, by their place among the iPhone's boards.
@@ -789,10 +814,10 @@ struct HomeView: View {
         }
     }
 
-    /// One service's tile: it opens the Services screen, as the Services tile does.
+    /// One service's tile: it opens the Services screen, as the Services tile does; a download client's, Transfers.
     @ViewBuilder private func serviceTile(_ tile: HomeTile, of service: String) -> some View {
         if let services = connection.services, let item = services.items.first(where: { $0.id == service }) {
-            opening(tile) { ServicesView() } label: { ServiceTile(item: item, vpn: services.vpn) }
+            opening(tile) { HomeScreen.opened(byTileOf: item, listsTorrents: connection.listsTorrents).view } label: { ServiceTile(item: item, vpn: services.vpn) }
                 .accessibilityIdentifier("service-tile-\(service)")
         }
     }

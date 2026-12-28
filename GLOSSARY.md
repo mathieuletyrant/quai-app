@@ -325,7 +325,7 @@ Added to library, Downloaded and Wanted open their titles on a screen of their o
 A **Seerr list** has a tile of its own (`seerr:trending`), added from the **Tile gallery**: the first one of the home is on every Home until its iPhone chooses, where *For you* was, and For you is a tile to add from the gallery.
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
-Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also at the foot of the Home), where tiles
+Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also last in the **Screens menu**), where tiles
 are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it; Spotted: posters, latest (large only); Services: all, and a **Service tile** for each service the home has (small only)), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*, *Extra Large*). A Seerr list's tile is shown as another Seerr list the same way; For you isn't one of them. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
@@ -337,7 +337,8 @@ one figure and two lines more, from what the service says of itself (`ServiceFig
 and size; a download client's torrents, seeding and size; a media server's movies, series and episodes…). None
 of it is live: no speed, nothing playing. *Down* and since when, for a service that doesn't answer; *Up*, for one
 that says nothing of itself (Silo); Gluetun's shows where its VPN comes out, its address and its port. Read with
-the Services tile, in the same call. It opens the Services screen.
+the Services tile, in the same call. It opens the Services screen; a download client's opens **Transfers**
+(with a Quai Home before 3.46.0, Services).
 _Avoid_: service card, service widget
 
 **Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as
@@ -347,11 +348,16 @@ at the end of the board on screen, at the size it is drawn. Opened from a tile's
 tile removed from the Home is added again there.
 _Avoid_: hidden tiles, widget picker
 
+**Screens menu** (`ScreensMenu`, `HomeScreen`). The button beside the Home's title: the screens Home tiles open, reached
+whatever tiles the iPhone keeps: Upcoming, Transfers (in a home with a download client), Storage, Trackers, Services,
+and Spotted (with Spotarr); then *Edit Home*. Not there while the Home is edited.
+_Avoid_: shortcuts, navigation, more
+
 **Board** (`HomeTiles.boards`, `HomeLayout.boards`). One screenful of **Home tiles**: the Home shows one board at a
 time, and a swipe left or right, anywhere on it, goes to the next or the one before. An iPhone has one board until it
 makes a second: a tile's long press moves it to a new board or to another one (*Move to New Board*; with several to choose from, *Move to Board*, then *Board 2* or *New Board*);
 while the Home is edited, a tile dragged to an edge and dropped moves to the board on that side, the new board coming
-after the last. Dots beside the Home's title, one a board, once there are two: a tap goes to one, a tile dropped on
+after the last. Dots at the Home's foot, over the tabs, one a board, once there are two: a tap goes to one, a tile dropped on
 one moves there. A tap on the Home's tab, the Home on screen, goes back to the first board. A board left with no tile shown goes, its hidden tiles kept on the board before it; one whose tiles
 have nothing to show isn't shown. The Home counts and the VPN tile are on no board: they stay over all of them. Boards
 have no name. This iPhone's, kept with its Home tiles by a Quai Home from 3.45.0; an older one keeps one board.
@@ -1238,7 +1244,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Import blocked / No source / Low ratio / Ratio back | Import bloqué / Aucune source / Ratio bas / Ratio revenu |
 | Disable / Enable | Désactiver / Activer |
 | Live now / Live Activity / Player / Viewer / playback | En direct / Activité en direct / Lecteur / Spectateur / lecture |
-| Tile / Board / Tile gallery / view | Tuile / Tableau / Galerie de tuiles / vue |
+| Tile / Board / Tile gallery / view / Screens (the menu) | Tuile / Tableau / Galerie de tuiles / vue / Écrans |
 | Pair / pairing / This iPhone | Associer / association / Cet iPhone |
 | What's new / Journal / Report | Nouveautés / Journal / Rapport |
 | Quality profile / Folder / Series type / Next seasons | Profil de qualité / Dossier / Type de série / Prochaines saisons |

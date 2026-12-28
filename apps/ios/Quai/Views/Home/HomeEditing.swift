@@ -231,30 +231,7 @@ struct HomeEditBar: View {
     }
 }
 
-/// At the Home's foot while it isn't edited, wherever its tiles end: edits it, as a tile's long press does.
-struct EditHomeButton: View {
-    let edit: (HomeEdit) -> Void
-
-    var body: some View {
-        Button { edit(.start) } label: {
-            Label("Edit Home", systemImage: "square.grid.2x2")
-                .font(QuaiFont.caption.weight(.semibold))
-                .foregroundStyle(Palette.secondaryText)
-                // Its text only, not the page's width: a swipe to another board that ends beside it isn't a tap on it.
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // A 44-point touch that takes its text's height only, and sits in the room the screen already leaves at its foot.
-        .padding(.top, -14)
-        .padding(.bottom, -22)
-        // The room a short board leaves is over it: it doesn't move from a board to another.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-    }
-}
-
-/// The Home's boards beside its title, once there are two: a dot each, the one on screen marked; a
+/// The Home's boards at its foot, over the tabs, once there are two: a dot each, the one on screen marked; a
 /// tap goes to a board. While the Home is edited, a + after them is the new board, and a tile
 /// dropped on a dot moves to that board.
 struct BoardDots: View {
@@ -277,7 +254,8 @@ struct BoardDots: View {
                 BoardDot(isCurrent: new == current, isNew: true, label: String(localized: "New board")) { select(new) } drop: { drop($0, new) }
             }
         }
-        .padding(.bottom, 8)
+        .padding(.horizontal, 8)
+        .glassEffect(.regular, in: Capsule())
     }
 }
 

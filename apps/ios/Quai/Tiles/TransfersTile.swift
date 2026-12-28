@@ -83,10 +83,15 @@ enum TransfersReading: Equatable {
 extension Components.Schemas.ServicesOverview {
     /// The home's download clients in a word or two: the only one's name, or how many they are.
     var downloadClients: String? {
-        let clients = items.map(\.service.rawValue).filter { Components.Schemas.Transfers.NotAnsweringPayload.Element(rawValue: $0) != nil }
+        let clients = items.filter(\.isDownloadClient)
         guard let first = clients.first else { return nil }
-        return clients.count == 1 ? ServiceLook.name(first) : String(localized: "\(clients.count) clients")
+        return clients.count == 1 ? first.name : String(localized: "\(clients.count) clients")
     }
+}
+
+extension Components.Schemas.ServiceState {
+    /// Whether its downloads are Transfers', torrents or Usenet.
+    var isDownloadClient: Bool { Components.Schemas.Transfers.NotAnsweringPayload.Element(rawValue: service.rawValue) != nil }
 }
 
 extension Components.Schemas.TorrentCounts {
