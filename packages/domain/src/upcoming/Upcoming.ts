@@ -1,7 +1,7 @@
 import {
-  DownloadClientService,
   type HomeOffline,
   HomeProtocol,
+  SeedingClientService,
   type Upcoming as UpcomingList,
   upcomingReleaseDays,
   type UpcomingService,
@@ -24,8 +24,7 @@ import {
   seedCleanups,
   unlinkedCategory
 } from "../integrations/cleanuparr.ts"
-import type { DownloadClient } from "../integrations/downloadClient.ts"
-import { downloadClientsOf } from "../integrations/downloadClients.ts"
+import { type SeedingClient, seedingClientsOf } from "../integrations/downloadClients.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
@@ -57,15 +56,15 @@ const nothingBack: SpaceBack = {
 /** The services Upcoming reads. */
 export interface Reach {
   readonly has: (service: HomeProtocol.HomeService) => boolean
-  /** The home's download clients: those Quai Home reaches. */
-  readonly clients: ReadonlyArray<DownloadClient>
-  /** Seed cleanups can be planned: Cleanuparr and a download client are reached. */
+  /** The home's download clients that seed: those Quai Home reaches. */
+  readonly clients: ReadonlyArray<SeedingClient>
+  /** Seed cleanups can be planned: Cleanuparr and a download client that seeds are reached. */
   readonly cleaning: boolean
 }
 
 export const reachOf = (home: Pick<LinkedHome, "services">): Reach => {
   const has = (service: HomeProtocol.HomeService) => home.services.includes(service)
-  const clients = downloadClientsOf(home.services)
+  const clients = seedingClientsOf(home.services)
   return { has, clients, cleaning: has("cleanuparr") && clients.length > 0 }
 }
 
@@ -271,7 +270,7 @@ export const unavailableOf = (
       "cleanuparr",
       silent.includes("cleanuparr") || (reach.has("cleanuparr") && toFix.unavailable.includes("cleanuparr"))
     ],
-    ...DownloadClientService.literals.map((service) => [service, silent.includes(service)] as const)
+    ...SeedingClientService.literals.map((service) => [service, silent.includes(service)] as const)
   ]
   return down.flatMap(([service, isDown]) => isDown ? [service] : [])
 }
@@ -342,8 +341,8 @@ export const spaceBackOfCarriedOut = (
   })
 
 /** The services Upcoming reads of its own, beside the To fix list. */
-export type OwnService = "radarr" | "sonarr" | "cleanuparr" | DownloadClientService
-const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr", ...DownloadClientService.literals]
+export type OwnService = "radarr" | "sonarr" | "cleanuparr" | SeedingClientService
+const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr", ...SeedingClientService.literals]
 
 /**
  * How often Quai Home works Upcoming's own reads out: every 10 minutes. They are the calendars, the

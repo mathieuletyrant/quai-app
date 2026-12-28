@@ -4,7 +4,7 @@ import { HttpApiError } from "effect/http-api"
 import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
-import { downloadClientsOf } from "../integrations/downloadClients.ts"
+import { seedingClientsOf } from "../integrations/downloadClients.ts"
 import type { HeldTitle } from "../integrations/libraryService.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
@@ -111,7 +111,7 @@ export class TitleReads extends Context.Service<TitleReads, {
 
       const seeded = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const clients = downloadClientsOf(yield* reads.services)
+          const clients = seedingClientsOf(yield* reads.services)
           const [{ files, history }, finished] = yield* Effect.all([
             filesOf(libraryId),
             finishedTorrents.read(clients)

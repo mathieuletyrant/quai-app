@@ -24,11 +24,11 @@ struct TitleTorrentsTests {
 
     @Test func noneIsSaidOnlyWhenEveryDownloadClientAnswered() throws {
         let none = try read(#"{"torrents":[],"unavailable":[]}"#)
-        #expect(none.shown(hasDownloadClient: true)?.isEmpty == true)
-        #expect(none.shown(hasDownloadClient: false) == nil)
-        #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).shown(hasDownloadClient: true) == nil)
+        #expect(none.shown(hasSeedingClient: true)?.isEmpty == true)
+        #expect(none.shown(hasSeedingClient: false) == nil)
+        #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).shown(hasSeedingClient: true) == nil)
         let one = try read(#"{"torrents":[{"torrent":{"hash":"a","name":"A","ratio":1},"seasons":[]}],"unavailable":["deluge"]}"#)
-        #expect(one.shown(hasDownloadClient: true)?.count == 1)
+        #expect(one.shown(hasSeedingClient: true)?.count == 1)
     }
 
     @Test func aDownloadClientThatDidntAnswerIsSaid() throws {

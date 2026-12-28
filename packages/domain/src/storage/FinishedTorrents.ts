@@ -1,14 +1,14 @@
-import type { DownloadClientService, HomeOffline } from "@quai/api"
+import type { HomeOffline, SeedingClientService } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import type { DownloadClient, FinishedTorrent } from "../integrations/downloadClient.ts"
-import { downloadClients } from "../integrations/downloadClients.ts"
+import type { FinishedTorrent } from "../integrations/downloadClient.ts"
+import { type SeedingClient, seedingClients } from "../integrations/downloadClients.ts"
 import { type OnDisk, onDiskOf, type SeededFile } from "./Copies.ts"
 
 /** A download client's finished torrents; None: it didn't answer. */
 export interface FinishedOf {
-  readonly client: DownloadClientService
+  readonly client: SeedingClientService
   readonly torrents: Option.Option<ReadonlyArray<FinishedTorrent>>
 }
 
@@ -19,7 +19,7 @@ export type Finished = ReadonlyArray<FinishedOf>
  * The clients that didn't answer. Any of them may seed the very files another's torrent does: each
  * reader decides what it can still say without them.
  */
-export const silentClients = (finished: Finished): ReadonlyArray<DownloadClientService> =>
+export const silentClients = (finished: Finished): ReadonlyArray<SeedingClientService> =>
   finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client] : [])
 
 /** The finished torrents of the clients that answered. */
@@ -39,8 +39,8 @@ const pathOf = (savePath: string, name: string) => `${savePath.replace(/\/+$/, "
  * told by. One service, so each torrent's file names are asked once for all of them.
  */
 export class FinishedTorrents extends Context.Service<FinishedTorrents, {
-  /** Each of these clients, asked its finished torrents. */
-  readonly read: (clients: ReadonlyArray<DownloadClient>) => Effect.Effect<Finished, HomeOffline>
+  /** Each of these clients, which seed, asked its finished torrents. */
+  readonly read: (clients: ReadonlyArray<SeedingClient>) => Effect.Effect<Finished, HomeOffline>
   /** The files of the clients that answered, seen on the disk in one look. */
   readonly onDisk: (finished: Finished) => Effect.Effect<OnDisk, HomeOffline>
 }>()("quai/FinishedTorrents") {
@@ -58,7 +58,7 @@ export class FinishedTorrents extends Context.Service<FinishedTorrents, {
       const fileNames = new Map<string, ReadonlyArray<string>>()
       const namesOf = (finished: Finished) =>
         Effect.gen(function*() {
-          const owner = new Map<string, DownloadClientService>()
+          const owner = new Map<string, SeedingClientService>()
           for (const { client, torrents } of finished) {
             for (const torrent of Option.getOrElse(torrents, () => [])) {
               const hash = torrent.hash.toLowerCase()
@@ -69,7 +69,7 @@ export class FinishedTorrents extends Context.Service<FinishedTorrents, {
           yield* Effect.forEach(
             [...owner].filter(([hash]) => !fileNames.has(hash)),
             ([hash, client]) =>
-              Effect.map(reads.read(downloadClients[client].seeding.filesRead(hash)), (files) => {
+              Effect.map(reads.read(seedingClients[client].seeding.filesRead(hash)), (files) => {
                 if (Option.isSome(files)) fileNames.set(hash, files.value.map((file) => file.name))
               }),
             { concurrency: 8, discard: true }

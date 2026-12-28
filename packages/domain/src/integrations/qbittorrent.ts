@@ -6,6 +6,7 @@ import {
   Connection,
   type DownloadClient,
   FinishedTorrent,
+  isTorrentHash,
   ListedTorrent,
   ListenPort,
   TorrentFile,
@@ -72,6 +73,7 @@ const torrentsCall = (route: string, hashes: ReadonlyArray<string>): CallRequest
  */
 export const qbittorrentClient = {
   service,
+  follows: isTorrentHash,
   progressRead: (hashes) => ({
     service,
     path: `/api/v2/torrents/info?hashes=${encodeURIComponent(hashes.join("|"))}`,

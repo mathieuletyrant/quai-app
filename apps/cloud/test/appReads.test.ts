@@ -9,7 +9,8 @@ import {
   isLaterMediaServer,
   isMaintainerrService,
   isSiloService,
-  isSpottingService
+  isSpottingService,
+  isUsenetClient
 } from "@quai/api"
 import {
   appReadsOf,
@@ -40,7 +41,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -52,7 +54,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -64,7 +67,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -76,7 +80,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -88,7 +93,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -100,7 +106,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
   })
 
@@ -206,7 +213,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -218,7 +226,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -351,7 +360,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      usenetClients: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)
@@ -391,6 +401,19 @@ describe("what the app says it reads", () => {
         services: ["radarr", "spotarr"]
       })
     ).toEqual({ items: [down], enabled: ["serviceDown"], services: ["radarr"] })
+  })
+
+  it("the Usenet clients: among the services only for an app that says it reads them, though it reads the torrent ones", () => {
+    expect(appReadsOf("usenetClients").usenetClients).toBe(true)
+    expect(["rtorrent", "sabnzbd", "nzbget", "radarr"].map(isUsenetClient)).toEqual([false, true, true, false])
+    const beforeUsenet = appReadsOf("downloadClients")
+    expect(["sabnzbd", "nzbget", "rtorrent", "radarr"].filter(readable(beforeUsenet))).toEqual(["rtorrent", "radarr"])
+    expect(["sabnzbd", "nzbget", "rtorrent"].filter(readable(appReadsOf("downloadClients,usenetClients"))))
+      .toHaveLength(3)
+    // An app from before the later download clients reads none of them.
+    expect(["sabnzbd", "rtorrent", "qbittorrent"].filter(readable(appReadsOf("usenetClients")))).toEqual([
+      "qbittorrent"
+    ])
   })
 
   it("the players and viewers a playback flow follows: an app from before reads a filter without them", () => {

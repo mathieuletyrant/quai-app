@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import type { DownloadClientService } from "@quai/api"
+import type { SeedingClientService } from "@quai/api"
 import { DownloadCleanerSettings } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { nothingOnDisk } from "@quai/domain/storage/Copies.ts"
@@ -23,7 +23,7 @@ const everything = { services: ["radarr", "sonarr", "cleanuparr", "qbittorrent",
 const stackOf = (
   answered: { radarr: boolean; qbittorrent: boolean },
   mark: string,
-  client: DownloadClientService = "qbittorrent"
+  client: SeedingClientService = "qbittorrent"
 ): StackReads => ({
   calendars: {
     values: {

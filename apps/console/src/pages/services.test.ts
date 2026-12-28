@@ -1,7 +1,8 @@
 import { HomeProtocol, type ServiceSetup } from "@quai/api"
+import { takesLogin } from "@quai/api"
 import { afterEach, describe, expect, it } from "vitest"
 import { showIn } from "../text.ts"
-import { checkLabel, groupedServices, serviceGroups, takesLogin } from "./services.ts"
+import { checkLabel, groupedServices, serviceGroups } from "./services.ts"
 
 afterEach(() => showIn("en"))
 

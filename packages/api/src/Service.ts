@@ -11,6 +11,8 @@ export const Service = Schema.Literals([
   "transmission",
   "deluge",
   "rtorrent",
+  "sabnzbd",
+  "nzbget",
   "jellyfin",
   "plex",
   "silo",
@@ -26,12 +28,36 @@ export const Service = Schema.Literals([
 export type Service = typeof Service.Type
 
 /**
- * The download clients (GLOSSARY) Quai reads, all torrent clients. A home may have several: every one
- * Quai Home reaches is read. Each takes a login (a user name and a password, either of which it may do
- * without) where the other services take a key.
+ * The download clients (GLOSSARY) Quai reads: the torrent clients, and SABnzbd and NZBGet for Usenet.
+ * A home may have several: every one Quai Home reaches is read. Each takes a login (a user name and a
+ * password, either of which it may do without) where the other services take a key, but SABnzbd,
+ * which takes a key too.
  */
-export const DownloadClientService = Service.pick(["qbittorrent", "transmission", "deluge", "rtorrent"])
+export const DownloadClientService = Service.pick([
+  "qbittorrent",
+  "transmission",
+  "deluge",
+  "rtorrent",
+  "sabnzbd",
+  "nzbget"
+])
 export type DownloadClientService = typeof DownloadClientService.Type
+
+/**
+ * The services that take a login rather than a key: the download clients but SABnzbd, which takes a
+ * key, and Maintainerr, whose API has no key (a login is then the one of a web server in front of it).
+ */
+export const takesLogin = (service: string): service is Exclude<DownloadClientService, "sabnzbd"> | "maintainerr" =>
+  service === "maintainerr" ||
+  (service !== "sabnzbd" && DownloadClientService.literals.some((client) => client === service))
+
+/**
+ * The download clients that seed what they finished: the torrent ones. Only their finished torrents
+ * are read (seed cleanups, Free up space, a title's torrents, the ratios); SABnzbd and NZBGet, on
+ * Usenet, have none.
+ */
+export const SeedingClientService = DownloadClientService.pick(["qbittorrent", "transmission", "deluge", "rtorrent"])
+export type SeedingClientService = typeof SeedingClientService.Type
 
 /**
  * The media servers (GLOSSARY) Quai reads. A home may have several: every one Quai Home reaches is

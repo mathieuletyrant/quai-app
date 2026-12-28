@@ -3,6 +3,7 @@ import {
   journalSourceNames,
   type ServiceCheck,
   type ServiceSetup,
+  takesLogin,
   type WebAddresses,
   type WebAddressField
 } from "@quai/api"
@@ -32,7 +33,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, groupedServices, takesLogin } from "./services.ts"
+import { checkLabel, groupedServices } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -69,6 +70,14 @@ const about: Record<
   rtorrent: {
     key: "services.key.rtorrent",
     example: "http://rtorrent:8080"
+  },
+  sabnzbd: {
+    key: "services.key.sabnzbd",
+    example: "http://sabnzbd:8080"
+  },
+  nzbget: {
+    key: "services.key.nzbget",
+    example: "http://nzbget:6789"
   },
   jellyfin: {
     key: "services.key.jellyfin",

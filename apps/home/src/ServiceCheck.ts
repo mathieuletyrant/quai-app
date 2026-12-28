@@ -1,11 +1,10 @@
-import { type HomeProtocol, journalSourceNames, say, type ServiceCheck } from "@quai/api"
+import { type HomeProtocol, journalSourceNames, say, type ServiceCheck, takesLogin } from "@quai/api"
 import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
 import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { ServiceAuth } from "./ServiceAuth.ts"
-import { takesLogin } from "./ServiceSettings.ts"
 
 /**
  * What the Services page reads to check a service: a route that needs the key (a public one would
@@ -21,6 +20,10 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     transmission: probes.transmission as { readonly path: string; readonly body: unknown },
     deluge: probes.deluge as { readonly path: string; readonly body: unknown },
     rtorrent: probes.rtorrent as { readonly path: string; readonly body: unknown },
+    // Its JSON-RPC reads by POST: its version, which needs its login.
+    nzbget: probes.nzbget as { readonly path: string; readonly body: unknown },
+    // Its queue, a job at most: its version, which needs the key (its `mode=version` answers without).
+    sabnzbd: "/api?mode=queue&limit=1&output=json",
     jellyfin: "/System/Info",
     // The server's own description: its version, which needs the token.
     plex: "/",
@@ -59,6 +62,11 @@ const decodeResultVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ result: Schema.String }))
 )
 
+/** SABnzbd's queue: its version with it. */
+const decodeQueueVersion = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ queue: Schema.Struct({ version: Schema.String }) }))
+)
+
 const decodeBazarrVersion = Schema.decodeUnknownOption(Schema.fromJsonString(BazarrStatus))
 
 /** The version a 2xx answer says, each service its own way; none when it says none Quai reads. */
@@ -69,11 +77,14 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.some(body.trim()).pipe(Option.filter((text) => /^v?\d[\w.-]*$/.test(text)))
     case "transmission":
       return Option.map(decodeRpcVersion(body), (decoded) => decoded.arguments.version.split(" ")[0]!)
-    // Deluge's JSON-RPC: `result` is the version.
+    // Deluge's JSON-RPC, and NZBGet's: `result` is the version.
     case "deluge":
+    case "nzbget":
       return Option.map(decodeResultVersion(body), (decoded) => decoded.result)
     case "rtorrent":
       return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>
+    case "sabnzbd":
+      return Option.map(decodeQueueVersion(body), (decoded) => decoded.queue.version)
     case "plex":
       return Option.map(decodePlexVersion(body), (decoded) => decoded.MediaContainer.version.split("-")[0]!)
     case "silo":
