@@ -12,9 +12,8 @@ import {
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { atItsOwnPace, workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
+import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
 import { canRemove, type FreeingClient, type SeedingClient, seedingClientsOf } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
@@ -35,9 +34,11 @@ const nothing = (unavailable: ReadonlyArray<SeedingOnlyService>): SeedingOnlyLis
   unavailable: [...unavailable]
 })
 
-/** How often Quai Home works out what only seeds, so the app shows it at once. */
-export const seedingOnlyCheckedEvery = "15 minutes"
-const seedingOnlyCheckedEveryMs = 15 * 60_000
+/**
+ * How long what only seeds serves once worked out: 15 minutes, then the next reader has it worked
+ * out again. Nothing is notified from it, so nothing is read while nobody looks.
+ */
+const seedingOnlyKeptMs = 15 * 60_000
 
 /** What an app asks of the list beyond its items: each field one an app from before it can't read. */
 type Asked = {
@@ -145,15 +146,13 @@ const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | nu
  * Free up space (GLOSSARY): the titles whose torrents only seed (`SeedingOnly.ts`), and Remove,
  * which takes the chosen ones out of the download client with their files. Quai Home's disk says which
  * files only torrents hold: without the downloads mounted, nothing is listed. The list is a
- * worked-out list, every 15 minutes with its posters, served as it is: each title's lookup takes
- * seconds. It is worked out again on a pull, after a removal, and once a download client is reached or
+ * worked-out list, worked out with its posters when read and kept 15 minutes: each title's lookup
+ * takes seconds. It is worked out again on a pull, after a removal, and once a download client is reached or
  * no longer; a removal reads it anew first. Every download client reached is read, since torrents of
  * two clients may seed the same files; a title is listed only when every torrent on its files is in
  * a client that removes with the files (`FreeingClient`): not rTorrent's.
  */
 export class FreeUpSpace extends Context.Service<FreeUpSpace, {
-  /** Works out the list, with its posters, and keeps it to serve. Never fails: offline, next time. */
-  readonly check: Effect.Effect<void>
   /**
    * `posters`: each title's, looked up in Radarr or Sonarr; an app from before them can't read them.
    * `now`: worked out now (a pull), not the list kept. `checkedAt`: when it was worked out;
@@ -171,7 +170,6 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const journal = yield* Journal
     const diskReadings = yield* DiskReadings
     const finishedTorrents = yield* FinishedTorrents
-    const changes = yield* HomeChanges
 
     /**
      * Each lookup's poster (none when the title wasn't found), kept once Radarr or Sonarr
@@ -249,16 +247,11 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     /** The list worked out with its posters, kept to serve (GLOSSARY: worked-out list). */
     const kept = yield* workedOutList<SeedingOnlyWorkedOut, HomeOffline, never>({
       name: "seeding only",
-      everyMs: seedingOnlyCheckedEveryMs,
+      everyMs: seedingOnlyKeptMs,
+      // A title deleted's torrents, left seeding, only seed now; a torrent removed no longer does.
+      changed: reads.writtenSoFar(["radarr", "sonarr", ...SeedingClientService.literals]),
       workOut: (why, before, startedAt) =>
         Effect.gen(function*() {
-          // A pull reads again what was read a moment ago: what it pulls for may be there.
-          if (why === "pull") {
-            yield* Effect.forEach(
-              [...SeedingClientService.literals, "radarr", "sonarr"] as const,
-              (service) => reads.forget(service)
-            )
-          }
           const reached = seedingClientsOf(yield* reads.services).some(canRemove)
           const { owners: _, ...list } = yield* workOut({ posters: true })
           return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })
@@ -272,9 +265,6 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const served = last.reached === reached ? last : yield* kept.workOut("change")
         return asAsked(served.list, asked)
       })
-    const check = kept.check
-    // A title deleted's torrents, left seeding, only seed now.
-    yield* changes.follow(["titleDeleted"], { after: check })
     const remove = (ids: ReadonlyArray<string>) =>
       kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
@@ -328,17 +318,8 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         return { torrents: removals.reduce((total, removal) => total + removal.hashes.length, 0), sizeBytes }
       }))
 
-    return { check, list, remove }
+    return { list, remove }
   })
 
-  /** Without its own loop: tests call `check` themselves. */
-  static readonly layerWithoutLoop = Layer.effect(FreeUpSpace, FreeUpSpace.make)
-
-  /** Worked out at once, then every 15 minutes. */
-  static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(
-      Effect.service(FreeUpSpace),
-      ({ check }) => atItsOwnPace("seeding only", seedingOnlyCheckedEveryMs, check)
-    )
-  ).pipe(Layer.provideMerge(FreeUpSpace.layerWithoutLoop))
+  static readonly layer = Layer.effect(FreeUpSpace, FreeUpSpace.make)
 }

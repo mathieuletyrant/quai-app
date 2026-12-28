@@ -84,6 +84,15 @@ export interface CallRequest {
   readonly body?: unknown
 }
 
+/** What the kernel of Quai Home's machine counts. */
+export interface MachineCounters {
+  /** The processor's time since the machine started, every core's together, in the kernel's own unit. */
+  readonly cpu: { readonly busy: number; readonly total: number }
+  readonly memory: { readonly usedBytes: number; readonly totalBytes: number }
+  /** Of the interface the machine goes out by; absent while Quai Home isn't given them. */
+  readonly network?: { readonly interface: string; readonly receivedBytes: number; readonly sentBytes: number }
+}
+
 /** A file as Quai Home's disk knows it. */
 export interface DiskFile {
   /** Its device and inode: two paths of one id are one file, hardlinked. */
@@ -223,6 +232,8 @@ export class HomeLink extends Context.Service<HomeLink, {
    * it can't see (not mounted in Quai Home, or gone). It only looks: no file is opened or changed.
    */
   readonly files: (paths: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DiskFile | undefined>, HomeError>
+  /** The counters of the machine Quai Home runs on; none when it can't read them. */
+  readonly machine: Effect.Effect<Option.Option<MachineCounters>, HomeError>
   /** Replaces what Quai Home polls: what is new is read at once, and what is to be read `again`. */
   readonly setWatches: (watches: ReadonlyArray<Watch>, again?: ReadAgain) => Effect.Effect<void, HomeError>
   /** Hands Quai Home lines for its journal. */
@@ -246,6 +257,7 @@ export class HomeLink extends Context.Service<HomeLink, {
       call: () => offline,
       readTracker: () => offline,
       files: () => offline,
+      machine: offline,
       setWatches: () => offline,
       appendJournal: () => offline,
       readJournal: () => offline,

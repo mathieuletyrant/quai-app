@@ -14,6 +14,7 @@ import { FixesHandlers } from "@quai/domain/http/FixesHandlers.ts"
 import { FlowsHandlers } from "@quai/domain/http/FlowsHandlers.ts"
 import { AppJournalHandlers, JournalHandlers } from "@quai/domain/http/JournalHandlers.ts"
 import { LibraryHandlers } from "@quai/domain/http/LibraryHandlers.ts"
+import { MachineHandlers } from "@quai/domain/http/MachineHandlers.ts"
 import { PushHandlers } from "@quai/domain/http/PushHandlers.ts"
 import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
 import { SeerrListsHandlers } from "@quai/domain/http/SeerrListsHandlers.ts"
@@ -73,6 +74,7 @@ export const testAppWith = <E>(
     ServicesHandlers,
     TrackersHandlers,
     TransfersHandlers,
+    MachineHandlers,
     ReportHandlers,
     SpottedHandlers,
     SeerrListsHandlers
@@ -87,10 +89,10 @@ export const testAppWith = <E>(
         DeleteTitle.layer.pipe(Layer.provide(Seerr.layer)),
         TitleSubtitles.layer,
         Storage.layer,
-        FreeUpSpace.layerWithoutLoop,
+        FreeUpSpace.layer,
         // The Seerr lists read the requests waiting: the same list as the routes'.
-        SeerrLists.layer.pipe(Layer.provideMerge(Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)))),
-        Suggestions.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
+        SeerrLists.layer.pipe(Layer.provideMerge(Requests.layer.pipe(Layer.provide(Seerr.layer)))),
+        Suggestions.layer.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layerWithoutLoop,
         AlertActions.layer,
         Services.layer,

@@ -17,6 +17,7 @@ filter:
     - alerts
     - servicesTile
     - transfers
+    - machine
     - trackers
     - flows
     - report

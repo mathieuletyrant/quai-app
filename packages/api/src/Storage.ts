@@ -152,8 +152,8 @@ export const SeedingOnly = Schema.Struct({
   /** Since when (epoch seconds) each service of `unavailable` hasn't answered. Only when asked. */
   unavailableSince: Schema.optionalKey(Schema.Array(SeedingOnlyUnavailableSince)),
   /**
-   * Epoch milliseconds: when Quai Home worked the list out, every 15 minutes or on a pull (its
-   * check). Only when asked.
+   * Epoch milliseconds: when Quai Home worked the list out (its check): when it was read and the
+   * one kept was over 15 minutes old, or on a pull. Only when asked.
    */
   checkedAt: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "SeedingOnly" })

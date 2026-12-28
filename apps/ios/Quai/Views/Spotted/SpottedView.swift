@@ -88,7 +88,7 @@ struct SpottedView: View {
         .task {
             requests.requested = { _ in await connection.loadSpotted() }
             await connection.loadSpotted()
-            if connection.library == nil { await connection.loadLibrary() }
+            if !connection.isRead(\.library) { await connection.loadLibrary() }
         }
         .task(id: follows) { await follow() }
         .titleRequests(requests)

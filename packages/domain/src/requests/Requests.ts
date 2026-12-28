@@ -18,10 +18,9 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { requestKey } from "../flows/Events.ts"
 import { Devices } from "../home/Devices.ts"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
+import { workedOutList } from "../home/WorkedOutList.ts"
 import { inTurn } from "../integrations/arr.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { foundMovie, movieSearchRead } from "../integrations/radarr.ts"
@@ -35,11 +34,12 @@ type RequestError = HomeOffline | HttpApiError.NotFound | RequestFailed
 const maxQueryLength = 200
 
 /**
- * How often Quai Home works the requests waiting out on its own: every 2 minutes, one read of
- * Seerr (each title's details are kept once read). A new request comes at once all the same:
- * Seerr's webhook starts its Live Activity, and a decision works the list out again.
+ * How long the requests waiting serve once worked out: 2 minutes, then the next reader has Seerr
+ * read again, once (each title's details are kept once read). Nothing is notified from this list,
+ * so nothing is read while nobody looks: a new request's Live Activity starts from Seerr's webhook,
+ * and a decision works the list out again.
  */
-export const requestsWorkedOutEveryMs = 2 * 60_000
+export const requestsKeptMs = 2 * 60_000
 
 /** The requests waiting as last worked out, and since when (epoch milliseconds) Seerr is silent. */
 export interface RequestsWorkedOut {
@@ -84,8 +84,6 @@ export class Requests extends Context.Service<Requests, {
   readonly list: (
     asked?: { readonly pull?: boolean; readonly since?: boolean }
   ) => Effect.Effect<MediaRequests, HomeOffline>
-  /** Works the requests waiting out, on Quai Home's own pace. Never fails: offline, next time. */
-  readonly check: Effect.Effect<void>
   readonly decide: (id: string, decision: "approve" | "decline") => Effect.Effect<void, RequestError>
   /**
    * The *Search*: Radarr's movies and Sonarr's series in turn; one waiting for approval in Seerr
@@ -106,8 +104,7 @@ export class Requests extends Context.Service<Requests, {
     request: CreateRequest
   ) => Effect.Effect<RequestCreated, RequestError>
 }>()("quai/Requests") {
-  /** Without its own loop: tests work the list out themselves. */
-  static readonly layerWithoutLoop = Layer.effect(
+  static readonly layer = Layer.effect(
     Requests,
     Effect.gen(function*() {
       const reads = yield* HomeReads
@@ -116,7 +113,6 @@ export class Requests extends Context.Service<Requests, {
       const hub = yield* Hub
       const journal = yield* Journal
       const devices = yield* Devices
-      const changes = yield* HomeChanges
 
       const reaches = Effect.map(reads.services, (services) => services.includes("seerr"))
       /** Whether the search, the users and new requests can go: `ok`, or why not. */
@@ -170,11 +166,12 @@ export class Requests extends Context.Service<Requests, {
       /** The requests waiting, worked out (GLOSSARY: worked-out list). */
       const waiting = yield* workedOutList<RequestsWorkedOut, HomeOffline, never>({
         name: "requests",
-        everyMs: requestsWorkedOutEveryMs,
+        everyMs: requestsKeptMs,
+        // A request decided, from a Live Activity too.
+        changed: reads.writtenSoFar(["seerr"]),
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             if (!(yield* reaches)) return nextRequests(before?.value, "notConfigured", startedAt)
-            if (why === "pull") yield* reads.forget("seerr")
             const next = nextRequests(before?.value, yield* seerr.pending, startedAt)
             if (next.list.status === "ok") {
               listed.clear()
@@ -183,8 +180,6 @@ export class Requests extends Context.Service<Requests, {
             return next
           })
       })
-
-      yield* changes.follow(["requestDecided"], { waited: waiting.changing })
 
       /** The titles waiting for approval in Seerr, by kind and TMDB id: none without Seerr. */
       const requested = Effect.gen(function*() {
@@ -213,32 +208,27 @@ export class Requests extends Context.Service<Requests, {
               ? { ...value.list, unavailableSince: Math.floor(value.silentSince / 1000) }
               : value.list),
 
-        check: waiting.check,
-
         decide: (raw, decision) =>
-          changes.changing(
-            "requestDecided",
-            Effect.gen(function*() {
-              const id = Number(raw)
-              if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
-                return yield* Effect.fail(new HttpApiError.NotFound())
-              }
-              // Only a request that still waits: one approved or declined meanwhile is a 404.
-              yield* journal.outcome(
-                {
-                  level: "info",
-                  source: "seerr",
-                  kind: `request.${decision}`,
-                  subject: requestKey(id),
-                  ...named(id, decision)
-                },
-                seerr.decide(id, decision).pipe(
-                  Effect.catchTag("NotPending", () => Effect.fail(new HttpApiError.NotFound()))
-                )
+          waiting.changing(Effect.gen(function*() {
+            const id = Number(raw)
+            if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
+              return yield* Effect.fail(new HttpApiError.NotFound())
+            }
+            // Only a request that still waits: one approved or declined meanwhile is a 404.
+            yield* journal.outcome(
+              {
+                level: "info",
+                source: "seerr",
+                kind: `request.${decision}`,
+                subject: requestKey(id),
+                ...named(id, decision)
+              },
+              seerr.decide(id, decision).pipe(
+                Effect.catchTag("NotPending", () => Effect.fail(new HttpApiError.NotFound()))
               )
-              yield* hub.refresh("seerr")
-            })
-          ),
+            )
+            yield* hub.refresh("seerr")
+          })),
 
         requested,
         search: (raw) =>
@@ -337,9 +327,4 @@ export class Requests extends Context.Service<Requests, {
       }
     })
   )
-
-  /** Worked out at once, then every 2 minutes. */
-  static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(Requests), ({ check }) => atItsOwnPace("requests", requestsWorkedOutEveryMs, check))
-  ).pipe(Layer.provideMerge(Requests.layerWithoutLoop))
 }

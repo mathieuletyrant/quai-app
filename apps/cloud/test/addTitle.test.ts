@@ -1215,9 +1215,9 @@ describe("a fix let go ahead", () => {
       expect(home.documents.has("fixes/dismissed/unmonitored-movie-77")).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a title added: For you is worked out again at once, and leaves it out", () =>
+  it.effect("a title added: For you is worked out again for its next reader, not before, and leaves it out", () =>
     Effect.gen(function*() {
-      const { api, requests } = yield* phoneOn({
+      const { api, home, requests } = yield* phoneOn({
         answer: answering({
           "seerr GET /api/v1/movie/1084199/recommendations": "seerr/movie-runner-recommendations.json"
         })
@@ -1227,9 +1227,14 @@ describe("a fix let go ahead", () => {
         (list) => list.items.map((idea) => idea.title.tmdbId)
       )
       expect(yield* ideas).toContain(329865)
+      const recommendations = () => home.calls.filter((call) => call.path.includes("/recommendations")).length
+      const asked = recommendations()
       yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later" } })
-      // The working out the add started, in the background: an hour before the next on its own.
       yield* settle
+      // Nobody reads For you: Seerr is asked nothing for it.
+      expect(asked).toBeGreaterThan(0)
+      expect(recommendations()).toBe(asked)
       expect(yield* ideas).not.toContain(329865)
+      expect(recommendations()).toBeGreaterThan(asked)
     }).pipe(Effect.provide(TestApp)))
 })

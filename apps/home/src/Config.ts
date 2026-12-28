@@ -57,6 +57,11 @@ export class HomeConfig extends Context.Service<HomeConfig, {
    * Free up space looks at (`QUAI_DOWNLOADS_DIR`, default `/downloads`).
    */
   readonly downloadsDir: string
+  /**
+   * Where the machine's `/proc/1/net` is mounted, read-only, for the Machine tile's network
+   * (`QUAI_MACHINE_NET_DIR`, default `/machine/net`).
+   */
+  readonly machineNetDir: string
   /** How Radarr and Sonarr reach Quai Home, for the webhooks it sets up in them. */
   readonly internalUrl: string | null
   readonly radarr: ServiceEndpoint | null
@@ -191,6 +196,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         port: yield* Config.Port("QUAI_HOME_PORT").pipe(Config.withDefault(8788)),
         dataDir: yield* Config.String("QUAI_DATA_DIR").pipe(Config.withDefault("./data")),
         downloadsDir: yield* Config.String("QUAI_DOWNLOADS_DIR").pipe(Config.withDefault("/downloads")),
+        machineNetDir: yield* Config.String("QUAI_MACHINE_NET_DIR").pipe(Config.withDefault("/machine/net")),
         internalUrl: Option.match(internalUrl, { onNone: () => null, onSome: trimSlash }),
         radarr: yield* endpoint("RADARR"),
         sonarr: yield* endpoint("SONARR"),

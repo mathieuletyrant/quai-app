@@ -111,9 +111,9 @@ struct SearchView: View {
         .onDisappear { dictation.cancel() }
         .task {
             // To open a result that's already there on its library page.
-            if connection.library == nil { await connection.loadLibrary() }
+            if !connection.isRead(\.library) { await connection.loadLibrary() }
             // What this iPhone chose of the Seerr lists, when the Search opened before the Home was read.
-            if connection.devicePreferences == nil { try? await connection.readPreferences() }
+            if !connection.isRead(\.devicePreferences) { try? await connection.readPreferences() }
         }
         .titleRequests(requests)
         .failureAlert(choosing)

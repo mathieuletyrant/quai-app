@@ -189,29 +189,35 @@ by its code; with no home to send it to, 503, but the Cloud's own `/api/health`.
 needs the answer now: a GET (`read`, `all`) or a write (`write`). One policy for all of them: Quai Home gone
 is *offline*; a service that didn't answer as expected is *unavailable* (None, logged with its
 service and path, never what it answered), or a refusal in words for a write. Reads of the same
-GET at once share one call, and its 2xx answer serves those that follow for as long as each allows
-(`AnswersKeptFor`): a minute for the app's screens (`screenAnswerKeptMs`), a few seconds for what
-acts on what it reads and for what the app follows (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
-that service's: what changed is read again.
+GET at once share one call, and its 2xx answer serves those that follow for as long as the read
+itself says (`Read.keptMs`), the same for every reader: a minute (`answerKeptMs`), a few seconds for
+what moves and is followed (`movingAnswerKeptMs`: the queues, the torrents), 10 minutes for the
+heaviest and what moves least (`slowAnswerKeptMs`: the libraries, what's missing, the grabs,
+Cleanuparr's settings). A write forgets every answer kept, and a service's webhook
+that service's: what changed is read again. A pull's request, whichever list it is for, and one that acts (anything but a GET) take no answer read before them (`ReadSince`).
 
 **Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
 (or the journal: Cleanuparr's removals, while Quai Home reaches it; or a **Share** sent through Quai,
 while its Identification runs), sending a snapshot when the answer changes. The Hub sets the list.
 _Avoid_: subscription, poller
 
-**Worked-out list**. A list Quai Home works out on its own, at its own pace, again after an action
-that changes it and on a pull, and that every screen reads as it is; so does a notification of
+**Worked-out list**. A list Quai Home works out and keeps, again after an action that changes it
+(its own, at once; another screen's, a *home change*, for its next reader) and on a pull, and that every screen reads as it is; so does a notification of
 *To fix*: what the app shows and what is notified come from one working out (the requests waiting
-notify from the request flow's watch). *To fix* and the requests waiting (every 2 minutes), Upcoming's
-own reads (every 10 minutes) and *Free up space* (every 15 minutes) are; Upcoming's deletions and
+notify from the request flow's watch). One something comes from while nobody looks is also worked
+out at its own pace: *To fix* (every 2 minutes: its notifications) and Upcoming's own reads (every
+10 minutes: the space back remembered at night). One that is only shown is worked out when it is
+read and the one kept is too old, and reads nothing while nobody looks: the requests waiting (kept
+2 minutes), *Free up space* (15 minutes) and *For you* (an hour). Upcoming's deletions and
 removals are the To fix list's. A service that didn't answer keeps its last items, with since when it is
 silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 
-**Home change** (`HomeChange`). What something done in Quai has just changed at home: a title added, a
-title (or only its files) deleted, a release grabbed from an interactive search, a tracker disabled or enabled, a request approved or declined. Each
-*worked-out list* says which ones it follows, and is worked out again after them, whichever screen,
-notification or Live Activity the action came from.
+**Home change** (`HomeReads.writtenSoFar`). What something done in Quai has just changed at home: a write
+to a service that came back, whichever screen, notification or Live Activity it came from. A
+*worked-out list* says which services' writes it follows (all of them, for *To fix* and *Free up
+space*): one worked out before such a write is never served again, and its next reader has it
+worked out. What a service changes by itself (a webhook) only forgets its kept answers.
 _Avoid_: event (a service's), action (a Live Activity's button)
 
 **Offline** (`HomeOffline`, 503). Quai Home and Quai Cloud aren't linked (no `QUAI_CLOUD_URL`, the
@@ -335,7 +341,7 @@ the Services tile, in the same call. It opens the Services screen.
 _Avoid_: service card, service widget
 
 **Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as
-the Home draws it now, at the size chosen at its top (*Small*, *Large*, *Extra Large* for the tiles of posters); the size a tile has on the Home is marked, and another one gives it that size. Under *Seerr*, a tile for each **Seerr list** of the home, then *For you*. Views that draw the same now (Transfers' with a Quai Home
+the Home draws it now, at the size chosen at its top (*Small*, *Large*, *Extra Large* for the tiles of posters); the size a tile has on the Home is marked, and another one gives it that size. Under *Seerr*, a tile for each **Seerr list** of the home, then *For you*; last, **Machine**. Views that draw the same now (Transfers' with a Quai Home
 that keeps no **Transfer readings**, Trackers' before its downloads are counted) are one tile. A tap on + adds one
 at the end of the board on screen, at the size it is drawn. Opened from a tile's long press (*Add a Tile*) and by + while the Home is edited. A
 tile removed from the Home is added again there.
@@ -364,8 +370,8 @@ the client's name when none answers; no tile in a home without a download client
 counts their torrents by what each does now: downloading, seeding, *stopped*. With the **Transfer
 readings**, it draws the last 24 hours, a bar an hour (what was sent up from the middle, what was
 taken down from it), with what they add up to: large, between the speeds and the counts; small, in
-place of the speeds; the speeds alone are its other view (**Tile gallery**), and the small tile's whenever no client answers. The one Home tile
-that is followed (**Follow**). It opens the screen of the same name: every torrent of the download
+place of the speeds; the speeds alone are its other view (**Tile gallery**), and the small tile's whenever no client answers. A followed
+tile (**Follow**). It opens the screen of the same name: every torrent of the download
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its
 speeds, the time left, its size, its ratio, its tracker, and its client in a home with several;
@@ -389,8 +395,25 @@ written without the other. The **Transfers** tile shows the last 24 hours; none 
 was kept.
 _Avoid_: traffic, volume, transfer history
 
+**Machine** (`Machine`, `MachineTile`). The machine Quai Home runs on, and its Home tile: how much of its processor
+(*CPU*, every core's together) and of its *Memory* is in use now, and what it takes and sends on its *Network*, down
+and up. Quai Home reads it by itself, from its kernel's counters (`MachineCounters`): no service is asked. In use
+leaves out the time spent waiting for a disk, and the memory the disk's cache gives back when asked. The network is the
+one of the interface the machine goes out by, everything on it (the home's own network too), and is there only once
+the machine's counters are mounted in Quai Home (`QUAI_MACHINE_NET_DIR`). Small, two rings and the two speeds; large,
+each over its last 24 hours, from the **Machine readings**. On no Home until added from the **Tile gallery**, which
+offers it with a Quai Home from 3.56.0 that can read its machine. Followed (**Follow**); it opens nothing.
+In French: *Machine*, *CPU*, *Mémoire*, *Réseau*.
+_Avoid_: server (Quai's, or a media server), host, system, NAS; bandwidth
+
+**Machine readings** (`MachineHour`, `machine/readings`). What the **Machine** did, hour by hour, each hour its
+average: the last 24 hours, kept by Quai Home. Its counters are read every 5 minutes, and what it did since goes to the
+hour of the read; nothing the first time Quai Home reads them, nor after more than an hour without a read. An hour
+nothing was kept for isn't one at zero: the curves break over it.
+_Avoid_: history, metrics
+
 **Follow**. A screen reading something again every few seconds while it is shown, and only then: the
-Home follows its Transfers tile, and Transfers its torrents, every 5 seconds. What is followed stops being read once its screen
+Home follows its Transfers and its **Machine** tiles, and Transfers its torrents, every 5 seconds. What is followed stops being read once its screen
 is covered, its tab left or the app behind. A followed tile says so by the dot at the end of its
 header (`FollowDot`).
 _Avoid_: live (the Live Activities', the Live bar's), poll, watch (a **Watch** is Quai Home's)
@@ -672,7 +695,7 @@ recommendations (through Seerr) for the 15 titles the home watched last on its m
 series) and, after them, added last to Radarr and Sonarr, each idea once with the titles that recommend
 it (its *because*, and *watched* for those watched, which weigh double), most recommended first, then
 the best rated. Only titles free to request: none the library has, Seerr was asked for, or anyone
-played on a media server. Worked out by Quai Home every hour and right after a title is added or deleted, the 100 best
+played on a media server. A worked-out list, worked out when read and kept an hour, or until a title is added or deleted, the 100 best
 kept; the iPhone lists them all, the best first: its tile shows the best four, the screen it opens
 every one. A pull works them out again. The screen's filters keep the ideas of a kind, of a genre
 (TMDB's, as Seerr names it for movies or for series; an idea's `genres`), rated 7 or 8 and more, or
@@ -767,8 +790,8 @@ _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead tor
 
 **Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one
 go: their torrents leave the download client with their files. Opened from Storage (a row there while anything
-only seeds, whatever the free space), from the Home's large Storage tile, whichever its view (a line under it, the same while) and from a Disk low alert. Quai Home works it out every 15 minutes (its
-*check*, whose time the sheet shows), so it shows at once; a pull, and a removal, work it out again. A
+only seeds, whatever the free space), from the Home's large Storage tile, whichever its view (a line under it, the same while) and from a Disk low alert. Quai Home works it out when it is read and keeps it 15 minutes (its
+*check*, whose time the sheet shows); a pull, and a removal, work it out again. A
 worked-out list: Radarr or Sonarr not answering keeps the titles of the check before, with since when
 (none right after a removal); without a download client, nothing is listed.
 A tool, not a fix: nothing notifies.
@@ -823,7 +846,7 @@ _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
-The screen's are a worked-out list, every 2 minutes. One approved on the screen stays under them, *Approved*,
+The screen's are a worked-out list, worked out when read and kept 2 minutes. One approved on the screen stays under them, *Approved*,
 until the screen is left: **Open** goes to its *Title page* (*Search now* and *Interactive search* are there),
 once Seerr has sent the title to Radarr or Sonarr.
 

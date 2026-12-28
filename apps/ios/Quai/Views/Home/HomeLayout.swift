@@ -4,12 +4,50 @@ import SwiftUI
 /// kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
 /// a service tile among them for each service (`services:radarr`), and a tile for each Seerr list
 /// (`seerr:trending`).
+/// What the Home had to show the last time Quai Home had answered everything: its tiles by name and the
+/// counts' row, a line each, kept on this iPhone. At the next launch each keeps its place while Quai Home is
+/// waited for. A Seerr list's tile carries the list's name after a tab: its header says it while it waits.
+struct HomeShown: Equatable {
+    static let storageKey = "homeShown"
+    /// Not a tile's name: none is a single word starting so.
+    private static let counts = "counts-row"
+
+    let names: String
+
+    init(names: String) { self.names = names }
+
+    init(tiles: [HomeTile], counts: Bool, listName: (HomeTile) -> String? = { _ in nil }) {
+        let lines = tiles.map { tile in
+            // On one line, whatever Seerr calls the list.
+            let name = listName(tile)?.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
+            return name.map { "\(tile.id)\t\($0)" } ?? tile.id
+        }
+        names = (lines + (counts ? [Self.counts] : [])).joined(separator: "\n")
+    }
+
+    /// Each line's list name by its tile's name; none is an empty one.
+    private var lines: [Substring: Substring] {
+        names.split(separator: "\n").reduce(into: [:]) { lines, line in
+            let parts = line.split(separator: "\t", maxSplits: 1)
+            if let id = parts.first { lines[id] = parts.count > 1 ? parts[1] : "" }
+        }
+    }
+
+    func had(_ tile: HomeTile) -> Bool { lines[Substring(tile.id)] != nil }
+    var hadCounts: Bool { lines[Substring(Self.counts)] != nil }
+
+    /// The name a Seerr list's tile had, when it was kept.
+    func listName(of tile: HomeTile) -> String? {
+        lines[Substring(tile.id)].flatMap { $0.isEmpty ? nil : String($0) }
+    }
+}
+
 enum HomeTile: Hashable, Identifiable {
     case upcoming, addedToLibrary, wanted, downloaded
     /// The first Seerr list of the home, where For you was: it holds that list's place on a Home that
     /// never chose a Seerr list, and is never drawn itself (`HomeLayout.placing`).
     case seerrLists
-    case forYou, spotted, storage, services, transfers, trackers
+    case forYou, spotted, storage, services, transfers, trackers, machine
     case upcomingCalendar, transfersSpeeds, trackersRatio, storageTrend, storageFills, spottedLatest
     // The service tiles (GLOSSARY), in the Services tile's order.
     case radarr, sonarr, prowlarr, qbittorrent, transmission, deluge, rtorrent, sabnzbd, nzbget, jellyfin, plex, silo, seerr
@@ -24,7 +62,7 @@ enum HomeTile: Hashable, Identifiable {
         (.addedToLibrary, "recentlyAdded"),
         (.wanted, "wanted"), (.downloaded, "downloaded"), (.seerrLists, "seerr"), (.forYou, "forYou"),
         (.spotted, "spotted"), (.storage, "storage"), (.services, "services"), (.transfers, "transfers"),
-        (.trackers, "trackers"),
+        (.trackers, "trackers"), (.machine, "machine"),
         (.upcomingCalendar, "upcoming:calendar"), (.transfersSpeeds, "transfers:speeds"),
         (.trackersRatio, "trackers:ratio"), (.storageTrend, "storage:trend"), (.storageFills, "storage:fills"),
         (.spottedLatest, "spotted:latest"),
@@ -87,8 +125,8 @@ enum HomeTile: Hashable, Identifiable {
     }
 
     /// Another view of a kind: on the Home only once added from the gallery, and gone when removed.
-    /// For you too, since the Seerr lists took its place.
-    var isOtherView: Bool { kind != self || self == .forYou }
+    /// For you too, since the Seerr lists took its place, and Machine, which no Home has until asked.
+    var isOtherView: Bool { kind != self || self == .forYou || self == .machine }
 
     /// A tile of posters: it has a third size, extra large, two rows of them.
     var hasExtraLarge: Bool {
@@ -114,6 +152,9 @@ enum HomeTile: Hashable, Identifiable {
     /// The kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
 
+    /// The kinds the tile gallery lists.
+    static let galleryKinds = kinds + [.machine]
+
     /// Every view of this tile's kind, the kind's own first.
     var views: [HomeTile] { Self.allCases.filter { $0.kind == kind } }
 
@@ -129,6 +170,7 @@ enum HomeTile: Hashable, Identifiable {
         case .trackers: String(localized: "Trackers")
         case .spotted: String(localized: "Spotted")
         case .seerrLists: ServiceLook.name("seerr")
+        case .machine: String(localized: "Machine")
         default: String(localized: "For you")
         }
     }
@@ -169,6 +211,7 @@ enum HomeTile: Hashable, Identifiable {
         case .storageFills: "square.stack.3d.up"
         case .spotted: "rectangle.grid.1x2"
         case .spottedLatest: "star"
+        case .machine: MachineTile.symbol
         case .seerrList, .seerrLists, .forYou: SeerrListTile.symbol
         default: "square"
         }

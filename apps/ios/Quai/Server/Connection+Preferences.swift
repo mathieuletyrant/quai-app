@@ -15,6 +15,8 @@ extension Connection {
         homeLayout = HomeLayout(preferences.homeTiles)
         devicePreferences = preferences
         try await preferencesSave.save { _ = try await self.requiredClient().savePreferences(body: .json(preferences)).ok }
+        // Quai Home has them: the next launch opens on these tiles.
+        remember(preferences, of: \.devicePreferences)
     }
 
     /// This iPhone's preferences (the Home's tiles, its notifications) and its flows; a failure
@@ -32,6 +34,8 @@ extension Connection {
         guard let read = try await preferencesSave.read({ try await preferences() }) else { return }
         homeLayout = HomeLayout(read.homeTiles)
         devicePreferences = read
+        didRead(\.devicePreferences)
+        remember(read, of: \.devicePreferences)
     }
 
     /// Temporary (docs/temporary-code.md): Settings offers Viewers on a Quai Home that keeps them for

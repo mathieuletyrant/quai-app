@@ -18,6 +18,27 @@ extension Connection {
         transfersAnswered = true
     }
 
+    /// The Machine tile's read, as `loadTransfers`. One the Home left before its answer (it can take a second) says
+    /// nothing of the machine: the dot stays as it was.
+    func loadMachine() async {
+        guard let read = try? await requiredClient().getMachine().ok.body.json else {
+            if !Task.isCancelled { machineAnswered = false }
+            return
+        }
+        machine = read
+        machineAnswered = true
+    }
+
+    /// Whether this Quai Home has the machine's read: from before, it isn't asked.
+    var readsMachine: Bool { WhatsNew.home(health?.version, has: WhatsNew.machineHome) }
+
+    /// Whether the tile gallery offers the Machine tile: once Quai Home said it can read its machine.
+    var offersMachine: Bool { Self.offersMachine(home: health?.version, machine: machine) }
+
+    nonisolated static func offersMachine(home version: String?, machine: Components.Schemas.Machine?) -> Bool {
+        WhatsNew.home(version, has: WhatsNew.machineHome) && machine?.now != nil
+    }
+
     /// Whether this Quai Home lists its download clients' torrents: the Transfers tile opens them.
     var listsTorrents: Bool { WhatsNew.home(health?.version, has: WhatsNew.torrentsHome) }
 

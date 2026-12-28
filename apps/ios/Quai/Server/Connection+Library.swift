@@ -5,10 +5,13 @@ import OpenAPIRuntime
 extension Connection {
     /// The library, read again. Quai Home is told which one this iPhone holds (its `version`): while
     /// it is still that one, nothing is sent again, and a large library costs a few bytes.
-    func loadLibrary() async {
+    /// `now` (a pull to refresh) has Quai Home read Radarr and Sonarr anew.
+    func loadLibrary(now: Bool = false) async {
+        // The library of the last launch is the one held.
+        await showLastRead()
         let held = library
         await read(\.library) { client in
-            let answer = try await client.getLibrary(query: .init(unless: held?.version))
+            let answer = try await client.getLibrary(query: .init(unless: held?.version, read: now ? .now : nil))
             // Still the library held: nothing came. Any other answer is read once, never asked twice.
             if let held, case .notModified = answer { return held }
             var read = try answer.ok.body.json

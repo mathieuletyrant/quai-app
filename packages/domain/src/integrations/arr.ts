@@ -1,7 +1,7 @@
 import { type GrabRelease as AskedGrab, type JournalMetadatum, type MediaFile, type Release, say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 
 /**
  * What Radarr and Sonarr share: they run on the same framework, so their images, dates, queue,
@@ -604,7 +604,8 @@ export const arrLibrary = <S extends "radarr" | "sonarr">(service: S) => {
   const queueRowsRead: Of<typeof QueuePage.Type> = {
     service,
     path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
-    schema: QueuePage
+    schema: QueuePage,
+    keptMs: movingAnswerKeptMs
   }
   const qualityProfiles: Of<typeof QualityProfiles.Type> = { ...qualityProfilesRead(service), service }
   const mountsRead: Of<DiskSpaces> = { service, path: "/api/v3/diskspace", schema: DiskSpaces }

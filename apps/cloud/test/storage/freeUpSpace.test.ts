@@ -289,7 +289,13 @@ describe("GET /api/storage/seeding-only", () => {
     }).pipe(Effect.provide(TestApp)))
 })
 
-describe("the list worked out every 15 minutes", () => {
+/** An iPhone reading the list: worked out when none is kept, or the one kept is past its 15 minutes. */
+const read = Effect.flatMap(
+  FreeUpSpace,
+  (space) => space.list({ posters: true, checkedAt: true, since: true, seedTime: true, now: false })
+)
+
+describe("the list worked out when read, kept 15 minutes", () => {
   /** What the app reads of the stack for the list: qBittorrent's torrents and files, the queues, the lookups. */
   const stackReads = (home: { readonly calls: ReadonlyArray<Call> }) =>
     home.calls.filter((call) => call.method === "GET").length
@@ -297,7 +303,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("served at once, posters included, once checked: nothing read of the stack", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       // Past the minute the app's screens are served the same answers.
       yield* TestClock.adjust("14 minutes")
       const before = stackReads(home)
@@ -313,7 +319,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("an app that can't read posters gets the list kept without them", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       const list = yield* api.seedingOnly({ query: {} })
       expect(list.items.map((item) => "posterUrl" in item)).toEqual([false, false, false])
       expect(list.sizeBytes).toBeGreaterThan(0)
@@ -325,7 +331,7 @@ describe("the list worked out every 15 minutes", () => {
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/info": () => ({ json: torrents }) })
       })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       torrents = torrents.filter((torrent) => torrent.hash !== up && torrent.hash !== upFolder)
       yield* TestClock.adjust("2 minutes")
       expect((yield* api.seedingOnly({ query: {} })).items.map((item) => item.title)).toContain("Up (2009)")
@@ -340,7 +346,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("when it was checked, for an app that asks: the time of the check, not of the read", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       yield* TestClock.adjust("4 minutes")
       expect((yield* api.seedingOnly({ query: { with: "posters", checked: "at" } })).checkedAt).toBe(now)
       const pulled = yield* api.seedingOnly({ query: { with: "posters", read: "now", checked: "at" } })
@@ -350,7 +356,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("each torrent's seed time, for an app that asks: a cross-seed added later has seeded less", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       const seedTimes = (list: typeof SeedingOnly.Type) =>
         list.items.map((item) => [item.title, item.torrents.map((torrent) => torrent.seedingSeconds)])
       const expected = [
@@ -365,7 +371,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("no seed time unless asked: an older app can't read it", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       for (const query of [{ with: "posters" }, { read: "now" }] as const) {
         const torrents = (yield* api.seedingOnly({ query })).items.flatMap((item) => item.torrents)
         expect(torrents.length).toBeGreaterThan(0)
@@ -376,7 +382,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("no time of the check unless asked: an older app can't read it", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       expect("checkedAt" in (yield* api.seedingOnly({ query: { with: "posters" } }))).toBe(false)
       expect("checkedAt" in (yield* api.seedingOnly({ query: { read: "now" } }))).toBe(false)
     }).pipe(Effect.provide(TestApp)))
@@ -384,7 +390,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("a check that found nothing to list still says when", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ disk: {}, answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       expect(yield* api.seedingOnly({ query: { checked: "at" } })).toEqual({
         items: [],
         sizeBytes: 0,
@@ -396,7 +402,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("a check missed (Quai Home offline): past 15 minutes, worked out on the read", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       yield* TestClock.adjust("15 minutes")
       const before = stackReads(home)
       yield* api.seedingOnly({ query: { with: "posters" } })
@@ -411,10 +417,10 @@ describe("the list worked out every 15 minutes", () => {
           "radarr GET /api/v3/queue": () => queueDown ? { status: 500 } : { json: { records: [] } }
         })
       })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       queueDown = true
       yield* TestClock.adjust("15 minutes")
-      yield* (yield* FreeUpSpace).check
+      yield* read
       const kept = yield* api.seedingOnly({ query: { with: "posters", unavailable: "since" } })
       expect([kept.unavailable, kept.items.length, kept.unavailableSince]).toEqual([
         ["radarr"],
@@ -431,7 +437,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("a service that didn't answer the first check: nothing listed, Quai can't be sure", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes, { "radarr GET /api/v3/queue": { status: 500 } }) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       const list = yield* api.seedingOnly({ query: { unavailable: "since" } })
       expect(list).toEqual({
         items: [],
@@ -444,7 +450,7 @@ describe("the list worked out every 15 minutes", () => {
   it.effect("a check without qBittorrent reached isn't kept: once it is, the read lists what only seeds", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       yield* home.servicesChanged([...services])
       yield* TestClock.adjust("2 minutes")
       const list = yield* api.seedingOnly({ query: { with: "posters" } })
@@ -470,11 +476,25 @@ describe("the list worked out every 15 minutes", () => {
       expect(home.calls.filter((call) => call.path.includes("/lookup"))).toHaveLength(3)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("the check never fails: Quai Home offline, nothing kept, next time", () =>
+  it.effect("Quai Home offline: the read fails, nothing is kept, and the next one works it out", () =>
     Effect.gen(function*() {
       const { home } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* home.disconnect
-      yield* (yield* FreeUpSpace).check
+      expect((yield* Effect.flip(read))._tag).toBe("HomeOffline")
+      yield* home.connect
+      expect((yield* read).items).toHaveLength(3)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("nobody reading: nothing is read of the stack, however long", () =>
+    Effect.gen(function*() {
+      const { home } = yield* phoneOn({ answer: recordedHome(routes) })
+      yield* read
+      const before = stackReads(home)
+      yield* TestClock.adjust("2 hours")
+      expect(stackReads(home)).toBe(before)
+      // The next reader finds it past its 15 minutes: worked out for them.
+      yield* read
+      expect(stackReads(home)).toBeGreaterThan(before)
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -527,7 +547,7 @@ describe("POST /api/storage/seeding-only/remove", () => {
           }
         })
       })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       yield* api.removeSeedingOnly({ payload: { ids: [[up, upFolder].sort()[0]!] } })
       const list = yield* api.seedingOnly({ query: { with: "posters" } })
       expect(list.items.map((item) => item.title)).toEqual(["Andor · Season 1", "About Time (2013)"])
@@ -549,7 +569,7 @@ describe("POST /api/storage/seeding-only/remove", () => {
           }
         })
       })
-      yield* (yield* FreeUpSpace).check
+      yield* read
       yield* api.removeSeedingOnly({ payload: { ids: [[up, upFolder].sort()[0]!] } })
       const list = yield* api.seedingOnly({ query: { with: "posters", unavailable: "since" } })
       expect([list.items, list.unavailable]).toEqual([[], ["radarr"]])

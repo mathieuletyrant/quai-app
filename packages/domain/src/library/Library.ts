@@ -29,7 +29,6 @@ import type { Activity } from "../flows/Engine.ts"
 import { movieKey, seriesKey, titleKeyOf } from "../flows/Events.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { deletedFilesRead, libraryImportsRead, lookupRead } from "../integrations/arr.ts"
@@ -188,7 +187,6 @@ export class Library extends Context.Service<Library, {
       const journal = yield* Journal
       const fixes = yield* Fixes
       const titles = yield* TitleReads
-      const changes = yield* HomeChanges
       const toPick = yield* AddedToPick
       const { movieOf, required, seriesOf } = titles
 
@@ -759,9 +757,9 @@ export class Library extends Context.Service<Library, {
         torrents,
         search,
         releases,
-        grab: (libraryId, release) => changes.changing("releaseGrabbed", grab(libraryId, release)),
+        grab,
         choices,
-        add: (device, request) => changes.changing("titleAdded", add(device, request)),
+        add,
         monitor,
         setMonitored,
         setNextSeasons

@@ -11,7 +11,7 @@ import {
   type ServiceState
 } from "@quai/api"
 import type { Planned } from "@quai/domain/fixes/PlannedDeletion.ts"
-import { answerKeptMs } from "@quai/domain/home/HomeReads.ts"
+import { movingAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
 import type { RadarrMovie } from "@quai/domain/integrations/radarr.ts"
 import type { SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
 import { xmlRpcMulticall } from "@quai/domain/integrations/xmlRpc.ts"
@@ -88,6 +88,8 @@ const allServices: ReadonlyArray<HomeProtocol.HomeService> = [
 const routes: Readonly<Record<string, Recording>> = {
   "radarr GET /api/v3/movie": "radarr/movies.json",
   "sonarr GET /api/v3/series": "sonarr/series.json",
+  "radarr GET /api/v3/health": { json: [] },
+  "sonarr GET /api/v3/health": { json: [] },
   "prowlarr GET /api/v1/health": { json: [] },
   "qbittorrent GET /api/v2/transfer/info": "qbittorrent/transfer-info.json",
   "jellyfin GET /Sessions": { json: [{ Id: "s1", NowPlayingItem: { Id: "i1", Name: "Dune" } }] },
@@ -912,7 +914,7 @@ describe("GET /api/transfers", () => {
     Effect.gen(function*() {
       const { home, transfers } = yield* phoneOn({ answer: recordedHome(listing), services: ["qbittorrent"] })
       yield* transfers.transfers()
-      yield* TestClock.adjust(answerKeptMs - 1)
+      yield* TestClock.adjust(movingAnswerKeptMs - 1)
       yield* transfers.transfers()
       // Its speeds and its torrents: two calls a read.
       expect(home.calls).toHaveLength(2)
@@ -925,7 +927,7 @@ describe("GET /api/transfers", () => {
     Effect.gen(function*() {
       const { api, home, transfers } = yield* phoneOn({ answer: recordedHome(listing), services: ["qbittorrent"] })
       yield* api.overview()
-      yield* TestClock.adjust(answerKeptMs)
+      yield* TestClock.adjust(movingAnswerKeptMs)
       yield* transfers.transfers()
       // The Services tile's calls (its speeds, its version, its torrents), then the speeds and the torrents again.
       expect(home.calls).toHaveLength(5)
@@ -1037,7 +1039,7 @@ describe("GET /api/transfers/torrents", () => {
     Effect.gen(function*() {
       const { home, transfers } = yield* phoneOn({ answer: recordedHome(listed), services: ["qbittorrent"] })
       yield* transfers.torrents()
-      yield* TestClock.adjust(answerKeptMs - 1)
+      yield* TestClock.adjust(movingAnswerKeptMs - 1)
       yield* transfers.torrents()
       expect(home.calls).toHaveLength(1)
       yield* TestClock.adjust(1)
@@ -1100,9 +1102,10 @@ describe("POST /api/transfers/torrents/:action", () => {
     Effect.gen(function*() {
       const { home, transfers } = yield* on({ "qbittorrent POST /api/v2/torrents/stop": done })
       yield* transfers.torrents()
+      // What acts reads the torrents anew, to find the one it acts on; then the list does, after the write.
       yield* transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
       yield* transfers.torrents()
-      expect(home.calls.filter((call) => call.method === "GET")).toHaveLength(2)
+      expect(home.calls.filter((call) => call.method === "GET")).toHaveLength(3)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("remove: out of the client with its files, and in the journal by its name", () =>
@@ -1144,7 +1147,7 @@ describe("POST /api/transfers/torrents/:action", () => {
       expect(other).toMatchObject({ _tag: "TorrentActionFailed", message: "Deluge isn't reached" })
       expect(inLanguage(other.message, "fr")).toBe("Deluge n'est pas joignable")
       // Past what was kept of its torrents: it is asked again, and doesn't answer.
-      yield* TestClock.adjust(answerKeptMs)
+      yield* TestClock.adjust(movingAnswerKeptMs)
       const silent = yield* phoneOn({ answer: recordedHome({}), services: ["qbittorrent"] })
       const unanswered = yield* Effect.flip(
         silent.transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })

@@ -1,7 +1,7 @@
 import { say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   etaAt,
@@ -201,17 +201,20 @@ export const rtorrentClient = {
       ),
       progressOf(hashes)
     ),
-  transferRead: read(
-    xmlRpcMulticall([
-      { method: "throttle.global_down.rate", params: [] },
-      { method: "throttle.global_up.rate", params: [] },
-      { method: "throttle.global_down.total", params: [] },
-      { method: "throttle.global_up.total", params: [] }
-    ]),
-    TransferOfThrottle
-  ),
+  transferRead: {
+    ...read(
+      xmlRpcMulticall([
+        { method: "throttle.global_down.rate", params: [] },
+        { method: "throttle.global_up.rate", params: [] },
+        { method: "throttle.global_down.total", params: [] },
+        { method: "throttle.global_up.total", params: [] }
+      ]),
+      TransferOfThrottle
+    ),
+    keptMs: movingAnswerKeptMs
+  },
   versionRead: { ...call("system.client_version", [], Schema.String), tolerated: true },
-  torrentsRead: call("d.multicall2", ["", "main", ...listedFields], Listed),
+  torrentsRead: { ...call("d.multicall2", ["", "main", ...listedFields], Listed), keptMs: movingAnswerKeptMs },
   seeding: {
     finishedRead: call("d.multicall2", ["", "main", ...finishedFields], Finished),
     filesRead: (hash) => call("f.multicall", [hash.toUpperCase(), "", "f.path=", "f.size_bytes="], Files)

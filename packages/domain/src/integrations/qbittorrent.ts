@@ -1,7 +1,7 @@
 import { say } from "@quai/api"
 import { Option, Schema, SchemaGetter } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
   Connection,
   type DownloadClient,
@@ -35,7 +35,12 @@ export const torrentFilesRead = (hash: string): Read<ReadonlyArray<TorrentFile>>
 })
 
 /** Its speeds and, with them, `connected`; `firewalled`: peers can't reach it; `disconnected`: it reaches no one. */
-export const transferRead: Read<Transfer> = { service, path: "/api/v2/transfer/info", schema: Transfer }
+export const transferRead: Read<Transfer> = {
+  service,
+  path: "/api/v2/transfer/info",
+  schema: Transfer,
+  keptMs: movingAnswerKeptMs
+}
 
 /** The same answer, read for its connection alone. */
 const ConnectionOfTransfer = Schema.Struct({ connection_status: Schema.optional(Schema.String) }).pipe(
@@ -88,7 +93,12 @@ export const qbittorrentClient = {
     schema: Schema.String,
     tolerated: true
   },
-  torrentsRead: { service, path: "/api/v2/torrents/info", schema: Schema.Array(ListedTorrent) },
+  torrentsRead: {
+    service,
+    path: "/api/v2/torrents/info",
+    schema: Schema.Array(ListedTorrent),
+    keptMs: movingAnswerKeptMs
+  },
   seeding: { finishedRead: finishedTorrentsRead, filesRead: torrentFilesRead },
   // Its transfer info says it, from what it sees itself: every minute costs nothing.
   connection: { read: { service, path: transferRead.path, schema: ConnectionOfTransfer }, everySeconds: 60 },
