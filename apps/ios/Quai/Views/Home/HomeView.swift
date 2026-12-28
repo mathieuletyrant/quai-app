@@ -644,7 +644,9 @@ struct HomeView: View {
             return WaitingTile(title: ServiceLook.name(service), systemImage: ServiceLook.symbol(service), color: ServiceLook.color(service), small: small)
         }
         let header = Self.headers[tile.kind]
-        return WaitingTile(title: name(tile), systemImage: header?.0 ?? "square", color: header?.1 ?? Palette.ok, small: small)
+        // Its kind's title, as its header says once drawn ("Storage"), not its view's name ("Trend").
+        let title = tile.seerrListId.flatMap { connection.seerrList($0)?.name } ?? tile.title
+        return WaitingTile(title: title, systemImage: header?.0 ?? "square", color: header?.1 ?? Palette.ok, small: small)
     }
 
     @ViewBuilder private func kindContent(_ tile: HomeTile, size: TileSize) -> some View {
