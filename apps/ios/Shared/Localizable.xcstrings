@@ -2494,6 +2494,16 @@
         }
       }
     },
+    "A download SABnzbd takes shows its progress on its Live Activity, and its speed in Transfers. Add SABnzbd on the console's Services page." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un téléchargement pris par SABnzbd affiche sa progression sur son Activité en direct, et sa vitesse dans Transferts. Ajoutez SABnzbd dans la page Services de la console."
+          }
+        }
+      }
+    },
     "A Live Activity left without news ends where it is after the expiry." : {
       "localizations" : {
         "fr" : {
@@ -11132,6 +11142,16 @@
     },
     "Usenet" : {
       "shouldTranslate" : false
+    },
+    "Usenet downloads, with SABnzbd" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les téléchargements Usenet, avec SABnzbd"
+          }
+        }
+      }
     },
     "VPN down" : {
       "localizations" : {

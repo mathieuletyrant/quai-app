@@ -2,7 +2,8 @@ import {
   type DownloadClientService,
   DownloadClientService as DownloadClientServices,
   journalSourceNames,
-  say
+  say,
+  type SeedingClientService
 } from "@quai/api"
 import { Clock, Effect, Option } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
@@ -15,6 +16,7 @@ import { type Integration, readSnapshot, runningWhere, type WatchContext, watchO
 import { makeLastingState } from "./lasting.ts"
 import { qbittorrentClient } from "./qbittorrent.ts"
 import { rtorrentClient } from "./rtorrent.ts"
+import { sabnzbdClient } from "./sabnzbd.ts"
 import { transmissionClient } from "./transmission.ts"
 
 /** Every download client Quai reads, by its service. */
@@ -22,7 +24,8 @@ export const downloadClients: Readonly<Record<DownloadClientService, DownloadCli
   qbittorrent: qbittorrentClient,
   transmission: transmissionClient,
   deluge: delugeClient,
-  rtorrent: rtorrentClient
+  rtorrent: rtorrentClient,
+  sabnzbd: sabnzbdClient
 }
 
 /**
@@ -35,7 +38,29 @@ export const downloadClientsOf = (services: ReadonlyArray<string>): ReadonlyArra
     downloadClients[service]
   )
 
-/** A client that takes torrents out with their files: what Free up space removes from. */
+/** A client that seeds the torrents it finished: every one but Usenet's. */
+export type SeedingClient = DownloadClient & Required<Pick<DownloadClient, "seeding">> & {
+  readonly service: SeedingClientService
+}
+
+export const seeds = (client: DownloadClient): client is SeedingClient => client.seeding !== undefined
+
+/** The clients that seed, by their service. */
+export const seedingClients: Readonly<Record<SeedingClientService, SeedingClient>> = {
+  qbittorrent: qbittorrentClient,
+  transmission: transmissionClient,
+  deluge: delugeClient,
+  rtorrent: rtorrentClient
+}
+
+/**
+ * The home's download clients that seed: the ones whose finished torrents are read (seed cleanups,
+ * Free up space, a title's torrents, the ratios).
+ */
+export const seedingClientsOf = (services: ReadonlyArray<string>): ReadonlyArray<SeedingClient> =>
+  downloadClientsOf(services).filter(seeds)
+
+/** A client that takes torrents out with their files: what Transfers, Free up space and Delete remove from. */
 export type FreeingClient = DownloadClient & Required<Pick<DownloadClient, "removal">>
 
 export const canRemove = (client: DownloadClient): client is FreeingClient => client.removal !== undefined
@@ -43,53 +68,93 @@ export const canRemove = (client: DownloadClient): client is FreeingClient => cl
 export const isDownloadClient = (service: string): service is DownloadClientService =>
   DownloadClientServices.literals.some((candidate) => candidate === service)
 
-/** A torrent's info hash. A grab sent to a Usenet client has a job id instead: no client Quai reads can have it. */
-const isTorrentHash = (downloadId: string | null) =>
-  downloadId !== null && /^([0-9a-f]{40}|[0-9a-f]{64})$/i.test(downloadId)
-
-/** Running activities on a torrent whose current step shows progress. */
-const downloading = (context: WatchContext): ReadonlyArray<Activity> =>
+/**
+ * Running activities on a download whose current step shows progress and that a client of
+ * `clients` follows: one in a client Quai doesn't read (another Usenet client's job) is no one's.
+ */
+const downloading = (context: WatchContext, clients: ReadonlyArray<DownloadClient>): ReadonlyArray<Activity> =>
   runningWhere(
     context,
-    (activity, flow) => isTorrentHash(activity.downloadId) && flow.steps[activity.stepIndex]?.show.progress === true
+    (activity, flow) =>
+      activity.downloadId !== null && clients.some((client) => client.follows(activity.downloadId!)) &&
+      flow.steps[activity.stepIndex]?.show.progress === true
   )
 
 export const torrentsWatchId = (service: DownloadClientService) => `${service}:torrents`
+
+/** The watch of where a client has a download once it took all of it (`progressAfterRead`). */
+export const finishedWatchId = (service: DownloadClientService) => `${service}:finished`
+
+/**
+ * How long after a download left a client's first list the second is sure to have been read since:
+ * three of Quai Home's reads, a download moved from one to the other being in neither answer meanwhile.
+ */
+export const movedWithinMs = 15_000
+
+/** What a client is asked about the downloads followed: one read, or two for one that moves them once taken. */
+const progressReads = (client: DownloadClient, ids: ReadonlyArray<string>) => [
+  { id: torrentsWatchId(client.service), read: client.progressRead(ids) },
+  ...(client.progressAfterRead === undefined
+    ? []
+    : [{ id: finishedWatchId(client.service), read: client.progressAfterRead(ids) }])
+]
 
 /** What a download gone from the client says on its Live Activity. */
 export const removedDetail = say("downloadClients.removed")
 
 /**
- * What each download client last said of the downloads followed: which it was asked about, which it
- * has. A download is in one client, and Quai doesn't know which: it is gone once every client
- * reached was asked about it and none has it. A client that didn't answer says nothing, so nothing
- * is gone meanwhile.
+ * What each download client last said of the downloads followed, by the watch that asked
+ * (`progressReads`): which it was asked about, which it has. A download is in one of the clients
+ * that follow its id, and Quai doesn't know which: it is gone once every one of them reached was
+ * asked about it, everywhere it may have it, and none has it. A client that didn't answer says
+ * nothing, so nothing is gone meanwhile.
  */
 export const makePresence = () => {
-  const answers = new Map<
-    DownloadClientService,
-    { readonly asked: ReadonlySet<string>; readonly has: ReadonlySet<string> }
-  >()
+  const answers = new Map<string, {
+    readonly asked: ReadonlySet<string>
+    readonly has: ReadonlySet<string>
+    /** Since when each download asked about is missing from this answer, epoch milliseconds. */
+    readonly missingSince: ReadonlyMap<string, number>
+  }>()
+  /** Missing from this watch's last answer about it, since when; undefined while it has it or didn't say. */
+  const missingSince = (watchId: string, downloadId: string) => {
+    const answer = answers.get(watchId)
+    return answer?.asked.has(downloadId) === true && !answer.has.has(downloadId)
+      ? answer.missingSince.get(downloadId)
+      : undefined
+  }
   return {
     answered: (
-      service: DownloadClientService,
+      watchId: string,
       asked: ReadonlyArray<string>,
-      torrents: ReadonlyArray<Pick<TorrentProgress, "hash">>
+      torrents: ReadonlyArray<Pick<TorrentProgress, "hash">>,
+      now: number
     ) => {
-      answers.set(service, {
+      const has = new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
+      const before = answers.get(watchId)?.missingSince
+      answers.set(watchId, {
         asked: new Set(asked),
-        has: new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
+        has,
+        missingSince: new Map(asked.filter((id) => !has.has(id)).map((id) => [id, before?.get(id) ?? now]))
       })
     },
-    silent: (service: DownloadClientService) => {
-      answers.delete(service)
+    silent: (watchId: string) => {
+      answers.delete(watchId)
     },
-    /** No client among `reached` has it, each having answered about it. */
-    inNone: (downloadId: string, reached: ReadonlyArray<DownloadClient>) =>
-      reached.every((client) => {
-        const answer = answers.get(client.service)
-        return answer !== undefined && answer.asked.has(downloadId) && !answer.has.has(downloadId)
+    /**
+     * No client among `reached` that follows it has it, each having answered about it. A client that
+     * moves a download once taken is read in two places, a few seconds apart: it has left the first
+     * for `movedWithinMs` before it is missing from both.
+     */
+    inNone: (downloadId: string, reached: ReadonlyArray<DownloadClient>, now: number) => {
+      const following = reached.filter((client) => client.follows(downloadId))
+      return following.length > 0 && following.every((client) => {
+        const [first, ...after] = progressReads(client, [])
+        const left = missingSince(first!.id, downloadId)
+        return left !== undefined && (after.length === 0 || now - left >= movedWithinMs) &&
+          after.every(({ id }) => missingSince(id, downloadId) !== undefined)
       })
+    }
   }
 }
 export type Presence = ReturnType<typeof makePresence>
@@ -120,12 +185,13 @@ export const removedDownloads = (
  * clients: it says when none has a download any more.
  */
 export const downloadProgress = (client: DownloadClient, presence: Presence = makePresence()): Integration => {
+  /** The downloads this client is asked about: those it follows. */
   const hashesOf = (context: WatchContext) =>
-    [...new Set(downloading(context).map((activity) => activity.downloadId!))].sort()
+    [...new Set(downloading(context, [client]).map((activity) => activity.downloadId!))].sort()
   const removedNow = (context: WatchContext) =>
     Effect.map(Clock.currentTimeMillis, (now) => {
       const reached = downloadClientsOf(context.services)
-      return removedDownloads(downloading(context), (id) => presence.inNone(id, reached), now)
+      return removedDownloads(downloading(context, reached), (id) => presence.inNone(id, reached, now), now)
     })
   return {
     service: client.service,
@@ -134,26 +200,28 @@ export const downloadProgress = (client: DownloadClient, presence: Presence = ma
         const hashes = hashesOf(context)
         return hashes.length === 0 || !context.services.includes(client.service)
           ? []
-          : [watchOf(torrentsWatchId(client.service), client.progressRead(hashes), 5)]
+          : progressReads(client, hashes).map(({ id, read }) => watchOf(id, read, 5))
       },
       read: (snapshot, context) =>
         Effect.gen(function*() {
           const hashes = hashesOf(context)
-          const torrents = yield* readSnapshot(client.progressRead(hashes), snapshot)
+          const asked = progressReads(client, hashes).find(({ id }) => id === snapshot.watch.id)
+          if (asked === undefined) return []
+          const torrents = yield* readSnapshot(asked.read, snapshot)
           if (Option.isNone(torrents)) {
-            presence.silent(client.service)
+            presence.silent(asked.id)
             return []
           }
-          presence.answered(client.service, hashes, torrents.value)
+          presence.answered(asked.id, hashes, torrents.value, yield* Clock.currentTimeMillis)
           return [...torrents.value.map(progressEvent), ...(yield* removedNow(context))]
         }),
       // An answer that stays the same isn't sent again: one gone within its first minute is only seen as time passes.
       // `presence` is every client's: the first one reached speaks for all.
       tick: (context) =>
         downloadClientsOf(context.services)[0]?.service === client.service ? removedNow(context) : Effect.succeed([]),
-      failed: () =>
+      failed: (watch) =>
         Effect.sync(() => {
-          presence.silent(client.service)
+          presence.silent(watch.id)
           return []
         })
     },

@@ -100,6 +100,7 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   transmission: "download",
   deluge: "download",
   rtorrent: "download",
+  sabnzbd: "download",
   jellyfin: "play",
   plex: "play",
   silo: "play",

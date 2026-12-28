@@ -89,7 +89,8 @@ extension Connection {
         alerts?.services?.contains(service) ?? true
     }
 
-    /// Whether the home has a download client; false until known.
+    /// Whether the home has a download client that seeds (a torrent client: SABnzbd, on Usenet, has no
+    /// finished torrent to read); false until known.
     var hasDownloadClient: Bool { !downloadClientsReached.isEmpty }
 
     private var downloadClientsReached: [(Components.Schemas.Service, String)] {

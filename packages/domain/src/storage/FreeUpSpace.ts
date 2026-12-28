@@ -1,9 +1,9 @@
 import {
-  DownloadClientService,
   FreeUpSpaceFailed,
   type HomeOffline,
   say,
   sayCount,
+  SeedingClientService,
   type SeedingOnly as SeedingOnlyList,
   SeedingOnlyService,
   type SeedingOnlyTitle,
@@ -16,7 +16,7 @@ import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { atItsOwnPace, workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
-import { canRemove, downloadClientsOf, type FreeingClient } from "../integrations/downloadClients.ts"
+import { canRemove, type FreeingClient, type SeedingClient, seedingClientsOf } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -98,7 +98,10 @@ export const carryOverSeedingOnly = (
  * once per client that has it), and those titles.
  */
 const removalsOf = (titles: ReadonlyArray<SeedingOnlyTitle>, owners: Owners) => {
-  const removals = new Map<FreeingClient, { readonly hashes: Set<string>; readonly titles: Set<string> }>()
+  const removals = new Map<
+    SeedingClient & FreeingClient,
+    { readonly hashes: Set<string>; readonly titles: Set<string> }
+  >()
   for (const item of titles) {
     for (const torrent of item.torrents) {
       for (const client of removersOf(owners, torrent.hash) ?? []) {
@@ -211,7 +214,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
         const reached = yield* reads.services
-        const clients = downloadClientsOf(reached)
+        const clients = seedingClientsOf(reached)
         const none = { ...nothing([]), checkedAt: now, owners: noOwner }
         if (!clients.some(canRemove)) return none
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
@@ -252,18 +255,18 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           // A pull reads again what was read a moment ago: what it pulls for may be there.
           if (why === "pull") {
             yield* Effect.forEach(
-              [...DownloadClientService.literals, "radarr", "sonarr"] as const,
+              [...SeedingClientService.literals, "radarr", "sonarr"] as const,
               (service) => reads.forget(service)
             )
           }
-          const reached = downloadClientsOf(yield* reads.services).some(canRemove)
+          const reached = seedingClientsOf(yield* reads.services).some(canRemove)
           const { owners: _, ...list } = yield* workOut({ posters: true })
           return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })
         })
     })
     const list = (asked: Asked & { readonly now: boolean }) =>
       Effect.gen(function*() {
-        const reached = downloadClientsOf(yield* reads.services).some(canRemove)
+        const reached = seedingClientsOf(yield* reads.services).some(canRemove)
         const last = (yield* kept.latest({ pull: asked.now })).value
         // A download client reached since, or no longer: the list kept can't say.
         const served = last.reached === reached ? last : yield* kept.workOut("change")
@@ -275,7 +278,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const remove = (ids: ReadonlyArray<string>) =>
       kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
-        if (!downloadClientsOf(yield* reads.services).some(canRemove)) {
+        if (!seedingClientsOf(yield* reads.services).some(canRemove)) {
           return yield* Effect.fail(
             new FreeUpSpaceFailed({
               message: say("freeUpSpace.noClientReached")
@@ -309,7 +312,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         // Each title a gone mark, on every media disk: Quai can't tell which disk the client keeps it on.
         // Items of one title (two of its releases, each with its cross-seeds) are one mark, its first client's.
         const at = yield* Clock.currentTimeMillis
-        const byTitle = new Map<string, { bytes: number; readonly service: DownloadClientService }>()
+        const byTitle = new Map<string, { bytes: number; readonly service: SeedingClientService }>()
         for (const item of titles) {
           const service = removersOf(owners, item.torrents[0]!.hash)![0]!.service
           const mark = byTitle.get(item.title) ?? { bytes: 0, service }

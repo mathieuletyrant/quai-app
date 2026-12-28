@@ -4,6 +4,7 @@ import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   FinishedTorrent,
+  isTorrentHash,
   ListedTorrent,
   TorrentFile,
   TorrentProgress,
@@ -222,6 +223,7 @@ const sessionRead = rpc("core.get_session_status", [sessionFields], TransferOfSe
  */
 export const delugeClient = {
   service,
+  follows: isTorrentHash,
   progressRead: (hashes) => rpc("core.get_torrents_status", [{ id: hashes }, progress.fields], progress.schema),
   transferRead: sessionRead,
   versionRead: {

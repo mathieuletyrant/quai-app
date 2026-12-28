@@ -1,0 +1,67 @@
+{
+  "history": {
+    "total_size": "742.5 M",
+    "month_size": "742.5 M",
+    "week_size": "742.5 M",
+    "day_size": "742.5 M",
+    "slots": [
+      {
+        "completed": 1798439769,
+        "name": "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
+        "nzb_name": "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP.nzb",
+        "category": "movies",
+        "pp": "D",
+        "script": "None",
+        "report": "",
+        "url": null,
+        "status": "Queued",
+        "nzo_id": "SABnzbd_nzo_qxuqmlqz",
+        "storage": "",
+        "path": "/downloads/incomplete/Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
+        "script_line": "",
+        "download_time": 50,
+        "postproc_time": 0,
+        "stage_log": [
+          {
+            "name": "Source",
+            "actions": [
+              "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP.nzb"
+            ]
+          },
+          {
+            "name": "Download",
+            "actions": [
+              "Downloaded in 50 seconds at an average of 14.1 MB/s<br/>Age: 1139d"
+            ]
+          },
+          {
+            "name": "Servers",
+            "actions": [
+              "test=738.1 MB"
+            ]
+          }
+        ],
+        "downloaded": 750000000,
+        "completeness": null,
+        "fail_message": "",
+        "url_info": "",
+        "bytes": 750000000,
+        "size": "715.3 MB",
+        "meta": null,
+        "series": "",
+        "duplicate_key": null,
+        "md5sum": "",
+        "password": null,
+        "action_line": "",
+        "loaded": false,
+        "retry": false,
+        "archive": false,
+        "time_added": 1798439615
+      }
+    ],
+    "ppslots": 1,
+    "noofslots": 1,
+    "last_history_update": 2,
+    "version": "4.5.5"
+  }
+}

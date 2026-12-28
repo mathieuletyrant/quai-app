@@ -5,11 +5,11 @@ import {
   DiskMarkKind,
   DiskMarkService,
   type DiskReading,
-  type DownloadClientService,
   type HomeOffline,
   inLanguage,
   say,
   sayCount,
+  type SeedingClientService,
   type StoragePeriod
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -159,7 +159,7 @@ export const arrivedMark = (arrival: Arrival, day: string, known: StoredMark | u
 
 /** Something gone, as its mark: Upcoming's, done, or a title Free up space removed (the download client). */
 export interface Departure {
-  readonly service: "reclaimerr" | "cleanuparr" | "radarr" | "sonarr" | DownloadClientService
+  readonly service: "reclaimerr" | "cleanuparr" | "radarr" | "sonarr" | SeedingClientService
   readonly at: number
   readonly title: string
   /** "Deleted", "Seed cleanup", "Free up space". */

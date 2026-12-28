@@ -6,7 +6,7 @@ import { isArr, newVersionOf, updatesReads, versionReads } from "../integrations
 import { badgesRead, bazarrStatusRead } from "../integrations/bazarr.ts"
 import { queueCleanerJobRead, strikesRead } from "../integrations/cleanuparr.ts"
 import { type ListedTorrent, torrentStateOf } from "../integrations/downloadClient.ts"
-import { downloadClients, isDownloadClient } from "../integrations/downloadClients.ts"
+import { downloadClients, isDownloadClient, seeds } from "../integrations/downloadClients.ts"
 import {
   indexerFailures,
   type ProwlarrIndexer,
@@ -48,10 +48,12 @@ export const seriesFigures = (series: ReadonlyArray<SonarrSeries>): Figures => [
   { what: "size", bytes: sum(series.map((each) => each.statistics?.sizeOnDisk ?? 0)) }
 ]
 
-/** A download client's: its torrents, those it seeds, what they weigh. */
-export const torrentFigures = (torrents: ReadonlyArray<ListedTorrent>): Figures => [
+/** A download client's: its torrents, those it seeds (for one that seeds), what they weigh. */
+export const torrentFigures = (torrents: ReadonlyArray<ListedTorrent>, seeding = true): Figures => [
   { what: "torrents", count: torrents.length },
-  { what: "seeding", count: torrents.filter((torrent) => torrentStateOf(torrent) === "seeding").length },
+  ...(seeding
+    ? [{ what: "seeding", count: torrents.filter((torrent) => torrentStateOf(torrent) === "seeding").length }]
+    : []),
   { what: "size", bytes: sum(torrents.map((torrent) => torrent.size)) }
 ]
 
@@ -146,7 +148,10 @@ export const readFigures = (
   service: HomeProtocol.HomeService,
   reads: Reads
 ): Effect.Effect<Option.Option<Figures>, HomeOffline> => {
-  if (isDownloadClient(service)) return read(reads, downloadClients[service].torrentsRead, torrentFigures)
+  if (isDownloadClient(service)) {
+    const client = downloadClients[service]
+    return read(reads, client.torrentsRead, (torrents) => torrentFigures(torrents, seeds(client)))
+  }
   if (service === "jellyfin" || service === "plex" || service === "silo") {
     const counts = mediaServers[service].counts
     return counts === undefined ? none : Effect.map(counts(reads), Option.map(libraryFigures))

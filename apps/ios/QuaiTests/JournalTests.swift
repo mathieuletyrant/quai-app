@@ -164,6 +164,8 @@ struct NotificationRowsTests {
         #expect(NotificationRows.alerts(home: ["gluetun"]).map(\.services) == [[], ["gluetun"]])
         // rTorrent doesn't say whether peers reach it: Not connectable isn't on offer.
         #expect(NotificationRows.alerts(home: ["rtorrent"]).map(\.kind) == [.serviceDown])
+        // SABnzbd has no peer to be reached by.
+        #expect(NotificationRows.alerts(home: ["sabnzbd"]).map(\.kind) == [.serviceDown])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])
         // Prowlarr reached: the ratio fixes are on offer.
         #expect(NotificationRows.fixes(home: home).map(\.kind) == [.importBlocked, .stuckRemoval, .noSource, .notMonitored, .lowRatio, .ratioBack])

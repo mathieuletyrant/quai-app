@@ -5,6 +5,7 @@ import {
   Connection,
   type DownloadClient,
   FinishedTorrent,
+  isTorrentHash,
   ListedTorrent,
   pausedByHand,
   TorrentFile,
@@ -222,6 +223,7 @@ const refusal = (body: string) =>
  */
 export const transmissionClient = {
   service,
+  follows: isTorrentHash,
   progressRead: (hashes) => rpc("torrent-get", { ids: hashes, fields: progress.fields }, progress.schema),
   transferRead: rpc("session-stats", undefined, TransferOfStats),
   versionRead: {

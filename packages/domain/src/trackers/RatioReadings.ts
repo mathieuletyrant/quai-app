@@ -16,7 +16,7 @@ import { readFixSettings } from "../fixes/settings.ts"
 import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
-import { downloadClientsOf } from "../integrations/downloadClients.ts"
+import { seedingClientsOf } from "../integrations/downloadClients.ts"
 import { indexerState } from "../integrations/indexerAlert.ts"
 import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
@@ -296,7 +296,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
 
     /** Every download client's finished torrents; None without a client, or while one didn't answer. */
     const finished = Effect.gen(function*() {
-      const clients = downloadClientsOf(yield* reads.services)
+      const clients = seedingClientsOf(yield* reads.services)
       if (clients.length === 0) return Option.none()
       return allFinished(yield* finishedTorrents.read(clients))
     })

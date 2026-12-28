@@ -6,7 +6,7 @@ import type { Read } from "../home/HomeReads.ts"
 
 /** A download's progress, as the Download flow shows it. */
 export const TorrentProgress = Schema.Struct({
-  /** Its download id (GLOSSARY: download): a torrent's hash. */
+  /** Its download id (GLOSSARY: download): a torrent's hash, SABnzbd's job id. */
   hash: Schema.String,
   /** 0 to 1. */
   progress: Schema.Number,
@@ -19,6 +19,9 @@ export type TorrentProgress = typeof TorrentProgress.Type
 
 /** A finished torrent's `state` when it was paused by hand before its seed limits: Cleanuparr's download cleaner leaves it alone. */
 export const pausedByHand = "pausedByHand"
+
+/** A torrent's info hash: the download id of what a torrent client takes. */
+export const isTorrentHash = (downloadId: string) => /^([0-9a-f]{40}|[0-9a-f]{64})$/i.test(downloadId)
 
 /** An ETA the client can't tell: qBittorrent's own "unknown" (100 days), which every client's is read as. */
 export const unknownEta = 8_640_000
@@ -152,22 +155,34 @@ export interface NotConnectableWords {
  * own API, answered in the same words. Adding a client is writing this for it and listing it in
  * `downloadClients.ts`; the flows, the alerts, Upcoming and Free up space follow. What a client
  * can't say or do is left out, and what needs it does without: rTorrent deletes no file (no Free up
- * space) and doesn't tell whether peers reach it (no Not connectable).
+ * space) and doesn't tell whether peers reach it (no Not connectable); SABnzbd, on Usenet, seeds
+ * nothing (no seed cleanup, no Free up space, no Not connectable).
  */
 export interface DownloadClient {
   readonly service: DownloadClientService
+  /**
+   * Whether a download of this id (lowercase, as Radarr and Sonarr gave it) can be one of its own: a
+   * torrent's hash for a torrent client, a job's id for SABnzbd. A client is only asked about those.
+   */
+  readonly follows: (downloadId: string) => boolean
   /**
    * The progress of the downloads of these ids (lowercase, as Radarr and Sonarr gave them); one the
    * client no longer has is left out.
    */
   readonly progressRead: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
+  /**
+   * For a client that takes a download off the list `progressRead` asks once it has all of it
+   * (SABnzbd's queue, then its history while it repairs and unpacks, and after): where it is then,
+   * asked along with it. A download is gone from such a client once neither has it.
+   */
+  readonly progressAfterRead?: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
   readonly transferRead: Read<Transfer>
   /** Its version, as it says it: "v5.1.2", "4.0.6 (38c164933e)". */
   readonly versionRead: Read<string>
   /** Every torrent it has, finished or not, with its speeds: what Transfers lists. */
   readonly torrentsRead: Read<ReadonlyArray<ListedTorrent>>
-  /** What it says of the torrents it finished, which it seeds. */
-  readonly seeding: {
+  /** What it says of the torrents it finished, which it seeds; without it (Usenet), none is read of it. */
+  readonly seeding?: {
     /** Every finished torrent. */
     readonly finishedRead: Read<ReadonlyArray<FinishedTorrent>>
     /** A torrent's files: what tells a cross-seed holding part of another's files. */
@@ -186,7 +201,7 @@ export interface DownloadClient {
   readonly listenPortRead?: Read<ListenPort>
   /** The statuses that aren't `connected`, in words; another one is said as the client says it. */
   readonly notConnectable: Readonly<Record<string, NotConnectableWords>>
-  /** Pausing torrents and resuming them, from Transfers. */
+  /** Pausing torrents and resuming them, from Transfers; their hashes as the client listed them. */
   readonly pausing: {
     /** The calls that pause, tried in order until the client takes one: a client may have renamed its route. */
     readonly pause: (hashes: ReadonlyArray<string>) => ReadonlyArray<CallRequest>
@@ -194,7 +209,7 @@ export interface DownloadClient {
     /** Why the client refused a call it answered 2xx, in its words. */
     readonly refusal: (body: string) => string | undefined
   }
-  /** Taking torrents out with their files, for a client that can; without it, no Free up space. */
+  /** Taking torrents out with their files, for a client that can; without it, no Free up space, no Remove in Transfers. */
   readonly removal?: {
     readonly call: (hashes: ReadonlyArray<string>) => CallRequest
     /** Why the client refused a call it answered 2xx, in its words (Transmission answers 200 to everything). */

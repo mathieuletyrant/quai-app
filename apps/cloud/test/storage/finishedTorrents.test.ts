@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
-import { downloadClientsOf } from "@quai/domain/integrations/downloadClients.ts"
+import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { onlyTorrents } from "@quai/domain/storage/Copies.ts"
 import {
   allFinished,
@@ -41,7 +41,7 @@ const homeWith = (options: FakeHomeOptions, overrides: Readonly<Record<string, R
     const home = yield* makeFakeHome({ services: ["qbittorrent"], answer: recordedHome(routes, overrides), ...options })
     yield* home.connect
     const finishedTorrents = yield* FinishedTorrents
-    const finished = yield* finishedTorrents.read(downloadClientsOf(yield* (yield* HomeReads).services))
+    const finished = yield* finishedTorrents.read(seedingClientsOf(yield* (yield* HomeReads).services))
     return { home, finishedTorrents, finished }
   })
 

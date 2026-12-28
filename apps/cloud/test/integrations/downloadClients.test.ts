@@ -10,7 +10,9 @@ import {
   downloadProgress,
   makeConnectionState,
   makePresence,
-  removedDetail
+  removedDetail,
+  seedingClientsOf,
+  torrentsWatchId
 } from "@quai/domain/integrations/downloadClients.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { transmissionClient } from "@quai/domain/integrations/transmission.ts"
@@ -33,10 +35,19 @@ describe("the home's download clients", () => {
 
   it("those Free up space removes from: not rTorrent, which deletes no file", () => {
     expect(
-      downloadClientsOf(["qbittorrent", "transmission", "deluge", "rtorrent"]).filter(canRemove).map((client) =>
-        client.service
-      )
+      seedingClientsOf(["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd"]).filter(canRemove).map((
+        client
+      ) => client.service)
     ).toEqual(["qbittorrent", "transmission", "deluge"])
+  })
+
+  it("those whose finished torrents are read: the ones that seed, not SABnzbd", () => {
+    expect(downloadClientsOf(["sabnzbd", "qbittorrent"]).map((client) => client.service)).toEqual([
+      "qbittorrent",
+      "sabnzbd"
+    ])
+    expect(seedingClientsOf(["sabnzbd", "qbittorrent"]).map((client) => client.service)).toEqual(["qbittorrent"])
+    expect(seedingClientsOf(["sabnzbd"])).toEqual([])
   })
 })
 
@@ -108,12 +119,12 @@ describe("a download, looked for in every client", () => {
   it.effect("a client's answer about other downloads doesn't count for one it wasn't asked about", () =>
     Effect.gen(function*() {
       const presence = makePresence()
-      presence.answered("deluge", [dune], [])
-      presence.answered("transmission", [dune, gone], [])
+      presence.answered(torrentsWatchId("deluge"), [dune], [], 0)
+      presence.answered(torrentsWatchId("transmission"), [dune, gone], [], 0)
       const clients = downloadClientsOf(both)
-      expect([presence.inNone(dune, clients), presence.inNone(gone, clients)]).toEqual([true, false])
+      expect([presence.inNone(dune, clients, 0), presence.inNone(gone, clients, 0)]).toEqual([true, false])
       // A client no longer reached isn't waited for.
-      expect(presence.inNone(gone, downloadClientsOf(["transmission"]))).toBe(true)
+      expect(presence.inNone(gone, downloadClientsOf(["transmission"]), 0)).toBe(true)
       yield* Effect.void
     }))
 

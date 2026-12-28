@@ -5,6 +5,7 @@ import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   FinishedTorrent,
+  isTorrentHash,
   ListedTorrent,
   TorrentFile,
   TorrentProgress,
@@ -192,6 +193,7 @@ const each = (method: string, hashes: ReadonlyArray<string>): CallRequest => ({
  */
 export const rtorrentClient = {
   service,
+  follows: isTorrentHash,
   progressRead: (hashes) =>
     read(
       xmlRpcMulticall(

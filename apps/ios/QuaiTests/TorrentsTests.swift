@@ -134,6 +134,12 @@ struct TorrentsTests {
         ))
         #expect(![one].namesClient)
         #expect([one, other].namesClient)
+        // SABnzbd's job: Usenet has no ratio to say.
+        let job = try JSONDecoder().decode(Torrent.self, from: Data(
+            #"{"hash":"sabnzbd_nzo_a","name":"A","client":"sabnzbd","state":"downloading","progress":0.4,"sizeBytes":1000,"down":0,"up":0,"ratio":0,"removable":true}"#.utf8
+        ))
+        #expect(job.detail(namesClient: false, locale: english) == Format.bytes(1000))
+        #expect(job.detail(namesClient: true, locale: english) == "\(Format.bytes(1000)) · SABnzbd")
         // The same hash in two clients: two rows.
         #expect(one.id != other.id)
     }

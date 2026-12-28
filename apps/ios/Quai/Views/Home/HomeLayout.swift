@@ -12,7 +12,7 @@ enum HomeTile: Hashable, Identifiable {
     case forYou, spotted, storage, services, transfers, trackers
     case upcomingCalendar, transfersSpeeds, trackersRatio, storageTrend, storageFills, spottedLatest
     // The service tiles (GLOSSARY), in the Services tile's order.
-    case radarr, sonarr, prowlarr, qbittorrent, transmission, deluge, rtorrent, jellyfin, plex, silo, seerr
+    case radarr, sonarr, prowlarr, qbittorrent, transmission, deluge, rtorrent, sabnzbd, jellyfin, plex, silo, seerr
     case reclaimerr, maintainerr, cleanuparr, bazarr, spotarr, gluetun
     /// One Seerr list's tile (GLOSSARY: Seerr list), by the list's id.
     case seerrList(String)
@@ -30,7 +30,7 @@ enum HomeTile: Hashable, Identifiable {
         (.spottedLatest, "spotted:latest"),
         (.radarr, "services:radarr"), (.sonarr, "services:sonarr"), (.prowlarr, "services:prowlarr"),
         (.qbittorrent, "services:qbittorrent"), (.transmission, "services:transmission"), (.deluge, "services:deluge"),
-        (.rtorrent, "services:rtorrent"), (.jellyfin, "services:jellyfin"), (.plex, "services:plex"),
+        (.rtorrent, "services:rtorrent"), (.sabnzbd, "services:sabnzbd"), (.jellyfin, "services:jellyfin"), (.plex, "services:plex"),
         (.silo, "services:silo"), (.seerr, "services:seerr"), (.reclaimerr, "services:reclaimerr"),
         (.maintainerr, "services:maintainerr"), (.cleanuparr, "services:cleanuparr"), (.bazarr, "services:bazarr"),
         (.spotarr, "services:spotarr"), (.gluetun, "services:gluetun"),

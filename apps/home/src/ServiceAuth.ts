@@ -113,6 +113,18 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                   )
                 )
               }
+              case "sabnzbd": {
+                const endpoint = endpoints.sabnzbd
+                return endpoint === null
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
+                  : send(
+                    service,
+                    request.pipe(
+                      HttpClientRequest.prependUrl(endpoint.url),
+                      withFormKey(Redacted.value(endpoint.apiKey))
+                    )
+                  )
+              }
               case "maintainerr": {
                 const endpoint = endpoints[service]
                 return endpoint === null
@@ -259,7 +271,13 @@ const withKey = (service: HomeService, key: string) => {
   return HttpClientRequest.setHeader("X-Api-Key", key)
 }
 
-/** A request with the service's login as Basic auth, when it has a password; as it is otherwise. */
+/**
+ * A request with SABnzbd's key. It reads it as a parameter only, no header: sent in a form, by POST
+ * (which it takes for every question), the key is in no address, so in no log, its own included.
+ */
+const withFormKey = (key: string) => (request: HttpClientRequest.HttpClientRequest) =>
+  HttpClientRequest.bodyUrlParams(HttpClientRequest.setMethod(request, "POST"), { apikey: key })
+
 /** Whether an address names a path of its own, past the root. One Quai can't read names none. */
 const namesPath = (address: string) => URL.canParse(address) && new URL(address).pathname !== "/"
 
@@ -272,6 +290,7 @@ const namesPath = (address: string) => URL.canParse(address) && new URL(address)
 const atRpcAddress = (address: string) => (request: HttpClientRequest.HttpClientRequest) =>
   namesPath(address) ? HttpClientRequest.setUrl(request, address) : HttpClientRequest.prependUrl(request, address)
 
+/** A request with the service's login as Basic auth, when it has a password; as it is otherwise. */
 const withLogin = (endpoint: LoginEndpoint) => (request: HttpClientRequest.HttpClientRequest) =>
   endpoint.password === null
     ? request

@@ -21,6 +21,8 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     transmission: probes.transmission as { readonly path: string; readonly body: unknown },
     deluge: probes.deluge as { readonly path: string; readonly body: unknown },
     rtorrent: probes.rtorrent as { readonly path: string; readonly body: unknown },
+    // Its queue, a job at most: its version, which needs the key (its `mode=version` answers without).
+    sabnzbd: "/api?mode=queue&limit=1&output=json",
     jellyfin: "/System/Info",
     // The server's own description: its version, which needs the token.
     plex: "/",
@@ -59,6 +61,11 @@ const decodeResultVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ result: Schema.String }))
 )
 
+/** SABnzbd's queue: its version with it. */
+const decodeQueueVersion = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ queue: Schema.Struct({ version: Schema.String }) }))
+)
+
 const decodeBazarrVersion = Schema.decodeUnknownOption(Schema.fromJsonString(BazarrStatus))
 
 /** The version a 2xx answer says, each service its own way; none when it says none Quai reads. */
@@ -74,6 +81,8 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.map(decodeResultVersion(body), (decoded) => decoded.result)
     case "rtorrent":
       return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>
+    case "sabnzbd":
+      return Option.map(decodeQueueVersion(body), (decoded) => decoded.queue.version)
     case "plex":
       return Option.map(decodePlexVersion(body), (decoded) => decoded.MediaContainer.version.split("-")[0]!)
     case "silo":

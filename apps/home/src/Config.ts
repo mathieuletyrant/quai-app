@@ -68,6 +68,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly deluge: LoginEndpoint | null
   /** rTorrent's XML-RPC: the login of the web server in front of it, when it asks for one. */
   readonly rtorrent: LoginEndpoint | null
+  /** SABnzbd: its API key, from Config > General > Security. */
+  readonly sabnzbd: ServiceEndpoint | null
   readonly jellyfin: ServiceEndpoint | null
   /** Plex: its key is the owner's token (`X-Plex-Token`). */
   readonly plex: ServiceEndpoint | null
@@ -134,7 +136,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         "prowlarr",
         "gluetun",
         "bazarr",
-        "spotarr"
+        "spotarr",
+        "sabnzbd"
       ] as const
       const suggestedUrls: Partial<Record<HomeProtocol.HomeService, string>> = {}
       for (const service of keyed) {
@@ -199,6 +202,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         gluetun: yield* endpoint("GLUETUN"),
         bazarr: yield* endpoint("BAZARR"),
         spotarr: yield* endpoint("SPOTARR"),
+        sabnzbd: yield* endpoint("SABNZBD"),
         qbittorrent: yield* login("QBITTORRENT"),
         transmission: yield* login("TRANSMISSION"),
         deluge: yield* login("DELUGE"),

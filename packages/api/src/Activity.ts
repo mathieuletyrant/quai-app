@@ -101,6 +101,7 @@ export const ServiceName = Service.pick([
   "transmission",
   "deluge",
   "rtorrent",
+  "sabnzbd",
   "jellyfin",
   "plex",
   "silo",

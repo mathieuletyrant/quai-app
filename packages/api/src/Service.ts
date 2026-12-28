@@ -11,6 +11,7 @@ export const Service = Schema.Literals([
   "transmission",
   "deluge",
   "rtorrent",
+  "sabnzbd",
   "jellyfin",
   "plex",
   "silo",
@@ -26,12 +27,19 @@ export const Service = Schema.Literals([
 export type Service = typeof Service.Type
 
 /**
- * The download clients (GLOSSARY) Quai reads, all torrent clients. A home may have several: every one
- * Quai Home reaches is read. Each takes a login (a user name and a password, either of which it may do
- * without) where the other services take a key.
+ * The download clients (GLOSSARY) Quai reads: the torrent clients, and SABnzbd for Usenet. A home may
+ * have several: every one Quai Home reaches is read. A torrent client takes a login (a user name and a
+ * password, either of which it may do without) where the other services, SABnzbd among them, take a key.
  */
-export const DownloadClientService = Service.pick(["qbittorrent", "transmission", "deluge", "rtorrent"])
+export const DownloadClientService = Service.pick(["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd"])
 export type DownloadClientService = typeof DownloadClientService.Type
+
+/**
+ * The download clients that seed what they finished: the torrent ones. Only their finished torrents
+ * are read (seed cleanups, Free up space, a title's torrents, the ratios); SABnzbd, on Usenet, has none.
+ */
+export const SeedingClientService = DownloadClientService.pick(["qbittorrent", "transmission", "deluge", "rtorrent"])
+export type SeedingClientService = typeof SeedingClientService.Type
 
 /**
  * The media servers (GLOSSARY) Quai reads. A home may have several: every one Quai Home reaches is

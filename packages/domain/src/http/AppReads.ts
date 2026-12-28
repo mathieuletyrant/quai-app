@@ -10,6 +10,7 @@ import {
   isLaterMediaServer,
   isMaintainerrService,
   isNoWebhookAlertKind,
+  isSabnzbdService,
   isSiloService,
   isSpottingService,
   isSubtitlesService,
@@ -40,6 +41,8 @@ export interface AppReads {
   readonly flowFollows: boolean
   /** Spotarr, among the services. */
   readonly spotarr: boolean
+  /** SABnzbd, a download client added after rTorrent. */
+  readonly sabnzbd: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -53,7 +56,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     maintainerr: true,
     downloaded: true,
     flowFollows: true,
-    spotarr: true
+    spotarr: true,
+    sabnzbd: true
   })
 })
 
@@ -70,7 +74,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     maintainerr: named.includes(appReads.maintainerr),
     downloaded: named.includes(appReads.downloaded),
     flowFollows: named.includes(appReads.flowFollows),
-    spotarr: named.includes(appReads.spotarr)
+    spotarr: named.includes(appReads.spotarr),
+    sabnzbd: named.includes(appReads.sabnzbd)
   }
 }
 
@@ -82,7 +87,8 @@ export const readable = (reads: AppReads) => (service: string): boolean =>
   (reads.subtitles || !isSubtitlesService(service)) &&
   (reads.silo || !isSiloService(service)) &&
   (reads.maintainerr || !isMaintainerrService(service)) &&
-  (reads.spotarr || !isSpottingService(service))
+  (reads.spotarr || !isSpottingService(service)) &&
+  (reads.sabnzbd || !isSabnzbdService(service))
 
 /** Whether the app can read this kind of alert among a list's values. */
 export const readableKind = (reads: AppReads) => (kind: AlertKind): boolean =>

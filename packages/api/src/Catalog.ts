@@ -68,7 +68,7 @@ export const catalog: ReadonlyArray<{
     subject: "media",
     label: say("catalog.eventDownloadGone"),
     data: true,
-    services: ["qbittorrent", "transmission", "deluge", "rtorrent"]
+    services: DownloadClientService.literals
   },
   {
     type: "playback.started",

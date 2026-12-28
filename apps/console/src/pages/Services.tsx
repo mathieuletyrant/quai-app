@@ -70,6 +70,10 @@ const about: Record<
     key: "services.key.rtorrent",
     example: "http://rtorrent:8080"
   },
+  sabnzbd: {
+    key: "services.key.sabnzbd",
+    example: "http://sabnzbd:8080"
+  },
   jellyfin: {
     key: "services.key.jellyfin",
     example: "http://jellyfin:8096"

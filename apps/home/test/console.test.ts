@@ -16,7 +16,7 @@ import { Link, type LinkDiagnostics } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { checkService, verdict } from "../src/ServiceCheck.ts"
-import { endpointOf, merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
+import { endpointOf, merged, mergedWeb, ServiceSettings, takesLogin } from "../src/ServiceSettings.ts"
 import { configLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
@@ -372,6 +372,12 @@ describe("services page", () => {
       username: null,
       password: null
     })
+    // SABnzbd, a download client all the same, takes a key: none, it isn't saved.
+    expect(endpointOf("sabnzbd", { url: "http://sabnzbd:8080", secret: "k" })).toMatchObject({
+      url: "http://sabnzbd:8080"
+    })
+    expect(endpointOf("sabnzbd", { url: "http://sabnzbd:8080" })).toBeNull()
+    expect(takesLogin("sabnzbd")).toBe(false)
     expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
@@ -639,6 +645,16 @@ describe("services page", () => {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><methodResponse><params><param><value><string>0.9.8</string></value></param></params></methodResponse>"
       )
     ).toEqual({ outcome: "ok", message: "rTorrent 0.9.8", version: "0.9.8" })
+    // SABnzbd's queue, as recorded: its version with it; a wrong key is a key refused, not a login.
+    expect(verdict("sabnzbd", 200, "{\"queue\":{\"version\":\"4.5.5\",\"paused\":false,\"slots\":[]}}")).toEqual({
+      outcome: "ok",
+      message: "SABnzbd 4.5.5",
+      version: "4.5.5"
+    })
+    expect(verdict("sabnzbd", 403, "API Key Incorrect")).toEqual({
+      outcome: "refused",
+      message: "SABnzbd refused the key (HTTP 403)"
+    })
     // An answer that says no version: reached all the same.
     expect(verdict("rtorrent", 200, "<html>")).toEqual({ outcome: "ok", message: "rTorrent reached" })
     expect(verdict("deluge", 200, "{\"result\": null, \"error\": {\"message\": \"Unknown method\", \"code\": 2}}"))

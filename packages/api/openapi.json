@@ -8568,6 +8568,7 @@
           "transmission",
           "deluge",
           "rtorrent",
+          "sabnzbd",
           "jellyfin",
           "plex",
           "silo",
@@ -8646,7 +8647,8 @@
               "qbittorrent",
               "transmission",
               "deluge",
-              "rtorrent"
+              "rtorrent",
+              "sabnzbd"
             ]
           },
           "hash": {
@@ -8676,7 +8678,8 @@
                 "qbittorrent",
                 "transmission",
                 "deluge",
-                "rtorrent"
+                "rtorrent",
+                "sabnzbd"
               ]
             }
           }
@@ -8702,7 +8705,8 @@
               "qbittorrent",
               "transmission",
               "deluge",
-              "rtorrent"
+              "rtorrent",
+              "sabnzbd"
             ]
           },
           "state": {
@@ -8782,7 +8786,8 @@
                 "qbittorrent",
                 "transmission",
                 "deluge",
-                "rtorrent"
+                "rtorrent",
+                "sabnzbd"
               ]
             }
           }
@@ -9247,6 +9252,7 @@
           "transmission",
           "deluge",
           "rtorrent",
+          "sabnzbd",
           "jellyfin",
           "plex",
           "silo",
@@ -9799,6 +9805,7 @@
           "transmission",
           "deluge",
           "rtorrent",
+          "sabnzbd",
           "jellyfin",
           "plex",
           "silo",
@@ -12121,7 +12128,8 @@
                 "qbittorrent",
                 "transmission",
                 "deluge",
-                "rtorrent"
+                "rtorrent",
+                "sabnzbd"
               ]
             }
           }

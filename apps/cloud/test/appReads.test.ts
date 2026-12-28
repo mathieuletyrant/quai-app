@@ -8,6 +8,7 @@ import {
   isLaterDownloadClient,
   isLaterMediaServer,
   isMaintainerrService,
+  isSabnzbdService,
   isSiloService,
   isSpottingService
 } from "@quai/api"
@@ -40,7 +41,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -52,7 +54,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -64,7 +67,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -76,7 +80,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -88,7 +93,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -100,7 +106,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
   })
 
@@ -206,7 +213,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -218,7 +226,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -351,7 +360,8 @@ describe("what the app says it reads", () => {
       maintainerr: false,
       downloaded: false,
       flowFollows: false,
-      spotarr: false
+      spotarr: false,
+      sabnzbd: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)
@@ -391,6 +401,16 @@ describe("what the app says it reads", () => {
         services: ["radarr", "spotarr"]
       })
     ).toEqual({ items: [down], enabled: ["serviceDown"], services: ["radarr"] })
+  })
+
+  it("SABnzbd: among the services only for an app that says it reads it, though it reads the torrent clients", () => {
+    expect(appReadsOf("sabnzbd").sabnzbd).toBe(true)
+    expect(["rtorrent", "sabnzbd"].map(isSabnzbdService)).toEqual([false, true])
+    const beforeSabnzbd = appReadsOf("downloadClients")
+    expect(["sabnzbd", "rtorrent", "radarr"].filter(readable(beforeSabnzbd))).toEqual(["rtorrent", "radarr"])
+    expect(["sabnzbd", "rtorrent"].filter(readable(appReadsOf("downloadClients,sabnzbd")))).toHaveLength(2)
+    // An app from before the later download clients reads neither.
+    expect(["sabnzbd", "rtorrent", "qbittorrent"].filter(readable(appReadsOf("sabnzbd")))).toEqual(["qbittorrent"])
   })
 
   it("the players and viewers a playback flow follows: an app from before reads a filter without them", () => {

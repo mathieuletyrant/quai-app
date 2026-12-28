@@ -27,6 +27,8 @@ export const probes: Record<
   // Its XML-RPC, by POST.
   rtorrent: { title: "rTorrent", path: rtorrentRpcPath, body: xmlRpcCall("system.client_version", []) },
   // Public: answers without the key.
+  sabnzbd: { title: "SABnzbd", path: "/api?mode=version&output=json" },
+  // Public: answers without the key.
   jellyfin: { title: "Jellyfin", path: "/System/Info/Public" },
   // Public: answers without the token.
   plex: { title: "Plex", path: "/identity" },

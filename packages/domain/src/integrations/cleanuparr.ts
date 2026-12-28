@@ -33,7 +33,7 @@ export const isDownloadId = (value: unknown) =>
   typeof value === "string" && (/^[0-9a-fA-F]{40}$/.test(value) || /^SABnzbd_nzo_[A-Za-z0-9_]{1,80}$/.test(value))
 import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
 import { pausedByHand } from "./downloadClient.ts"
-import { downloadClientsOf } from "./downloadClients.ts"
+import { seedingClientsOf } from "./downloadClients.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /**
@@ -798,7 +798,7 @@ export const cleanuparr = Effect.gen(function*() {
   const spaceBackOf = (events: ReadonlyArray<CleanedEvent>, context: WatchContext) =>
     Effect.gen(function*() {
       const settings = yield* reads.read(downloadCleanerRead).pipe(Effect.orElseSucceed(() => Option.none()))
-      const clients = downloadClientsOf(context.services).map((client) => client.service)
+      const clients = seedingClientsOf(context.services).map((client) => client.service)
       const seeds = events.flatMap((event) =>
         event.itemHash
           ? [{
