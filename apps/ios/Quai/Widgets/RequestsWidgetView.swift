@@ -11,7 +11,7 @@ struct RequestsWidgetView: View {
     private static let symbol = "person.fill.questionmark"
 
     /// What it says in place of the requests; nil when some wait. Seerr silent keeps those it listed.
-    static func line(_ requests: Components.Schemas.MediaRequests) -> String? {
+    nonisolated static func line(_ requests: Components.Schemas.MediaRequests) -> String? {
         guard requests.items.isEmpty else { return nil }
         return switch requests.status {
         case .ok: String(localized: "Nothing waits")
