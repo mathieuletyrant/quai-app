@@ -147,10 +147,41 @@ struct HomeView: View {
     private var upcoming: Components.Schemas.Upcoming? { connection.upcoming }
     private var diskIsLow: Bool { alerts.contains { $0.kind == .diskLow } }
 
-    /// The first reads haven't answered yet: the Home shows the tiles' shapes instead of tiles
-    /// popping in one by one.
+    /// The first reads haven't answered yet, on an iPhone that doesn't know its Home's tiles: the Home shows
+    /// tiles' shapes instead of tiles popping in one by one. Once it knows them, each waits at its own place.
     private var isLoading: Bool {
-        connection.awaits(\.fixes) || connection.awaits(\.requests) || connection.awaits(\.upcoming)
+        !connection.knowsHomeTiles && (connection.awaits(\.fixes) || connection.awaits(\.requests) || connection.awaits(\.upcoming))
+    }
+
+    /// What had something to show the last time every state had answered, by name, a line each: a tile, or
+    /// the counts' row. At the next launch each keeps its place while its state is waited for; one that had
+    /// nothing isn't drawn only to go.
+    @AppStorage(HomeShown.storageKey) private var shownBeforeNames = ""
+    private var shownBefore: HomeShown { HomeShown(names: shownBeforeNames) }
+
+    /// To fix and the requests waiting haven't answered yet: no count is shown of them from an earlier launch.
+    private var awaitsCounts: Bool { connection.awaits(\.fixes) || connection.awaits(\.requests) }
+
+    /// Whether a tile shows a state Quai Home hasn't answered since launch: nothing is shown of it from an
+    /// earlier launch, not even the disk the library held then.
+    private func awaitsState(_ tile: HomeTile) -> Bool {
+        switch tile.kind {
+        case .services: connection.awaits(\.services)
+        case .trackers: connection.awaits(\.trackersTile)
+        case .storage: !connection.isRead(\.library) && connection.failure(of: \.library) == nil && connection.lastError == nil
+        case .transfers: connection.transfers == nil && connection.transfersAnswered && connection.lastError == nil
+        default: false
+        }
+    }
+
+    /// A tile drawn as its shape: its state is waited for, and it had something to show last time.
+    private func waits(_ tile: HomeTile) -> Bool { awaitsState(tile) && shownBefore.had(tile) }
+
+    /// What has something to show, once every state has answered and Quai Home is in reach: nil until then.
+    private var shownNowNames: String? {
+        guard connection.knowsHomeTiles, connection.lastError == nil, !awaitsCounts, !layout.shown.contains(where: awaitsState) else { return nil }
+        let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
+        return HomeShown(tiles: layout.shown.filter(has), counts: !counts.isEmpty).names
     }
 
     var body: some View {
@@ -175,6 +206,9 @@ struct HomeView: View {
                         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
                         if editing {
                             HomeEditBar(isStandard: layout == standard, status: saving.failure, edit: edit)
+                                .transition(.opacity)
+                        } else if awaitsCounts, shownBefore.hadCounts {
+                            WaitingCountsRow()
                                 .transition(.opacity)
                         } else if !counts.isEmpty {
                             HomeCountsRow(counts: counts)
@@ -240,6 +274,10 @@ struct HomeView: View {
             // The gallery draws the Spotted tile even off the Home: read for it, when the Home didn't.
             .task(id: showsGallery) {
                 if showsGallery, !connection.isRead(\.spotted) { await connection.loadSpottedForHome() }
+            }
+            // Every state answered: what has something to show, for the next launch.
+            .task(id: shownNowNames) {
+                if let shownNowNames { shownBeforeNames = shownNowNames }
             }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
@@ -448,7 +486,7 @@ struct HomeView: View {
     /// rows in two columns on a wide screen.
     private func tiles(on board: Int) -> some View {
         TileColumns {
-            ForEach(layout.rows(on: board, showing: has), id: \.self) { row in
+            ForEach(layout.rows(on: board, showing: { waits($0) || has($0) }), id: \.self) { row in
                 if row.count == 1, let only = row.first, !layout.isSmall(only) {
                     cell(only)
                 } else {
@@ -568,12 +606,25 @@ struct HomeView: View {
     }
 
     @ViewBuilder private func content(_ tile: HomeTile, size: TileSize) -> some View {
-        if let service = tile.service {
+        if waits(tile) {
+            waitingTile(tile, small: size == .small)
+        } else if let service = tile.service {
             serviceTile(tile, of: service)
         } else if let id = tile.seerrListId {
             seerrListTile(tile, of: id, size: size)
         } else {
             kindContent(tile, size: size)
+        }
+    }
+
+    /// A tile's shape under its own header, while its state is waited for.
+    private func waitingTile(_ tile: HomeTile, small: Bool) -> WaitingTile {
+        let title = tile.service.map { ServiceLook.name($0) } ?? tile.title
+        return switch tile.kind {
+        case .trackers: WaitingTile(title: title, systemImage: "arrow.up.arrow.down", color: Palette.trackers, small: small)
+        case .storage: WaitingTile(title: title, systemImage: "internaldrive.fill", color: Palette.storage, small: small)
+        case .transfers: WaitingTile(title: title, systemImage: "arrow.up.arrow.down", color: Palette.transfers, small: small)
+        default: WaitingTile(title: title, systemImage: "server.rack", color: tile.service.map { ServiceLook.color($0) } ?? Palette.ok, small: small)
         }
     }
 

@@ -4,6 +4,26 @@ import SwiftUI
 /// kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
 /// a service tile among them for each service (`services:radarr`), and a tile for each Seerr list
 /// (`seerr:trending`).
+/// What the Home had to show the last time every state had answered: its tiles by name and the counts' row,
+/// a line each, kept on this iPhone. At the next launch each keeps its place while its state is waited for.
+struct HomeShown: Equatable {
+    static let storageKey = "homeShown"
+    /// Not a tile's name: none is a single word starting so.
+    private static let counts = "counts-row"
+
+    let names: String
+
+    init(names: String) { self.names = names }
+
+    init(tiles: [HomeTile], counts: Bool) {
+        names = (tiles.map(\.id) + (counts ? [Self.counts] : [])).joined(separator: "\n")
+    }
+
+    private var lines: Set<Substring> { Set(names.split(separator: "\n")) }
+    func had(_ tile: HomeTile) -> Bool { lines.contains(Substring(tile.id)) }
+    var hadCounts: Bool { lines.contains(Substring(Self.counts)) }
+}
+
 enum HomeTile: Hashable, Identifiable {
     case upcoming, addedToLibrary, wanted, downloaded
     /// The first Seerr list of the home, where For you was: it holds that list's place on a Home that

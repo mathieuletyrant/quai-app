@@ -239,6 +239,9 @@ final class Connection {
     /// once reads it then, even when the last launch's is on screen.
     func isRead(_ value: PartialKeyPath<Connection>) -> Bool { readSinceLaunch.contains(value) }
 
+    /// Whether this iPhone knows its Home's tiles: read from Quai Home, or kept from an earlier launch.
+    var knowsHomeTiles: Bool { devicePreferences != nil || inFile[\Connection.devicePreferences] != nil }
+
     /// Writes what Quai Home just answered for the next launch, when it is one of the values that
     /// stay and isn't what its file already holds (a library that hasn't changed, a poll). Compared
     /// with the file, not with the screen: the screen may be ahead (a request just decided).
@@ -329,6 +332,7 @@ final class Connection {
         ServerSession.clear()
         PendingReports.clear()
         LastRead.clear()
+        UserDefaults.standard.removeObject(forKey: HomeShown.storageKey)
         readSinceLaunch = []
         inFile = [:]
         session = nil

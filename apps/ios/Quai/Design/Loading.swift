@@ -42,6 +42,56 @@ struct SkeletonTile: View {
     }
 }
 
+/// A Home tile whose state Quai Home hasn't answered yet: its own header, its values as grey shapes. Small,
+/// it is the square its tile will be.
+struct WaitingTile: View {
+    let title: String
+    let systemImage: String
+    let color: Color
+    let small: Bool
+
+    var body: some View {
+        Group {
+            if small {
+                SquareTile {
+                    TileHeader(title: title, systemImage: systemImage, color: color)
+                    Spacer(minLength: 6)
+                    VStack(alignment: .leading, spacing: 10) {
+                        SkeletonBar(width: 72, height: 30)
+                        SkeletonBar(height: 8)
+                        SkeletonBar(width: 64, height: 10)
+                    }
+                    .shimmering()
+                }
+            } else {
+                Tile {
+                    TileHeader(title: title, systemImage: systemImage, color: color, opens: true)
+                    VStack(alignment: .leading, spacing: 12) {
+                        SkeletonBar(width: 180, height: 18)
+                        SkeletonBar(height: 44)
+                        SkeletonBar(width: 220)
+                    }
+                    .shimmering()
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue("Loading")
+    }
+}
+
+/// The counts' row while To fix and the requests are waited for: one button's shape.
+struct WaitingCountsRow: View {
+    var body: some View {
+        SkeletonBar(width: 132, height: 34)
+            .shimmering()
+            .padding(.horizontal, 4)
+            .accessibilityElement()
+            .accessibilityLabel("Loading")
+    }
+}
+
 /// The disk tile's shape while the library loads.
 struct SkeletonStorageTile: View {
     var body: some View {
