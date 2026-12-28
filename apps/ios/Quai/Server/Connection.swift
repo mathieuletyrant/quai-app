@@ -118,7 +118,10 @@ final class Connection {
     private(set) var health: Components.Schemas.Health?
     private var session: ServerSession?
     /// Where what this iPhone reads of its home is kept between launches; none while it isn't paired.
-    private var lastRead: LastRead? { session.map { LastRead.of(token: $0.token) } }
+    private var lastRead: LastRead? { session.map { LastRead.of(token: $0.token, in: lastReadRoot) } }
+    @ObservationIgnored private var lastReadRoot = LastRead.root
+    /// A test's client, in place of the one found on the session's addresses.
+    @ObservationIgnored private var fixedClient: Client?
     /// What was read since the app launched: what `showLastRead` put on screen wasn't.
     @ObservationIgnored private var readSinceLaunch: Set<PartialKeyPath<Connection>> = []
     /// Once what was last read is on screen, or on its way there.
@@ -200,6 +203,16 @@ final class Connection {
         session = ServerSession.stored()
         serverURL = session?.urls.first
     }
+
+    #if DEBUG
+    /// A connection already paired, on a client and a folder of its own: a test's.
+    init(session: ServerSession, client: Client, lastReadRoot: URL) {
+        self.session = session
+        serverURL = session.urls.first
+        self.lastReadRoot = lastReadRoot
+        fixedClient = client
+    }
+    #endif
 
     /// At launch: what this iPhone last read of its home, on screen at once, while Quai Home is
     /// asked again. Once per launch, and every read waits for it: a read that began before would
@@ -331,7 +344,7 @@ final class Connection {
     func disconnect() {
         ServerSession.clear()
         PendingReports.clear()
-        LastRead.clear()
+        LastRead.clear(lastReadRoot)
         UserDefaults.standard.removeObject(forKey: HomeShown.storageKey)
         readSinceLaunch = []
         inFile = [:]
@@ -428,6 +441,7 @@ final class Connection {
     /// A client on the address that answers first, the same until it no longer does.
     func requiredClient() async throws -> Client {
         guard let session else { throw ConnectionError.unreachable }
+        if let fixedClient { return fixedClient }
         #if DEBUG
         if let readDelay { try await Task.sleep(for: readDelay) }
         #endif
