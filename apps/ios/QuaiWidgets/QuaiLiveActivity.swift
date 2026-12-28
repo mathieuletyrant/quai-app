@@ -211,7 +211,7 @@ struct Timeline: View {
             .progressViewStyle(.linear)
             .tint(model.tint)
         } else if let progress = model.state.progress {
-            ProgressBar(value: progress, tint: model.tint)
+            ProgressBar(value: progress, color: model.tint, track: Palette.track, least: 6)
         }
     }
 }
@@ -234,21 +234,6 @@ struct ActionButtons: View {
                 .accessibilityLabel(action.label)
             }
         }
-    }
-}
-
-struct ProgressBar: View {
-    let value: Double
-    let tint: Color
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Palette.track)
-                Capsule().fill(tint).frame(width: max(6, proxy.size.width * min(max(value, 0), 1)))
-            }
-        }
-        .frame(height: 6)
     }
 }
 

@@ -83,7 +83,8 @@ type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
 /**
  * Whether the iPhone asking sees the To fix list it has worked out: what's new on it isn't
- * notified to that iPhone. Off for another screen built on it (Upcoming), which shows only part.
+ * notified to that iPhone. Off for another screen built on it (Upcoming), which shows only part, and
+ * for a Widget, which shows how many.
  */
 export const ReaderSeesToFix = Context.Reference<boolean>("quai/ReaderSeesToFix", { defaultValue: () => true })
 

@@ -55,9 +55,7 @@ extension Connection {
 
     /// Drops the decided request at once, then reads the list again.
     private func didDecide(_ request: Components.Schemas.MediaRequest) async {
-        if let current = requests {
-            requests = .init(items: current.items.filter { $0.id != request.id }, status: current.status, unavailableSince: current.unavailableSince)
-        }
+        requests = requests?.without(request.id)
         await loadRequests()
     }
 }

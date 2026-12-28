@@ -13,7 +13,7 @@ struct SearchResultRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             PosterThumbnail(url: PosterSize.small.url(result.posterUrl), width: 52, cornerRadius: 10) {
-                SymbolSquare(systemImage: result.kind == .movie ? "film" : "tv", color: Palette.requests, size: 52)
+                SymbolSquare(systemImage: result.kind.symbol, color: Palette.requests, size: 52)
             }
             .frame(width: 52, height: 78)
             VStack(alignment: .leading, spacing: 3) {

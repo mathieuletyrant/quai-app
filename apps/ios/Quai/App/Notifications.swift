@@ -47,11 +47,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 }
 
-/// A screen a notification names (`open`), over the Home: To fix (a fix), Upcoming (today's releases).
-enum NotifiedScreen: String, Hashable {
-    case fixes, upcoming
-}
-
 /// The Share a Spotted notification names: its page opens when it's tapped.
 struct NotifiedShare: Hashable, Identifiable, Sendable {
     let id: String
@@ -84,14 +79,22 @@ final class NotificationTaps {
     var share: NotifiedShare?
     /// How many were tapped, whatever they open: What's new gives way to each.
     private(set) var count = 0
+    /// How many opened something over the Home, the same screen again included: each brings the Home tab.
+    private(set) var toHome = 0
 
     func didTap(open: String?, share: NotifiedShare? = nil) {
         count += 1
-        if let screen = open.flatMap(NotifiedScreen.init) { opened = screen }
+        // A screen is pushed on the Home: a Share's page left open would hide it.
+        if let screen = open.flatMap(NotifiedScreen.init) {
+            opened = screen
+            self.share = nil
+            toHome += 1
+        }
         // A Share's page opens over the Home: a screen named by an earlier tap would be pushed under it.
         if let share {
             self.share = share
             opened = nil
+            toHome += 1
         }
     }
 }

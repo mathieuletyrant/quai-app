@@ -3398,6 +3398,16 @@
         }
       }
     },
+    "Answer a request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répondre à une demande"
+          }
+        }
+      }
+    },
     "Any genre" : {
       "localizations" : {
         "fr" : {
@@ -3474,6 +3484,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Approuver"
+          }
+        }
+      }
+    },
+    "Approve %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approuver %@"
           }
         }
       }
@@ -4540,6 +4560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refuser"
+          }
+        }
+      }
+    },
+    "Decline %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuser %@"
           }
         }
       }
@@ -7867,6 +7897,26 @@
         }
       }
     },
+    "Offline" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne"
+          }
+        }
+      }
+    },
+    "Offline · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne · %@"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "fr" : {
@@ -8403,6 +8453,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remboursé"
+          }
+        }
+      }
+    },
+    "Pair this iPhone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Associer cet iPhone"
           }
         }
       }
@@ -10420,6 +10480,16 @@
         }
       }
     },
+    "The free space on your fullest media disk." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'espace libre du disque de médias le plus plein."
+          }
+        }
+      }
+    },
     "The menu beside the Home's title opens Transfers, Storage, Trackers and the others, whatever tiles you keep." : {
       "localizations" : {
         "fr" : {
@@ -10436,6 +10506,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le processeur, la mémoire et le réseau de la machine où tourne Quai Home, en direct et sur les dernières 24 heures. Ajoutez la tuile Machine depuis la galerie de tuiles."
+          }
+        }
+      }
+    },
+    "The requests waiting for your approval." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les demandes qui attendent votre approbation."
           }
         }
       }
@@ -10960,12 +11040,32 @@
         }
       }
     },
+    "to approve" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "à approuver"
+          }
+        }
+      }
+    },
     "To fix" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "À corriger"
+          }
+        }
+      }
+    },
+    "To fix, requests and alerts." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À corriger, demandes et alertes."
           }
         }
       }
@@ -11250,6 +11350,16 @@
         }
       }
     },
+    "Upcoming, Requests, Storage and what needs you, on the Home Screen and the Lock Screen. Approve a request without opening Quai." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À venir, Demandes, Stockage et ce qui vous attend, sur l'écran d'accueil et l'écran verrouillé. Approuvez une demande sans ouvrir Quai."
+          }
+        }
+      }
+    },
     "Upcoming, this week: %lld coming, %lld going" : {
       "localizations" : {
         "fr" : {
@@ -11453,6 +11563,16 @@
         }
       }
     },
+    "What comes and what goes next." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui arrive et ce qui part bientôt."
+          }
+        }
+      }
+    },
     "What Fills It" : {
       "localizations" : {
         "fr" : {
@@ -11489,6 +11609,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce que chaque tracker vous a donné"
+          }
+        }
+      }
+    },
+    "What needs you" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui vous attend"
           }
         }
       }
@@ -11559,6 +11689,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saison entière"
+          }
+        }
+      }
+    },
+    "Widgets" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets"
           }
         }
       }
@@ -11783,6 +11923,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "arrivées"
+          }
+        }
+      }
+    },
+    "coming.one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "coming"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arrivée"
           }
         }
       }

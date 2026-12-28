@@ -25,6 +25,12 @@ struct WhatsNew {
             line: String(localized: "The menu beside the Home's title opens Transfers, Storage, Trackers and the others, whatever tiles you keep.")
         ),
         Novelty(
+            id: "widgets",
+            systemImage: "square.text.square",
+            title: String(localized: "Widgets"),
+            line: String(localized: "Upcoming, Requests, Storage and what needs you, on the Home Screen and the Lock Screen. Approve a request without opening Quai.")
+        ),
+        Novelty(
             id: "studiosAndNetworks",
             systemImage: "building.2",
             title: String(localized: "Studios and networks, in Search"),

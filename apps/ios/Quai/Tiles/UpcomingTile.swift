@@ -31,8 +31,8 @@ struct UpcomingTile: View {
             TileHeader(title: String(localized: "Upcoming"), systemImage: "calendar", color: Palette.releases, detail: String(localized: "This week"), stacked: true)
             Spacer(minLength: 8)
             HStack(alignment: .top, spacing: 20) {
-                TileFigure(count: week.coming, color: week.coming == 0 ? TileInk.faint : Palette.releases, caption: String(localized: "coming"))
-                TileFigure(count: week.going, color: week.going == 0 ? TileInk.faint : Palette.toFix, caption: String(localized: "going"))
+                TileFigure(count: week.coming, color: week.coming == 0 ? TileInk.faint : Palette.releases, caption: UpcomingSchedule.comingWord(week.coming))
+                TileFigure(count: week.going, color: week.going == 0 ? TileInk.faint : Palette.toFix, caption: UpcomingSchedule.goingWord(week.going))
             }
         }
         .accessibilityElement(children: .combine)

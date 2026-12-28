@@ -1,20 +1,6 @@
 import SwiftUI
 
-typealias MediaRequest = Components.Schemas.MediaRequest
-
 extension MediaRequest {
-    /// "Julie · Series · Seasons 1, 2 · 4K"
-    var facts: String {
-        var parts = [requester, kind == .movie ? String(localized: "Movie") : String(localized: "Series")]
-        if let year { parts.append(String(year)) }
-        if !seasons.isEmpty {
-            let numbers = seasons.map(String.init).joined(separator: ", ")
-            parts.append(seasons.count == 1 ? String(localized: "Season \(numbers)") : String(localized: "Seasons \(numbers)"))
-        }
-        if is4k { parts.append("4K") }
-        return parts.joined(separator: " · ")
-    }
-
     /// The title it asked for, as Radarr or Sonarr has it once it is approved: found as a search
     /// result is, by its TMDB id. Nil while Seerr hasn't sent it there, or for one it can't name.
     func title(in library: Components.Schemas.Library?) -> LibraryItem? {
@@ -36,7 +22,7 @@ struct RequestPoster: View {
 
     var body: some View {
         PosterThumbnail(url: PosterSize.small.url(request.posterUrl), width: width, cornerRadius: width * 0.2) {
-            SymbolSquare(systemImage: request.kind == .movie ? "film" : "tv", color: Palette.requests, size: width)
+            SymbolSquare(systemImage: request.kind.symbol, color: Palette.requests, size: width)
         }
         .frame(width: width, height: width * 1.5)
     }

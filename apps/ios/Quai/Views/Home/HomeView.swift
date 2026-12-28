@@ -117,7 +117,7 @@ struct HomeView: View {
     /// The list a large tile of posters opened from its header: For you, Spotted, a Seerr list.
     @State private var openedList: HomeTile?
     /// The screen chosen in the Screens menu.
-    @State private var openedScreen: HomeScreen?
+    @State private var openedScreen: MenuScreen?
     /// The title a poster of a large tile opened: its page, or its preview.
     @State private var titlePages = TitleRequests()
     /// Ties each tile to the screen it opens (`opening`).
@@ -301,12 +301,9 @@ struct HomeView: View {
             }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
-            // A notification that names a screen, tapped.
+            // A notification or a Widget that names a screen, tapped.
             .navigationDestination(item: $taps.opened) { screen in
-                switch screen {
-                case .fixes: FixesView()
-                case .upcoming: UpcomingView()
-                }
+                screen.destination
             }
             // A Spotted notification, tapped: its Share's page.
             .sheet(item: $taps.share) { share in
@@ -358,8 +355,8 @@ struct HomeView: View {
     }
 
     /// What the Screens menu lists: the services say whether the home has a download client, even with no Transfers tile.
-    private var screens: [HomeScreen] {
-        HomeScreen.offered(
+    private var screens: [MenuScreen] {
+        MenuScreen.offered(
             opensTransfers: connection.listsTorrents && connection.services?.downloadClients != nil,
             offersSpotted: connection.offersSpotted
         )
@@ -817,7 +814,7 @@ struct HomeView: View {
     /// Transfers, once its Quai Home lists the torrents.
     @ViewBuilder private func serviceTile(_ tile: HomeTile, of service: String) -> some View {
         if let services = connection.services, let item = services.items.first(where: { $0.id == service }) {
-            opening(tile) { HomeScreen.opened(byTileOf: item, listsTorrents: connection.listsTorrents).view } label: { ServiceTile(item: item, vpn: services.vpn) }
+            opening(tile) { MenuScreen.opened(byTileOf: item, listsTorrents: connection.listsTorrents).view } label: { ServiceTile(item: item, vpn: services.vpn) }
                 .accessibilityIdentifier("service-tile-\(service)")
         }
     }

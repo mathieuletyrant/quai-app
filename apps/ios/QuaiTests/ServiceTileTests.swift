@@ -28,22 +28,22 @@ struct ServiceTileTests {
 
     @Test func aDownloadClientsOpensTransfersAndAnyOthersServices() {
         for client in [Components.Schemas.Service.qbittorrent, .transmission, .deluge, .rtorrent, .sabnzbd, .nzbget] {
-            #expect(HomeScreen.opened(byTileOf: state(client), listsTorrents: true) == .transfers)
+            #expect(MenuScreen.opened(byTileOf: state(client), listsTorrents: true) == .transfers)
         }
-        #expect(HomeScreen.opened(byTileOf: state(.qbittorrent, answers: false), listsTorrents: true) == .transfers)
-        #expect(HomeScreen.opened(byTileOf: state(.radarr), listsTorrents: true) == .services)
-        #expect(HomeScreen.opened(byTileOf: state(.gluetun), listsTorrents: true) == .services)
+        #expect(MenuScreen.opened(byTileOf: state(.qbittorrent, answers: false), listsTorrents: true) == .transfers)
+        #expect(MenuScreen.opened(byTileOf: state(.radarr), listsTorrents: true) == .services)
+        #expect(MenuScreen.opened(byTileOf: state(.gluetun), listsTorrents: true) == .services)
         // A Quai Home from before the torrents' list.
-        #expect(HomeScreen.opened(byTileOf: state(.qbittorrent), listsTorrents: false) == .services)
+        #expect(MenuScreen.opened(byTileOf: state(.qbittorrent), listsTorrents: false) == .services)
     }
 
     @Test func theScreensMenuListsWhatTheHomeHas() {
-        #expect(HomeScreen.offered(opensTransfers: true, offersSpotted: true) == [.upcoming, .transfers, .storage, .trackers, .services, .spotted])
-        #expect(HomeScreen.offered(opensTransfers: false, offersSpotted: false) == [.upcoming, .storage, .trackers, .services])
+        #expect(MenuScreen.offered(opensTransfers: true, offersSpotted: true) == [.upcoming, .transfers, .storage, .trackers, .services, .spotted])
+        #expect(MenuScreen.offered(opensTransfers: false, offersSpotted: false) == [.upcoming, .storage, .trackers, .services])
     }
 
     @Test func everyScreenOfTheMenuHasItsSymbol() {
-        for screen in HomeScreen.allCases {
+        for screen in MenuScreen.allCases {
             #expect(UIImage(systemName: screen.systemImage) != nil, "\(screen)")
         }
     }

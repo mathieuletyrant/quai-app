@@ -1,6 +1,13 @@
 import SwiftUI
 
 enum Format {
+    /// A moment past: today its time ("14:32"), another day its date ("Nov 28").
+    static func timeOrDay(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        calendar.isDate(date, inSameDayAs: now)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.month(.abbreviated).day())
+    }
+
     /// "12.4 MB/s"
     static func speed(_ bytesPerSecond: Double) -> String {
         let bytes = Int64(bytesPerSecond).formatted(.byteCount(style: .file, spellsOutZero: false))

@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// What this iPhone last read of its home, kept in its Caches between launches: at the next launch
@@ -16,8 +15,8 @@ struct LastRead: Sendable, Equatable {
     }
 
     static func of(token: String, in root: URL = LastRead.root) -> LastRead {
-        let hash = SHA256.hash(data: Data(token.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-        return LastRead(directory: root.appending(path: hash, directoryHint: .isDirectory))
+        let hash = Data(token.utf8).sha256Hex.prefix(16)
+        return LastRead(directory: root.appending(path: String(hash), directoryHint: .isDirectory))
     }
 
     /// Writes one after the other, in the order asked: the last value read is the one kept.

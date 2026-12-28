@@ -49,13 +49,14 @@ struct QuaiApp: App {
                 .largestTextSize()
                 // The Camera app opens the console's QR code as a quai://pair link; the Lock
                 // Screen's widget and control, quai://search; another app, a title's link; Quai's
-                // share sheet, a Share's.
+                // share sheet, a Share's; a Widget, its screen.
                 .onOpenURL { url in
                     whatsNew.giveWay()
                     if let link = PairingLink(url) { pendingLink = link }
                     if let link = SearchLink(url) { searchLink = link }
                     // Not paired, there is no home to ask: the link is dropped.
                     if connection.isPaired, let link = TitleLink(url) { titleLink = link }
+                    if connection.isPaired, let link = WidgetLink(url) { NotificationTaps.shared.didTap(open: link.screen.rawValue) }
                     // Its page opens as from a Spotted notification, tapped.
                     if connection.isPaired, let link = ShareLink(url) {
                         let share = NotifiedShare(id: link.id, source: link.source)
@@ -99,6 +100,8 @@ struct QuaiApp: App {
                         Task { await connection.reportDevice() }
                         Task { if connection.isPaired { await Notifications.register() } }
                     }
+                    // The app left, the Widgets show what was just done in it.
+                    if phase == .background { WidgetCenter.shared.reloadAllTimelines() }
                 }
         }
         // What Quai Home didn't get yet, sent again when iOS grants the app a refresh.
@@ -176,19 +179,10 @@ struct RootView: View {
                 .onChange(of: connection.lastError == nil) { _, reached in
                     if reached { Task { await connection.reload(tab) } }
                 }
-                // A notification that names a screen, tapped: the Home opens it (`HomeView`).
-                .onChange(of: taps.opened) { _, screen in
-                    if screen != nil {
-                        showsLive = false
-                        tab = .home
-                    }
-                }
-                // A Spotted notification, tapped: the Home opens its Share's page.
-                .onChange(of: taps.share) { _, share in
-                    if share != nil {
-                        showsLive = false
-                        tab = .home
-                    }
+                // A notification or a Widget that names a screen or a Share, tapped: the Home opens it (`HomeView`).
+                .onChange(of: taps.toHome) {
+                    showsLive = false
+                    tab = .home
                 }
                 .onChange(of: searchLink, initial: true) { _, link in
                     if link != nil { openSearch() }

@@ -348,7 +348,7 @@ at the end of the board on screen, at the size it is drawn. Opened from a tile's
 tile removed from the Home is added again there.
 _Avoid_: hidden tiles, widget picker
 
-**Screens menu** (`ScreensMenu`, `HomeScreen`). The button beside the Home's title: the screens Home tiles open, reached
+**Screens menu** (`ScreensMenu`, `MenuScreen`). The button beside the Home's title: the screens Home tiles open, reached
 whatever tiles the iPhone keeps: Upcoming, Transfers (in a home with a download client), Storage, Trackers, Services,
 and Spotted (with Spotarr); then *Edit Home*. Not there while the Home is edited.
 _Avoid_: shortcuts, navigation, more
@@ -362,6 +362,12 @@ one moves there. A tap on the Home's tab, the Home on screen, goes back to the f
 have nothing to show isn't shown. The Home counts and the VPN tile are on no board: they stay over all of them. Boards
 have no name. This iPhone's, kept with its Home tiles by a Quai Home from 3.45.0; an older one keeps one board.
 _Avoid_: page (a title's, a tracker's), screen, tab, dashboard
+
+**Widget**. What Quai shows outside the app, on the iPhone's Home Screen or Lock Screen, placed and arranged in iOS: one of
+Upcoming, Requests, Storage or the **Home counts**, or the search, which only opens it. One that has a **Home
+tile** shows what the tile shows. A tap opens its screen in Quai (`quai://open/requests`). Always in Quai's own colors, whatever the **Theme**. Not a tile, which is
+inside the app, nor a **Live Activity**, which is kept up to date by pushes.
+_Avoid_: tile (the Home's), Home Screen tile, complication
 
 **Transfers** (`Transfers`, `TransfersTile`, `TransfersView`). The Home tile of what the home's download clients take
 and send now, named in its header (the only one's name, or how many: *2 clients*): their speeds, down and up, added up over every client that answered, whatever the
@@ -476,7 +482,7 @@ _Avoid_: theme (its colors, below), mode, design
 *accent* (what can be pressed, what is selected, today) together, each with a light and a dark value, so
 it goes with any Appearance: *Quai* (its own look), *Midnight*, *Cinema*, *Forest*, *Plum* or *Paper*. What
 a color says (to fix, an alert, all good, a service's logo, a flow) is the same in every theme. Chosen in
-Settings → On this iPhone, kept on the iPhone alone, as Appearance is; the icon and the Live Activity stay Quai's.
+Settings → On this iPhone, kept on the iPhone alone, as Appearance is; the icon, the Live Activity and the **Widgets** stay Quai's.
 _Avoid_: skin, palette, color scheme
 
 **Custom color** (`customColor`). The accent an iPhone picked in place of its theme's, kept when the theme
@@ -1089,7 +1095,7 @@ kinds the home watches (`FixSettings`, Settings → To fix → This home): a kin
 the list, and notifies no iPhone.
 
 **Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A fix that enters the To fix list,
-told once to each iPhone that wants its kind (Settings → To fix), but the one whose pull found it: by default a planned deletion (when it's planned and
+told once to each iPhone that wants its kind (Settings → To fix), but the one whose pull found it (a Widget's reading, which shows how many alone, isn't one): by default a planned deletion (when it's planned and
 on its last day), an import blocked, a stuck removal, a low ratio and a ratio back. Tapping it opens To fix. Not an alert:
 nothing is broken, someone has a decision to make.
 
@@ -1245,6 +1251,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Disable / Enable | Désactiver / Activer |
 | Live now / Live Activity / Player / Viewer / playback | En direct / Activité en direct / Lecteur / Spectateur / lecture |
 | Tile / Board / Tile gallery / view / Screens (the menu) | Tuile / Tableau / Galerie de tuiles / vue / Écrans |
+| Widget / Home Screen / Lock Screen | Widget / écran d'accueil / écran verrouillé |
 | Pair / pairing / This iPhone | Associer / association / Cet iPhone |
 | What's new / Journal / Report | Nouveautés / Journal / Rapport |
 | Quality profile / Folder / Series type / Next seasons | Profil de qualité / Dossier / Type de série / Prochaines saisons |

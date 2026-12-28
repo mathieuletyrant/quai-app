@@ -27,11 +27,6 @@ struct DeviceKey: Sendable, Equatable {
     static let nonceHeader = "x-quai-nonce"
     static let signatureHeader = "x-quai-signature"
 
-    /// The SHA-256 of a body as sent, in hex; of nothing, for a request without one.
-    static func bodyHash(_ body: Data) -> String {
-        SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
-    }
-
     /// A request as its signature covers it: its method, its path and query as sent, its body.
     struct Request: Sendable {
         let method: String
@@ -44,7 +39,7 @@ struct DeviceKey: Sendable, Equatable {
     /// and the body's hash, one per line.
     static func payload(_ request: Request, time: String, nonce: String) -> String {
         let path = request.path.removingPercentEncoding ?? request.path
-        return ["quai-request", request.method.uppercased(), path, time, nonce, bodyHash(request.body)]
+        return ["quai-request", request.method.uppercased(), path, time, nonce, request.body.sha256Hex]
             .joined(separator: "\n")
     }
 
@@ -62,4 +57,9 @@ struct DeviceKey: Sendable, Equatable {
             Self.signatureHeader: signature.base64EncodedString(),
         ]
     }
+}
+
+extension Data {
+    /// Its SHA-256, in hex.
+    var sha256Hex: String { SHA256.hash(data: self).map { String(format: "%02x", $0) }.joined() }
 }

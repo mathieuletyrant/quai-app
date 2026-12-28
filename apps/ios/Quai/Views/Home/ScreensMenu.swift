@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A screen of the Screens menu (GLOSSARY): one a Home tile opens too, reached whatever the tiles are.
-enum HomeScreen: String, CaseIterable, Identifiable {
+enum MenuScreen: String, CaseIterable, Identifiable {
     case upcoming, transfers, storage, trackers, services, spotted
 
     var id: String { rawValue }
@@ -43,7 +43,7 @@ enum HomeScreen: String, CaseIterable, Identifiable {
 
     /// The ones this home has: Transfers with a download client whose torrents its Quai Home lists,
     /// Spotted with Spotarr. Never less for a tile that was removed.
-    static func offered(opensTransfers: Bool, offersSpotted: Bool) -> [HomeScreen] {
+    static func offered(opensTransfers: Bool, offersSpotted: Bool) -> [MenuScreen] {
         allCases.filter { screen in
             switch screen {
             case .transfers: opensTransfers
@@ -55,7 +55,7 @@ enum HomeScreen: String, CaseIterable, Identifiable {
 
     /// The screen a service tile opens: Services, but for a download client, whose figure counts its torrents:
     /// Transfers, once its Quai Home lists them.
-    static func opened(byTileOf service: ServiceState, listsTorrents: Bool) -> HomeScreen {
+    static func opened(byTileOf service: ServiceState, listsTorrents: Bool) -> MenuScreen {
         service.isDownloadClient && listsTorrents ? .transfers : .services
     }
 
@@ -73,10 +73,10 @@ enum HomeScreen: String, CaseIterable, Identifiable {
 
 /// The Screens menu (GLOSSARY), beside the Home's title: the screens, then Edit Home.
 struct ScreensMenu: View {
-    let screens: [HomeScreen]
+    let screens: [MenuScreen]
     /// Edit Home, last; nil while there is nothing to edit.
     let editHome: (() -> Void)?
-    let open: (HomeScreen) -> Void
+    let open: (MenuScreen) -> Void
 
     var body: some View {
         MenuCapsule {
@@ -99,7 +99,7 @@ struct ScreensMenu: View {
     }
 
     /// A menu draws a symbol in its text's color, unless the image carries its own.
-    private func icon(_ screen: HomeScreen) -> Image {
+    private func icon(_ screen: MenuScreen) -> Image {
         guard let symbol = UIImage(systemName: screen.systemImage) else { return Image(systemName: screen.systemImage) }
         return Image(uiImage: symbol.withTintColor(UIColor(screen.color), renderingMode: .alwaysOriginal))
     }

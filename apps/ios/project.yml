@@ -103,17 +103,62 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         # Shared/ActivityActionIntent.swift: the widget declares the buttons, the app runs them.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
+    # The Widgets read the home themselves (GLOSSARY: Widget), as the share sheet does: the session in the app's
+    # Keychain, the requests signed with this iPhone's key. Only the files they need: an extension has little memory.
     sources:
       - QuaiWidgets
       - Shared
+      - Quai/Widgets
+      - Quai/App/NotifiedScreen.swift
+      - Quai/Design/DesignSystem.swift
+      - Quai/Design/Format.swift
+      - Quai/Design/PosterSize.swift
+      - Quai/Design/ProgressBar.swift
+      - Quai/Design/RemoteImage.swift
+      - Quai/Design/ServiceLine.swift
+      - Quai/Design/TextSize.swift
+      - Quai/Design/TileType.swift
+      - Quai/Tiles/DiskReading.swift
+      - Quai/Views/Home/HomeCount.swift
+      - Quai/Views/Library/TitleKind.swift
+      - Quai/Views/Requests/MediaRequest.swift
+      - Quai/Views/Upcoming/UpcomingSchedule.swift
+      - Quai/Server/AccessHeaders.swift
+      - Quai/Server/AppLog.swift
+      - Quai/Server/BearerMiddleware.swift
+      - Quai/Server/ConnectionError.swift
+      - Quai/Server/DeviceKey.swift
+      - Quai/Server/Keychain.swift
+      - Quai/Server/QuaiErrors.swift
+      - Quai/Server/RequestLog.swift
+      - Quai/Server/ReachabilityMiddleware.swift
+      - Quai/Server/RetiredFlowsMiddleware.swift
+      - Quai/Server/ServerSession.swift
+      - Quai/Server/SigningMiddleware.swift
+      - Quai/Server/SilentServerTransport.swift
+      - Quai/Generated
     info:
       path: QuaiWidgets/Info.plist
       properties:
         CFBundleDisplayName: Quai
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The server is often plain HTTP on the home network, as for the app.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: QuaiWidgets/QuaiWidgets.entitlements
+      properties:
+        keychain-access-groups: [FFGWB5G2PN.com.mathieuletyrant.quai]
+    dependencies:
+      - package: swift-openapi-runtime
+        product: OpenAPIRuntime
+      - package: swift-openapi-urlsession
+        product: OpenAPIURLSession
+      - package: swift-http-types
+        product: HTTPTypes
   # The App Intents extension: iOS runs the Focus filter here when the app isn't running (a
   # filter in the app alone was skipped then). It shares the app's Keychain (the session, the
   # pending reports): its access group is the app's own, so nothing moves for an iPhone paired

@@ -56,10 +56,7 @@ struct ServiceTileReading: Equatable {
         }
         if let bytes = figure.bytes { return Format.bytes(bytes) }
         guard let at = figure.at else { return nil }
-        let date = Date(timeIntervalSince1970: at / 1000)
-        return calendar.isDate(date, inSameDayAs: now)
-            ? date.formatted(date: .omitted, time: .shortened)
-            : date.formatted(.dateTime.month(.abbreviated).day())
+        return Format.timeOrDay(Date(timeIntervalSince1970: at / 1000), now: now, calendar: calendar)
     }
 
     /// From a service's state: not answering, "Down" and since when; Gluetun, its VPN; else its

@@ -7,6 +7,13 @@ enum Keychain {
     private static let service = "com.mathieuletyrant.quai"
 
     static func read(_ account: String) -> String? {
+        lookup(account).data.flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    /// The item is there, but iOS keeps it closed: the iPhone restarted and wasn't unlocked since.
+    static func isLocked(_ account: String) -> Bool { lookup(account).status == errSecInteractionNotAllowed }
+
+    private static func lookup(_ account: String) -> (status: OSStatus, data: Data?) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -14,9 +21,8 @@ enum Keychain {
             kSecReturnData as String: true,
         ]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        return (status, status == errSecSuccess ? item as? Data : nil)
     }
 
     /// `thisDeviceOnly`: never in a backup, never moved to another iPhone.

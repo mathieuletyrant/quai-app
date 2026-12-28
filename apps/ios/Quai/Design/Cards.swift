@@ -13,25 +13,6 @@ struct Card<Content: View>: View {
     }
 }
 
-/// A thin progress bar on the tile's track.
-struct ProgressBar: View {
-    var value: Double
-    var color: Color
-    var height: CGFloat = 6
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Palette.barTrack)
-                Capsule().fill(color).frame(width: geometry.size.width * min(max(value, 0), 1))
-            }
-        }
-        .frame(height: height)
-        .accessibilityElement()
-        .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
-    }
-}
-
 /// A small rounded tag on a poster or a row.
 struct Badge: View {
     var text: String

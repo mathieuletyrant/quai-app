@@ -194,6 +194,20 @@ final class WhatsNewOpeningTests {
         #expect(taps.opened == .upcoming)
     }
 
+    /// The same screen named twice, as a Widget tapped again does, brings the Home tab each time.
+    @Test func eachTapThatOpensSomethingBringsTheHome() {
+        let taps = NotificationTaps()
+        taps.didTap(open: "requests")
+        taps.didTap(open: "requests")
+        #expect(taps.toHome == 2)
+        taps.didTap(open: NotifiedShare.opens, share: NotifiedShare(id: "shr_1", source: "instagram.com"))
+        #expect(taps.toHome == 3)
+        // One that names nothing leaves the tab.
+        taps.didTap(open: nil)
+        taps.didTap(open: "somewhere")
+        #expect(taps.toHome == 3)
+    }
+
     /// Spotted's notification names its Share, the last one tapped; no other notification names one.
     @Test func aTappedSpottedNotificationKeepsItsShare() {
         #expect(NotifiedShare(open: "fixes", id: "shr_1", source: "instagram.com") == nil)
@@ -206,8 +220,10 @@ final class WhatsNewOpeningTests {
         #expect(taps.share?.source == "instagram.com")
         // It names no screen of the Home's.
         #expect(taps.opened == nil)
+        // A screen named next takes its place: it would be pushed under the Share's page.
         taps.didTap(open: "fixes")
-        #expect(taps.share?.id == "shr_1")
+        #expect(taps.share == nil)
+        #expect(taps.opened == .fixes)
         taps.didTap(open: "share", share: NotifiedShare(open: "share", id: "shr_2", source: "tiktok.com"))
         #expect(taps.share?.id == "shr_2")
         // The screen the tap before named is let go: it would be pushed under the Share's page.

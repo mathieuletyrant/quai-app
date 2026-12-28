@@ -40,7 +40,7 @@ struct SpottedCells: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button("Open the title", systemImage: spotted.title.kind == .movie ? "film" : "tv") {
+                        Button("Open the title", systemImage: spotted.title.kind.symbol) {
                             open(spotted)
                         }
                     }

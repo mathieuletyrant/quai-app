@@ -1,4 +1,3 @@
-import CryptoKit
 import ImageIO
 import SwiftUI
 import UIKit
@@ -67,8 +66,7 @@ struct PosterDisk: Sendable {
     }
 
     private func file(for url: URL) -> URL {
-        let digest = SHA256.hash(data: Data(url.absoluteString.utf8))
-        return directory.appending(path: digest.map { String(format: "%02x", $0) }.joined())
+        directory.appending(path: Data(url.absoluteString.utf8).sha256Hex)
     }
 }
 

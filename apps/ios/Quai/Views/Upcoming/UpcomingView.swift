@@ -1,7 +1,5 @@
 import SwiftUI
 
-typealias UpcomingItem = Components.Schemas.UpcomingItem
-
 /// Upcoming: what the stack will do on its own, by date. What comes (Radarr's and Sonarr's
 /// releases, 14 days) and what goes (Reclaimerr's and Maintainerr's deletions, Cleanuparr's removals and seed
 /// cleanups), with the space that really comes back. Read only: a row opens its title, and a deletion or a

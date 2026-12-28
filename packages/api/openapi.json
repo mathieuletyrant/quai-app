@@ -2789,6 +2789,17 @@
               ]
             },
             "required": false
+          },
+          {
+            "name": "seen",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no"
+              ]
+            },
+            "required": false
           }
         ],
         "security": [
