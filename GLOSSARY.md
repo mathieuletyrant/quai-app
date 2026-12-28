@@ -358,7 +358,7 @@ have no name. This iPhone's, kept with its Home tiles by a Quai Home from 3.45.0
 _Avoid_: page (a title's, a tracker's), screen, tab, dashboard
 
 **Transfers** (`Transfers`, `TransfersTile`, `TransfersView`). The Home tile of what the home's download clients take
-and send now: their speeds, down and up, added up over every client that answered, whatever the
+and send now, named in its header (the only one's name, or how many: *2 clients*): their speeds, down and up, added up over every client that answered, whatever the
 torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
 the client's name when none answers; no tile in a home without a download client. Large, it also
 counts their torrents by what each does now: downloading, seeding, *stopped*. With the **Transfer

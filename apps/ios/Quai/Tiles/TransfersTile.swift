@@ -80,6 +80,15 @@ enum TransfersReading: Equatable {
     }
 }
 
+extension Components.Schemas.ServicesOverview {
+    /// The home's download clients in a word or two: the only one's name, or how many they are.
+    var downloadClients: String? {
+        let clients = items.map(\.service.rawValue).filter { Components.Schemas.Transfers.NotAnsweringPayload.Element(rawValue: $0) != nil }
+        guard let first = clients.first else { return nil }
+        return clients.count == 1 ? ServiceLook.name(first) : String(localized: "\(clients.count) clients")
+    }
+}
+
 extension Components.Schemas.TorrentCounts {
     /// "2 downloading · 8 seeding · 1 stopped", in Transfers' own filters' words: always the three,
     /// a state none is in at zero, so the line never changes shape.
@@ -104,7 +113,7 @@ struct TransfersDay: Equatable {
     let sent: [Double]
     let taken: [Double]
 
-    static let periodLabel = "24 h"
+    nonisolated static let periodLabel = "24 h"
 
     /// Nil from a Quai Home that keeps no hours, or before it kept a first one: no bars.
     init?(_ hours: [Components.Schemas.TransferHour]?) {
@@ -187,6 +196,8 @@ struct TransfersTile: View {
     var counts: String?
     /// The last 24 hours; nil from a Quai Home that keeps none, and on the tile shown as its speeds.
     var day: TransfersDay?
+    /// "qBittorrent", "2 clients": whose speeds these are; nil until the home's services are read.
+    var clients: String?
 
     private var color: Color { reading.isNotAnswering ? Palette.alert : Palette.transfers }
     private var dotBeats: Bool { follows && !reading.isNotAnswering }
@@ -196,7 +207,7 @@ struct TransfersTile: View {
             if small { smallBody } else { largeBody }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([reading.spoken, small ? nil : counts, drawsDay ? day?.spoken : nil].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel([reading.spoken, whose, small ? nil : counts, drawsDay ? day?.spoken : nil].compactMap(\.self).joined(separator: ", "))
         .accessibilityHint(opens ? String(localized: "Opens Transfers: every torrent") : "")
     }
 
@@ -212,21 +223,38 @@ struct TransfersTile: View {
         if let day, drawsDay { smallDay(day) } else { smallSpeeds }
     }
 
+    /// The header's: whose speeds these are, and over how long what is drawn goes: "qBittorrent · 24 h".
+    private func detail(_ day: TransfersDay?) -> String? { Self.detail(whose: whose, day: day) }
+
+    nonisolated static func detail(whose: String?, day: TransfersDay?) -> String? {
+        let parts = [whose, day == nil ? nil : TransfersDay.periodLabel].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The home's download clients, unless none answers: the reading then says which is down.
+    private var whose: String? { Self.whose(clients, reading: reading) }
+
+    nonisolated static func whose(_ clients: String?, reading: TransfersReading) -> String? {
+        reading.isNotAnswering ? nil : clients
+    }
+
     /// The day's bars, and under them what they add up to.
     private func smallDay(_ day: TransfersDay) -> some View {
         SquareTile {
-            TileHeader(title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color, follows: dotBeats)
+            TileHeader(
+                title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color,
+                detail: detail(day), stacked: true, follows: dotBeats
+            )
             TransfersBars(day: day)
                 .frame(maxWidth: .infinity)
                 .frame(height: 56)
-                .padding(.top, 12)
+                .padding(.top, 8)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
                 total(day.sentLine, moves: day.sends)
                 Spacer(minLength: 0)
                 total(day.takenLine, moves: day.takes)
             }
-            TileCaption(text: TransfersDay.periodLabel)
         }
     }
 
@@ -243,7 +271,10 @@ struct TransfersTile: View {
 
     private var smallSpeeds: some View {
         SquareTile {
-            TileHeader(title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color, follows: dotBeats)
+            TileHeader(
+                title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color,
+                detail: detail(nil), stacked: true, follows: dotBeats
+            )
             Spacer(minLength: 8)
             Text(reading.down)
                 .font(TileFont.reading)
@@ -260,7 +291,7 @@ struct TransfersTile: View {
         Tile {
             TileHeader(
                 title: String(localized: "Transfers"), systemImage: "arrow.up.arrow.down", color: color,
-                detail: day == nil ? nil : TransfersDay.periodLabel, opens: opens, follows: dotBeats
+                detail: detail(day), opens: opens, follows: dotBeats
             )
             if reading.isMoving {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {

@@ -242,18 +242,18 @@ struct TileHeader: View {
     var body: some View {
         if stacked, let detail {
             VStack(alignment: .leading, spacing: 2) {
-                TileLabel(title: title, systemImage: systemImage, color: color, bouncesOn: bouncesOn)
+                line(nil)
                 Text(detail)
                     .font(TileFont.caption)
                     .foregroundStyle(TileInk.faint)
                     .lineLimit(1)
             }
         } else {
-            line
+            line(detail)
         }
     }
 
-    private var line: some View {
+    private func line(_ detail: String?) -> some View {
         HStack(spacing: 6) {
             TileLabel(title: title, systemImage: systemImage, color: color, bouncesOn: bouncesOn)
             if let detail {

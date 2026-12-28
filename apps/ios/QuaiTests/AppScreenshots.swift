@@ -716,6 +716,21 @@ struct AppScreenshots {
         }
     }
 
+    /// The Transfers tile (GLOSSARY), naming the home's download client: small beside its speeds, then large.
+    @Test func homeTransfers() async throws {
+        let connection = try await Self.pairedConnection()
+        for (name, small) in [("small", [HomeTile.transfers, .transfersSpeeds]), ("large", [])] {
+            let order: [HomeTile] = [.transfers, .transfersSpeeds]
+            var preferences = try await connection.preferences()
+            preferences.homeTiles = HomeLayout(order: order, hidden: Set(HomeTile.kinds).subtracting(order), small: Set(small)).preferences
+            try await connection.save(preferences)
+            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+            try await Self.until("the transfers and the services") { connection.transfers != nil && connection.services != nil }
+            try await Self.settle()
+            Self.screenshot(window, "01-home-transfers-\(name)")
+        }
+    }
+
     /// Delete's confirmation over the Library, for the first title whose torrents are the person's to keep seeding or not.
     @Test(.enabled(if: everyScreen, "not a main screen")) func libraryDelete() async throws {
         let connection = try await Self.pairedConnection()

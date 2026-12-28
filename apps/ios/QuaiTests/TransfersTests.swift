@@ -142,6 +142,36 @@ struct TransfersTests {
         #expect(TransfersBars.height(1, in: 30) == 30)
     }
 
+    @Test func itNamesTheHomesOnlyDownloadClientAndCountsSeveral() {
+        func clients(_ services: [Components.Schemas.Service]) -> String? {
+            Components.Schemas.ServicesOverview(items: services.map { .init(service: $0, answers: true) }).downloadClients
+        }
+        #expect(clients([.radarr, .qbittorrent, .jellyfin]) == "qBittorrent")
+        // One that doesn't answer is still the home's, and Usenet's count too.
+        #expect(clients([.qbittorrent, .sabnzbd]) == "2 clients")
+        #expect(clients([.radarr, .jellyfin]) == nil)
+        #expect(clients([]) == nil)
+    }
+
+    @Test func theHeaderSaysWhoseSpeedsTheseAreAndOverHowLong() throws {
+        let day = try #require(TransfersDay(hours([(100, 0)])))
+        #expect(TransfersTile.detail(whose: "qBittorrent", day: day) == "qBittorrent · 24 h")
+        #expect(TransfersTile.detail(whose: "2 clients", day: day) == "2 clients · 24 h")
+        // The speeds alone draw no day; the services not read yet name no client.
+        #expect(TransfersTile.detail(whose: "qBittorrent", day: nil) == "qBittorrent")
+        #expect(TransfersTile.detail(whose: nil, day: day) == "24 h")
+        #expect(TransfersTile.detail(whose: nil, day: nil) == nil)
+    }
+
+    @Test func theHeaderNamesNoClientWhileNoneAnswers() throws {
+        let seeds = try #require(TransfersReading(transfers(down: 0, up: 228)))
+        let idle = try #require(TransfersReading(transfers(down: 0)))
+        let down = try #require(TransfersReading(transfers(notAnswering: [.qbittorrent])))
+        #expect(TransfersTile.whose("qBittorrent", reading: seeds) == "qBittorrent")
+        #expect(TransfersTile.whose("qBittorrent", reading: idle) == "qBittorrent")
+        #expect(TransfersTile.whose("qBittorrent", reading: down) == nil)
+    }
+
     @Test func aSpeedOfZeroIsANumberNotAWord() {
         #expect(Format.speed(0).hasPrefix("0"))
     }

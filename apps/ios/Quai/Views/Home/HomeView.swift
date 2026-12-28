@@ -815,7 +815,8 @@ struct HomeView: View {
                 reading: reading, follows: connection.transfersAnswered, small: small, opens: opens,
                 counts: connection.transfers?.counts?.line(),
                 // Shown as its speeds, it draws no day.
-                day: tile == .transfersSpeeds ? nil : TransfersDay(connection.transfers?.hours)
+                day: tile == .transfersSpeeds ? nil : TransfersDay(connection.transfers?.hours),
+                clients: connection.services?.downloadClients
             )
             Group {
                 if opens {
