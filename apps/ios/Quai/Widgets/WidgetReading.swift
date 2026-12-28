@@ -47,6 +47,10 @@ struct KeptAnswers {
     func keep(_ answer: some Codable, as name: String, for session: ServerSession, at date: Date) {
         let kept = KeptAnswer(answer: answer, readAt: date, pairing: Self.pairing(session))
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // Titles and who asked for them, read again from the home anyway: not in a backup.
+        var excluded = directory, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? excluded.setResourceValues(values)
         try? JSONEncoder().encode(kept).write(to: file(name), options: .atomic)
     }
 

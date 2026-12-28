@@ -26,8 +26,8 @@ struct StorageWidgetView: View {
     @ViewBuilder private func none(offlineSince: Date?) -> some View {
         let line = String(localized: "No disk yet")
         switch family {
-        case .accessoryCircular: LockCircle(systemImage: Self.symbol, value: "–").accessibilityElement(children: .ignore).accessibilityLabel(line)
-        case .accessoryRectangular: LockRectangle(title: Self.title, systemImage: Self.symbol, offline: offlineSince != nil) { Text(line) }
+        case .accessoryCircular: LockCircle(systemImage: Self.symbol, value: "–", offlineSince: offlineSince).widgetLabel(line, offlineSince: offlineSince)
+        case .accessoryRectangular: LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) { Text(line) }
         default:
             WidgetLine(text: line) {
                 WidgetHeader(title: Self.title, systemImage: Self.symbol, color: Palette.storage, offlineSince: offlineSince, stacked: family == .systemSmall)
@@ -39,7 +39,7 @@ struct StorageWidgetView: View {
         switch family {
         case .accessoryCircular:
             Gauge(value: disk.usedShare) {
-                Image(systemName: Self.symbol)
+                Image(systemName: offlineSince == nil ? Self.symbol : WidgetOffline.symbol)
             } currentValueLabel: {
                 // "793 GB" on two lines: on one, the circle cuts it.
                 VStack(spacing: 0) {
@@ -53,10 +53,9 @@ struct StorageWidgetView: View {
             }
             .gaugeStyle(.accessoryCircular)
             .widgetAccentable()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(disk.free) free")
+            .widgetLabel(String(localized: "\(disk.free) free"), offlineSince: offlineSince)
         case .accessoryRectangular:
-            LockRectangle(title: Self.title, systemImage: Self.symbol, offline: offlineSince != nil) {
+            LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) {
                 Text("\(disk.free) free").font(.headline)
                 Gauge(value: disk.usedShare) { EmptyView() }
                     .gaugeStyle(.accessoryLinearCapacity)

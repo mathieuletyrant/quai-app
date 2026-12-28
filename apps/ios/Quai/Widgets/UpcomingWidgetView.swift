@@ -6,12 +6,15 @@ struct UpcomingOnWidget {
     let items: [UpcomingItem]
     let schedule: UpcomingSchedule
 
-    /// `readAt`: when the home answered, once it no longer does. A reading of another day still lists what has
-    /// happened since: those days are left out.
-    init(_ upcoming: Components.Schemas.Upcoming, now: Date, readAt: Date? = nil) {
+    /// The most rows a Widget shows.
+    static let rows = 5
+
+    /// `readAt`: when the home answered. A reading of another day still lists what has happened since: those days
+    /// are left out.
+    init(_ upcoming: Components.Schemas.Upcoming, now: Date, readAt: Date) {
         schedule = UpcomingSchedule(now: now, timeZone: upcoming.timeZone)
         let today = schedule.calendar.startOfDay(for: now)
-        let stale = readAt.map { $0 < today } ?? false
+        let stale = readAt < today
         items = upcoming.items.filter { item in
             guard stale, let last = item.until ?? item.at else { return true }
             return last >= today.timeIntervalSince1970
@@ -43,6 +46,8 @@ struct UpcomingWidgetView: View {
     let family: WidgetFamily
     var posters: [String: UIImage] = [:]
     var now = Date.now
+    /// When the home answered; offline, the content says it.
+    var readAt = Date.now
 
     private static let title = String(localized: "Upcoming")
     private static let symbol = "calendar"
@@ -52,14 +57,14 @@ struct UpcomingWidgetView: View {
         case .notPaired, .silent:
             WidgetNoAnswer(family: family, title: Self.title, systemImage: Self.symbol, color: Palette.releases, paired: content != .notPaired)
         case let .read(upcoming, offlineSince):
-            read(UpcomingOnWidget(upcoming, now: now, readAt: offlineSince), offlineSince: offlineSince)
+            read(UpcomingOnWidget(upcoming, now: now, readAt: offlineSince ?? readAt), offlineSince: offlineSince)
         }
     }
 
     @ViewBuilder private func read(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
         switch family {
-        case .accessoryCircular: circle(shown)
-        case .accessoryRectangular: rectangle(shown, offline: offlineSince != nil)
+        case .accessoryCircular: circle(shown, offlineSince: offlineSince)
+        case .accessoryRectangular: rectangle(shown, offlineSince: offlineSince)
         case .systemSmall: small(shown, offlineSince: offlineSince)
         default: rows(shown, offlineSince: offlineSince)
         }
@@ -82,13 +87,12 @@ struct UpcomingWidgetView: View {
                 )
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Upcoming, this week: \(counts.coming) coming, \(counts.going) going")
+        .widgetLabel(String(localized: "Upcoming, this week: \(counts.coming) coming, \(counts.going) going"), offlineSince: offlineSince)
     }
 
     @ViewBuilder private func rows(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
         let large = family == .systemLarge
-        let items = shown.schedule.soonest(shown.items, count: large ? 5 : 2)
+        let items = shown.schedule.soonest(shown.items, count: large ? UpcomingOnWidget.rows : 2)
         let going = shown.schedule.thisWeek(shown.items).going
         if items.isEmpty {
             WidgetLine(text: String(localized: "Nothing planned")) {
@@ -134,31 +138,34 @@ struct UpcomingWidgetView: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+        // Seen from a locked iPhone too (Today View, StandBy).
+        .privacySensitive()
     }
 
-    @ViewBuilder private func circle(_ shown: UpcomingOnWidget) -> some View {
+    @ViewBuilder private func circle(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
         if let next = shown.next {
-            LockCircle(systemImage: Self.symbol, value: shown.whenShort(next))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: "\(next.headline), \(shown.whenAlone(next))"))
+            LockCircle(systemImage: Self.symbol, value: shown.whenShort(next), offlineSince: offlineSince)
+                .widgetLabel("\(next.headline), \(shown.whenAlone(next))", offlineSince: offlineSince)
                 .privacySensitive()
         } else {
-            LockCircle(systemImage: Self.symbol, value: "–")
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Nothing planned")
+            LockCircle(systemImage: Self.symbol, value: "–", offlineSince: offlineSince)
+                .widgetLabel(String(localized: "Nothing planned"), offlineSince: offlineSince)
         }
     }
 
-    @ViewBuilder private func rectangle(_ shown: UpcomingOnWidget, offline: Bool) -> some View {
+    @ViewBuilder private func rectangle(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
         if let next = shown.next {
-            LockRectangle(title: shown.whenAlone(next), systemImage: Self.symbol, offline: offline) {
+            // Offline takes the first line: the day goes down beside the episode.
+            let when = shown.whenAlone(next)
+            let under = [next.episode, offlineSince == nil ? nil : when].compactMap(\.self).joined(separator: " · ")
+            LockRectangle(title: when, systemImage: Self.symbol, offlineSince: offlineSince) {
                 Text(next.title).font(.headline)
-                if let episode = next.episode { Text(episode).font(.footnote) }
+                if !under.isEmpty { Text(under).font(.footnote) }
             }
             // The one title a Widget shows on the Lock Screen: iOS hides it where it hides what is private.
             .privacySensitive()
         } else {
-            LockRectangle(title: Self.title, systemImage: Self.symbol, offline: offline) { Text("Nothing planned") }
+            LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) { Text("Nothing planned") }
         }
     }
 }

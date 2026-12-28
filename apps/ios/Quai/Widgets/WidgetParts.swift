@@ -69,12 +69,37 @@ extension WidgetHeader where End == EmptyView {
 }
 
 enum WidgetOffline {
+    /// In place of a Widget's own symbol, where there is no room for the time.
+    static let symbol = "wifi.slash"
+
     /// "Offline · 14:32"; the day once it isn't today's: "Offline · 26 Dec".
     static func text(since date: Date, now: Date = .now) -> String {
         let time = Calendar.current.isDate(date, inSameDayAs: now)
             ? date.formatted(date: .omitted, time: .shortened)
             : date.formatted(.dateTime.day().month(.abbreviated))
         return String(localized: "Offline · \(time)")
+    }
+}
+
+/// "Offline · 14:32" on the Lock Screen, in place of a first line.
+struct WidgetOfflineLine: View {
+    let since: Date
+
+    var body: some View {
+        Label(WidgetOffline.text(since: since), systemImage: WidgetOffline.symbol)
+            .font(.footnote.weight(.semibold))
+            .widgetAccentable()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// What VoiceOver says of a Widget, or of its one value: `text`, then that the home is offline, and since when.
+    func widgetLabel(_ text: String, offlineSince: Date?) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: [text, offlineSince.map { WidgetOffline.text(since: $0) }].compactMap(\.self).joined(separator: ", ")))
     }
 }
 
@@ -158,18 +183,21 @@ struct WidgetRows<Item: Identifiable, Row: View>: View {
     }
 }
 
-/// The Lock Screen's rectangle: a symbol and a line in bold, then what is under it.
+/// The Lock Screen's rectangle: a symbol and a line in bold, "Offline" and its time when the home is; then what is
+/// under it.
 struct LockRectangle<Content: View>: View {
     let title: String
     let systemImage: String
-    var offline = false
+    var offlineSince: Date?
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Label(title, systemImage: offline ? "wifi.slash" : systemImage)
-                .font(.footnote.weight(.semibold))
-                .widgetAccentable()
+            if let offlineSince {
+                WidgetOfflineLine(since: offlineSince)
+            } else {
+                Label(title, systemImage: systemImage).font(.footnote.weight(.semibold)).widgetAccentable()
+            }
             content
         }
         .lineLimit(1)
@@ -182,12 +210,13 @@ struct LockRectangle<Content: View>: View {
 struct LockCircle: View {
     let systemImage: String
     let value: String
+    var offlineSince: Date?
 
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Image(systemName: systemImage).font(.footnote.weight(.semibold))
+                Image(systemName: offlineSince == nil ? systemImage : WidgetOffline.symbol).font(.footnote.weight(.semibold))
                 Text(value).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit().widgetAccentable()
             }
             .lineLimit(1)

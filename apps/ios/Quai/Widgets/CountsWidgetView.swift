@@ -20,40 +20,41 @@ struct CountsWidgetView: View {
 
     @ViewBuilder private func read(_ counts: [HomeCount], offlineSince: Date?) -> some View {
         switch family {
-        case .accessoryInline: inline(counts)
-        case .accessoryCircular: circle(counts)
-        case .accessoryRectangular: rectangle(counts, offline: offlineSince != nil)
+        case .accessoryInline: inline(counts, offlineSince: offlineSince)
+        case .accessoryCircular: circle(counts, offlineSince: offlineSince)
+        case .accessoryRectangular: rectangle(counts, offlineSince: offlineSince)
         default: home(counts, offlineSince: offlineSince)
         }
     }
 
     /// iOS draws one symbol and one text there: the first count's symbol, then each in words.
-    private func inline(_ counts: [HomeCount]) -> some View {
-        Label(
-            counts.isEmpty ? String(localized: "Nothing wrong") : counts.map(\.label).joined(separator: " · "),
-            systemImage: counts.first?.systemImage ?? Self.symbol
-        )
+    private func inline(_ counts: [HomeCount], offlineSince: Date?) -> some View {
+        let text = counts.isEmpty ? String(localized: "Nothing wrong") : counts.map(\.label).joined(separator: " · ")
+        return Label(text, systemImage: offlineSince == nil ? counts.first?.systemImage ?? Self.symbol : WidgetOffline.symbol)
+            .widgetLabel(text, offlineSince: offlineSince)
     }
 
-    private func circle(_ counts: [HomeCount]) -> some View {
-        LockCircle(systemImage: counts.first?.systemImage ?? Self.symbol, value: "\(counts.first?.number ?? 0)")
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(counts.first?.label ?? String(localized: "Nothing wrong"))
+    private func circle(_ counts: [HomeCount], offlineSince: Date?) -> some View {
+        LockCircle(systemImage: counts.first?.systemImage ?? Self.symbol, value: "\(counts.first?.number ?? 0)", offlineSince: offlineSince)
+            .widgetLabel(counts.first?.label ?? String(localized: "Nothing wrong"), offlineSince: offlineSince)
     }
 
-    @ViewBuilder private func rectangle(_ counts: [HomeCount], offline: Bool) -> some View {
+    @ViewBuilder private func rectangle(_ counts: [HomeCount], offlineSince: Date?) -> some View {
         if counts.isEmpty {
-            LockRectangle(title: Self.title, systemImage: Self.symbol, offline: offline) { Text("Nothing wrong") }
+            LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) { Text("Nothing wrong") }
         } else {
-            HStack {
-                ForEach(counts) { count in
-                    VStack(spacing: 2) {
-                        Image(systemName: count.systemImage).font(.subheadline.weight(.semibold)).frame(height: 18)
-                        Text(count.number, format: .number).font(.system(.title2, design: .rounded, weight: .bold)).monospacedDigit().widgetAccentable()
+            VStack(spacing: 1) {
+                if let offlineSince { WidgetOfflineLine(since: offlineSince) }
+                HStack {
+                    ForEach(counts) { count in
+                        VStack(spacing: 2) {
+                            Image(systemName: count.systemImage).font(.subheadline.weight(.semibold)).frame(height: 18)
+                            Text(count.number, format: .number).font(.system(.title2, design: .rounded, weight: .bold)).monospacedDigit().widgetAccentable()
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(count.label)
                     }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(count.label)
                 }
             }
         }
@@ -119,9 +120,9 @@ extension HomeCount {
         }
     }
 
-    /// Its label without the number, under it: "to fix", "requests".
+    /// Its label without the number ("1,200" too), under it: "to fix", "requests".
     var words: String {
-        let digits = CharacterSet.decimalDigits.union(.whitespaces)
+        let digits = CharacterSet.decimalDigits.union(.whitespaces).union(.punctuationCharacters)
         return label.trimmingCharacters(in: digits)
     }
 }

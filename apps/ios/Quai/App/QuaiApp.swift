@@ -178,19 +178,10 @@ struct RootView: View {
                 .onChange(of: connection.lastError == nil) { _, reached in
                     if reached { Task { await connection.reload(tab) } }
                 }
-                // A notification that names a screen, tapped: the Home opens it (`HomeView`).
-                .onChange(of: taps.opened) { _, screen in
-                    if screen != nil {
-                        showsLive = false
-                        tab = .home
-                    }
-                }
-                // A Spotted notification, tapped: the Home opens its Share's page.
-                .onChange(of: taps.share) { _, share in
-                    if share != nil {
-                        showsLive = false
-                        tab = .home
-                    }
+                // A notification or a Widget that names a screen or a Share, tapped: the Home opens it (`HomeView`).
+                .onChange(of: taps.toHome) {
+                    showsLive = false
+                    tab = .home
                 }
                 .onChange(of: searchLink, initial: true) { _, link in
                     if link != nil { openSearch() }

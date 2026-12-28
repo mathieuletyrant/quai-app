@@ -1178,7 +1178,7 @@ private struct WidgetSheet: View {
         let counts: WidgetContent<WidgetCounts>
     }
 
-    enum Page: String, CaseIterable { case small, medium, large, empty }
+    enum Page: String, CaseIterable { case small, medium, large, empty, offline }
 
     let shown: Shown
     let page: Page
@@ -1189,10 +1189,7 @@ private struct WidgetSheet: View {
             case .small:
                 HStack(spacing: 14) { upcoming(.systemSmall); requests(.systemSmall) }
                 HStack(spacing: 14) { storage(.systemSmall); counts(.systemSmall) }
-                HStack(spacing: 14) { lock(.accessoryRectangular) { UpcomingWidgetView(content: shown.upcoming, family: $0) }; lock(.accessoryCircular) { UpcomingWidgetView(content: shown.upcoming, family: $0) } }
-                HStack(spacing: 14) { lock(.accessoryRectangular) { RequestsWidgetView(content: shown.requests, family: $0) }; lock(.accessoryCircular) { RequestsWidgetView(content: shown.requests, family: $0) } }
-                HStack(spacing: 14) { lock(.accessoryRectangular) { StorageWidgetView(content: shown.storage, family: $0) }; lock(.accessoryCircular) { StorageWidgetView(content: shown.storage, family: $0) } }
-                HStack(spacing: 14) { lock(.accessoryRectangular) { CountsWidgetView(content: shown.counts, family: $0) }; lock(.accessoryCircular) { CountsWidgetView(content: shown.counts, family: $0) } }
+                locks(shown)
             case .medium:
                 upcoming(.systemMedium)
                 requests(.systemMedium)
@@ -1212,6 +1209,11 @@ private struct WidgetSheet: View {
                 }
                 frame(.systemMedium) { UpcomingWidgetView(content: .read(.sample(.now), offlineSince: .now), family: $0) }
                 frame(.systemSmall) { StorageWidgetView(content: .read(.sample(.now), offlineSince: .now), family: $0) }
+            case .offline:
+                locks(.init(
+                    upcoming: .read(.sample(.now), offlineSince: .now), requests: .read(.sample(.now), offlineSince: .now),
+                    storage: .read(.sample(.now), offlineSince: .now), counts: .read(.sample(.now), offlineSince: .now)
+                ))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1228,6 +1230,20 @@ private struct WidgetSheet: View {
             .padding(16)
             .frame(width: family == .systemSmall ? 158 : 338, height: family == .systemLarge ? 354 : 158)
             .background(Palette.tile, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    @ViewBuilder private func locks(_ shown: Shown) -> some View {
+        lockRow { UpcomingWidgetView(content: shown.upcoming, family: $0) }
+        lockRow { RequestsWidgetView(content: shown.requests, family: $0) }
+        lockRow { StorageWidgetView(content: shown.storage, family: $0) }
+        lockRow { CountsWidgetView(content: shown.counts, family: $0) }
+    }
+
+    private func lockRow(@ViewBuilder _ view: (WidgetFamily) -> some View) -> some View {
+        HStack(spacing: 14) {
+            lock(.accessoryRectangular, view)
+            lock(.accessoryCircular, view)
+        }
     }
 
     private func lock(_ family: WidgetFamily, @ViewBuilder _ view: (WidgetFamily) -> some View) -> some View {

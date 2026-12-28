@@ -34,11 +34,10 @@ struct RequestsWidgetView: View {
         let line = Self.line(requests)
         switch family {
         case .accessoryCircular:
-            LockCircle(systemImage: Self.symbol, value: requests.status == .ok || count > 0 ? "\(count)" : "–")
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(line ?? HomeCount.requests(count).label)
+            LockCircle(systemImage: Self.symbol, value: requests.status == .ok || count > 0 ? "\(count)" : "–", offlineSince: offlineSince)
+                .widgetLabel(line ?? HomeCount.requests(count).label, offlineSince: offlineSince)
         case .accessoryRectangular:
-            LockRectangle(title: Self.title, systemImage: Self.symbol, offline: offlineSince != nil) {
+            LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) {
                 Text(line ?? String(localized: "\(count) to approve")).font(.headline)
             }
         case .systemSmall:
@@ -86,6 +85,8 @@ struct RequestsWidgetView: View {
                 .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
+            // Seen from a locked iPhone too (Today View, StandBy).
+            .privacySensitive()
             Spacer(minLength: 4)
             answer(request, approves: false)
             answer(request, approves: true)

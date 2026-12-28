@@ -8,7 +8,7 @@ struct UpcomingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: HomeWidgetKind.upcoming, provider: HomeWidgetProvider<Components.Schemas.Upcoming>()) { entry in
             HomeWidgetFrame(opens: .upcoming, content: entry.content) { family in
-                UpcomingWidgetView(content: entry.content, family: family, posters: entry.posters, now: entry.date)
+                UpcomingWidgetView(content: entry.content, family: family, posters: entry.posters, now: entry.date, readAt: entry.readAt)
             }
         }
         .configurationDisplayName("Upcoming")
@@ -68,12 +68,6 @@ private struct HomeWidgetFrame<Answer, Content: View>: View {
         return opens.map { WidgetLink($0).url }
     }
 
-    init(opens: NotifiedScreen?, content: WidgetContent<Answer>, @ViewBuilder view: @escaping (WidgetFamily) -> Content) {
-        self.opens = opens
-        self.content = content
-        self.view = view
-    }
-
     var body: some View {
         view(family)
             .largestTextSizeInFixedRoom()
@@ -83,7 +77,9 @@ private struct HomeWidgetFrame<Answer, Content: View>: View {
 }
 
 struct HomeWidgetEntry<Answer: HomeWidgetAnswer>: TimelineEntry {
+    /// When it is drawn: when it was read, or its next turn.
     let date: Date
+    let readAt: Date
     let content: WidgetContent<Answer>
     var posters: [String: UIImage] = [:]
 }
@@ -101,20 +97,13 @@ struct HomeWidgetProvider<Answer: HomeWidgetAnswer>: TimelineProvider {
     private static var pace: TimeInterval { 30 * 60 }
 
     func placeholder(in _: Context) -> HomeWidgetEntry<Answer> {
-        HomeWidgetEntry(date: .now, content: .read(.sample(.now), offlineSince: nil))
+        HomeWidgetEntry(date: .now, readAt: .now, content: .read(.sample(.now), offlineSince: nil))
     }
 
     func getSnapshot(in context: Context, completion: @escaping @Sendable (HomeWidgetEntry<Answer>) -> Void) {
-        let isPreview = context.isPreview
-        Task {
-            let entry = await Self.entry()
-            // iOS's gallery shows what the Widget is, not that there is nothing to show.
-            if isPreview, entry.content.answer == nil {
-                completion(HomeWidgetEntry(date: .now, content: .read(.sample(.now), offlineSince: nil)))
-            } else {
-                completion(entry)
-            }
-        }
+        // iOS's gallery shows what the Widget is, at once: it doesn't wait for a home that may be silent.
+        guard !context.isPreview else { return completion(placeholder(in: context)) }
+        Task { await completion(Self.entry()) }
     }
 
     func getTimeline(in _: Context, completion: @escaping @Sendable (WidgetKit.Timeline<HomeWidgetEntry<Answer>>) -> Void) {
@@ -122,9 +111,9 @@ struct HomeWidgetProvider<Answer: HomeWidgetAnswer>: TimelineProvider {
             let entry = await Self.entry()
             let next = entry.date.addingTimeInterval(Self.pace)
             var entries = [entry]
-            // Its day ends before it's read again: drawn again then, from the same answer.
-            if let turn = entry.content.answer?.nextTurn(after: entry.date), turn < next {
-                entries.append(HomeWidgetEntry(date: turn, content: entry.content, posters: entry.posters))
+            // Drawn again when its day ends, from the same answer: at night iOS may not read it again before.
+            if let turn = entry.content.answer?.nextTurn(after: entry.date) {
+                entries.append(HomeWidgetEntry(date: turn, readAt: entry.readAt, content: entry.content, posters: entry.posters))
             }
             completion(WidgetKit.Timeline(entries: entries, policy: .after(next)))
         }
@@ -132,23 +121,30 @@ struct HomeWidgetProvider<Answer: HomeWidgetAnswer>: TimelineProvider {
 
     private static func entry() async -> HomeWidgetEntry<Answer> {
         let content = await Answer.read()
-        let posters = await WidgetPosters.images(content.answer?.posters ?? [])
-        return HomeWidgetEntry(date: .now, content: content, posters: posters)
+        let now = Date.now
+        guard case let .read(answer, offlineSince) = content else {
+            if case .notPaired = content { WidgetPosters.clear() }
+            return HomeWidgetEntry(date: now, readAt: now, content: content)
+        }
+        let posters = await WidgetPosters.images(answer.posters(readAt: offlineSince ?? now, now: now))
+        return HomeWidgetEntry(date: now, readAt: now, content: content, posters: posters)
     }
 }
 
 /// The rows' posters: kept in the extension's container, apart from the app's, so they stay when the home is offline.
 enum WidgetPosters {
-    private static let store = ImageStore(disk: PosterDisk(
+    private static let disk = PosterDisk(
         directory: .applicationSupportDirectory.appending(path: "WidgetPosters", directoryHint: .isDirectory), limit: 5 << 20
-    ))
-    /// The most a Widget shows.
-    private static let most = 5
+    )
+    private static let store = ImageStore(disk: disk)
+
+    /// No longer paired: the home's posters go with what was read of it.
+    static func clear() { disk.clear() }
 
     /// Those that load within 5 seconds; the rows of the others show their symbol.
     static func images(_ addresses: [String]) async -> [String: UIImage] {
         await withTaskGroup(of: (String, UIImage?).self) { group in
-            for address in Set(addresses.prefix(most)) {
+            for address in Set(addresses) {
                 guard let url = PosterSize.small.url(address) else { continue }
                 group.addTask {
                     await (address, try? WidgetReader.answer(within: .seconds(5)) { try await store.image(for: url) })

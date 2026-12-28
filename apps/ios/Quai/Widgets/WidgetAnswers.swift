@@ -4,8 +4,8 @@ import Foundation
 protocol HomeWidgetAnswer: Codable, Equatable, Sendable {
     static var name: String { get }
     static func ask(_ client: Client) async throws -> Self
-    /// The posters its rows show, by the address the home gives.
-    var posters: [String] { get }
+    /// The posters its rows show, by the address the home gives, from `now` to its next turn.
+    func posters(readAt: Date, now: Date) -> [String]
     /// When what it shows changes by itself, the home's next day, to draw it again then.
     func nextTurn(after date: Date) -> Date?
     /// What iOS's widget gallery shows on an iPhone that isn't paired.
@@ -13,7 +13,7 @@ protocol HomeWidgetAnswer: Codable, Equatable, Sendable {
 }
 
 extension HomeWidgetAnswer {
-    var posters: [String] { [] }
+    func posters(readAt _: Date, now _: Date) -> [String] { [] }
     func nextTurn(after _: Date) -> Date? { nil }
 
     static func read() async -> WidgetContent<Self> {
@@ -30,8 +30,13 @@ extension Components.Schemas.Upcoming: HomeWidgetAnswer {
         try await client.getUpcoming(query: .init(unavailable: .since)).ok.body.json
     }
 
-    /// Of the soonest: the order its rows are in.
-    var posters: [String] { UpcomingSchedule(timeZone: timeZone).soonest(items, count: 5).compactMap(\.posterUrl) }
+    /// Of the soonest, the order its rows are in: today's, and those that move up once the day has turned.
+    func posters(readAt: Date, now: Date) -> [String] {
+        [now, nextTurn(after: now)].compactMap(\.self).flatMap { date in
+            let shown = UpcomingOnWidget(self, now: date, readAt: readAt)
+            return shown.schedule.soonest(shown.items, count: UpcomingOnWidget.rows).compactMap(\.posterUrl)
+        }
+    }
 
     func nextTurn(after date: Date) -> Date? {
         let calendar = UpcomingSchedule(now: date, timeZone: timeZone).calendar
@@ -42,7 +47,7 @@ extension Components.Schemas.Upcoming: HomeWidgetAnswer {
         func item(_ title: String, _ episode: String?, days: Double, kind: Components.Schemas.UpcomingKind = .releaseDay) -> UpcomingItem {
             .init(
                 id: title, kind: kind, service: kind == .plannedDeletion ? .reclaimerr : episode == nil ? .radarr : .sonarr,
-                title: title, episode: episode, at: now.addingTimeInterval(days * 86400).timeIntervalSince1970, timed: false, earliest: false
+                title: title, episode: episode, at: now.addingTimeInterval(days * 86_400).timeIntervalSince1970, timed: false, earliest: false
             )
         }
         return .init(
@@ -66,7 +71,7 @@ extension Components.Schemas.MediaRequests: HomeWidgetAnswer {
     /// The most rows a Widget shows: the ones waiting longest, first in the home's answer.
     static let rows = 5
 
-    var posters: [String] { items.prefix(Self.rows).compactMap(\.posterUrl) }
+    func posters(readAt _: Date, now _: Date) -> [String] { items.prefix(Self.rows).compactMap(\.posterUrl) }
 
     /// Without a request just approved or declined.
     func without(_ id: Int) -> Self {

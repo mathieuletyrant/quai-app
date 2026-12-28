@@ -95,7 +95,7 @@ struct WidgetTests {
 
     @Test func offlineSaysTheTimeOrTheDay() {
         #expect(WidgetOffline.text(since: now, now: now) == "Offline · \(now.formatted(date: .omitted, time: .shortened))")
-        let day = now.addingTimeInterval(-3 * 86400)
+        let day = now.addingTimeInterval(-3 * 86_400)
         #expect(WidgetOffline.text(since: day, now: now) == "Offline · \(day.formatted(.dateTime.day().month(.abbreviated)))")
     }
 
@@ -104,6 +104,7 @@ struct WidgetTests {
         #expect(HomeCount.requests(1).words == "request")
         #expect(HomeCount.requests(12).words == "requests")
         #expect(HomeCount.alerts(3).words == "alerts")
+        #expect(HomeCount.toFix(1200).words == "to fix")
     }
 
     @Test func aCountOpensTheScreenThatListsIt() {
@@ -128,7 +129,7 @@ struct WidgetTests {
         let items = [
             release("Aired", hours: -2), release("Deleted", hours: 1, kind: .plannedDeletion), release("Later", hours: 30), release("Tonight", hours: 10),
         ]
-        let shown = UpcomingOnWidget(upcoming(items), now: now)
+        let shown = UpcomingOnWidget(upcoming(items), now: now, readAt: now)
         #expect(shown.next?.title == "Tonight")
         #expect(shown.next.map(shown.whenAlone) == "21:00")
         // The one that aired today still counts in the list.
@@ -137,7 +138,7 @@ struct WidgetTests {
 
     @Test func theLockScreenSaysTodayOrTheDay() {
         let today = release("Movie", hours: -11, timed: false), tomorrow = release("Episode", hours: 24)
-        let shown = UpcomingOnWidget(upcoming([]), now: now)
+        let shown = UpcomingOnWidget(upcoming([]), now: now, readAt: now)
         #expect(shown.next == nil)
         #expect(shown.whenAlone(today) == "Today")
         #expect(shown.whenShort(today) == "Wed 25")
@@ -148,17 +149,38 @@ struct WidgetTests {
 
     @Test func aReadingOfAnotherDayLeavesOutTheDaysPast() {
         let items = [release("Yesterday", hours: -20), release("Today", hours: 2), release("Tomorrow", hours: 24)]
-        let old = UpcomingOnWidget(upcoming(items), now: now, readAt: now.addingTimeInterval(-2 * 86400))
+        let old = UpcomingOnWidget(upcoming(items), now: now, readAt: now.addingTimeInterval(-2 * 86_400))
         #expect(old.items.map(\.title) == ["Today", "Tomorrow"])
         // Read today: what the home lists as late (a removal still waiting) stays.
         #expect(UpcomingOnWidget(upcoming(items), now: now, readAt: now.addingTimeInterval(-3600)).items.count == 3)
-        #expect(UpcomingOnWidget(upcoming(items), now: now).items.count == 3)
+        #expect(UpcomingOnWidget(upcoming(items), now: now, readAt: now).items.count == 3)
     }
 
     /// Midnight at home, wherever the iPhone is: 13 hours after 11:00.
     @Test func upcomingTurnsAtTheHomesMidnight() {
         #expect(upcoming([]).nextTurn(after: now) == now.addingTimeInterval(13 * 3600))
         #expect(counts(1).nextTurn(after: now) == nil)
+    }
+
+    /// Read in the evening, drawn again at midnight: what came out that day is no longer "today".
+    @Test func onceTheDayHasTurnedYesterdaysReleasesAreOut() {
+        let evening = now.addingTimeInterval(11 * 3600), midnight = now.addingTimeInterval(13 * 3600)
+        let items = [release("Movie", hours: -11, timed: false), release("Tonight", hours: 10), release("Tomorrow", hours: 24)]
+        #expect(UpcomingOnWidget(upcoming(items), now: evening, readAt: evening).items.count == 3)
+        let turned = UpcomingOnWidget(upcoming(items), now: midnight, readAt: evening)
+        #expect(turned.items.map(\.title) == ["Tomorrow"])
+        #expect(turned.schedule.thisWeek(turned.items).coming == 1)
+    }
+
+    /// The rows that move up at midnight have their poster too: a Widget loads nothing when it is drawn.
+    @Test func thePostersAreThoseOfBothDays() {
+        let items = (0..<7).map { index in
+            var item = release("\(index)", hours: index < 2 ? 1 : 24)
+            item.posterUrl = "/\(index).jpg"
+            return item
+        }
+        #expect(Set(upcoming(items).posters(readAt: now, now: now)) == Set((0..<7).map { "/\($0).jpg" }))
+        #expect(counts(1).posters(readAt: now, now: now).isEmpty)
     }
 
     // The link a tap opens.
