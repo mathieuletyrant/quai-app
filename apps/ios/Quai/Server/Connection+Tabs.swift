@@ -39,7 +39,7 @@ extension Connection {
         case .library, .downloaded: await loadTitles(read, now: now)
         case .journal: await loadJournal()
         case .services: await loadServices()
-        case .trackers: await loadTrackersTile()
+        case .trackers: await loadTrackersTile(now: now)
         case .seedingOnly: await loadSeedingOnly()
         }
     }

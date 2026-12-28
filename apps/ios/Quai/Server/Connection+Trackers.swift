@@ -59,8 +59,10 @@ extension Connection {
         _ = await (trackers, alerts)
     }
 
-    /// The Home's tile: the ratios over its week, and every indexer's state.
-    func loadTrackersTile() async {
-        await read(\.trackersTile) { try await $0.getTrackers(query: .init(period: TrackersTile.period.api)).ok.body.json }
+    /// The Home's tile: the ratios over its week, and every indexer's state. `now` (a pull): read again, as the screen's are.
+    func loadTrackersTile(now: Bool = false) async {
+        await read(\.trackersTile) {
+            try await $0.getTrackers(query: .init(period: TrackersTile.period.api, read: now ? .now : nil)).ok.body.json
+        }
     }
 }
