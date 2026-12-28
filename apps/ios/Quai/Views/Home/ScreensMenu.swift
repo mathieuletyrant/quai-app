@@ -53,7 +53,8 @@ enum HomeScreen: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The screen a service tile opens: a download client's figure counts its torrents, so theirs.
+    /// The screen a service tile opens: Services, but for a download client, whose figure counts its torrents:
+    /// Transfers, once its Quai Home lists them.
     static func opened(byTileOf service: ServiceState, listsTorrents: Bool) -> HomeScreen {
         service.isDownloadClient && listsTorrents ? .transfers : .services
     }

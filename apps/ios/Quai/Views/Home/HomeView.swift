@@ -215,7 +215,6 @@ struct HomeView: View {
         NavigationStack {
             Screen {
                 TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay) {
-                    // Not while the Home is edited: nothing there opens a screen then.
                     if !editing {
                         ScreensMenu(screens: screens, editHome: canEdit ? { edit(.start) } : nil) { openedScreen = $0 }
                             .transition(.opacity)
@@ -814,7 +813,8 @@ struct HomeView: View {
         }
     }
 
-    /// One service's tile: it opens the Services screen, as the Services tile does; a download client's, Transfers.
+    /// One service's tile: it opens the Services screen, as the Services tile does; a download client's,
+    /// Transfers, once its Quai Home lists the torrents.
     @ViewBuilder private func serviceTile(_ tile: HomeTile, of service: String) -> some View {
         if let services = connection.services, let item = services.items.first(where: { $0.id == service }) {
             opening(tile) { HomeScreen.opened(byTileOf: item, listsTorrents: connection.listsTorrents).view } label: { ServiceTile(item: item, vpn: services.vpn) }
