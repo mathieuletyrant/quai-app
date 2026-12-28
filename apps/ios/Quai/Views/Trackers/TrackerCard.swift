@@ -113,8 +113,8 @@ struct TrackerCard: View {
                     title: String(localized: "Bonus points"),
                     value: Format.count(bonusPoints),
                     change: tracker.bonusPointsChange(over: period),
-                    changeColor: tracker.bonusPointsEarned.rounded() > 0 ? Palette.trackers : Palette.secondaryText,
-                    tint: tracker.isDisabled ? Palette.secondaryText : Palette.trackers,
+                    changeColor: tracker.bonusPointsEarned.rounded() > 0 ? Palette.bonusPoints : Palette.secondaryText,
+                    tint: tracker.isDisabled ? Palette.secondaryText : Palette.bonusPoints,
                     isSelected: showsBonusPoints
                 ) { curve = .bonusPoints }
             }
@@ -142,7 +142,7 @@ struct TrackerCard: View {
                     points: tracker.bonusPointsCurve,
                     scale: ChartScale(counts: tracker.bonusPointsCurve.map(\.value)),
                     period: period,
-                    tint: tracker.isDisabled ? Palette.secondaryText : Palette.trackers,
+                    tint: tracker.isDisabled ? Palette.secondaryText : Palette.bonusPoints,
                     readout: { Format.count($0) },
                     spends: tracker.bonusPointsSpends
                 )

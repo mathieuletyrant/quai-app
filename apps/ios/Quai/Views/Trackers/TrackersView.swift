@@ -162,7 +162,7 @@ private struct TrackerLine: View {
         case .bonusPoints:
             if let tracker = entry.ratio, let bonusPoints = tracker.bonusPoints {
                 let earned = tracker.bonusPointsEarned.rounded()
-                MeasureValue(value: Format.count(bonusPoints), change: earned > 0 ? "+\(Format.count(earned))" : nil, isUp: true, upColor: Palette.trackers)
+                MeasureValue(value: Format.count(bonusPoints), change: earned > 0 ? "+\(Format.count(earned))" : nil, isUp: true, upColor: Palette.bonusPoints)
             } else {
                 none
             }

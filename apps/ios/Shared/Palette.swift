@@ -55,7 +55,7 @@ enum Palette {
     /// logo is too dark for a dark screen, deeper where it's too pale for a light one.
     static let services: [String: Color] = [
         "radarr": Color(light: "#A86400", dark: "#FFC230"), "sonarr": Color(light: "#0076A3", dark: "#00CCFF"),
-        "prowlarr": Color(light: "#C2470F", dark: "#E0592A"), "qbittorrent": Color(light: "#356EBF", dark: "#356EBF"),
+        "prowlarr": trackers, "qbittorrent": Color(light: "#356EBF", dark: "#356EBF"),
         "jellyfin": Color(light: "#8E44AD", dark: "#AA5CC3"), "plex": Color(light: "#B8860B", dark: "#E5A00D"), "silo": Color(light: "#2232C8", dark: "#5B74FF"), "seerr": Color(light: "#7B4FD8", dark: "#C395FC"),
         "reclaimerr": Color(light: "#4F46E5", dark: "#6366F1"), "maintainerr": Color(light: "#B45309", dark: "#F59E0B"),
         "cleanuparr": Color(light: "#8A3FCB", dark: "#9B4DDB"),
@@ -90,8 +90,10 @@ enum Palette {
     static let transfers = Color(light: "#1F4E96", dark: "#7DAEEE")
     /// The machine Quai Home runs on, and its processor.
     static let machine = Color(light: "#8A5A2B", dark: "#E3AC7C")
-    /// The trackers' ratios.
-    static let trackers = Color(light: "#4A7F00", dark: "#A3E635")
+    /// The trackers (Trackers): the color of Prowlarr's logo, which searches them.
+    static let trackers = Color(light: "#C2470F", dark: "#E0592A")
+    /// What a tracker gives for seeding (Bonus points): a gain, never in an orange that warns.
+    static let bonusPoints = Color(light: "#4A7F00", dark: "#A3E635")
     /// All good (services that answer, connected, space freed, in the library): Quai's own
     /// green, whatever the theme, rather than a second, system one beside it.
     static let ok = Color(light: "#0E8070", dark: "#6FD3C2")
