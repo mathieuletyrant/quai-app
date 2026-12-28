@@ -34,7 +34,7 @@ extension Components.Schemas.Upcoming: HomeWidgetAnswer {
     func posters(readAt: Date, now: Date) -> [String] {
         [now, nextTurn(after: now)].compactMap(\.self).flatMap { date in
             let shown = UpcomingOnWidget(self, now: date, readAt: readAt)
-            return shown.schedule.soonest(shown.items, count: UpcomingOnWidget.rows).compactMap(\.posterUrl)
+            return shown.schedule.soonest(shown.items, count: WidgetRowCount.most).compactMap(\.posterUrl)
         }
     }
 
@@ -68,15 +68,8 @@ extension Components.Schemas.MediaRequests: HomeWidgetAnswer {
         try await client.listRequests(query: .init(unavailable: .since)).ok.body.json
     }
 
-    /// The most rows a Widget shows: the ones waiting longest, first in the home's answer.
-    static let rows = 5
-
-    func posters(readAt _: Date, now _: Date) -> [String] { items.prefix(Self.rows).compactMap(\.posterUrl) }
-
-    /// Without a request just approved or declined.
-    func without(_ id: Int) -> Self {
-        .init(items: items.filter { $0.id != id }, status: status, unavailableSince: unavailableSince)
-    }
+    /// Of the ones waiting longest, first in the home's answer.
+    func posters(readAt _: Date, now _: Date) -> [String] { items.prefix(WidgetRowCount.most).compactMap(\.posterUrl) }
 
     static func sample(_: Date) -> Self {
         func request(_ id: Int, _ title: String, _ requester: String, _ kind: Components.Schemas.TitleKind) -> MediaRequest {
@@ -137,4 +130,12 @@ struct WidgetCounts: HomeWidgetAnswer {
     }
 
     static func sample(_: Date) -> Self { Self(fixes: 2, requests: 5, alerts: 1) }
+}
+
+/// The Widgets that read the home, as iOS names them: never changed, or those placed are lost.
+enum HomeWidgetKind {
+    static let upcoming = "com.mathieuletyrant.quai.upcoming"
+    static let requests = "com.mathieuletyrant.quai.requests"
+    static let storage = "com.mathieuletyrant.quai.storage"
+    static let counts = "com.mathieuletyrant.quai.counts"
 }

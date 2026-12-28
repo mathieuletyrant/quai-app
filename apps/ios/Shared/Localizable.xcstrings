@@ -11757,6 +11757,22 @@
         }
       }
     },
+    "coming.one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "coming"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arrivée"
+          }
+        }
+      }
+    },
     "didn't answer" : {
       "localizations" : {
         "fr" : {

@@ -23,13 +23,6 @@ extension Components.Schemas.LibraryItem {
     var serviceName: String { kind.serviceName }
 }
 
-extension Components.Schemas.TitleKind {
-    /// Where a title of this kind is.
-    var serviceName: String { self == .movie ? "Radarr" : "Sonarr" }
-    /// Delete's name for it, on its button as on its confirmation.
-    var deleteLabel: String { self == .movie ? String(localized: "Delete movie") : String(localized: "Delete series") }
-}
-
 /// Which titles show, whatever their kind: all of them, or only those on disk, downloading, missing or not out yet.
 enum LibraryFilter: Hashable, CaseIterable {
     case all, onDisk, downloading, wanted, notOutYet

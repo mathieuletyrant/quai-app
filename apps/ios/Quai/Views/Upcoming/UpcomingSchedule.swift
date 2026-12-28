@@ -237,6 +237,15 @@ struct UpcomingSchedule {
         return (coming, week.count - coming)
     }
 
+    /// The word under how many come, or go: French has a plural for each.
+    static func comingWord(_ count: Int) -> String {
+        count == 1 ? String(localized: "coming.one", defaultValue: "coming") : String(localized: "coming")
+    }
+
+    static func goingWord(_ count: Int) -> String {
+        count == 1 ? String(localized: "going.one", defaultValue: "going") : String(localized: "going")
+    }
+
     /// What goes by Sunday, in a few words: "1 Reclaimerr deletion this week", "2 deletions this week" when two
     /// services plan them, "3 going this week". Each a whole sentence, its plural in the catalog.
     func goingThisWeek(_ items: [UpcomingItem]) -> String? {

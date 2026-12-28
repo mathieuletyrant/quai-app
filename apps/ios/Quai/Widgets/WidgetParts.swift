@@ -4,6 +4,34 @@ import WidgetKit
 // What the Widgets are built from: the Home tiles' type and colors, in the room iOS gives a Widget. Compiled in the
 // app too, whose tests and screenshots show them.
 
+/// What names a Widget wherever it is drawn: its title, symbol and color.
+struct WidgetLook {
+    let title: String
+    let systemImage: String
+    let color: Color
+}
+
+extension EnvironmentValues {
+    /// When the Widget is drawn for: iOS draws an entry of its timeline ahead of its time.
+    @Entry var widgetDate = Date.now
+}
+
+/// A Widget's content: `view` once the home answered, else one line that says why there is nothing.
+struct WidgetAnswer<Answer, Content: View>: View {
+    let content: WidgetContent<Answer>
+    let family: WidgetFamily
+    let look: WidgetLook
+    @ViewBuilder var view: (_ answer: Answer, _ offlineSince: Date?) -> Content
+
+    var body: some View {
+        switch content {
+        case .notPaired: WidgetNothing(family: family, look: look, line: String(localized: "Pair this iPhone"))
+        case .silent: WidgetNothing(family: family, look: look, line: String(localized: "Offline"))
+        case let .read(answer, offlineSince): view(answer, offlineSince)
+        }
+    }
+}
+
 /// A color behind text or a symbol. On a tinted or clear Home Screen and on the Lock Screen iOS draws every color in one
 /// ink: a full one would hide what stands on it, so it is faint there.
 struct WidgetFill: ViewModifier {
@@ -29,22 +57,22 @@ extension View {
 
 /// A Widget's first line, as a tile's: its symbol and name, then "· detail"; when the home doesn't answer, since when.
 struct WidgetHeader<End: View>: View {
-    let title: String
-    let systemImage: String
-    let color: Color
+    let look: WidgetLook
     var detail: String?
     var offlineSince: Date?
     /// Under the title rather than beside it, on a small Widget.
     var stacked = false
     @ViewBuilder var end: End
 
-    private var second: String? { offlineSince.map { WidgetOffline.text(since: $0) } ?? detail }
+    @Environment(\.widgetDate) private var now
+
+    private var second: String? { offlineSince.map { WidgetOffline.text(since: $0, now: now) } ?? detail }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Image(systemName: systemImage).font(TileFont.symbol).foregroundStyle(color).widgetAccentable()
-                Text(title).font(TileFont.label).foregroundStyle(TileInk.muted)
+                Image(systemName: look.systemImage).font(TileFont.symbol).foregroundStyle(look.color).widgetAccentable()
+                Text(look.title).font(TileFont.label).foregroundStyle(TileInk.muted)
                 if !stacked, let second { secondLine("· \(second)") }
                 Spacer(minLength: 4)
                 end
@@ -63,8 +91,8 @@ struct WidgetHeader<End: View>: View {
 }
 
 extension WidgetHeader where End == EmptyView {
-    init(title: String, systemImage: String, color: Color, detail: String? = nil, offlineSince: Date? = nil, stacked: Bool = false) {
-        self.init(title: title, systemImage: systemImage, color: color, detail: detail, offlineSince: offlineSince, stacked: stacked) { EmptyView() }
+    init(look: WidgetLook, detail: String? = nil, offlineSince: Date? = nil, stacked: Bool = false) {
+        self.init(look: look, detail: detail, offlineSince: offlineSince, stacked: stacked) { EmptyView() }
     }
 }
 
@@ -73,10 +101,8 @@ enum WidgetOffline {
     static let symbol = "wifi.slash"
 
     /// "Offline · 14:32"; the day once it isn't today's: "Offline · 26 Dec".
-    static func text(since date: Date, now: Date = .now) -> String {
-        let time = Calendar.current.isDate(date, inSameDayAs: now)
-            ? date.formatted(date: .omitted, time: .shortened)
-            : date.formatted(.dateTime.day().month(.abbreviated))
+    static func text(since date: Date, now: Date) -> String {
+        let time = Format.timeOrDay(date, now: now)
         return String(localized: "Offline · \(time)")
     }
 }
@@ -84,9 +110,10 @@ enum WidgetOffline {
 /// "Offline · 14:32" on the Lock Screen, in place of a first line.
 struct WidgetOfflineLine: View {
     let since: Date
+    @Environment(\.widgetDate) private var now
 
     var body: some View {
-        Label(WidgetOffline.text(since: since), systemImage: WidgetOffline.symbol)
+        Label(WidgetOffline.text(since: since, now: now), systemImage: WidgetOffline.symbol)
             .font(.footnote.weight(.semibold))
             .widgetAccentable()
             .lineLimit(1)
@@ -95,29 +122,22 @@ struct WidgetOfflineLine: View {
     }
 }
 
-extension View {
-    /// What VoiceOver says of a Widget, or of its one value: `text`, then that the home is offline, and since when.
-    func widgetLabel(_ text: String, offlineSince: Date?) -> some View {
-        accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: [text, offlineSince.map { WidgetOffline.text(since: $0) }].compactMap(\.self).joined(separator: ", ")))
+private struct WidgetLabel: ViewModifier {
+    let text: String
+    let offlineSince: Date?
+    @Environment(\.widgetDate) private var now
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: [text, offlineSince.map { WidgetOffline.text(since: $0, now: now) }].compactMap(\.self).joined(separator: ", ")))
     }
 }
 
-/// A Widget with nothing to list: its header, then one short line.
-struct WidgetLine<Header: View>: View {
-    let text: String
-    @ViewBuilder var header: Header
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            Spacer(minLength: 8)
-            Text(text)
-                .font(TileFont.headline)
-                .foregroundStyle(TileInk.text)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+extension View {
+    /// What VoiceOver says of a Widget, or of its one value: `text`, then that the home is offline, and since when.
+    func widgetLabel(_ text: String, offlineSince: Date?) -> some View {
+        modifier(WidgetLabel(text: text, offlineSince: offlineSince))
     }
 }
 
@@ -161,6 +181,13 @@ struct WidgetPoster: View {
     }
 }
 
+/// How many rows a Widget lists.
+enum WidgetRowCount {
+    static let most = 5
+
+    static func of(_ family: WidgetFamily) -> Int { family == .systemLarge ? most : 2 }
+}
+
 /// A Widget's rows, as many as asked where they fit: on a small iPhone or in a larger text, lower ones, then fewer.
 struct WidgetRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
@@ -186,6 +213,7 @@ struct WidgetRows<Item: Identifiable, Row: View>: View {
 /// The Lock Screen's rectangle: a symbol and a line in bold, "Offline" and its time when the home is; then what is
 /// under it.
 struct LockRectangle<Content: View>: View {
+    /// The Widget's, or what comes first in it.
     let title: String
     let systemImage: String
     var offlineSince: Date?
@@ -226,22 +254,31 @@ struct LockCircle: View {
     }
 }
 
-/// What a Widget says when it has no answer to show, in the room of its family.
-struct WidgetNoAnswer: View {
+/// A Widget with nothing to list or no answer to show: one short line, in the room of its family.
+struct WidgetNothing: View {
     let family: WidgetFamily
-    let title: String
-    let systemImage: String
-    let color: Color
-    let paired: Bool
-
-    private var line: String { paired ? String(localized: "Offline") : String(localized: "Pair this iPhone") }
+    let look: WidgetLook
+    let line: String
+    var offlineSince: Date?
 
     var body: some View {
         switch family {
-        case .accessoryInline: Label(line, systemImage: systemImage)
-        case .accessoryCircular: LockCircle(systemImage: systemImage, value: "–").accessibilityElement(children: .ignore).accessibilityLabel("\(title), \(line)")
-        case .accessoryRectangular: LockRectangle(title: title, systemImage: systemImage) { Text(line) }
-        default: WidgetLine(text: line) { WidgetHeader(title: title, systemImage: systemImage, color: color) }
+        case .accessoryInline: Label(line, systemImage: look.systemImage)
+        case .accessoryCircular:
+            LockCircle(systemImage: look.systemImage, value: "–", offlineSince: offlineSince)
+                .widgetLabel("\(look.title), \(line)", offlineSince: offlineSince)
+        case .accessoryRectangular:
+            LockRectangle(title: look.title, systemImage: look.systemImage, offlineSince: offlineSince) { Text(line) }
+        default:
+            VStack(alignment: .leading, spacing: 0) {
+                WidgetHeader(look: look, offlineSince: offlineSince, stacked: family == .systemSmall)
+                Spacer(minLength: 8)
+                Text(line)
+                    .font(TileFont.headline)
+                    .foregroundStyle(TileInk.text)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 }

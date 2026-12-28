@@ -22,7 +22,7 @@ struct RequestPoster: View {
 
     var body: some View {
         PosterThumbnail(url: PosterSize.small.url(request.posterUrl), width: width, cornerRadius: width * 0.2) {
-            SymbolSquare(systemImage: request.kind == .movie ? "film" : "tv", color: Palette.requests, size: width)
+            SymbolSquare(systemImage: request.kind.symbol, color: Palette.requests, size: width)
         }
         .frame(width: width, height: width * 1.5)
     }

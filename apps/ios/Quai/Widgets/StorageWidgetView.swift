@@ -6,31 +6,15 @@ struct StorageWidgetView: View {
     let content: WidgetContent<Components.Schemas.Storage>
     let family: WidgetFamily
 
-    private static let title = String(localized: "Storage")
-    private static let symbol = "internaldrive.fill"
+    private static let look = WidgetLook(title: String(localized: "Storage"), systemImage: "internaldrive.fill", color: Palette.storage)
 
     var body: some View {
-        switch content {
-        case .notPaired, .silent:
-            WidgetNoAnswer(family: family, title: Self.title, systemImage: Self.symbol, color: Palette.storage, paired: content != .notPaired)
-        case let .read(storage, offlineSince):
+        WidgetAnswer(content: content, family: family, look: Self.look) { storage, offlineSince in
             // The home lists the fullest first; a disk whose service didn't answer comes with its last reading.
             if let disk = storage.disks.first {
                 read(DiskReading(.init(freeBytes: disk.freeBytes, totalBytes: disk.totalBytes)), low: disk.low, offlineSince: offlineSince)
             } else {
-                none(offlineSince: offlineSince)
-            }
-        }
-    }
-
-    @ViewBuilder private func none(offlineSince: Date?) -> some View {
-        let line = String(localized: "No disk yet")
-        switch family {
-        case .accessoryCircular: LockCircle(systemImage: Self.symbol, value: "–", offlineSince: offlineSince).widgetLabel(line, offlineSince: offlineSince)
-        case .accessoryRectangular: LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) { Text(line) }
-        default:
-            WidgetLine(text: line) {
-                WidgetHeader(title: Self.title, systemImage: Self.symbol, color: Palette.storage, offlineSince: offlineSince, stacked: family == .systemSmall)
+                WidgetNothing(family: family, look: Self.look, line: String(localized: "No disk yet"), offlineSince: offlineSince)
             }
         }
     }
@@ -39,7 +23,7 @@ struct StorageWidgetView: View {
         switch family {
         case .accessoryCircular:
             Gauge(value: disk.usedShare) {
-                Image(systemName: offlineSince == nil ? Self.symbol : WidgetOffline.symbol)
+                Image(systemName: offlineSince == nil ? Self.look.systemImage : WidgetOffline.symbol)
             } currentValueLabel: {
                 // "793 GB" on two lines: on one, the circle cuts it.
                 VStack(spacing: 0) {
@@ -55,7 +39,7 @@ struct StorageWidgetView: View {
             .widgetAccentable()
             .widgetLabel(String(localized: "\(disk.free) free"), offlineSince: offlineSince)
         case .accessoryRectangular:
-            LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) {
+            LockRectangle(title: Self.look.title, systemImage: Self.look.systemImage, offlineSince: offlineSince) {
                 Text("\(disk.free) free").font(.headline)
                 Gauge(value: disk.usedShare) { EmptyView() }
                     .gaugeStyle(.accessoryLinearCapacity)
@@ -69,7 +53,7 @@ struct StorageWidgetView: View {
         let small = family == .systemSmall
         let layout = small ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 7))
         return VStack(alignment: .leading, spacing: 0) {
-            WidgetHeader(title: Self.title, systemImage: Self.symbol, color: color, offlineSince: offlineSince, stacked: small)
+            WidgetHeader(look: WidgetLook(title: Self.look.title, systemImage: Self.look.systemImage, color: color), offlineSince: offlineSince, stacked: small)
             Spacer(minLength: 8)
             layout {
                 Text(disk.free).font(TileFont.reading).foregroundStyle(low ? color : TileInk.text)

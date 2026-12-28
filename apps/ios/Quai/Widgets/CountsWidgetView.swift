@@ -6,14 +6,10 @@ struct CountsWidgetView: View {
     let content: WidgetContent<WidgetCounts>
     let family: WidgetFamily
 
-    private static let title = "Quai"
-    private static let symbol = "checkmark.seal.fill"
+    private static let look = WidgetLook(title: "Quai", systemImage: "checkmark.seal.fill", color: Palette.ok)
 
     var body: some View {
-        switch content {
-        case .notPaired, .silent:
-            WidgetNoAnswer(family: family, title: Self.title, systemImage: Self.symbol, color: Palette.ok, paired: content != .notPaired)
-        case let .read(counts, offlineSince):
+        WidgetAnswer(content: content, family: family, look: Self.look) { counts, offlineSince in
             read(counts.shown, offlineSince: offlineSince)
         }
     }
@@ -30,18 +26,18 @@ struct CountsWidgetView: View {
     /// iOS draws one symbol and one text there: the first count's symbol, then each in words.
     private func inline(_ counts: [HomeCount], offlineSince: Date?) -> some View {
         let text = counts.isEmpty ? String(localized: "Nothing wrong") : counts.map(\.label).joined(separator: " · ")
-        return Label(text, systemImage: offlineSince == nil ? counts.first?.systemImage ?? Self.symbol : WidgetOffline.symbol)
+        return Label(text, systemImage: offlineSince == nil ? counts.first?.systemImage ?? Self.look.systemImage : WidgetOffline.symbol)
             .widgetLabel(text, offlineSince: offlineSince)
     }
 
     private func circle(_ counts: [HomeCount], offlineSince: Date?) -> some View {
-        LockCircle(systemImage: counts.first?.systemImage ?? Self.symbol, value: "\(counts.first?.number ?? 0)", offlineSince: offlineSince)
+        LockCircle(systemImage: counts.first?.systemImage ?? Self.look.systemImage, value: "\(counts.first?.number ?? 0)", offlineSince: offlineSince)
             .widgetLabel(counts.first?.label ?? String(localized: "Nothing wrong"), offlineSince: offlineSince)
     }
 
     @ViewBuilder private func rectangle(_ counts: [HomeCount], offlineSince: Date?) -> some View {
         if counts.isEmpty {
-            LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) { Text("Nothing wrong") }
+            nothing(offlineSince: offlineSince)
         } else {
             VStack(spacing: 1) {
                 if let offlineSince { WidgetOfflineLine(since: offlineSince) }
@@ -62,12 +58,11 @@ struct CountsWidgetView: View {
 
     @ViewBuilder private func home(_ counts: [HomeCount], offlineSince: Date?) -> some View {
         let small = family == .systemSmall
-        let header = WidgetHeader(title: Self.title, systemImage: Self.symbol, color: Palette.ok, offlineSince: offlineSince, stacked: small)
         if counts.isEmpty {
-            WidgetLine(text: String(localized: "Nothing wrong")) { header }
+            nothing(offlineSince: offlineSince)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                header
+                WidgetHeader(look: Self.look, offlineSince: offlineSince, stacked: small)
                 Spacer(minLength: 8)
                 if small {
                     VStack(alignment: .leading, spacing: 8) { ForEach(counts) { line($0) } }
@@ -76,6 +71,10 @@ struct CountsWidgetView: View {
                 }
             }
         }
+    }
+
+    private func nothing(offlineSince: Date?) -> some View {
+        WidgetNothing(family: family, look: Self.look, line: String(localized: "Nothing wrong"), offlineSince: offlineSince)
     }
 
     private func line(_ count: HomeCount) -> some View {
@@ -111,15 +110,6 @@ struct CountsWidgetView: View {
 }
 
 extension HomeCount {
-    /// The screen that lists it.
-    var screen: NotifiedScreen {
-        switch self {
-        case .toFix: .fixes
-        case .requests: .requests
-        case .alerts: .alerts
-        }
-    }
-
     /// Its label without the number ("1,200" too), under it: "to fix", "requests".
     var words: String {
         let digits = CharacterSet.decimalDigits.union(.whitespaces).union(.punctuationCharacters)

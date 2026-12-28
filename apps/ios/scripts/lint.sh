@@ -39,13 +39,13 @@ if [ -n "$writes" ]; then
   failed=1
 fi
 
-# The Home tiles' design system (Quai/Tiles/TileSystem.swift): a tile sets its text in a TileFont,
+# The Home tiles' design system (Quai/Design/TileType.swift, Quai/Tiles/TileSystem.swift): a tile sets its text in a TileFont,
 # colors it with a TileInk (or the Palette color of what it is about), and takes its chevron from
-# TileHeader or TileChevron. A need they don't cover is a new role in TileSystem.swift.
+# TileHeader or TileChevron. A need they don't cover is a new role in TileType.swift.
 tiles=$(find apps/ios/Quai/Tiles -name '*.swift' ! -name 'TileSystem.swift' -print0 |
   xargs -0 perl -ne "print \"\$ARGV:\$.\\n\" if m{\\.font\\((?!TileFont\\.)|\\bFont\\.system\\(|\\bQuaiFont\\.|\\bPalette\\.(primary|secondary|tertiary)Text\\b|\"chevron\\.right\"} && !m{^\\s*//}; close ARGV if eof")
 if [ -n "$tiles" ]; then
-  report "$tiles" "A tile uses TileSystem.swift's TileFont, TileInk and TileChevron, not a font, text grey or chevron of its own."
+  report "$tiles" "A tile uses TileType.swift's TileFont and TileInk, and TileSystem.swift's TileChevron, not a font, text grey or chevron of its own."
   failed=1
 fi
 

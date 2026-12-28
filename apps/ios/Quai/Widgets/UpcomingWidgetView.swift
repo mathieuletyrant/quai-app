@@ -6,9 +6,6 @@ struct UpcomingOnWidget {
     let items: [UpcomingItem]
     let schedule: UpcomingSchedule
 
-    /// The most rows a Widget shows.
-    static let rows = 5
-
     /// `readAt`: when the home answered. A reading of another day still lists what has happened since: those days
     /// are left out.
     init(_ upcoming: Components.Schemas.Upcoming, now: Date, readAt: Date) {
@@ -45,72 +42,66 @@ struct UpcomingWidgetView: View {
     let content: WidgetContent<Components.Schemas.Upcoming>
     let family: WidgetFamily
     var posters: [String: UIImage] = [:]
-    var now = Date.now
-    /// When the home answered; offline, the content says it.
+    /// When the home answered.
     var readAt = Date.now
+    @Environment(\.widgetDate) private var now
 
-    private static let title = String(localized: "Upcoming")
-    private static let symbol = "calendar"
+    private static let look = WidgetLook(title: String(localized: "Upcoming"), systemImage: "calendar", color: Palette.releases)
 
     var body: some View {
-        switch content {
-        case .notPaired, .silent:
-            WidgetNoAnswer(family: family, title: Self.title, systemImage: Self.symbol, color: Palette.releases, paired: content != .notPaired)
-        case let .read(upcoming, offlineSince):
-            read(UpcomingOnWidget(upcoming, now: now, readAt: offlineSince ?? readAt), offlineSince: offlineSince)
+        WidgetAnswer(content: content, family: family, look: Self.look) { upcoming, offlineSince in
+            read(UpcomingOnWidget(upcoming, now: now, readAt: readAt), offlineSince: offlineSince)
         }
     }
 
     @ViewBuilder private func read(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
         switch family {
-        case .accessoryCircular: circle(shown, offlineSince: offlineSince)
-        case .accessoryRectangular: rectangle(shown, offlineSince: offlineSince)
+        case .accessoryCircular, .accessoryRectangular:
+            if let next = shown.next {
+                // The one title a Widget shows on the Lock Screen: iOS hides it where it hides what is private.
+                lock(next, shown: shown, offlineSince: offlineSince).privacySensitive()
+            } else {
+                nothing(offlineSince: offlineSince)
+            }
         case .systemSmall: small(shown, offlineSince: offlineSince)
-        default: rows(shown, offlineSince: offlineSince)
+        default:
+            if shown.items.isEmpty { nothing(offlineSince: offlineSince) } else { rows(shown, offlineSince: offlineSince) }
         }
+    }
+
+    private func nothing(offlineSince: Date?) -> some View {
+        WidgetNothing(family: family, look: Self.look, line: String(localized: "Nothing planned"), offlineSince: offlineSince)
     }
 
     private func small(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
         let counts = shown.schedule.thisWeek(shown.items)
         return VStack(alignment: .leading, spacing: 0) {
-            WidgetHeader(
-                title: Self.title, systemImage: Self.symbol, color: Palette.releases,
-                detail: String(localized: "This week"), offlineSince: offlineSince, stacked: true
-            )
+            WidgetHeader(look: Self.look, detail: String(localized: "This week"), offlineSince: offlineSince, stacked: true)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
-                WidgetFigure(count: counts.coming, caption: String(localized: "coming"), color: Palette.releases)
-                WidgetFigure(
-                    count: counts.going,
-                    caption: counts.going == 1 ? String(localized: "going.one", defaultValue: "going") : String(localized: "going"),
-                    color: Palette.toFix
-                )
+                WidgetFigure(count: counts.coming, caption: UpcomingSchedule.comingWord(counts.coming), color: Palette.releases)
+                WidgetFigure(count: counts.going, caption: UpcomingSchedule.goingWord(counts.going), color: Palette.toFix)
             }
         }
         .widgetLabel(String(localized: "Upcoming, this week: \(counts.coming) coming, \(counts.going) going"), offlineSince: offlineSince)
     }
 
-    @ViewBuilder private func rows(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
+    private func rows(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
         let large = family == .systemLarge
-        let items = shown.schedule.soonest(shown.items, count: large ? UpcomingOnWidget.rows : 2)
         let going = shown.schedule.thisWeek(shown.items).going
-        if items.isEmpty {
-            WidgetLine(text: String(localized: "Nothing planned")) {
-                WidgetHeader(title: Self.title, systemImage: Self.symbol, color: Palette.releases, offlineSince: offlineSince)
+        return VStack(alignment: .leading, spacing: 9) {
+            WidgetHeader(look: Self.look, offlineSince: offlineSince) {
+                if !large, going > 0 { goingLabel(String(localized: "\(going) going")) }
             }
-        } else {
-            VStack(alignment: .leading, spacing: 9) {
-                WidgetHeader(title: Self.title, systemImage: Self.symbol, color: Palette.releases, offlineSince: offlineSince) {
-                    if !large, going > 0 { goingLabel(String(localized: "\(going) going")) }
-                }
-                WidgetRows(items: items) { item, height in row(item, shown: shown, height: height) }
-                if large, let line = shown.schedule.goingThisWeek(shown.items) {
-                    Spacer(minLength: 0)
-                    goingLabel(line)
-                }
+            WidgetRows(items: shown.schedule.soonest(shown.items, count: WidgetRowCount.of(family))) { item, height in
+                row(item, shown: shown, height: height)
             }
-            .frame(maxHeight: .infinity, alignment: .top)
+            if large, let line = shown.schedule.goingThisWeek(shown.items) {
+                Spacer(minLength: 0)
+                goingLabel(line)
+            }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func goingLabel(_ text: String) -> some View {
@@ -142,30 +133,18 @@ struct UpcomingWidgetView: View {
         .privacySensitive()
     }
 
-    @ViewBuilder private func circle(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
-        if let next = shown.next {
-            LockCircle(systemImage: Self.symbol, value: shown.whenShort(next), offlineSince: offlineSince)
-                .widgetLabel("\(next.headline), \(shown.whenAlone(next))", offlineSince: offlineSince)
-                .privacySensitive()
+    @ViewBuilder private func lock(_ next: UpcomingItem, shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
+        let when = shown.whenAlone(next)
+        if family == .accessoryCircular {
+            LockCircle(systemImage: Self.look.systemImage, value: shown.whenShort(next), offlineSince: offlineSince)
+                .widgetLabel("\(next.headline), \(when)", offlineSince: offlineSince)
         } else {
-            LockCircle(systemImage: Self.symbol, value: "–", offlineSince: offlineSince)
-                .widgetLabel(String(localized: "Nothing planned"), offlineSince: offlineSince)
-        }
-    }
-
-    @ViewBuilder private func rectangle(_ shown: UpcomingOnWidget, offlineSince: Date?) -> some View {
-        if let next = shown.next {
             // Offline takes the first line: the day goes down beside the episode.
-            let when = shown.whenAlone(next)
             let under = [next.episode, offlineSince == nil ? nil : when].compactMap(\.self).joined(separator: " · ")
-            LockRectangle(title: when, systemImage: Self.symbol, offlineSince: offlineSince) {
+            LockRectangle(title: when, systemImage: Self.look.systemImage, offlineSince: offlineSince) {
                 Text(next.title).font(.headline)
                 if !under.isEmpty { Text(under).font(.footnote) }
             }
-            // The one title a Widget shows on the Lock Screen: iOS hides it where it hides what is private.
-            .privacySensitive()
-        } else {
-            LockRectangle(title: Self.title, systemImage: Self.symbol, offlineSince: offlineSince) { Text("Nothing planned") }
         }
     }
 }

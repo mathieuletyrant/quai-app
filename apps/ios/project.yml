@@ -120,6 +120,7 @@ targets:
       - Quai/Design/TileType.swift
       - Quai/Tiles/DiskReading.swift
       - Quai/Views/Home/HomeCount.swift
+      - Quai/Views/Library/TitleKind.swift
       - Quai/Views/Requests/MediaRequest.swift
       - Quai/Views/Upcoming/UpcomingSchedule.swift
       - Quai/Server/AccessHeaders.swift

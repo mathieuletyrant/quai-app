@@ -7,8 +7,8 @@ import WidgetKit
 struct UpcomingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: HomeWidgetKind.upcoming, provider: HomeWidgetProvider<Components.Schemas.Upcoming>()) { entry in
-            HomeWidgetFrame(opens: .upcoming, content: entry.content) { family in
-                UpcomingWidgetView(content: entry.content, family: family, posters: entry.posters, now: entry.date, readAt: entry.readAt)
+            HomeWidgetFrame(opens: .upcoming, entry: entry) { family in
+                UpcomingWidgetView(content: entry.content, family: family, posters: entry.posters, readAt: entry.readAt)
             }
         }
         .configurationDisplayName("Upcoming")
@@ -20,7 +20,7 @@ struct UpcomingWidget: Widget {
 struct RequestsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: HomeWidgetKind.requests, provider: HomeWidgetProvider<Components.Schemas.MediaRequests>()) { entry in
-            HomeWidgetFrame(opens: .requests, content: entry.content) { family in
+            HomeWidgetFrame(opens: .requests, entry: entry) { family in
                 RequestsWidgetView(content: entry.content, family: family, posters: entry.posters)
             }
         }
@@ -33,7 +33,7 @@ struct RequestsWidget: Widget {
 struct StorageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: HomeWidgetKind.storage, provider: HomeWidgetProvider<Components.Schemas.Storage>()) { entry in
-            HomeWidgetFrame(opens: .storage, content: entry.content) { family in
+            HomeWidgetFrame(opens: .storage, entry: entry) { family in
                 StorageWidgetView(content: entry.content, family: family)
             }
         }
@@ -46,7 +46,7 @@ struct StorageWidget: Widget {
 struct CountsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: HomeWidgetKind.counts, provider: HomeWidgetProvider<WidgetCounts>()) { entry in
-            HomeWidgetFrame(opens: entry.opens, content: entry.content) { family in
+            HomeWidgetFrame(opens: entry.opens, entry: entry) { family in
                 CountsWidgetView(content: entry.content, family: family)
             }
         }
@@ -57,19 +57,20 @@ struct CountsWidget: Widget {
 }
 
 /// Around each view: its family, its background, and the screen a tap opens (none while there is no home: the app).
-private struct HomeWidgetFrame<Answer, Content: View>: View {
+private struct HomeWidgetFrame<Answer: HomeWidgetAnswer, Content: View>: View {
     let opens: NotifiedScreen?
-    let content: WidgetContent<Answer>
+    let entry: HomeWidgetEntry<Answer>
     @ViewBuilder var view: (WidgetFamily) -> Content
     @Environment(\.widgetFamily) private var family
 
     private var url: URL? {
-        if case .notPaired = content { return nil }
+        if case .notPaired = entry.content { return nil }
         return opens.map { WidgetLink($0).url }
     }
 
     var body: some View {
         view(family)
+            .environment(\.widgetDate, entry.date)
             .largestTextSizeInFixedRoom()
             .widgetURL(url)
             .widgetSurface()
@@ -77,8 +78,9 @@ private struct HomeWidgetFrame<Answer, Content: View>: View {
 }
 
 struct HomeWidgetEntry<Answer: HomeWidgetAnswer>: TimelineEntry {
-    /// When it is drawn: when it was read, or its next turn.
+    /// When it is drawn: at once, or at its next turn.
     let date: Date
+    /// When the home answered.
     let readAt: Date
     let content: WidgetContent<Answer>
     var posters: [String: UIImage] = [:]
@@ -126,8 +128,9 @@ struct HomeWidgetProvider<Answer: HomeWidgetAnswer>: TimelineProvider {
             if case .notPaired = content { WidgetPosters.clear() }
             return HomeWidgetEntry(date: now, readAt: now, content: content)
         }
-        let posters = await WidgetPosters.images(answer.posters(readAt: offlineSince ?? now, now: now))
-        return HomeWidgetEntry(date: now, readAt: now, content: content, posters: posters)
+        let readAt = offlineSince ?? now
+        let posters = await WidgetPosters.images(answer.posters(readAt: readAt, now: now))
+        return HomeWidgetEntry(date: now, readAt: readAt, content: content, posters: posters)
     }
 }
 

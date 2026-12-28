@@ -245,13 +245,7 @@ struct HomeView: View {
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
             // A notification or a Widget that names a screen, tapped.
             .navigationDestination(item: $taps.opened) { screen in
-                switch screen {
-                case .fixes: FixesView()
-                case .upcoming: UpcomingView()
-                case .requests: RequestsView()
-                case .storage: StorageView()
-                case .alerts: AlertsView()
-                }
+                screen.destination
             }
             // A Spotted notification, tapped: its Share's page.
             .sheet(item: $taps.share) { share in

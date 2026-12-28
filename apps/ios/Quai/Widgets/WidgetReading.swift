@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// What a Widget has to show.
@@ -60,7 +59,7 @@ struct KeptAnswers {
 
     /// Tells one pairing from another, without its token on the disk.
     private static func pairing(_ session: ServerSession) -> String {
-        SHA256.hash(data: Data(session.token.utf8)).map { String(format: "%02x", $0) }.joined()
+        Data(session.token.utf8).sha256Hex
     }
 }
 

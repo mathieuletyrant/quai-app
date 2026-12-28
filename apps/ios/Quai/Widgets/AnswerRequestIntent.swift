@@ -51,11 +51,3 @@ extension KeptAnswers {
         keep(kept.answer.without(request), as: Requests.name, for: session, at: kept.readAt)
     }
 }
-
-/// The Widgets that read the home, as iOS names them: never changed, or those placed are lost.
-enum HomeWidgetKind {
-    static let upcoming = "com.mathieuletyrant.quai.upcoming"
-    static let requests = "com.mathieuletyrant.quai.requests"
-    static let storage = "com.mathieuletyrant.quai.storage"
-    static let counts = "com.mathieuletyrant.quai.counts"
-}

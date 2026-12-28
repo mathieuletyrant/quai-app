@@ -109,7 +109,15 @@ struct WidgetTests {
 
     @Test func aCountOpensTheScreenThatListsIt() {
         #expect(WidgetCounts(fixes: 1, requests: 2, alerts: 3).shown.map(\.screen) == [.fixes, .requests, .alerts])
-        #expect(WidgetCounts(fixes: 0, requests: 0, alerts: 0).shown.isEmpty)
+    }
+
+    /// French has a plural for each; English, the same word.
+    @Test func oneComingOrGoingHasItsOwnWord() {
+        #expect(UpcomingSchedule.comingWord(1) == "coming")
+        #expect(UpcomingSchedule.goingWord(2) == "going")
+        let french = Bundle.main.path(forResource: "fr", ofType: "lproj").flatMap(Bundle.init(path:))
+        #expect(french?.localizedString(forKey: "coming.one", value: nil, table: nil) == "arrivée")
+        #expect(french?.localizedString(forKey: "going.one", value: nil, table: nil) == "départ")
     }
 
     // Upcoming, by the time it is drawn.

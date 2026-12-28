@@ -2,6 +2,8 @@ import Foundation
 
 typealias MediaRequest = Components.Schemas.MediaRequest
 
+extension MediaRequest: Identifiable {}
+
 extension MediaRequest {
     /// "Julie · Series · Seasons 1, 2 · 4K"
     var facts: String {
@@ -13,5 +15,12 @@ extension MediaRequest {
         }
         if is4k { parts.append("4K") }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension Components.Schemas.MediaRequests {
+    /// Without a request just approved or declined.
+    func without(_ id: Int) -> Self {
+        .init(items: items.filter { $0.id != id }, status: status, unavailableSince: unavailableSince)
     }
 }

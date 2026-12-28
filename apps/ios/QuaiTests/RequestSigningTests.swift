@@ -25,7 +25,7 @@ struct RequestSigningTests {
     }
 
     @Test func whatIsSignedIsTheServersPayload() {
-        #expect(DeviceKey.bodyHash(body) == bodyHash)
+        #expect(body.sha256Hex == bodyHash)
         let request = DeviceKey.Request(method: "post", path: path, body: body)
         #expect(DeviceKey.payload(request, time: "1795780000000", nonce: "n-0001") == payload)
         // No body: the hash of nothing. A path that can't be decoded is signed as it is.

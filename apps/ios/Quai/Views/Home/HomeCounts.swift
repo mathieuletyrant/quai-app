@@ -19,7 +19,7 @@ struct HomeCountsRow: View {
     private func buttons(_ style: Font.TextStyle, symbolHeight: CGFloat) -> some View {
         ForEach(counts) { count in
             NavigationLink {
-                destination(count)
+                count.screen.destination
             } label: {
                 Label {
                     Text(count.label)
@@ -37,14 +37,6 @@ struct HomeCountsRow: View {
             }
             .buttonStyle(.glass)
             .fixedSize()
-        }
-    }
-
-    @ViewBuilder private func destination(_ count: HomeCount) -> some View {
-        switch count {
-        case .toFix: FixesView()
-        case .requests: RequestsView()
-        case .alerts: AlertsView()
         }
     }
 }

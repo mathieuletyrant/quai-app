@@ -95,6 +95,14 @@ const theBearEpisodes = [
   { id: 702, seriesId: 7, seasonNumber: 1, episodeNumber: 2, hasFile: false, airDateUtc: "2022-06-23T04:00:00Z" }
 ]
 
+/** Reclaimerr's candidates, without Up until it is planned. */
+const upPlannedOnce = (planned: () => boolean): Readonly<Record<string, Recording>> => ({
+  "reclaimerr GET /api/v1/candidates": () => {
+    const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
+    return { json: planned() ? page : { ...page, items: page.items.filter((item) => item.id !== 42) } }
+  }
+})
+
 /** The To fix reads, and every write accepted. */
 const routes: Readonly<Record<string, Recording>> = {
   "radarr GET /api/v3/queue": "radarr/queue.json",
@@ -615,12 +623,7 @@ describe("the To fix list, a worked-out list", () => {
     return Effect.gen(function*() {
       let planned = false
       const { api, deviceId } = yield* setUp({
-        answer: recorded({
-          "reclaimerr GET /api/v1/candidates": () => {
-            const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
-            return { json: planned ? page : { ...page, items: page.items.filter((item) => item.id !== 42) } }
-          }
-        })
+        answer: recorded(upPlannedOnce(() => planned))
       })
       const devices = yield* Devices
       yield* devices.update(deviceId, { notificationToken: "tok-puller" })
@@ -648,12 +651,7 @@ describe("the To fix list, a worked-out list", () => {
     return Effect.gen(function*() {
       let planned = false
       const { api, deviceId } = yield* setUp({
-        answer: recorded({
-          "reclaimerr GET /api/v1/candidates": () => {
-            const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
-            return { json: planned ? page : { ...page, items: page.items.filter((item) => item.id !== 42) } }
-          }
-        })
+        answer: recorded(upPlannedOnce(() => planned))
       })
       yield* (yield* Devices).update(deviceId, { notificationToken: "tok-widget" })
       yield* (yield* Fixes).check
@@ -710,12 +708,7 @@ describe("an iPhone that read Upcoming only", () => {
     return Effect.gen(function*() {
       let planned = false
       const { deviceId, token } = yield* setUp({
-        answer: recorded({
-          "reclaimerr GET /api/v1/candidates": () => {
-            const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
-            return { json: planned ? page : { ...page, items: page.items.filter((item) => item.id !== 42) } }
-          }
-        })
+        answer: recorded(upPlannedOnce(() => planned))
       })
       yield* (yield* Devices).update(deviceId, { notificationToken: "tok-reader" })
       const upcoming = yield* HttpApiTest.groups(QuaiApi, ["upcoming"]).pipe(

@@ -51,4 +51,13 @@ enum HomeCount: Hashable, Identifiable {
         case .alerts: Palette.alert
         }
     }
+
+    /// The screen that lists it.
+    var screen: NotifiedScreen {
+        switch self {
+        case .toFix: .fixes
+        case .requests: .requests
+        case .alerts: .alerts
+        }
+    }
 }
