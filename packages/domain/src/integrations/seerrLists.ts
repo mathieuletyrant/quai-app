@@ -68,8 +68,8 @@ export interface ListedRow {
   readonly path: (page: number) => string
 }
 
-const movies = "/api/v1/discover/movies"
-const series = "/api/v1/discover/tv"
+export const moviesPath = "/api/v1/discover/movies"
+export const seriesPath = "/api/v1/discover/tv"
 
 /** A path with its query: the row's own parameters, then the page. */
 const paged = (path: string, parameters: Readonly<Record<string, string>> = {}) => (page: number) =>
@@ -78,17 +78,17 @@ const paged = (path: string, parameters: Readonly<Record<string, string>> = {}) 
 /** The five fixed rows: their id, and where their titles are, `today` (YYYY-MM-DD) dating what is to come. */
 const fixedRows = (today: string): Readonly<Record<number, ListedRow>> => ({
   [SliderType.trending]: { id: "trending", name: say("seerrLists.trending"), path: paged("/api/v1/discover/trending") },
-  [SliderType.popularMovies]: { id: "popularMovies", name: say("seerrLists.popularMovies"), path: paged(movies) },
+  [SliderType.popularMovies]: { id: "popularMovies", name: say("seerrLists.popularMovies"), path: paged(moviesPath) },
   [SliderType.upcomingMovies]: {
     id: "upcomingMovies",
     name: say("seerrLists.upcomingMovies"),
-    path: paged(movies, { primaryReleaseDateGte: today })
+    path: paged(moviesPath, { primaryReleaseDateGte: today })
   },
-  [SliderType.popularSeries]: { id: "popularSeries", name: say("seerrLists.popularSeries"), path: paged(series) },
+  [SliderType.popularSeries]: { id: "popularSeries", name: say("seerrLists.popularSeries"), path: paged(seriesPath) },
   [SliderType.upcomingSeries]: {
     id: "upcomingSeries",
     name: say("seerrLists.upcomingSeries"),
-    path: paged(series, { firstAirDateGte: today })
+    path: paged(seriesPath, { firstAirDateGte: today })
   }
 })
 
@@ -106,19 +106,19 @@ const filteredBy = (path: string, parameter: string) => (data: string) =>
   numbers(data) ? paged(path, { [parameter]: data }) : undefined
 
 /** A row of one studio's or one network's titles: its number is in the path, so nothing but digits. */
-const madeBy = (path: string) => (data: string) => /^\d+$/.test(data) ? paged(`${path}/${data}`) : undefined
+export const madeBy = (path: string) => (data: string) => /^\d+$/.test(data) ? paged(`${path}/${data}`) : undefined
 
 /** Where each type of row an admin makes lists its titles, from what the row is made of. */
 const customPaths: Readonly<Record<number, (data: string) => ListedRow["path"] | undefined>> = {
-  [SliderType.movieKeyword]: filteredBy(movies, "keywords"),
-  [SliderType.seriesKeyword]: filteredBy(series, "keywords"),
-  [SliderType.movieGenre]: filteredBy(movies, "genre"),
-  [SliderType.seriesGenre]: filteredBy(series, "genre"),
-  [SliderType.studio]: madeBy(`${movies}/studio`),
-  [SliderType.network]: madeBy(`${series}/network`),
+  [SliderType.movieKeyword]: filteredBy(moviesPath, "keywords"),
+  [SliderType.seriesKeyword]: filteredBy(seriesPath, "keywords"),
+  [SliderType.movieGenre]: filteredBy(moviesPath, "genre"),
+  [SliderType.seriesGenre]: filteredBy(seriesPath, "genre"),
+  [SliderType.studio]: madeBy(`${moviesPath}/studio`),
+  [SliderType.network]: madeBy(`${seriesPath}/network`),
   [SliderType.search]: (data) => paged("/api/v1/search", { query: data }),
-  [SliderType.movieStreaming]: streamedOn(movies),
-  [SliderType.seriesStreaming]: streamedOn(series)
+  [SliderType.movieStreaming]: streamedOn(moviesPath),
+  [SliderType.seriesStreaming]: streamedOn(seriesPath)
 }
 
 /**
@@ -132,9 +132,9 @@ export const customId = (sliderId: number) => `custom-${sliderId}`
 
 /**
  * The Seerr lists of a home, from Seerr's rows: those enabled that list titles, in Seerr's order.
- * Left out: the rows of categories (genres, studios, networks), what Quai has of its own (recently
- * added, recent requests), one user's watchlist, and a custom row with no title or nothing it is
- * made of.
+ * Left out: the genres, the studios and the networks (`seerrLogos.ts` has those two), what Quai has
+ * of its own (recently added, recent requests), one user's watchlist, and a custom row with no title
+ * or nothing it is made of.
  */
 export const listedRows = (sliders: ReadonlyArray<SeerrSlider>, today: string): ReadonlyArray<ListedRow> => {
   const fixed = fixedRows(today)

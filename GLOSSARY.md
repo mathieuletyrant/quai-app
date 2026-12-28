@@ -680,7 +680,7 @@ discover
 lists it: its five fixed ones (*Trending*, *Popular movies*, *Upcoming movies*, *Popular series*, *Upcoming
 series*) and every one the admin made there (by keyword, genre, studio, network, search or streaming service,
 under the name they gave it). Only the ones enabled in Seerr, in Seerr's order; its rows that list no title
-(genres, studios, networks) or that Quai has of its own (recently added, recent requests, a watchlist) are not
+(genres, **Studios**, **Networks**) or that Quai has of its own (recently added, recent requests, a watchlist) are not
 Seerr lists. Not worked out by Quai: Quai Home reads a list in Seerr when an iPhone shows it and keeps it an hour
 (a pull reads it anew), and keeps the last one read while Seerr is silent; a list never read is left out, with no
 message. Each title says where it stands (*In library*, *Requested*), from the **Library** and the requests
@@ -692,6 +692,15 @@ kept in the iPhone's preferences (`seerrListsOnSearch`; shown, every one, until 
 Nothing is done to a title there but opening it. Any iPhone sees them, with a requester or not. Only in a home
 with Seerr.
 _Avoid_: discover (Seerr's page), slider (Seerr's word), row, category, recommendations, ideas (those are **For you**'s)
+
+**Studio** / **Network** (`SeerrLogo`). Who made a movie (A24, Pixar) and who airs a series (HBO, Netflix), as TMDB
+and Sonarr say it. On the Search tab, before a search, the *Studios* then the *Networks* of Seerr's Discover page are
+two rows of logos, over the **Seerr lists**, each only while it is enabled in Seerr; the same button shows or hides
+them, and its long press checks each one (`studios`, `networks` in `seerrListsOnSearch`). A logo opens its titles, as
+a Seerr list's screen does: a studio's movies, a network's series, up to 100, each with where it stands. Which ones
+there are is written in Seerr's web page, not in its API, so Quai has the same ones written down
+(`integrations/seerrLogos.ts`). Not Seerr lists: no Home tile. The demo home has none, its titles being made up.
+_Avoid_: company, channel, streaming service (*Where to watch*'s)
 
 **Idea source** (`IdeaSource`, an idea's `sources`). A title For you's ideas come from: one the home
 watched last or added last, named as the library names it. **Set aside** (`setAside`,
@@ -1190,6 +1199,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Upcoming / coming / going | À venir / arrivées / départs |
 | For you / an idea / set aside | Pour vous / une idée / mis de côté |
 | Seerr list / Trending / Popular / Upcoming (a list) | Liste Seerr / Tendances / Populaires / À venir |
+| Studio / Network | Studio / Chaîne |
 | Small / Large / Extra Large (a tile) | Petite / Grande / Très grande |
 | Spotted / a share / Identifying / Hint / Clues | Repérés / un partage / Identification / Indice / Indices |
 | Requests / Request / requester | Demandes / Demander / demandeur |

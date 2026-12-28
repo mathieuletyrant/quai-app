@@ -9,6 +9,7 @@ import {
   type SeerrSlider,
   SliderType
 } from "@quai/domain/integrations/seerrLists.ts"
+import { logoTitles, shownLogos } from "@quai/domain/integrations/seerrLogos.ts"
 import { seerrListKeptMs } from "@quai/domain/seerrLists/SeerrLists.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -111,6 +112,33 @@ describe("Seerr lists, from Seerr's rows", () => {
         listed
       ) => listed.id)
     ).toEqual(["trending"])
+  })
+
+  it("the studios and the networks, each row only while it is enabled in Seerr", () => {
+    const on = [{ id: 8, type: SliderType.studios, enabled: true }, { id: 12, type: SliderType.networks }]
+    const { networks, studios } = shownLogos(on)
+    expect([studios.length, networks.length]).toEqual([11, 22])
+    expect(studios.at(-1)).toEqual({
+      id: "studio-41077",
+      name: "A24",
+      logoUrl: "https://image.tmdb.org/t/p/w500/1ZXsGaFPgrgS6ZZGS37AqD5uU12.png"
+    })
+    expect(networks[0]).toMatchObject({ id: "network-213", name: "Netflix" })
+    const ids = [...studios, ...networks].map((logo) => logo.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    // Every one shown has its titles, movies for a studio and series for a network.
+    expect(ids.filter((id) => logoTitles(on, id) === undefined)).toEqual([])
+    expect(logoTitles(on, "studio-174")?.path(1)).toBe("/api/v1/discover/movies/studio/174?page=1")
+    expect(logoTitles(on, "network-174")?.path(2)).toBe("/api/v1/discover/tv/network/174?page=2")
+
+    const studiosOff = [{ ...on[0]!, enabled: false }, on[1]!]
+    expect(shownLogos(studiosOff).studios).toEqual([])
+    expect(shownLogos(studiosOff).networks).toHaveLength(22)
+    expect(logoTitles(studiosOff, "studio-41077")).toBeUndefined()
+    expect(shownLogos([])).toEqual({ studios: [], networks: [] })
+    for (const id of ["studio-1", "studio-", "network-41077", "41077", "trending"]) {
+      expect(logoTitles(on, id)).toBeUndefined()
+    }
   })
 
   it(`a list ends at ${listLimit} titles, or where TMDB's does`, () => {
@@ -228,6 +256,7 @@ describe("Seerr lists routes", () => {
       ])
       expect(lists.items[0]!.titles[1]).toMatchObject({ tmdbId: 95396, tvdbId: 371980, year: 2022, rating: 8.4 })
       expect(lists.items[0]!.titles[6]).not.toHaveProperty("posterUrl")
+      expect([lists.studios?.length, lists.networks?.length]).toEqual([11, 22])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("what is to come is dated from today in the home's time", () =>
@@ -318,17 +347,17 @@ describe("Seerr lists routes", () => {
         services,
         answer: seerr({ "seerr GET /api/v1/settings/discover": { json: [] } })
       })
-      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "ok" })
+      expect(yield* api.list({ query: {} })).toEqual({ items: [], studios: [], networks: [], status: "ok" })
       expect(listReads(home.calls)).toEqual(["/api/v1/settings/discover"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("every list silent though Seerr lists its rows: none, unavailable", () =>
+  it.effect("every list silent though Seerr lists its rows: no list, unavailable", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({
         services,
         answer: (call) => /\/api\/v1\/(discover\/|search)/.test(call.path) ? { status: 500 } : seerr()(call)
       })
-      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "unavailable" })
+      expect(yield* api.list({ query: {} })).toMatchObject({ items: [], status: "unavailable" })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home without Seerr has no list, and Seerr is never asked", () =>
@@ -375,15 +404,60 @@ describe("Seerr lists routes", () => {
       expect(last.more).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a studio's titles from the first page, placed as a list's; read only when opened, kept an hour", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({
+        services,
+        answer: seerr({ "seerr GET /api/v1/discover/movies/studio/41077": trending })
+      })
+      yield* api.list({ query: {} })
+      expect(listReads(home.calls).filter((path) => path.includes("/studio/"))).toEqual([])
+      const open = (page: string) => api.page({ params: { id: "studio-41077" }, query: { page } })
+      const first = yield* open("1")
+      expect(first.more).toBe(true)
+      expect(first.titles.slice(0, 2).map((title) => [title.title, title.state])).toEqual([
+        ["Dune: Part Two", "available"],
+        ["Severance", "available"]
+      ])
+      expect((yield* open("2")).titles.map((title) => title.title)).toEqual(["Oppenheimer", "The Bear"])
+      yield* open("1")
+      expect(listReads(home.calls).filter((path) => path.includes("/studio/"))).toEqual([
+        "/api/v1/discover/movies/studio/41077?page=1",
+        "/api/v1/discover/movies/studio/41077?page=2"
+      ])
+      expect((yield* Effect.flip(open("6")))._tag).toBe("NotFound")
+      expect((yield* Effect.flip(open("0")))._tag).toBe("NotFound")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent on a studio never read: no title", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: (call) => call.path.includes("/studio/") ? { status: 500 } : seerr()(call)
+      })
+      expect(yield* api.page({ params: { id: "studio-3" }, query: { page: "1" } })).toEqual({ titles: [], more: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("every list silent, the studios and the networks stay: nothing is read to show them", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: (call) => /\/api\/v1\/(discover\/|search)/.test(call.path) ? { status: 500 } : seerr()(call)
+      })
+      const lists = yield* api.list({ query: {} })
+      expect([lists.items.length, lists.studios?.length, lists.networks?.length]).toEqual([0, 11, 22])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("no page before the second or after the fifth, none of a list Seerr doesn't have", () =>
     Effect.gen(function*() {
       const { api, home } = yield* setUp({ services, answer: seerr() })
       for (const page of ["1", "6", "0", "-2", "2.5", "two", ""]) {
         expect((yield* Effect.flip(api.page({ params: { id: "trending" }, query: { page } })))._tag).toBe("NotFound")
       }
-      expect(listReads(home.calls)).toEqual([])
+      // Page 1 is a studio's or a network's alone: a list's came with it.
+      expect(listReads(home.calls)).toEqual(["/api/v1/settings/discover"])
       // Upcoming movies is disabled in Seerr; custom-17 too; custom-99 never was.
-      for (const id of ["upcomingMovies", "custom-17", "custom-99", "forYou"]) {
+      for (const id of ["upcomingMovies", "custom-17", "custom-99", "studio-1", "forYou"]) {
         expect((yield* Effect.flip(api.page({ params: { id }, query: { page: "2" } })))._tag).toBe("NotFound")
       }
     }).pipe(Effect.provide(TestApp)))

@@ -67,7 +67,7 @@
     "type": 8,
     "order": 7,
     "isBuiltIn": true,
-    "enabled": true,
+    "enabled": false,
     "title": null,
     "data": null
   },
@@ -103,7 +103,7 @@
     "type": 12,
     "order": 11,
     "isBuiltIn": true,
-    "enabled": true,
+    "enabled": false,
     "title": null,
     "data": null
   }

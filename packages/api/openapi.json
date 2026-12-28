@@ -8167,6 +8167,18 @@
               "$ref": "#/components/schemas/SeerrList"
             }
           },
+          "studios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeerrLogo"
+            }
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeerrLogo"
+            }
+          },
           "status": {
             "$ref": "#/components/schemas/RequestsStatus"
           }
@@ -8184,6 +8196,26 @@
           "unavailable",
           "notConfigured"
         ]
+      },
+      "SeerrLogo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "logoUrl"
+        ],
+        "additionalProperties": false
       },
       "SeerrList": {
         "type": "object",
