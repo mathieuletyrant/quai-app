@@ -142,6 +142,17 @@ struct TransfersTests {
         #expect(TransfersBars.height(1, in: 30) == 30)
     }
 
+    @Test func itNamesTheHomesOnlyDownloadClientAndCountsSeveral() {
+        func clients(_ services: [Components.Schemas.Service]) -> String? {
+            Components.Schemas.ServicesOverview(items: services.map { .init(service: $0, answers: true) }).downloadClients
+        }
+        #expect(clients([.radarr, .qbittorrent, .jellyfin]) == "qBittorrent")
+        // One that doesn't answer is still the home's, and Usenet's count too.
+        #expect(clients([.qbittorrent, .sabnzbd]) == "2 clients")
+        #expect(clients([.radarr, .jellyfin]) == nil)
+        #expect(clients([]) == nil)
+    }
+
     @Test func aSpeedOfZeroIsANumberNotAWord() {
         #expect(Format.speed(0).hasPrefix("0"))
     }
