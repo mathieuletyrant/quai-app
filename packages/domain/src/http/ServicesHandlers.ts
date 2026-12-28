@@ -19,7 +19,10 @@ export const ServicesHandlers = HttpApiBuilder.group(QuaiApi, "servicesTile", (h
           const { vpn, ...read } = overview
           return {
             ...read,
-            items: readableOnly(reads, overview.items),
+            // Temporary (docs/temporary-code.md): a service's container, only for an app that reads it.
+            items: readableOnly(reads, overview.items).map(({ container, ...item }) =>
+              reads.restart && container !== undefined ? { ...item, container } : item
+            ),
             ...(reads.vpn && vpn !== undefined ? { vpn } : {})
           }
         }))

@@ -38,7 +38,7 @@ a service's from its address: the one container the address's host names, by its
 its address on a Docker network. None for a host two containers answer to, for a container two services' addresses name,
 and for one another container goes out through. Docker is asked at `QUAI_DOCKER_URL`, a socket proxy that lets through
 the list of containers and a restart, never Docker's socket itself; not set, no service has a container. The domain
-hears which services have one, never a container's name.
+hears which services have one, never a container's name: one gone since it was listed is said without it.
 _Avoid_: docker (that is what runs it), pod, instance
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
@@ -120,8 +120,8 @@ forwarded port, so nothing shows that anything goes through it, WireGuard being 
 its address up once each time its tunnel starts: a lookup that failed leaves a working VPN without
 one, which its forwarded port then shows is up), where it comes out (its address, and its city and country when Gluetun
 found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
-provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), each on its line in the Services screen's VPN card (`VpnState`;
-an app from before the card reads `ServiceState.details`, under Gluetun).
+provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), on Gluetun's row of the Services screen, which unfolds to the last two (`VpnState`;
+an app from before it reads `ServiceState.details`, under Gluetun).
 On the Home, up it is a line of the Services tile, with where it comes out. Down, that line says so
 and the *VPN tile* comes before every other tile, in Gluetun's word and since when: it opens the
 Alerts, where **Restart the VPN** is. It isn't one of the Home tiles an iPhone arranges.

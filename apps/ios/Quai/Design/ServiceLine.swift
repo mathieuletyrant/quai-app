@@ -89,3 +89,20 @@ struct ServiceLine: View {
         return detail.map { Text("\(names) · \($0)") } ?? Text(names)
     }
 }
+
+/// A service's version, on its tile and on its row of the Services screen: the later one it can be updated to in
+/// green with an arrow, else the one it runs.
+struct ServiceVersion: View {
+    let version: (text: String, isNew: Bool)
+    let font: Font
+    let arrow: Font
+    let ink: Color
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if version.isNew { Image(systemName: "arrow.up").font(arrow) }
+            Text(version.text).font(font).lineLimit(1)
+        }
+        .foregroundStyle(version.isNew ? Palette.ok : ink)
+    }
+}

@@ -23,7 +23,13 @@ extension Components.Schemas.ServiceState: Identifiable {
     var canRestart: Bool { container != nil }
 
     /// A restart was asked from Quai, and it doesn't answer again yet.
-    var isRestarting: Bool { container?.restartingSince != nil }
+    var isRestarting: Bool { isRestarting(at: Date()) }
+
+    /// For 2 minutes at most, as Quai Home says it: an answer kept from before, read again later, restarts nothing.
+    func isRestarting(at now: Date) -> Bool {
+        guard let since = container?.restartingSince else { return false }
+        return now.timeIntervalSince1970 * 1000 - since < 120_000
+    }
 
     /// What its row says under its name, and whether in the alert red: that it restarts, since when it doesn't
     /// answer, or Gluetun's VPN. Nothing for a service that answers and has no more to say.
@@ -35,8 +41,9 @@ extension Components.Schemas.ServiceState: Identifiable {
     }
 }
 
-/// What the services do, in the Services screen's order: what fills the library, what downloads, what plays, the VPN.
-enum ServiceRoles {
+/// The Services screen's groups, in its order, as the console's Services page has them: what fills the library,
+/// what downloads, what plays, the VPN.
+enum ServiceGroups {
     static let all: [[String]] = [
         ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"],
         ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd", "nzbget"],
@@ -48,14 +55,14 @@ enum ServiceRoles {
 extension Components.Schemas.ServicesOverview {
     var notAnswering: [ServiceState] { items.filter { !$0.answers } }
 
-    /// The Services screen's list: the services that don't answer first, then the others by what they do
-    /// (`ServiceRoles`). One that restarts keeps its place among those, answering or not: its row doesn't move twice.
+    /// The Services screen's list: the services that don't answer first, then the others by group
+    /// (`ServiceGroups`). One that restarts keeps its place among those, answering or not: its row doesn't move twice.
     var groups: [[ServiceState]] {
         let down = items.filter { !$0.answers && !$0.isRestarting }
         let others = items.filter { $0.answers || $0.isRestarting }
-        let known = Set(ServiceRoles.all.joined())
-        let byRole = ServiceRoles.all.map { role in others.filter { role.contains($0.id) } }
-        return ([down] + byRole + [others.filter { !known.contains($0.id) }]).filter { !$0.isEmpty }
+        let known = Set(ServiceGroups.all.joined())
+        let grouped = ServiceGroups.all.map { group in others.filter { group.contains($0.id) } }
+        return ([down] + grouped + [others.filter { !known.contains($0.id) }]).filter { !$0.isEmpty }
     }
 
     /// "All 7 answer", "6 of 7 answer".
@@ -100,6 +107,8 @@ struct ServicesView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
     @State private var siteOpening = SiteOpening()
+    /// One for every row: a row that changes group while Docker works still has its refusal said.
+    @State private var asking = Asking()
 
     private var restarting: Bool { connection.services?.items.contains(where: \.isRestarting) ?? false }
 
@@ -113,7 +122,14 @@ struct ServicesView: View {
                     ForEach(services.groups, id: \.first?.id) { group in
                         GroupedSection {
                             ForEach(group) { item in
-                                ServiceRow(item: item, vpn: services.vpn, opening: siteOpening.isOpening(item.id), open: open)
+                                ServiceRow(
+                                    item: item,
+                                    vpn: services.vpn,
+                                    opening: siteOpening.isOpening(item.id),
+                                    restarting: item.isRestarting || asking.isWaiting(for: item.id),
+                                    open: open,
+                                    restart: { asking.restart(item, on: connection) }
+                                )
                             }
                         }
                     }
@@ -122,12 +138,14 @@ struct ServicesView: View {
                 EmptyView()
             }
         }
+        .failureAlert(asking)
         .refreshable { await connection.loadServices(now: true) }
         .task { await connection.loadServices() }
         // A restart, asked from here or from another iPhone: read again until the service answers.
         .task(id: restarting) {
             while restarting, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
+                if Task.isCancelled { return }
                 await connection.loadServices(now: true)
             }
         }
@@ -150,14 +168,14 @@ private struct ServiceRow: View {
     /// The home's VPN, which Gluetun's row says.
     let vpn: Components.Schemas.VpnState?
     let opening: Bool
+    /// Docker restarts it, or it doesn't answer again yet.
+    let restarting: Bool
     let open: (ServiceState) -> Void
-    @Environment(Connection.self) private var connection
-    @State private var asking = Asking()
+    let restart: () -> Void
     @State private var confirmingRestart = false
     @State private var unfolded = false
 
     private var ownVpn: Components.Schemas.VpnState? { item.service == .gluetun ? vpn : nil }
-    private var restarting: Bool { item.isRestarting || asking.isWaiting }
     private var line: (text: String, alert: Bool)? { item.rowLine(vpn: vpn, restarting: restarting) }
     private var hasActions: Bool { item.hasSite || item.canRestart }
     /// What unfolds: where the VPN comes out, while it is up and Gluetun said it.
@@ -174,14 +192,16 @@ private struct ServiceRow: View {
                 main
                 if hasActions { menu }
             }
+            // The row alone lifts under a long press, with the tile's own colour behind it.
+            .background(Palette.tile)
+            .contentShape(.contextMenuPreview, Rectangle())
             .contextMenu { actions }
-            .confirmsRestart(of: item.name, isPresented: $confirmingRestart) { asking.restart(item, on: connection) }
+            .confirmsRestart(of: item.name, isPresented: $confirmingRestart, restart: restart)
             if unfolded, unfolds, let ownVpn {
                 if let address = ownVpn.address { detail(String(localized: "Address"), address) }
                 if let port = ownVpn.port { detail(String(localized: "Forwarded port"), port) }
             }
         }
-        .failureAlert(asking)
     }
 
     /// The row but its menu: what a tap is for.
@@ -190,6 +210,7 @@ private struct ServiceRow: View {
             Button { withAnimation(.snappy) { unfolded.toggle() } } label: { label }
                 .buttonStyle(TileButtonStyle(isPart: true))
                 .accessibilityHint("Shows its address and the port forwarded")
+                .accessibilityAddTraits(unfolded ? .isSelected : [])
         } else if let ownVpn, !ownVpn.up, item.answers {
             NavigationLink { AlertsView() } label: { label }
                 .buttonStyle(.plain)
@@ -223,11 +244,7 @@ private struct ServiceRow: View {
             if opening || restarting {
                 ProgressView().controlSize(.small)
             } else if let version = item.shownVersion {
-                HStack(spacing: 2) {
-                    if version.isNew { Image(systemName: "arrow.up").font(.system(.caption2, weight: .semibold)) }
-                    Text(version.text).font(QuaiFont.caption).lineLimit(1)
-                }
-                .foregroundStyle(version.isNew ? Palette.ok : Palette.secondaryText)
+                ServiceVersion(version: version, font: QuaiFont.caption, arrow: .system(.caption2, weight: .semibold), ink: Palette.secondaryText)
             }
         }
         .padding(.leading, 14)
@@ -244,7 +261,7 @@ private struct ServiceRow: View {
                 .frame(width: 48, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("More")
+        .accessibilityLabel(Text(verbatim: "\(item.name), \(String(localized: "More"))"))
         .accessibilityIdentifier("service-menu-\(item.id)")
     }
 
@@ -284,22 +301,5 @@ private struct ServiceSymbol: View {
                     .offset(x: 3, y: 3)
             }
             .accessibilityHidden(true)
-    }
-}
-
-/// The arrow of a service whose site opens in a tap, a spinner while Quai finds which address answers.
-struct SiteArrow: View {
-    let item: ServiceState
-    let opening: Bool
-
-    var body: some View {
-        if opening {
-            ProgressView().controlSize(.small)
-        } else if item.hasSite {
-            Image(systemName: "arrow.up.right")
-                .font(.system(.footnote, weight: .semibold))
-                .foregroundStyle(Palette.tertiaryText)
-                .accessibilityHidden(true)
-        }
     }
 }

@@ -1,15 +1,9 @@
-import {
-  CantRestart,
-  type CurrentDevice,
-  type HomeProtocol,
-  journalSourceNames,
-  say,
-  type ServiceContainer
-} from "@quai/api"
-import { Clock, Context, Effect, Layer } from "effect"
+import { CantRestart, type HomeProtocol, journalSourceNames, say, type ServiceContainer } from "@quai/api"
+import { Clock, Context, Effect, Exit, Layer } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeLink } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { type Asking, signing } from "../home/Signing.ts"
 import { Journal } from "../journal/Journal.ts"
 
 type HomeService = HomeProtocol.HomeService
@@ -36,13 +30,9 @@ export const restarting = (asked: Asked | undefined, answers: boolean, now: numb
  */
 const restartable = (service: HomeService): boolean => service !== "gluetun"
 
-/** The iPhone that asks. */
-type Asking = Pick<CurrentDevice["Service"], "signs">
-
 /**
  * Restart (GLOSSARY): Docker restarts a service's container, found by Quai Home. Only for an
- * iPhone that signs its requests: Quai Cloud, which carries them, could make one for an iPhone
- * known by its token alone.
+ * iPhone that signs its requests (`signing`).
  */
 export class Restart extends Context.Service<Restart, {
   /**
@@ -53,7 +43,7 @@ export class Restart extends Context.Service<Restart, {
     answers: ReadonlyMap<HomeService, boolean>
   ) => Effect.Effect<ReadonlyMap<HomeService, ServiceContainer>>
   readonly restart: (
-    device: Asking,
+    device: Pick<Asking, "signs">,
     service: HomeService
   ) => Effect.Effect<void, CantRestart | HttpApiError.NotFound>
 }>()("quai/Restart") {
@@ -83,8 +73,10 @@ export class Restart extends Context.Service<Restart, {
           }),
         restart: (device, service) =>
           Effect.gen(function*() {
-            if (!device.signs) return yield* new CantRestart({ message: say("restart.pairAgain") })
+            yield* signing(device, () => new CantRestart({ message: say("restart.pairAgain") }))
             if (!(yield* found).includes(service)) return yield* new HttpApiError.NotFound()
+            // Asked twice at once (two iPhones, the row and the alert): Docker restarts it once.
+            if (asked.get(service)?.done === false) return
             const since = yield* Clock.currentTimeMillis
             asked.set(service, { since, done: false })
             yield* journal.outcome(
@@ -98,8 +90,15 @@ export class Restart extends Context.Service<Restart, {
                 link.restartContainer(service),
                 (error) => new CantRestart({ message: say("restart.dockerSaid", { message: error.message }) })
               )
-            ).pipe(Effect.tapError(() => Effect.sync(() => asked.delete(service))))
-            asked.set(service, { since, done: true })
+            ).pipe(
+              // Refused, or given up (the iPhone stopped waiting): the row isn't restarting.
+              Effect.onExit((exit) =>
+                Effect.sync(() => {
+                  if (Exit.isSuccess(exit)) asked.set(service, { since, done: true })
+                  else asked.delete(service)
+                })
+              )
+            )
             // What it answered before is of the container that is gone.
             yield* reads.forget(service)
           })

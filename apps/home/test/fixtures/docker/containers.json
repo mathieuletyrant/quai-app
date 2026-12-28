@@ -1,0 +1,184 @@
+[
+  {
+    "Id": "09475a9e1a290f5407cf0f81df4cbeb5cf7b074acbcd6936da4c04a5f9e68e9b",
+    "Names": [
+      "/mathieu-quai_web_1"
+    ],
+    "Image": "nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+    "ImageID": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+    "ImageManifestDescriptor": {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:54845972134f849c623fe5cfbedee7e1d35a5708c84a4f36bf9471a9b7aa673d",
+      "size": 2497,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "amd64",
+        "org.opencontainers.image.base.digest": "sha256:836c5af5a07dbff704e8ba7971d20dd55bc96d5748a03129f02bd4ce25836e0d",
+        "org.opencontainers.image.base.name": "nginx:1.31.10-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:09:38Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:mainline/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.31.10-alpine"
+      },
+      "platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      }
+    },
+    "Command": "/docker-entrypoint.sh sh -c 'cat > /etc/nginx/conf.d/default.conf <<'CONF'\nserver {\n  listen 80;\n  client_max_body_size 10m;\n  resolver 127.0.0.11 valid=10s;\n  set $cloud http://mathieu-quai_cloud_1:8787;\n  set $home http://mathieu-quai_home_1:8788;\n\n  location /api/ {\n    proxy_pass $cloud;\n    proxy_set_header Host $http_host;\n    proxy_http_version 1.1;\n    proxy_read_timeout 5m;\n  }\n\n  location / {\n    proxy_pass $home;\n    proxy_set_header Host $http_host;\n    proxy_http_version 1.1;\n    proxy_read_timeout 5m;\n  }\n}\nCONF\nexec nginx -g 'daemon off;'\n'",
+    "Created": 1798494546,
+    "Ports": [
+      {
+        "IP": "",
+        "PrivatePort": 80,
+        "Type": "tcp"
+      }
+    ],
+    "Labels": {
+      "com.docker.compose.config-hash": "471e19f4f6099f98c1c56d3447580210b9711706b82c6ad3b3ef6a68204bd11c",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "home:service_started:false,cloud:service_started:false",
+      "com.docker.compose.image": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "mathieu-quai",
+      "com.docker.compose.project.config_files": "/opt/umbreld/source/modules/apps/legacy-compat/docker-compose.common.yml,/root/.umbrel-verify/data/app-data/mathieu-quai/docker-compose.umbreld.yml",
+      "com.docker.compose.project.working_dir": "/opt/umbreld/source/modules/apps/legacy-compat",
+      "com.docker.compose.service": "web",
+      "com.docker.compose.version": "5.6.1",
+      "maintainer": "NGINX Docker Maintainers <docker-maint@nginx.com>"
+    },
+    "State": "running",
+    "Status": "Up 8 seconds",
+    "HostConfig": {
+      "NetworkMode": "umbrel_main_network"
+    },
+    "Health": {
+      "Status": "none",
+      "FailingStreak": 0
+    },
+    "NetworkSettings": {
+      "Networks": {
+        "umbrel_main_network": {
+          "IPAMConfig": null,
+          "Links": null,
+          "Aliases": null,
+          "DriverOpts": null,
+          "GwPriority": 0,
+          "NetworkID": "a300d4d78993522160bd9b3fc2a771b5ce9c23db521d2ee2fc804184195fcb3b",
+          "EndpointID": "14845d79bd00f59bbf43e43dc52d3af2b2875af23790683fd529d213679467d6",
+          "Gateway": "10.21.0.1",
+          "IPAddress": "10.21.0.5",
+          "MacAddress": "de:c7:4c:1d:f0:7c",
+          "IPPrefixLen": 16,
+          "IPv6Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "DNSNames": null
+        }
+      }
+    },
+    "Mounts": []
+  },
+  {
+    "Id": "e0c883e2129f2e76813c501312c83242a3145a4bab5fda888e1346792f5430c0",
+    "Names": [
+      "/mathieu-quai_home_1"
+    ],
+    "Image": "ghcr.io/mathieuletyrant/quai-home:3.56.1@sha256:4a88ba843f7a4acc879bdaeaf2c17e3c779c14cc920fe120bdf7040a20f1ce18",
+    "ImageID": "sha256:4a88ba843f7a4acc879bdaeaf2c17e3c779c14cc920fe120bdf7040a20f1ce18",
+    "ImageManifestDescriptor": {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:53cf3136703d85f6a42bc375c3788c64bda1e9a888b3b133f364b42d6e5a085b",
+      "size": 1618,
+      "platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      }
+    },
+    "Command": "docker-entrypoint.sh sh -c 'if [ \"$QUAI_CLOUD_URL\" = \"ws://mathieu-quai_cloud_1:8787/home\" ]; then\n  export QUAI_CLOUD_APP_URL=\"http://umbrel-verify.local:3078\"\nfi\nexec node --disable-warning=ExperimentalWarning main.js\n'",
+    "Created": 1798494546,
+    "Ports": [
+      {
+        "IP": "",
+        "PrivatePort": 8788,
+        "Type": "tcp"
+      }
+    ],
+    "Labels": {
+      "com.docker.compose.config-hash": "218ff0050be4959aafce2c5fe4aa38709b06e1bba4cf15ad1bd8b5c32d6ddef0",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "",
+      "com.docker.compose.image": "sha256:4a88ba843f7a4acc879bdaeaf2c17e3c779c14cc920fe120bdf7040a20f1ce18",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "mathieu-quai",
+      "com.docker.compose.project.config_files": "/opt/umbreld/source/modules/apps/legacy-compat/docker-compose.common.yml,/root/.umbrel-verify/data/app-data/mathieu-quai/docker-compose.umbreld.yml",
+      "com.docker.compose.project.working_dir": "/opt/umbreld/source/modules/apps/legacy-compat",
+      "com.docker.compose.service": "home",
+      "com.docker.compose.version": "5.6.1",
+      "org.opencontainers.image.created": "2026-12-28T19:13:13.313Z",
+      "org.opencontainers.image.description": "Your *arr stack on your iPhone: downloads and playback live on the Lock Screen, requests to approve, alerts when something breaks. Radarr, Sonarr, Seerr, Jellyfin, Plex. Self-hosted, open source.",
+      "org.opencontainers.image.licenses": "Apache-2.0",
+      "org.opencontainers.image.revision": "c1f615a90df2d967823c36552bfd851ab5fd4d68",
+      "org.opencontainers.image.source": "https://github.com/mathieuletyrant/quai-app",
+      "org.opencontainers.image.title": "quai-app",
+      "org.opencontainers.image.url": "https://github.com/mathieuletyrant/quai-app",
+      "org.opencontainers.image.version": "3.56.1"
+    },
+    "State": "running",
+    "Status": "Up 5 minutes (healthy)",
+    "HostConfig": {
+      "NetworkMode": "umbrel_main_network"
+    },
+    "Health": {
+      "Status": "healthy",
+      "FailingStreak": 0
+    },
+    "NetworkSettings": {
+      "Networks": {
+        "umbrel_main_network": {
+          "IPAMConfig": null,
+          "Links": null,
+          "Aliases": null,
+          "DriverOpts": null,
+          "GwPriority": 0,
+          "NetworkID": "a300d4d78993522160bd9b3fc2a771b5ce9c23db521d2ee2fc804184195fcb3b",
+          "EndpointID": "e1444f48afb86dc7bdfcd33761cece91ea2b2116a0ee61a7024fafa191680338",
+          "Gateway": "10.21.0.1",
+          "IPAddress": "10.21.0.4",
+          "MacAddress": "da:5f:1c:9c:fb:ed",
+          "IPPrefixLen": 16,
+          "IPv6Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "DNSNames": null
+        }
+      }
+    },
+    "Mounts": [
+      {
+        "Type": "bind",
+        "Source": "/root/.umbrel-verify/data/app-data/mathieu-quai/data/home",
+        "Destination": "/data",
+        "Mode": "",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/root/.umbrel-verify/data/home/Downloads",
+        "Destination": "/downloads",
+        "Mode": "ro",
+        "RW": false,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/proc/1/net",
+        "Destination": "/machine/net",
+        "Mode": "ro",
+        "RW": false,
+        "Propagation": "rprivate"
+      }
+    ]
+  }
+]

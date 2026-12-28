@@ -2,6 +2,7 @@ import { type HomeProtocol, say } from "@quai/api"
 import { HomeError } from "@quai/domain/home/HomeLink.ts"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
+import { hostname } from "node:os"
 import { configuredServices, type Endpoints, HomeConfig } from "./Config.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
@@ -32,19 +33,21 @@ const decodeReason = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Str
 const nameOf = (container: Listed) => (container.Names[0] ?? "").replace(/^\//, "")
 
 /**
- * Every host a container answers to on Docker's networks: its name, its aliases and its addresses
- * there, and the name of its Compose service, which Compose makes an alias of.
+ * Every host a container answers to on Docker's networks, in lower case as a URL's host is: its
+ * name, its aliases and its addresses there, and the name of its Compose service, which Compose
+ * makes an alias of.
  */
-const hostsOf = (container: Listed): ReadonlyArray<string> => [
-  ...container.Names.map((name) => name.replace(/^\//, "")),
-  ...Object.values(container.NetworkSettings?.Networks ?? {}).flatMap((network) => [
-    ...(network.Aliases ?? []),
-    ...(network.IPAddress === undefined || network.IPAddress === "" ? [] : [network.IPAddress])
-  ]),
-  ...(container.Labels?.["com.docker.compose.service"] === undefined
-    ? []
-    : [container.Labels["com.docker.compose.service"]])
-]
+const hostsOf = (container: Listed): ReadonlyArray<string> =>
+  [
+    ...container.Names.map((name) => name.replace(/^\//, "")),
+    ...Object.values(container.NetworkSettings?.Networks ?? {}).flatMap((network) => [
+      ...(network.Aliases ?? []),
+      ...(network.IPAddress === undefined || network.IPAddress === "" ? [] : [network.IPAddress])
+    ]),
+    ...(container.Labels?.["com.docker.compose.service"] === undefined
+      ? []
+      : [container.Labels["com.docker.compose.service"]])
+  ].map((host) => host.toLowerCase())
 
 const hostOf = (url: string) => {
   try {
@@ -54,28 +57,38 @@ const hostOf = (url: string) => {
   }
 }
 
-/** The containers another goes out through (a VPN's, for the download client behind it): restarted, the other loses its network. */
+/** Whether `named` is this container: its id, the start of it (as its own hostname is), or one of its names. */
+const isCalled = (container: Listed, named: string) =>
+  named !== "" &&
+  ((container.Id?.startsWith(named) ?? false) || container.Names.some((name) => name.replace(/^\//, "") === named))
+
+/**
+ * The containers another goes out through (a VPN's, for the download client behind it), which that
+ * other names by id or by name: restarted, the other loses its network.
+ */
 const lending = (listed: ReadonlyArray<Listed>): ReadonlyArray<Listed> => {
   const lenders = listed.flatMap((container) =>
     /^container:(.+)$/.exec(container.HostConfig?.NetworkMode ?? "")?.[1] ?? []
   )
-  return listed.filter((container) => container.Id !== undefined && lenders.includes(container.Id))
+  return listed.filter((container) => lenders.some((lender) => isCalled(container, lender)))
 }
 
 /**
  * Each service's container (GLOSSARY), by its name: the one container its address's host names.
- * None for a host two containers answer to, none for a container two services' addresses name, and
- * none for one another container goes out through: restarting it would cut the other.
+ * None for a host two containers answer to, none for a container two services' addresses name,
+ * none for one another container goes out through (restarting it would cut the other), and never
+ * Quai Home's `own`, named by its hostname.
  */
 export const containersOf = (
   endpoints: Endpoints,
-  listed: ReadonlyArray<Listed>
+  listed: ReadonlyArray<Listed>,
+  own = ""
 ): ReadonlyMap<HomeService, string> => {
-  const lenders = lending(listed)
+  const kept = [...lending(listed), ...listed.filter((container) => isCalled(container, own))]
   const named = configuredServices(endpoints).flatMap((service): ReadonlyArray<readonly [HomeService, string]> => {
     const host = hostOf(endpoints[service]!.url)
     const answering = listed.filter((container) => host !== undefined && hostsOf(container).includes(host))
-    return answering.length === 1 && !lenders.includes(answering[0]!) ? [[service, nameOf(answering[0]!)]] : []
+    return answering.length === 1 && !kept.includes(answering[0]!) ? [[service, nameOf(answering[0]!)]] : []
   })
   return new Map(named.filter(([, name]) => named.filter(([, other]) => other === name).length === 1))
 }
@@ -88,8 +101,13 @@ export type DockerState =
 
 /** Docker's list is quick; a silent Docker mustn't hold the Services screen. */
 const listTimeoutMs = 3000
-/** Docker gives a container 10 seconds to stop by itself before it kills it, then starts it. */
-const restartTimeoutMs = 60_000
+/**
+ * Docker gives a container 10 seconds to stop by itself before it kills it, then starts it. Under
+ * the minute the app's request has: Docker's own word reaches the iPhone, not a timeout on the way.
+ */
+const restartTimeoutMs = 40_000
+/** A refusal is a sentence: more than this is a page (a proxy's), not a reason. */
+const longestReason = 200
 /** What Docker listed, or that it didn't answer, is kept this long: the Services screen asks at every read. */
 const keptFor = "20 seconds"
 
@@ -119,15 +137,17 @@ export class Containers extends Context.Service<Containers, {
           const response = yield* client.execute(request)
           const body = yield* response.text
           if (response.status < 400) return body
+          // Gone since it was listed: said without its name, which stays in Quai Home.
+          if (response.status === 404) return yield* failed(say("docker.noContainer"))
           const reason = Option.match(decodeReason(body), {
             onNone: () => body.trim() === "" ? `HTTP ${response.status}` : body.trim(),
             onSome: (said) => said.message
           })
-          return yield* failed(reason)
+          return yield* failed(reason.slice(0, longestReason))
         }).pipe(
           Effect.timeout(timeoutMs),
           Effect.catchTag("TimeoutError", () => failed(say("calls.timedOut"))),
-          Effect.catchTag("HttpClientError", () => failed(say("docker.unreachable")))
+          Effect.catchTag("HttpClientError", () => failed(say("serviceAuth.unreachable")))
         )
 
       const read = (url: string): Effect.Effect<DockerState> =>
@@ -142,11 +162,16 @@ export class Containers extends Context.Service<Containers, {
           Effect.flatMap((listed) =>
             Effect.map(
               settings.current,
-              (endpoints): DockerState => ({ _tag: "Answering", containers: containersOf(endpoints, listed) })
+              (endpoints): DockerState => ({
+                _tag: "Answering",
+                containers: containersOf(endpoints, listed, hostname())
+              })
             )
           ),
-          Effect.catchTag("HomeError", (error) =>
-            Effect.succeed<DockerState>({ _tag: "NotAnswering", reason: error.message }))
+          Effect.catchTag(
+            "HomeError",
+            (error) => Effect.succeed<DockerState>({ _tag: "NotAnswering", reason: error.message })
+          )
         )
 
       const state = dockerUrl === null

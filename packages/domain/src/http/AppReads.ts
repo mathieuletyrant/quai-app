@@ -43,6 +43,8 @@ export interface AppReads {
   readonly spotarr: boolean
   /** The Usenet download clients, SABnzbd and NZBGet, added after rTorrent. */
   readonly usenetClients: boolean
+  /** A service's container, on its state: Restart. */
+  readonly restart: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -57,7 +59,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     downloaded: true,
     flowFollows: true,
     spotarr: true,
-    usenetClients: true
+    usenetClients: true,
+    restart: true
   })
 })
 
@@ -75,7 +78,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     downloaded: named.includes(appReads.downloaded),
     flowFollows: named.includes(appReads.flowFollows),
     spotarr: named.includes(appReads.spotarr),
-    usenetClients: named.includes(appReads.usenetClients)
+    usenetClients: named.includes(appReads.usenetClients),
+    restart: named.includes(appReads.restart)
   }
 }
 

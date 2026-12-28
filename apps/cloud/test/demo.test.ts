@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, QuaiApi } from "@quai/api"
 import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import { demoTrackers } from "@quai/domain/trackers/demo.ts"
 import { Effect, Fiber } from "effect"
@@ -209,7 +209,11 @@ describe("the demo home", () => {
         payload: { name: "App Review", apnsEnvironment: "production", code: qr.code, deviceKey: key.publicKey }
       })
       const { library, servicesTile } = yield* HttpApiTest.groups(QuaiApi, ["library", "servicesTile"]).pipe(
-        Effect.provide(iPhoneAuth(token, { privateKey: key.privateKey }))
+        Effect.provide(iPhoneAuth(token, {
+          privateKey: key.privateKey,
+          // As the app of today: it reads a service's container.
+          change: (signed) => HttpClientRequest.setHeader(signed, appReadsHeader, appReads.restart)
+        }))
       )
       // Restart: Radarr restarts for a few seconds, then it is back.
       const services = yield* servicesTile.overview({ query: {} })

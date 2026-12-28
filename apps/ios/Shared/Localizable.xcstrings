@@ -7161,16 +7161,6 @@
         }
       }
     },
-    "No site set" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun site défini"
-          }
-        }
-      }
-    },
     "No source" : {
       "localizations" : {
         "fr" : {

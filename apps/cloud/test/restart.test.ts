@@ -3,7 +3,7 @@ import { appReads, appReadsHeader, inLanguage, QuaiApi, type ServicesOverview } 
 import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { restarting, restartingForMs } from "@quai/domain/services/Restart.ts"
-import { Clock, Effect, Exit, Fiber } from "effect"
+import { Clock, Effect, Fiber } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -13,6 +13,8 @@ import { TestApp } from "./testApp.ts"
 
 const key = deviceKeyOf(Uint8Array.from({ length: 32 }, (_, index) => index + 1))
 const everyRead = Object.values(appReads).join(",")
+/** What an app from before Restart reads. */
+const before = Object.values(appReads).filter((read) => read !== appReads.restart).join(",")
 
 const answering: Readonly<Record<string, Recording>> = {
   "radarr GET /api/v3/health": { json: [] },
@@ -25,7 +27,10 @@ const answering: Readonly<Record<string, Recording>> = {
  * iPhone paired by an app from before, known by its token alone.
  */
 const phoneOn = (
-  { signs = true, ...options }: FakeHomeOptions & { readonly signs?: boolean } = {},
+  { reads = everyRead, signs = true, ...options }: FakeHomeOptions & {
+    readonly signs?: boolean
+    readonly reads?: string
+  } = {},
   overrides: Readonly<Record<string, Recording>> = {}
 ) =>
   Effect.gen(function*() {
@@ -52,7 +57,7 @@ const phoneOn = (
         signs
           ? {
             privateKey: key.privateKey,
-            change: (signed) => HttpClientRequest.setHeader(signed, appReadsHeader, everyRead)
+            change: (signed) => HttpClientRequest.setHeader(signed, appReadsHeader, reads)
           }
           : undefined
       ))
@@ -155,10 +160,11 @@ describe("POST /api/services/:service/restart", () => {
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         containers: ["radarr"],
-        restartContainer: () => ({ refused: "No such container: radarr" })
+        restartContainer: () => ({ refused: "container is paused" })
       })
       const refused = yield* Effect.flip(api.restart({ params: { service: "radarr" } }))
-      expect(refused).toMatchObject({ _tag: "CantRestart", message: "Docker: No such container: radarr" })
+      expect(refused).toMatchObject({ _tag: "CantRestart", message: "Docker: container is paused" })
+      expect(inLanguage(refused.message, "fr")).toBe("Docker\u00a0: container is paused")
       const lines = (yield* (yield* Journal).since(undefined)).entries
       expect(lines.find((entry) => entry.kind === "service.restart.failed")).toMatchObject({ level: "warn" })
       expect(containerOf(yield* api.overview({ query: {} }), "radarr")).toEqual({})
@@ -199,6 +205,32 @@ describe("POST /api/services/:service/restart", () => {
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ containers: ["radarr"] })
       yield* home.disconnect
-      expect(yield* Effect.exit(api.restart({ params: { service: "radarr" } }))).toSatisfy(Exit.isFailure)
+      expect(yield* Effect.flip(api.restart({ params: { service: "radarr" } }))).toMatchObject({ _tag: "HomeOffline" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("asked twice at once, Docker restarts it once", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ containers: ["radarr"], restartContainer: () => ({ afterMs: 8000 }) })
+      const first = yield* Effect.forkChild(api.restart({ params: { service: "radarr" } }))
+      yield* TestClock.adjust(1000)
+      yield* api.restart({ params: { service: "radarr" } })
+      yield* TestClock.adjust(8000)
+      yield* Fiber.join(first)
+      expect(restarts(home)).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("given up while Docker works (the iPhone stopped waiting): the row isn't restarting", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ containers: ["radarr"], restartContainer: () => ({ afterMs: 60_000 }) })
+      const going = yield* Effect.forkChild(api.restart({ params: { service: "radarr" } }))
+      yield* TestClock.adjust(1000)
+      yield* Fiber.interrupt(going)
+      expect(containerOf(yield* api.overview({ query: { read: "now" } }), "radarr")).toEqual({})
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Restart reads no container: one would fail its whole answer", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ containers: ["radarr"], reads: before })
+      expect(containerOf(yield* api.overview({ query: {} }), "radarr")).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 })

@@ -27,7 +27,7 @@ services:
   # containers and a restart, from Quai Home alone. With it, set QUAI_DOCKER_URL: http://docker:2375
   # on quai-home.
   # docker:
-  #   image: ghcr.io/wollomatic/socket-proxy:1.10.1
+  #   image: ghcr.io/wollomatic/socket-proxy:1.14.0
   #   restart: unless-stopped
   #   user: "0:0"
   #   read_only: true

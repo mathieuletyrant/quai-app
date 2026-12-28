@@ -294,3 +294,20 @@ struct ProwlarrButton: View {
         }
     }
 }
+
+/// The arrow of a service whose site opens in a tap, a spinner while Quai finds which address answers.
+struct SiteArrow: View {
+    let item: ServiceState
+    let opening: Bool
+
+    var body: some View {
+        if opening {
+            ProgressView().controlSize(.small)
+        } else if item.hasSite {
+            Image(systemName: "arrow.up.right")
+                .font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(Palette.tertiaryText)
+                .accessibilityHidden(true)
+        }
+    }
+}

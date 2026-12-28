@@ -517,7 +517,6 @@
   "calls.tooLarge": "too large",
   "calls.timedOut": "timed out",
   "calls.unreadable": "could not read the response",
-  "docker.unreachable": "unreachable",
   "docker.noContainer": "no container found",
   "calls.notConfigured": "{service} is not configured",
   "arrWebhooks.urlNotSet": "QUAI_INTERNAL_URL isn't set",

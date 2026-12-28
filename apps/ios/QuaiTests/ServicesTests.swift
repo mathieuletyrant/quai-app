@@ -30,9 +30,17 @@ struct ServicesTests {
     }
 
     @Test func aServiceThatRestartsKeepsItsPlaceAnsweringOrNot() throws {
-        let services = try overview(#"{"items":[{"service":"radarr","answers":false,"container":{"restartingSince":0}},{"service":"sonarr","answers":true,"container":{}},{"service":"prowlarr","answers":false,"container":{}}]}"#)
+        let services = try overview(#"{"items":[{"service":"radarr","answers":false,"container":{"restartingSince":\#(Date().timeIntervalSince1970 * 1000)}},{"service":"sonarr","answers":true,"container":{}},{"service":"prowlarr","answers":false,"container":{}}]}"#)
         #expect(services.groups.map { $0.map(\.id) } == [["prowlarr"], ["radarr", "sonarr"]])
         #expect(services.items.map(\.isRestarting) == [true, false, false])
+    }
+
+    @Test func aServiceRestartsForTwoMinutesAtMostHoweverOldTheAnswerRead() throws {
+        let radarr = try overview(#"{"items":[{"service":"radarr","answers":false,"container":{"restartingSince":1000000}}]}"#).items[0]
+        #expect(radarr.isRestarting(at: Date(timeIntervalSince1970: 1000 + 119)))
+        #expect(!radarr.isRestarting(at: Date(timeIntervalSince1970: 1000 + 120)))
+        // An answer kept from another day: nothing restarts.
+        #expect(!radarr.isRestarting)
     }
 
     @Test func restartIsOfferedOnlyForAServiceWhoseContainerWasFound() throws {
@@ -61,8 +69,8 @@ struct ServicesTests {
     }
 
     @Test func everyServiceTheAppKnowsHasItsPlaceInTheList() {
-        #expect(Set(ServiceRoles.all.joined()) == Set(Components.Schemas.Service.allCases.map(\.rawValue)))
-        #expect(ServiceRoles.all.joined().count == Components.Schemas.Service.allCases.count)
+        #expect(Set(ServiceGroups.all.joined()) == Set(Components.Schemas.Service.allCases.map(\.rawValue)))
+        #expect(ServiceGroups.all.joined().count == Components.Schemas.Service.allCases.count)
     }
 
     @Test func theSmallTileSaysItAllToVoiceOver() throws {

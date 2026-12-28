@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { inLanguage, say } from "@quai/api"
 import { Effect, Fiber, Layer } from "effect"
 import { TestClock } from "effect/testing"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { Containers, containersOf } from "../src/Containers.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
@@ -30,6 +31,20 @@ describe("each service's container, from its address", () => {
     expect([...containersOf(endpoints, [listed("radarr_server_1"), listed("other")])]).toEqual([
       ["radarr", "radarr_server_1"]
     ])
+  })
+
+  it("a container named with capitals is found too: a URL's host has none", () => {
+    const endpoints = { ...only, radarr: { ...testConfig.radarr, url: "http://Radarr:7878" } }
+    expect([...containersOf(endpoints, [listed("Radarr")])]).toEqual([["radarr", "Radarr"]])
+  })
+
+  it("never Quai Home's own container, which its hostname names", () => {
+    const endpoints = { ...only, radarr: { ...testConfig.radarr, url: "http://quai-home:8788" } }
+    const own = { ...listed("quai-home"), Id: "0123456789abcdef" }
+    expect([...containersOf(endpoints, [own], "0123456789ab")]).toEqual([])
+    expect([...containersOf(endpoints, [own], "quai-home")]).toEqual([])
+    expect([...containersOf(endpoints, [own], "another")]).toEqual([["radarr", "quai-home"]])
+    expect([...containersOf(endpoints, [own])]).toEqual([["radarr", "quai-home"]])
   })
 
   it("the one of the Compose service, the alias or the address the host is", () => {
@@ -80,6 +95,17 @@ const containersOn = (route: Route, seen: Array<Seen> = [], dockerUrl: string | 
   )
 
 const list = { json: [listed("radarr"), listed("prowlarr"), listed("quai-home")] }
+const recordedList = { text: readFileSync(new URL("./fixtures/docker/containers.json", import.meta.url), "utf8") }
+
+describe("Docker's own list, as recorded", () => {
+  it("is read: the container of a service set at its name is found", () => {
+    const recorded = JSON.parse(
+      readFileSync(new URL("./fixtures/docker/containers.json", import.meta.url), "utf8")
+    ) as Parameters<typeof containersOf>[1]
+    const endpoints = { ...only, radarr: { ...testConfig.radarr, url: "http://mathieu-quai_web_1:3000" } }
+    expect([...containersOf(endpoints, recorded)]).toEqual([["radarr", "mathieu-quai_web_1"]])
+  })
+})
 
 describe("a container another goes out through", () => {
   it("is nobody's: a download client reached at its VPN's container, which Quai doesn't know as Gluetun", () => {
@@ -87,6 +113,11 @@ describe("a container another goes out through", () => {
     const client = { ...listed("qbittorrent-behind"), Id: "def456", HostConfig: { NetworkMode: "container:abc123" } }
     const endpoints = { ...only, qbittorrent: { ...testConfig.qbittorrent, url: "http://vpn:8080" } }
     expect([...containersOf(endpoints, [vpn, client, listed("radarr")])]).toEqual([["radarr", "radarr"]])
+    // Named, as `docker run --network container:vpn` does, or by the start of its id.
+    for (const mode of ["container:vpn", "container:abc"]) {
+      const behind = { ...client, HostConfig: { NetworkMode: mode } }
+      expect([...containersOf(endpoints, [vpn, behind])]).toEqual([])
+    }
   })
 })
 
@@ -102,6 +133,11 @@ describe("Docker, asked by Quai Home", () => {
       ])
     }).pipe(Effect.provide(containersOn(() => list, seen)))
   })
+
+  it.effect("Docker's own answer, as recorded, is read", () =>
+    Effect.gen(function*() {
+      expect(yield* (yield* Containers).state).toEqual({ _tag: "Answering", containers: new Map() })
+    }).pipe(Effect.provide(containersOn(() => recordedList))))
 
   it.effect("what it listed is kept 20 seconds: the Services screen asks at every read", () => {
     const seen: Array<Seen> = []
@@ -134,20 +170,32 @@ describe("Docker, asked by Quai Home", () => {
         Effect.flip(Effect.flatMap(Effect.service(Containers), (containers) => containers.restart("radarr"))).pipe(
           Effect.provide(containersOn((request) => request.method === "GET" ? list : answer))
         )
-      expect(yield* refusedBy({ status: 404, json: { message: "No such container: radarr" } })).toMatchObject({
+      expect(yield* refusedBy({ status: 409, json: { message: "container is marked for removal" } })).toMatchObject({
         reason: "failed",
-        message: "No such container: radarr"
+        message: "container is marked for removal"
       })
+      // Gone since it was listed: said without its name.
+      const gone = yield* refusedBy({ status: 404, json: { message: "No such container: radarr" } })
+      expect(inLanguage(gone.message, "en")).toBe("no container found")
+      // A proxy's page is no reason: cut.
+      expect((yield* refusedBy({ status: 502, text: "x".repeat(5000) })).message).toHaveLength(200)
       expect((yield* refusedBy({ status: 403, text: "Forbidden\n" })).message).toBe("Forbidden")
       expect((yield* refusedBy({ status: 500, text: "" })).message).toBe("HTTP 500")
       expect(inLanguage((yield* refusedBy({ unreachable: true })).message, "fr")).toBe("injoignable")
     }))
 
-  it.effect("a restart Docker doesn't end within a minute: timed out", () =>
+  it.effect("Docker silent for 3 seconds when asked its list: not answering, timed out", () =>
+    Effect.gen(function*() {
+      const state = yield* Effect.forkChild((yield* Containers).state)
+      yield* TestClock.adjust("3 seconds")
+      expect(yield* Fiber.join(state)).toEqual({ _tag: "NotAnswering", reason: say("calls.timedOut") })
+    }).pipe(Effect.provide(containersOn(() => ({ ...list, delay: "1 minute" })))))
+
+  it.effect("a restart Docker doesn't end within 40 seconds: timed out, before the app's request is", () =>
     Effect.gen(function*() {
       const containers = yield* Containers
       const restart = yield* Effect.forkChild(Effect.flip(containers.restart("radarr")))
-      yield* TestClock.adjust("61 seconds")
+      yield* TestClock.adjust("40 seconds")
       expect(inLanguage((yield* Fiber.join(restart)).message, "en")).toBe("timed out")
     }).pipe(
       Effect.provide(containersOn((request) => request.method === "GET" ? list : { status: 204, delay: "5 minutes" }))
@@ -170,7 +218,7 @@ describe("Docker, asked by Quai Home", () => {
             Effect.provide(containersOn(route))
           )
       expect(yield* stateOn(() => ({ unreachable: true }))).toEqual([
-        { _tag: "NotAnswering", reason: say("docker.unreachable") },
+        { _tag: "NotAnswering", reason: say("serviceAuth.unreachable") },
         []
       ])
       expect(yield* stateOn(() => ({ status: 403, text: "Forbidden" }))).toEqual([

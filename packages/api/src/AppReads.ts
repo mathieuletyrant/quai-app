@@ -25,7 +25,7 @@ export const appReadsHeader = "x-quai-reads"
  * the viewers a playback flow follows (`flowFollows`), in its filter: an app from before reads a filter of nothing else.
  * Spotarr (`spotarr`), among the services. The Library's pull (`libraryPull`): not something read, but
  * an app that says it asks `read=now` when its Library is pulled; one from before can't. The Usenet download clients (`usenetClients`): SABnzbd and NZBGet,
- * added after rTorrent.
+ * added after rTorrent. A service's container (`restart`), on its state: an app from before reads a state's fields strictly too.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -39,7 +39,8 @@ export const appReads = {
   flowFollows: "flowFollows",
   spotarr: "spotarr",
   libraryPull: "libraryPull",
-  usenetClients: "usenetClients"
+  usenetClients: "usenetClients",
+  restart: "restart"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */

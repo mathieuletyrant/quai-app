@@ -56,7 +56,7 @@ export const ServiceState = Schema.Struct({
   /**
    * What it says of itself, a line each: Gluetun's VPN ("VPN up · Amsterdam, Netherlands",
    * "185.107.56.20 · port 51413 forwarded"). Absent when it says nothing more than whether it
-   * answers. For the apps from before the Services screen's VPN card, which reads `vpn`.
+   * answers. For the apps from before `vpn`, which the Services screen reads.
    */
   details: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Its container, when Quai Home found it. Absent for one it didn't find, in a home without Docker, and for Gluetun. */

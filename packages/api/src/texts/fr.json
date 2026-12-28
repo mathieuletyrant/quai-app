@@ -517,7 +517,6 @@
   "calls.tooLarge": "trop volumineux",
   "calls.timedOut": "délai dépassé",
   "calls.unreadable": "réponse illisible",
-  "docker.unreachable": "injoignable",
   "docker.noContainer": "aucun conteneur trouvé",
   "calls.notConfigured": "{service} n'est pas configuré",
   "arrWebhooks.urlNotSet": "QUAI_INTERNAL_URL n'est pas défini",
