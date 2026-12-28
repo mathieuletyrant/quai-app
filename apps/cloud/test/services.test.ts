@@ -102,11 +102,21 @@ const routes: Readonly<Record<string, Recording>> = {
 const answering = (items: ReadonlyArray<ServiceState>) =>
   items.map(({ figures: _figures, newVersion: _newVersion, version: _version, ...state }) => state)
 
+const allButOne = (left: string) => Object.values(appReads).filter((read) => read !== left).join(",")
+
+/** What each app says it reads; one from before the later download clients says nothing. */
+const readsOfApp = {
+  current: Object.values(appReads).join(","),
+  before: undefined,
+  beforePlex: appReads.downloadClients,
+  beforeVpn: `${appReads.downloadClients},${appReads.mediaServers}`,
+  beforeSubtitles: `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`,
+  beforeSpotarr: allButOne(appReads.spotarr),
+  beforeUsenet: allButOne(appReads.usenetClients)
+} as const
+
 /** Connects a fake home with every service, pairs an iPhone, and returns its signed-in client. */
-const phoneOn = (
-  options: FakeHomeOptions,
-  app: "current" | "before" | "beforePlex" | "beforeVpn" | "beforeSubtitles" | "beforeSpotarr" = "current"
-) =>
+const phoneOn = (options: FakeHomeOptions, app: keyof typeof readsOfApp = "current") =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: allServices, ...options })
     yield* home.connect
@@ -119,21 +129,12 @@ const phoneOn = (
     const api = yield* HttpApiTest.groups(QuaiApi, ["servicesTile", "transfers"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(
-          // The app says what it reads; one from before the later download clients says nothing.
-          app === "before"
+          readsOfApp[app] === undefined
             ? HttpClientRequest.bearerToken(request, token)
             : HttpClientRequest.setHeader(
               HttpClientRequest.bearerToken(request, token),
               appReadsHeader,
-              app === "beforePlex"
-                ? appReads.downloadClients
-                : app === "beforeVpn"
-                ? `${appReads.downloadClients},${appReads.mediaServers}`
-                : app === "beforeSubtitles"
-                ? `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`
-                : app === "beforeSpotarr"
-                ? Object.values(appReads).filter((read) => read !== appReads.spotarr).join(",")
-                : Object.values(appReads).join(",")
+              readsOfApp[app]
             )
         )))
     )
@@ -637,6 +638,177 @@ describe("GET /api/services", () => {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* home.disconnect
       expect(Exit.isFailure(yield* Effect.exit(api.overview()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("a home that downloads with SABnzbd", () => {
+  // Recorded: one job downloading, one waiting behind it, one paused.
+  const sabnzbd = { "sabnzbd GET /api": "sabnzbd/queue.json" }
+  const down = Math.round(14534.44 * 1024)
+
+  it.effect("its service tile: its version and its jobs, with no seeding to count", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["sabnzbd"], answer: recordedHome(sabnzbd) })
+      expect((yield* api.overview()).items).toEqual([{
+        service: "sabnzbd",
+        answers: true,
+        version: "4.5.5",
+        figures: [{ what: "torrents", count: 3 }, { what: "size", bytes: 1_425_004_298 }]
+      }])
+      // Whether it answers, its version and its jobs: one read of its queue.
+      expect(new Set(home.calls.map((call) => call.path))).toEqual(new Set(["/api?mode=queue&output=json"]))
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the Transfers tile: what it takes, nothing sent, its jobs downloading or stopped", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({ services: ["sabnzbd"], answer: recordedHome(sabnzbd) })
+      expect(yield* transfers.transfers()).toEqual({
+        speeds: { down, up: 0 },
+        counts: { downloading: 2, seeding: 0, stopped: 1 },
+        notAnswering: []
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("with a torrent client: their speeds added up, their torrents listed together", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        services: ["qbittorrent", "sabnzbd"],
+        answer: recordedHome({
+          ...routes,
+          ...sabnzbd,
+          "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json"
+        })
+      })
+      expect((yield* transfers.transfers()).speeds).toEqual({ down: 12_400_000 + down, up: 1_100_000 })
+      const { torrents, unavailable } = yield* transfers.torrents()
+      expect(unavailable).toEqual([])
+      expect(torrents.filter((torrent) => torrent.client === "sabnzbd").map((torrent) => [torrent.hash, torrent.state]))
+        .toEqual([
+          ["sabnzbd_nzo_qxuqmlqz", "downloading"],
+          ["sabnzbd_nzo_upeyb_xo", "downloading"],
+          ["sabnzbd_nzo_md8nbcvw", "paused"]
+        ])
+      expect(torrents.some((torrent) => torrent.client === "qbittorrent")).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("SABnzbd refusing its key, or not answering: named, no speeds", () =>
+    Effect.gen(function*() {
+      const refused = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({ "sabnzbd GET /api": { status: 403, body: "API Key Incorrect" } })
+      })
+      expect(yield* refused.transfers.transfers()).toEqual({ notAnswering: ["sabnzbd"] })
+      expect((yield* refused.api.overview()).items).toEqual([{ service: "sabnzbd", answers: false }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("pauses a job and removes it with its files, by SABnzbd's own id; what it refuses is said", () =>
+    Effect.gen(function*() {
+      const answers = (call: { readonly path: string }) =>
+        call.path.includes("name=delete") ? { json: { status: false, nzo_ids: [] } } : { json: { status: true } }
+      const { home, transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({ ...sabnzbd, "sabnzbd POST /api": answers })
+      })
+      const job = { client: "sabnzbd", hash: "sabnzbd_nzo_upeyb_xo" } as const
+      yield* transfers.act({ params: { action: "pause" }, payload: job })
+      expect(home.calls.at(-1)).toMatchObject({
+        method: "POST",
+        path: "/api?mode=queue&name=pause&value=SABnzbd_nzo_upeyb_xo&output=json"
+      })
+      const refused = yield* Effect.flip(transfers.act({ params: { action: "remove" }, payload: job }))
+      expect(home.calls.at(-1)?.path).toBe(
+        "/api?mode=queue&name=delete&value=SABnzbd_nzo_upeyb_xo&del_files=1&output=json"
+      )
+      expect(refused).toMatchObject({ _tag: "TorrentActionFailed", message: "SABnzbd refused it" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before SABnzbd can't read it: its row and its jobs are left out, its speed stays", () =>
+    Effect.gen(function*() {
+      const { api, transfers } = yield* phoneOn(
+        { services: ["radarr", "sabnzbd"], answer: recordedHome({ ...routes, ...sabnzbd }) },
+        "beforeUsenet"
+      )
+      expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
+      expect((yield* transfers.torrents()).torrents).toEqual([])
+      expect((yield* transfers.transfers()).speeds).toEqual({ down, up: 0 })
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("a home that downloads with NZBGet", () => {
+  // Recorded: one job downloading, one waiting behind it, one paused; 4.5 MB/s.
+  const rpc = (answers: Readonly<Record<string, unknown>>) => (call: { readonly body?: unknown }) => {
+    const method = (call.body as { readonly method: string }).method
+    return method in answers ? { json: answers[method] } : { status: 404 }
+  }
+  const nzbget = {
+    "nzbget POST /jsonrpc": rpc({
+      listgroups: fixture("nzbget/listgroups.json"),
+      status: fixture("nzbget/status.json"),
+      version: { version: "1.1", result: "26.0" },
+      editqueue: { version: "1.1", result: true }
+    })
+  }
+
+  it.effect("its service tile: its version and its jobs, with no seeding to count", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["nzbget"], answer: recordedHome(nzbget) })
+      expect((yield* api.overview()).items).toEqual([{
+        service: "nzbget",
+        answers: true,
+        version: "26.0",
+        figures: [{ what: "torrents", count: 3 }, { what: "size", bytes: 1_425_000_000 }]
+      }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the Transfers tile and screen: its speed, its jobs by NZBGet's own ids", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({ services: ["nzbget"], answer: recordedHome(nzbget) })
+      expect(yield* transfers.transfers()).toEqual({
+        speeds: { down: 4_532_729, up: 0 },
+        counts: { downloading: 2, seeding: 0, stopped: 1 },
+        notAnswering: []
+      })
+      expect((yield* transfers.torrents()).torrents.map((job) => [job.hash, job.state, job.down])).toEqual([
+        ["1", "downloading", Math.round(31_731_430 / 7)],
+        ["2", "downloading", 0],
+        ["3", "paused", 0]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("pauses a job and removes it with what it took, by its number", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ services: ["nzbget"], answer: recordedHome(nzbget) })
+      const job = { client: "nzbget", hash: "2" } as const
+      yield* transfers.act({ params: { action: "pause" }, payload: job })
+      expect(home.calls.at(-1)).toMatchObject({
+        method: "POST",
+        path: "/jsonrpc",
+        body: { method: "editqueue", params: ["GroupPause", "", [2]], id: 1 }
+      })
+      yield* transfers.act({ params: { action: "remove" }, payload: job })
+      expect(home.calls.at(-1)?.body).toEqual({ method: "editqueue", params: ["GroupFinalDelete", "", [2]], id: 1 })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("NZBGet refusing its login: named, no speeds; a command it didn't run is said", () =>
+    Effect.gen(function*() {
+      const refused = yield* phoneOn({
+        services: ["nzbget"],
+        answer: recordedHome({ "nzbget POST /jsonrpc": { status: 401 } })
+      })
+      expect(yield* refused.transfers.transfers()).toEqual({ notAnswering: ["nzbget"] })
+      const { transfers } = yield* phoneOn({
+        services: ["nzbget"],
+        answer: recordedHome({
+          "nzbget POST /jsonrpc": rpc({
+            listgroups: fixture("nzbget/listgroups.json"),
+            editqueue: { version: "1.1", result: false }
+          })
+        })
+      })
+      const failed = yield* Effect.flip(
+        transfers.act({ params: { action: "pause" }, payload: { client: "nzbget", hash: "2" } })
+      )
+      expect(failed).toMatchObject({ _tag: "TorrentActionFailed", message: "NZBGet refused it" })
     }).pipe(Effect.provide(TestApp)))
 })
 

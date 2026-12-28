@@ -1,8 +1,10 @@
 import { type HomeProtocol, say } from "@quai/api"
 import { Clock, Effect } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
-import { rpcBody, rpcPath as delugeRpcPath } from "./deluge.ts"
+import { rpcPath as delugeRpcPath } from "./deluge.ts"
 import type { Integration } from "./Integration.ts"
+import { jsonRpcBody } from "./jsonRpc.ts"
+import { rpcPath as nzbgetRpcPath } from "./nzbget.ts"
 import { rpcPath as rtorrentRpcPath } from "./rtorrent.ts"
 import { spotarrStatusRead } from "./spotarr.ts"
 import { xmlRpcCall } from "./xmlRpc.ts"
@@ -23,9 +25,13 @@ export const probes: Record<
     body: { method: "session-get", arguments: { fields: ["version"] } }
   },
   // Its Web UI's JSON-RPC: the daemon's version, which needs its password.
-  deluge: { title: "Deluge", path: delugeRpcPath, body: rpcBody("daemon.get_version", []) },
+  deluge: { title: "Deluge", path: delugeRpcPath, body: jsonRpcBody("daemon.get_version") },
   // Its XML-RPC, by POST.
   rtorrent: { title: "rTorrent", path: rtorrentRpcPath, body: xmlRpcCall("system.client_version", []) },
+  // Its JSON-RPC, by POST: its version, which needs its login.
+  nzbget: { title: "NZBGet", path: nzbgetRpcPath, body: jsonRpcBody("version") },
+  // Public: answers without the key.
+  sabnzbd: { title: "SABnzbd", path: "/api?mode=version&output=json" },
   // Public: answers without the key.
   jellyfin: { title: "Jellyfin", path: "/System/Info/Public" },
   // Public: answers without the token.

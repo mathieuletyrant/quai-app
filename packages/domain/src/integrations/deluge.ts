@@ -1,9 +1,10 @@
 import { say } from "@quai/api"
 import { Option, Schema } from "effect"
-import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   FinishedTorrent,
+  isTorrentHash,
   ListedTorrent,
   TorrentFile,
   TorrentProgress,
@@ -12,6 +13,7 @@ import {
 } from "./downloadClient.ts"
 import { readAs } from "./Integration.ts"
 import { readJson } from "./Integration.ts"
+import { jsonRpcBody, jsonRpcRead } from "./jsonRpc.ts"
 
 const service = "deluge"
 
@@ -21,15 +23,7 @@ export const rpcPath = "/json"
 /** A JSON-RPC answer. Deluge answers 200 whatever it thinks: an `error` is an answer Quai can't read. */
 const answer = <A>(result: Schema.Codec<A, unknown>) => Schema.Struct({ error: Schema.Null, result })
 
-/** The body of a call: `method` with its `params`. */
-export const rpcBody = (method: string, params: ReadonlyArray<unknown>) => ({ method, params, id: 1 })
-
-const rpc = <A>(method: string, params: ReadonlyArray<unknown>, schema: Schema.Codec<A, unknown>): Read<A> => ({
-  service,
-  path: rpcPath,
-  body: rpcBody(method, params),
-  schema
-})
+const rpc = jsonRpcRead(service, rpcPath)
 
 /** `core.get_torrents_status`: the torrents asked for, by hash, each with the `fields` asked. */
 const torrentsAs = <Fields extends Schema.Struct.Fields, To>(
@@ -222,6 +216,7 @@ const sessionRead = rpc("core.get_session_status", [sessionFields], TransferOfSe
  */
 export const delugeClient = {
   service,
+  follows: isTorrentHash,
   progressRead: (hashes) => rpc("core.get_torrents_status", [{ id: hashes }, progress.fields], progress.schema),
   transferRead: { ...sessionRead, keptMs: movingAnswerKeptMs },
   versionRead: {
@@ -244,8 +239,10 @@ export const delugeClient = {
     }
   },
   pausing: {
-    pause: (hashes) => [{ service, method: "POST", path: rpcPath, body: rpcBody("core.pause_torrents", [hashes]) }],
-    resume: (hashes) => [{ service, method: "POST", path: rpcPath, body: rpcBody("core.resume_torrents", [hashes]) }],
+    pause: (hashes) => [{ service, method: "POST", path: rpcPath, body: jsonRpcBody("core.pause_torrents", [hashes]) }],
+    resume: (
+      hashes
+    ) => [{ service, method: "POST", path: rpcPath, body: jsonRpcBody("core.resume_torrents", [hashes]) }],
     refusal: (body) =>
       Option.match(readJson(Refused, body), {
         onNone: () => unreadable,
@@ -257,7 +254,7 @@ export const delugeClient = {
       service,
       method: "POST",
       path: rpcPath,
-      body: rpcBody("core.remove_torrents", [hashes, true])
+      body: jsonRpcBody("core.remove_torrents", [hashes, true])
     }),
     refusal: (body) =>
       Option.match(readJson(Removed, body), {

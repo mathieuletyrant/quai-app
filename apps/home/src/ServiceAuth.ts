@@ -1,4 +1,5 @@
 import { type HomeProtocol, say } from "@quai/api"
+import { jsonRpcBody } from "@quai/domain/integrations/jsonRpc.ts"
 import type { AccessHeader } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
@@ -113,6 +114,19 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                   )
                 )
               }
+              case "sabnzbd": {
+                const endpoint = endpoints.sabnzbd
+                return endpoint === null
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
+                  : send(
+                    service,
+                    request.pipe(
+                      HttpClientRequest.prependUrl(endpoint.url),
+                      withFormKey(Redacted.value(endpoint.apiKey))
+                    )
+                  )
+              }
+              case "nzbget":
               case "maintainerr": {
                 const endpoint = endpoints[service]
                 return endpoint === null
@@ -259,7 +273,13 @@ const withKey = (service: HomeService, key: string) => {
   return HttpClientRequest.setHeader("X-Api-Key", key)
 }
 
-/** A request with the service's login as Basic auth, when it has a password; as it is otherwise. */
+/**
+ * A request with SABnzbd's key. It reads it as a parameter only, no header: sent in a form, by POST
+ * (which it takes for every question), the key is in no address, so in no log, its own included.
+ */
+const withFormKey = (key: string) => (request: HttpClientRequest.HttpClientRequest) =>
+  HttpClientRequest.bodyUrlParams(HttpClientRequest.setMethod(request, "POST"), { apikey: key })
+
 /** Whether an address names a path of its own, past the root. One Quai can't read names none. */
 const namesPath = (address: string) => URL.canParse(address) && new URL(address).pathname !== "/"
 
@@ -272,6 +292,7 @@ const namesPath = (address: string) => URL.canParse(address) && new URL(address)
 const atRpcAddress = (address: string) => (request: HttpClientRequest.HttpClientRequest) =>
   namesPath(address) ? HttpClientRequest.setUrl(request, address) : HttpClientRequest.prependUrl(request, address)
 
+/** A request with the service's login as Basic auth, when it has a password; as it is otherwise. */
 const withLogin = (endpoint: LoginEndpoint) => (request: HttpClientRequest.HttpClientRequest) =>
   endpoint.password === null
     ? request
@@ -324,11 +345,10 @@ export const delugeExchange =
           response,
           answer: Option.getOrUndefined(delugeAnswer(text))
         })))
-    const rpcBody = (method: string, params: ReadonlyArray<unknown>) => ({ method, params, id: 1 })
 
     const login = Effect.gen(function*() {
       if (endpoint.password === null) return yield* Effect.fail(error(noPassword))
-      const { answer, response } = yield* asked(post(rpcBody("auth.login", [Redacted.value(endpoint.password)])))
+      const { answer, response } = yield* asked(post(jsonRpcBody("auth.login", [Redacted.value(endpoint.password)])))
       const cookie = delugeCookie(response.headers["set-cookie"])
       if (answer?.result !== true || cookie === null) {
         return yield* Effect.fail(error(say("serviceAuth.wrongPassword")))
@@ -345,19 +365,19 @@ export const delugeExchange =
 
     /** Has the Web UI connect to its daemon: the first it knows, as its own page offers. */
     const connect = Effect.gen(function*() {
-      const hosts = (yield* inSession(post(rpcBody("web.get_hosts", [])))).answer?.result
+      const hosts = (yield* inSession(post(jsonRpcBody("web.get_hosts", [])))).answer?.result
       const host = Array.isArray(hosts) && Array.isArray(hosts[0]) ? hosts[0][0] : undefined
       if (typeof host !== "string") {
         return yield* Effect.fail(error(say("serviceAuth.noDaemon")))
       }
-      yield* asked(post(rpcBody("web.connect", [host])))
+      yield* asked(post(jsonRpcBody("web.connect", [host])))
     })
 
     return Effect.gen(function*() {
       const first = yield* Effect.timeoutOption(inSession(request), delugeHangMs)
       if (Option.isSome(first) && first.value.answer?.error?.code !== 2) return first.value.response
       if (Option.isNone(first)) {
-        const connected = (yield* inSession(post(rpcBody("web.connected", [])))).answer?.result
+        const connected = (yield* inSession(post(jsonRpcBody("web.connected", [])))).answer?.result
         if (connected !== false) return yield* Effect.fail(error(say("serviceAuth.timedOut")))
       }
       yield* connect

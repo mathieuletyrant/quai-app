@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
-import { HomeProtocol, inLanguage, InvalidService } from "@quai/api"
+import { HomeProtocol, inLanguage, InvalidService, takesLogin } from "@quai/api"
 import { type ConsoleRequest, HomeLink, isConsolePath } from "@quai/domain/home/HomeLink.ts"
 import { Effect, FileSystem, Layer, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
@@ -372,6 +372,12 @@ describe("services page", () => {
       username: null,
       password: null
     })
+    // SABnzbd, a download client all the same, takes a key: none, it isn't saved.
+    expect(endpointOf("sabnzbd", { url: "http://sabnzbd:8080", secret: "k" })).toMatchObject({
+      url: "http://sabnzbd:8080"
+    })
+    expect(endpointOf("sabnzbd", { url: "http://sabnzbd:8080" })).toBeNull()
+    expect([takesLogin("sabnzbd"), takesLogin("nzbget"), takesLogin("rtorrent")]).toEqual([false, true, true])
     expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
@@ -639,6 +645,26 @@ describe("services page", () => {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><methodResponse><params><param><value><string>0.9.8</string></value></param></params></methodResponse>"
       )
     ).toEqual({ outcome: "ok", message: "rTorrent 0.9.8", version: "0.9.8" })
+    // SABnzbd's queue, as recorded: its version with it; a wrong key is a key refused, not a login.
+    expect(verdict("sabnzbd", 200, "{\"queue\":{\"version\":\"4.5.5\",\"paused\":false,\"slots\":[]}}")).toEqual({
+      outcome: "ok",
+      message: "SABnzbd 4.5.5",
+      version: "4.5.5"
+    })
+    expect(verdict("sabnzbd", 403, "API Key Incorrect")).toEqual({
+      outcome: "refused",
+      message: "SABnzbd refused the key (HTTP 403)"
+    })
+    // NZBGet's `version`, as recorded; a wrong login is a login refused.
+    expect(verdict("nzbget", 200, "{\n\"version\" : \"1.1\",\n\"result\" : \"26.0\"\n}")).toEqual({
+      outcome: "ok",
+      message: "NZBGet 26.0",
+      version: "26.0"
+    })
+    expect(verdict("nzbget", 401, "")).toEqual({
+      outcome: "refused",
+      message: "NZBGet refused the login (HTTP 401)"
+    })
     // An answer that says no version: reached all the same.
     expect(verdict("rtorrent", 200, "<html>")).toEqual({ outcome: "ok", message: "rTorrent reached" })
     expect(verdict("deluge", 200, "{\"result\": null, \"error\": {\"message\": \"Unknown method\", \"code\": 2}}"))

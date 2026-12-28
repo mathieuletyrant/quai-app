@@ -1,4 +1,11 @@
-import { DownloadClientService, MediaServerService, SpottingService, SubtitlesService, VpnService } from "./Service.ts"
+import {
+  DownloadClientService,
+  MediaServerService,
+  SeedingClientService,
+  SpottingService,
+  SubtitlesService,
+  VpnService
+} from "./Service.ts"
 
 /**
  * What the app says it can read, with each request: the app's client is generated from the
@@ -17,7 +24,8 @@ export const appReadsHeader = "x-quai-reads"
  * Reclaimerr's of. Downloaded (`downloaded`), a flow's event an app from before reads as Imported. The players and
  * the viewers a playback flow follows (`flowFollows`), in its filter: an app from before reads a filter of nothing else.
  * Spotarr (`spotarr`), among the services. The Library's pull (`libraryPull`): not something read, but
- * an app that says it asks `read=now` when its Library is pulled; one from before can't.
+ * an app that says it asks `read=now` when its Library is pulled; one from before can't. The Usenet download clients (`usenetClients`): SABnzbd and NZBGet,
+ * added after rTorrent.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -30,7 +38,8 @@ export const appReads = {
   downloaded: "downloaded",
   flowFollows: "flowFollows",
   spotarr: "spotarr",
-  libraryPull: "libraryPull"
+  libraryPull: "libraryPull",
+  usenetClients: "usenetClients"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */
@@ -60,6 +69,14 @@ export const isSubtitlesService = (service: string): boolean =>
  */
 export const isSpottingService = (service: string): boolean =>
   SpottingService.literals.some((spotting) => spotting === service)
+
+/**
+ * A download client an app from before `appReads.usenetClients` can't read, though it reads the
+ * torrent clients: one that doesn't seed, SABnzbd or NZBGet. Temporary (docs/temporary-code.md).
+ */
+export const isUsenetClient = (service: string): boolean =>
+  DownloadClientService.literals.some((client) => client === service) &&
+  !SeedingClientService.literals.some((client) => client === service)
 
 /** The alert kinds an app from before `appReads.vpn` can't read. */
 export const isVpnAlertKind = (kind: string): boolean => kind === "vpnDown"

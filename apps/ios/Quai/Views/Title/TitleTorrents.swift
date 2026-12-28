@@ -15,8 +15,8 @@ extension TitleTorrent {
 extension TitleTorrents {
     /// What to show of them: that there is none once every download client of the home answered, and
     /// nil (nothing said) otherwise.
-    func shown(hasDownloadClient: Bool) -> [TitleTorrent]? {
-        torrents.isEmpty && !(unavailable.isEmpty && hasDownloadClient) ? nil : torrents
+    func shown(hasSeedingClient: Bool) -> [TitleTorrent]? {
+        torrents.isEmpty && !(unavailable.isEmpty && hasSeedingClient) ? nil : torrents
     }
 
     /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.

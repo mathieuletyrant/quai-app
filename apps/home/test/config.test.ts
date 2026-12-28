@@ -179,6 +179,25 @@ describe("HomeConfig", () => {
       expect((yield* configFrom({})).transmission).toBeNull()
     }))
 
+  it.effect("SABnzbd takes a key where the torrent clients take a login; its address alone is only suggested", () =>
+    Effect.gen(function*() {
+      const set = yield* configFrom({ QUAI_SABNZBD_URL: "http://sabnzbd:8080/", QUAI_SABNZBD_API_KEY: "sab-key" })
+      expect([set.sabnzbd?.url, Redacted.value(set.sabnzbd!.apiKey)]).toEqual(["http://sabnzbd:8080", "sab-key"])
+      const keyless = yield* configFrom({ QUAI_SABNZBD_URL: "http://sabnzbd:8080" })
+      expect([keyless.sabnzbd, keyless.suggestedUrls.sabnzbd]).toEqual([null, "http://sabnzbd:8080"])
+      // NZBGet, the other Usenet client, takes its control login, as the torrent clients take theirs.
+      const nzbget = yield* configFrom({
+        QUAI_NZBGET_URL: "http://nzbget:6789/",
+        QUAI_NZBGET_USERNAME: "nzbget",
+        QUAI_NZBGET_PASSWORD: "secret"
+      })
+      expect([nzbget.nzbget?.url, nzbget.nzbget?.username, Redacted.value(nzbget.nzbget!.password!)]).toEqual([
+        "http://nzbget:6789",
+        "nzbget",
+        "secret"
+      ])
+    }))
+
   it.effect("Maintainerr takes its address alone: its API has no key", () =>
     Effect.gen(function*() {
       const config = yield* configFrom({ QUAI_MAINTAINERR_URL: "http://maintainerr:6246/" })

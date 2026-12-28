@@ -1,0 +1,74 @@
+{
+  "version": "1.1",
+  "result": [
+    {
+      "ID": 1,
+      "Name": "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
+      "RemainingFileCount": 0,
+      "RetryData": false,
+      "HistoryTime": 1798441050,
+      "Status": "SUCCESS/HEALTH",
+      "Log": [],
+      "NZBID": 1,
+      "NZBName": "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
+      "NZBNicename": "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
+      "Kind": "NZB",
+      "URL": "",
+      "NZBFilename": "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP.nzb",
+      "DestDir": "/downloads/completed/movies/Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
+      "FinalDir": "",
+      "Category": "movies",
+      "ParStatus": "NONE",
+      "ExParStatus": "NONE",
+      "UnpackStatus": "NONE",
+      "MoveStatus": "SUCCESS",
+      "ScriptStatus": "NONE",
+      "DeleteStatus": "NONE",
+      "MarkStatus": "NONE",
+      "UrlStatus": "NONE",
+      "FileSizeLo": 750000000,
+      "FileSizeHi": 0,
+      "FileSizeMB": 715,
+      "FileCount": 1,
+      "MinPostTime": 1700000000,
+      "MaxPostTime": 1700000000,
+      "TotalArticles": 1000,
+      "SuccessArticles": 1000,
+      "FailedArticles": 0,
+      "Health": 1000,
+      "CriticalHealth": 1000,
+      "DupeKey": "",
+      "DupeScore": 0,
+      "DupeMode": "SCORE",
+      "Deleted": false,
+      "DownloadedSizeLo": 773942411,
+      "DownloadedSizeHi": 0,
+      "DownloadedSizeMB": 738,
+      "DownloadTimeSec": 153,
+      "PostTotalTimeSec": 1,
+      "ParTimeSec": 0,
+      "RepairTimeSec": 0,
+      "UnpackTimeSec": 0,
+      "MessageCount": 22,
+      "ExtraParBlocks": 0,
+      "Parameters": [
+        {
+          "Name": "*drone",
+          "Value": "5d2b1f0c9a3e4b7d8c6f1a2b3c4d5e6f"
+        },
+        {
+          "Name": "*Unpack:",
+          "Value": "yes"
+        }
+      ],
+      "ScriptStatuses": [],
+      "ServerStats": [
+        {
+          "ServerID": 1,
+          "SuccessArticles": 1000,
+          "FailedArticles": 0
+        }
+      ]
+    }
+  ]
+}

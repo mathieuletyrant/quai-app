@@ -805,6 +805,74 @@ describe("Maintainerr", () => {
   })
 })
 
+describe("SABnzbd's API", () => {
+  const queue = request({ service: "sabnzbd", method: "GET", path: "/api?mode=queue&output=json" })
+  const sabnzbd = { url: "http://sabnzbd:8080", apiKey: Redacted.make("sab-key") }
+
+  it.effect("its key goes in a form, by POST: in no address, the question as it was asked", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(queue)).toMatchObject({ _tag: "Answered", status: 200 })
+      expect([seen[0]!.method, seen[0]!.url.href, seen[0]!.body]).toEqual([
+        "POST",
+        "http://sabnzbd:8080/api?mode=queue&output=json",
+        "apikey=sab-key"
+      ])
+      expect(seen[0]!.headers["content-type"]).toContain("application/x-www-form-urlencoded")
+      expect(seen[0]!.headers["x-api-key"]).toBeUndefined()
+    }).pipe(Effect.provide(callsWith(() => ({ json: { queue: {} } }), seen, configLayer({ sabnzbd }))))
+  })
+
+  it.effect("a pause it is asked by POST goes the same way; unset, it is not configured", () => {
+    const seen: Array<Seen> = []
+    const pause = request({
+      service: "sabnzbd",
+      method: "POST",
+      path: "/api?mode=queue&name=pause&value=SABnzbd_nzo_a&output=json"
+    })
+    return Effect.gen(function*() {
+      const run = Effect.flatMap(Calls, (calls) => calls.run(pause))
+      yield* run.pipe(Effect.provide(callsWith(() => ({ json: { status: true } }), seen, configLayer({ sabnzbd }))))
+      expect([seen[0]!.method, seen[0]!.url.search, seen[0]!.body]).toEqual([
+        "POST",
+        "?mode=queue&name=pause&value=SABnzbd_nzo_a&output=json",
+        "apikey=sab-key"
+      ])
+      expect(yield* run.pipe(Effect.provide(callsWith(() => ({ json: {} }), [])))).toEqual({
+        _tag: "Failed",
+        reason: "sabnzbd is not configured"
+      })
+    })
+  })
+})
+
+describe("NZBGet's JSON-RPC", () => {
+  const groups = request({
+    service: "nzbget",
+    method: "POST",
+    path: "/jsonrpc",
+    body: { method: "listgroups", params: [0], id: 1 }
+  })
+
+  it.effect("its question goes as JSON, with its control login as Basic auth; without one, none is sent", () => {
+    const seen: Array<Seen> = []
+    const nzbget = { url: "http://nzbget:6789", username: "nzbget", password: Redacted.make("secret") }
+    const open = { url: "http://nzbget:6789", username: null, password: null }
+    return Effect.gen(function*() {
+      const run = Effect.flatMap(Calls, (calls) => calls.run(groups))
+      yield* run.pipe(Effect.provide(callsWith(() => ({ json: { result: [] } }), seen, configLayer({ nzbget }))))
+      expect([seen[0]!.method, seen[0]!.url.href, seen[0]!.body]).toEqual([
+        "POST",
+        "http://nzbget:6789/jsonrpc",
+        "{\"method\":\"listgroups\",\"params\":[0],\"id\":1}"
+      ])
+      expect(seen[0]!.headers["authorization"]).toBe(`Basic ${Buffer.from("nzbget:secret").toString("base64")}`)
+      yield* run.pipe(Effect.provide(callsWith(() => ({ json: { result: [] } }), seen, configLayer({ nzbget: open }))))
+      expect(seen[1]!.headers["authorization"]).toBeUndefined()
+    })
+  })
+})
+
 describe("rTorrent's XML-RPC", () => {
   const body =
     "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName><params></params></methodCall>"

@@ -225,6 +225,7 @@ describe("Cleanuparr: what it removes next", () => {
   })
 
   it("keep is offered only for a download id Quai Home lets into the ignore list; otherwise only let it go", () => {
+    // NZBGet's own number for a job: not the id Radarr gave it.
     const nzbget = "4711"
     const queued = () => ({ media: { title: "Mouse", messages: [] }, records: radarrQueue().slice(2, 3) })
     const [mouse] = stuckRemovals(input([struck(["Stalled", "Stalled"], { downloadId: nzbget })], { queued }))
@@ -234,10 +235,13 @@ describe("Cleanuparr: what it removes next", () => {
 })
 
 describe("Cleanuparr: the downloads Keep may add to its ignore list", () => {
-  it("a download id is a torrent hash or a SABnzbd job, never a category, tag or tracker", () => {
+  it("a download id is a torrent hash or a Usenet job's id, never a category, tag or tracker", () => {
     const hash = "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678"
     expect(isDownloadId(hash)).toBe(true)
     expect(isDownloadId("SABnzbd_nzo_kyt1f0")).toBe(true)
+    // The id Radarr gives a job it sends to NZBGet: 32 characters.
+    expect(isDownloadId("5f0c2a8e9b7d4c1a8e3f6b2d9a4c7e10")).toBe(true)
+    expect(isDownloadId(`SABnzbd_nzo_${"a".repeat(100)}`)).toBe(false)
     for (const id of ["12345", "radarr", hash.slice(1), `${hash}0`, "SABnzbd_nzo_", 42]) {
       expect(isDownloadId(id)).toBe(false)
     }

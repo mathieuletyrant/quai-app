@@ -1,0 +1,85 @@
+{
+  "version": "1.1",
+  "result": [
+    {
+      "FirstID": 2,
+      "LastID": 2,
+      "RemainingSizeLo": 442500000,
+      "RemainingSizeHi": 0,
+      "RemainingSizeMB": 422,
+      "PausedSizeLo": 0,
+      "PausedSizeHi": 0,
+      "PausedSizeMB": 0,
+      "RemainingFileCount": 1,
+      "RemainingParCount": 0,
+      "MinPriority": 0,
+      "MaxPriority": 0,
+      "ActiveDownloads": 1,
+      "Status": "DOWNLOADING",
+      "NZBID": 2,
+      "NZBName": "Sintel.2010.1080p.BluRay.x264-GRP",
+      "NZBNicename": "Sintel.2010.1080p.BluRay.x264-GRP",
+      "Kind": "NZB",
+      "URL": "",
+      "NZBFilename": "Sintel.2010.1080p.BluRay.x264-GRP.nzb",
+      "DestDir": "/downloads/intermediate/Sintel.2010.1080p.BluRay.x264-GRP.#2",
+      "FinalDir": "",
+      "Category": "movies",
+      "ParStatus": "NONE",
+      "ExParStatus": "NONE",
+      "UnpackStatus": "NONE",
+      "MoveStatus": "NONE",
+      "ScriptStatus": "NONE",
+      "DeleteStatus": "NONE",
+      "MarkStatus": "NONE",
+      "UrlStatus": "NONE",
+      "FileSizeLo": 450000000,
+      "FileSizeHi": 0,
+      "FileSizeMB": 429,
+      "FileCount": 1,
+      "MinPostTime": 1700000000,
+      "MaxPostTime": 1700000000,
+      "TotalArticles": 600,
+      "SuccessArticles": 10,
+      "FailedArticles": 0,
+      "Health": 1000,
+      "CriticalHealth": 1000,
+      "DupeKey": "",
+      "DupeScore": 0,
+      "DupeMode": "SCORE",
+      "Deleted": false,
+      "DownloadedSizeLo": 7739225,
+      "DownloadedSizeHi": 0,
+      "DownloadedSizeMB": 7,
+      "DownloadTimeSec": 2,
+      "PostTotalTimeSec": 0,
+      "ParTimeSec": 0,
+      "RepairTimeSec": 0,
+      "UnpackTimeSec": 0,
+      "MessageCount": 6,
+      "ExtraParBlocks": 0,
+      "Parameters": [
+        {
+          "Name": "*drone",
+          "Value": "0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+        },
+        {
+          "Name": "*Unpack:",
+          "Value": "yes"
+        }
+      ],
+      "ScriptStatuses": [],
+      "ServerStats": [
+        {
+          "ServerID": 1,
+          "SuccessArticles": 10,
+          "FailedArticles": 0
+        }
+      ],
+      "PostInfoText": "NONE",
+      "PostStageProgress": 11767059,
+      "PostStageTimeSec": 0,
+      "Log": []
+    }
+  ]
+}

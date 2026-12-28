@@ -1,6 +1,14 @@
 import { defaultAlertSettings } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
+import type { DownloadClient } from "@quai/domain/integrations/downloadClient.ts"
+import {
+  downloadProgress,
+  finishedWatchId,
+  makePresence,
+  torrentsWatchId
+} from "@quai/domain/integrations/downloadClients.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
+import { Effect } from "effect"
 import { download } from "../flows/helpers.ts"
 
 /** The two torrents every client's fixtures were recorded with. */
@@ -25,6 +33,33 @@ export const activity = (downloadId: string): Activity => ({
   pushedAt: 0,
   pushedFingerprint: null
 })
+
+/**
+ * A client's watches of the downloads followed in a home, each read as the events its answer makes:
+ * the list it has them in, and where they are once taken, for a client that moves them (`after`).
+ */
+export const followed = (
+  client: DownloadClient,
+  running: ReadonlyArray<string>,
+  services: WatchContext["services"] = [client.service],
+  presence = makePresence()
+) => {
+  const context = ctx(running.map(activity), services)
+  const watcher = downloadProgress(client, presence).watcher!
+  const watches = watcher.watches(context)
+  const read = (id: string) => (answer: string, status = 200) =>
+    Effect.map(
+      watcher.read({ watch: watches.find((watch) => watch.id === id)!, status, body: answer }, context),
+      (events) => events.map((event) => [event.type, event.downloadId, event.values])
+    )
+  return {
+    watches,
+    presence,
+    queue: read(torrentsWatchId(client.service)),
+    after: read(finishedWatchId(client.service)),
+    tick: Effect.map(watcher.tick!(context), (events) => events.map((event) => [event.type, event.downloadId]))
+  }
+}
 
 /** What a watcher is asked with: the downloads followed, the services the home reaches. */
 export const ctx = (running: ReadonlyArray<Activity>, services: WatchContext["services"]): WatchContext => ({
