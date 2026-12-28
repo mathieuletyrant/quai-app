@@ -56,8 +56,8 @@ export const siteOf = (service: HomeProtocol.HomeService, webUrls: WebUrls) => {
 }
 
 /**
- * The Home's Services tile: whether each service Quai Home reaches answers, read now, where each
- * service's site opens, and what each says of itself for its service tile. It acts on nothing.
+ * The Home's Services tile: whether each service Quai Home reaches answers (asked anew on a pull,
+ * `ReadSince`), where each service's site opens, and what each says of itself for its service tile. It acts on nothing.
  */
 export class Services extends Context.Service<Services, {
   readonly overview: Effect.Effect<ServicesOverview, HomeOffline>

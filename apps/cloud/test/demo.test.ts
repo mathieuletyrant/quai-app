@@ -145,7 +145,7 @@ describe("the demo home", () => {
         ["testAgain"]
       ]])
       yield* api.alerts.testAgain({ params: { id: prowlarr[0]!.id } })
-      const services = yield* api.servicesTile.overview()
+      const services = yield* api.servicesTile.overview({ query: {} })
       expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
       expect(services.items).toHaveLength(8)
       // Transfers: every torrent of the demo's qBittorrent, each with what it does now.

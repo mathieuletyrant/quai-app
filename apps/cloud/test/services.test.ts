@@ -228,7 +228,7 @@ describe("GET /api/services", () => {
         })
       })
       const movies = fixture("radarr/movies.json") as ReadonlyArray<RadarrMovie>
-      expect(tileOf(yield* api.overview(), "radarr")).toEqual({
+      expect(tileOf(yield* api.overview({ query: {} }), "radarr")).toEqual({
         version: "6.0.4.10291",
         newVersion: "6.1.0.10330",
         figures: movieFigures(movies)
@@ -245,21 +245,40 @@ describe("GET /api/services", () => {
           "radarr GET /api/v3/update": "radarr/update-latest.json"
         })
       })
-      expect(tileOf(yield* latest.api.overview(), "radarr")).toMatchObject({ version: "6.0.4.10291" })
-      expect(tileOf(yield* latest.api.overview(), "radarr")).not.toHaveProperty("newVersion")
+      expect(tileOf(yield* latest.api.overview({ query: {} }), "radarr")).toMatchObject({ version: "6.0.4.10291" })
+      expect(tileOf(yield* latest.api.overview({ query: {} }), "radarr")).not.toHaveProperty("newVersion")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Prowlarr's failing indexers are kept a minute; a pull reads them anew", () =>
+    Effect.gen(function*() {
+      let statuses: ReadonlyArray<unknown> = [{ indexerId: 5, disabledTill: "2999-01-01T00:00:00Z" }]
+      const { api } = yield* phoneOn({
+        services: ["prowlarr"],
+        answer: recordedHome(routes, {
+          "prowlarr GET /api/v1/indexer": { json: [{ id: 5, name: "C411", enable: true }] },
+          "prowlarr GET /api/v1/indexerstatus": () => ({ json: statuses })
+        })
+      })
+      const figures = (overview: ServicesOverview) => tileOf(overview, "prowlarr").figures
+      const failing = [{ what: "indexers", count: 1 }, { what: "failing", count: 1 }]
+      expect(figures(yield* api.overview({ query: {} }))).toEqual(failing)
+      statuses = []
+      expect(figures(yield* api.overview({ query: {} }))).toEqual(failing)
+      expect(figures(yield* api.overview({ query: { read: "now" } })))
+        .toEqual([{ what: "indexers", count: 1 }, { what: "failing", count: 0 }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a service that says nothing more than its figures has no version", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ services: ["radarr"], answer: recordedHome(routes) })
-      const tile = tileOf(yield* api.overview(), "radarr")
+      const tile = tileOf(yield* api.overview({ query: {} }), "radarr")
       expect(Object.keys(tile)).toEqual(["figures"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a service that doesn't answer is asked nothing more, and says nothing of itself", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["radarr"], answer: recordedHome({}) })
-      expect((yield* api.overview()).items).toEqual([{ service: "radarr", answers: false }])
+      expect((yield* api.overview({ query: {} })).items).toEqual([{ service: "radarr", answers: false }])
       expect(home.calls).toHaveLength(1)
     }).pipe(Effect.provide(TestApp)))
 
@@ -272,7 +291,7 @@ describe("GET /api/services", () => {
           "jellyfin GET /Items/Counts": "jellyfin/counts.json"
         })
       })
-      expect(tileOf(yield* api.overview(), "jellyfin")).toEqual({
+      expect(tileOf(yield* api.overview({ query: {} }), "jellyfin")).toEqual({
         version: "10.11.3",
         figures: [{ what: "movies", count: 412 }, { what: "series", count: 57 }, { what: "episodes", count: 3104 }]
       })
@@ -295,7 +314,7 @@ describe("GET /api/services", () => {
         services: ["plex"],
         answer: recordedHome({ ...plexRoutes, "plex GET /library/all": total() })
       })
-      expect(tileOf(yield* whole.api.overview(), "plex")).toEqual({
+      expect(tileOf(yield* whole.api.overview({ query: {} }), "plex")).toEqual({
         version: "1.42.1.10060",
         figures: [{ what: "movies", count: 412 }, { what: "series", count: 57 }, { what: "episodes", count: 3104 }]
       })
@@ -311,7 +330,7 @@ describe("GET /api/services", () => {
             call.path.includes("type=4") ? { status: 500 } : { json: { MediaContainer: { size: 0, totalSize: 9 } } }
         })
       })
-      expect((yield* api.overview()).items).toEqual([{ service: "plex", answers: true }])
+      expect((yield* api.overview({ query: {} })).items).toEqual([{ service: "plex", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Plex answering without how many it holds: no figures, rather than a library of none", () =>
@@ -324,7 +343,7 @@ describe("GET /api/services", () => {
           "plex GET /library/all": { json: { MediaContainer: { size: 0 } } }
         })
       })
-      expect((yield* api.overview()).items).toEqual([{ service: "plex", answers: true }])
+      expect((yield* api.overview({ query: {} })).items).toEqual([{ service: "plex", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Seerr, Bazarr, qBittorrent and Cleanuparr: each its own figures", () =>
@@ -341,7 +360,7 @@ describe("GET /api/services", () => {
           "cleanuparr GET /api/jobs/QueueCleaner": "cleanuparr/job-queue-cleaner.json"
         })
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(tileOf(overview, "seerr")).toEqual({
         version: "3.0.1",
         figures: [{ what: "toAnswer", count: 2 }, { what: "approved", count: 314 }, { what: "available", count: 287 }]
@@ -369,7 +388,7 @@ describe("GET /api/services", () => {
   it.effect("every service Quai Home reaches, in the tile's order", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes) })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(overview.items.map((item) => [item.service, item.answers])).toEqual([
         ["radarr", true],
         ["sonarr", true],
@@ -388,7 +407,7 @@ describe("GET /api/services", () => {
         answer: recordedHome({ ...routes, "plex GET /status/sessions": "plex/sessions.json" }),
         services: ["jellyfin", "plex"]
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(overview.items).toEqual([{ service: "jellyfin", answers: true }, { service: "plex", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
@@ -398,13 +417,13 @@ describe("GET /api/services", () => {
         answer: recordedHome({ "plex GET /status/sessions": "plex/sessions-none.json" }),
         services: ["plex"]
       })
-      expect(yield* api.overview()).toEqual({ items: [{ service: "plex", answers: true }] })
+      expect(yield* api.overview({ query: {} })).toEqual({ items: [{ service: "plex", answers: true }] })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Plex not answering: its row says so", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome({}), services: ["plex"] })
-      expect(yield* api.overview()).toEqual({ items: [{ service: "plex", answers: false }] })
+      expect(yield* api.overview({ query: {} })).toEqual({ items: [{ service: "plex", answers: false }] })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an app from before Plex can't read it: its row is left out", () =>
@@ -413,7 +432,7 @@ describe("GET /api/services", () => {
         answer: recordedHome({ "plex GET /status/sessions": "plex/sessions.json" }),
         services: ["radarr", "plex"]
       }, "beforePlex")
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(overview.items.map((item) => item.service)).toEqual(["radarr"])
     }).pipe(Effect.provide(TestApp)))
 
@@ -429,7 +448,7 @@ describe("GET /api/services", () => {
         services: ["radarr", "gluetun"],
         answer: recordedHome(routes, gluetunRoutes)
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(answering(overview.items)).toEqual([
         { service: "radarr", answers: true },
         {
@@ -457,7 +476,7 @@ describe("GET /api/services", () => {
           "gluetun GET /v1/portforward": "gluetun/portforward-none.json"
         })
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(overview.items).toEqual([{ service: "gluetun", answers: true, details: ["VPN down · no way out"] }])
       expect(overview.vpn).toEqual({ status: "no way out", up: false })
     }).pipe(Effect.provide(TestApp)))
@@ -468,7 +487,7 @@ describe("GET /api/services", () => {
         services: ["gluetun"],
         answer: recordedHome({ ...gluetunRoutes, "gluetun GET /v1/publicip/ip": "gluetun/publicip-none.json" })
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(overview.items).toEqual([{
         service: "gluetun",
         answers: true,
@@ -483,7 +502,7 @@ describe("GET /api/services", () => {
         services: ["gluetun"],
         answer: recordedHome({ "gluetun GET /v1/vpn/status": "gluetun/vpn-status-stopped.json" })
       })
-      const overview = yield* only.api.overview()
+      const overview = yield* only.api.overview({ query: {} })
       expect(overview.items).toEqual([{
         service: "gluetun",
         answers: true,
@@ -495,7 +514,7 @@ describe("GET /api/services", () => {
   it.effect("Gluetun not answering: its row says so, with nothing under it", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ services: ["gluetun"], answer: recordedHome({}) })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(overview.items).toEqual([{ service: "gluetun", answers: false }])
       expect(overview.vpn).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
@@ -506,7 +525,7 @@ describe("GET /api/services", () => {
         { services: ["radarr", "gluetun"], answer: recordedHome(routes, gluetunRoutes) },
         "beforeVpn"
       )
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(answering(overview.items)).toEqual([{ service: "radarr", answers: true }])
       expect(overview.vpn).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
@@ -516,7 +535,7 @@ describe("GET /api/services", () => {
   it.effect("a home with Bazarr: whether it answers", () =>
     Effect.gen(function*() {
       const up = yield* phoneOn({ services: ["radarr", "bazarr"], answer: recordedHome(routes, bazarrRoutes) })
-      expect(answering((yield* up.api.overview()).items)).toEqual([
+      expect(answering((yield* up.api.overview({ query: {} })).items)).toEqual([
         { service: "radarr", answers: true },
         { service: "bazarr", answers: true }
       ])
@@ -525,7 +544,7 @@ describe("GET /api/services", () => {
   it.effect("Bazarr not answering: its row says so", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ services: ["bazarr"], answer: recordedHome({}) })
-      expect((yield* api.overview()).items).toEqual([{ service: "bazarr", answers: false }])
+      expect((yield* api.overview({ query: {} })).items).toEqual([{ service: "bazarr", answers: false }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an app from before the subtitles can't read Bazarr: its row is left out", () =>
@@ -534,7 +553,7 @@ describe("GET /api/services", () => {
         { services: ["radarr", "bazarr"], answer: recordedHome(routes, bazarrRoutes) },
         "beforeSubtitles"
       )
-      expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
+      expect(answering((yield* api.overview({ query: {} })).items)).toEqual([{ service: "radarr", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
   const spotarrRoutes = { "spotarr POST /api/spotarr.v1.SpotarrService/GetStatus": "spotarr/status.json" }
@@ -542,7 +561,7 @@ describe("GET /api/services", () => {
   it.effect("a home with Spotarr: whether it answers, and its version", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ services: ["radarr", "spotarr"], answer: recordedHome(routes, spotarrRoutes) })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(answering(overview.items)).toEqual([
         { service: "radarr", answers: true },
         { service: "spotarr", answers: true }
@@ -557,15 +576,15 @@ describe("GET /api/services", () => {
         services: ["spotarr"],
         answer: recordedHome({ "spotarr POST /api/spotarr.v1.SpotarrService/GetStatus": refused })
       })
-      expect((yield* api.overview()).items).toEqual([{ service: "spotarr", answers: false }])
+      expect((yield* api.overview({ query: {} })).items).toEqual([{ service: "spotarr", answers: false }])
       const silent = yield* phoneOn({ services: ["spotarr"], answer: recordedHome({}) })
-      expect((yield* silent.api.overview()).items).toEqual([{ service: "spotarr", answers: false }])
+      expect((yield* silent.api.overview({ query: {} })).items).toEqual([{ service: "spotarr", answers: false }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home without Spotarr: nothing of it", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ services: ["radarr"], answer: recordedHome(routes, spotarrRoutes) })
-      expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
+      expect(answering((yield* api.overview({ query: {} })).items)).toEqual([{ service: "radarr", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an app from before Spotarr can't read it: its row is left out", () =>
@@ -574,7 +593,7 @@ describe("GET /api/services", () => {
         { services: ["radarr", "spotarr"], answer: recordedHome(routes, spotarrRoutes) },
         "beforeSpotarr"
       )
-      expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
+      expect(answering((yield* api.overview({ query: {} })).items)).toEqual([{ service: "radarr", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home on Transmission: whether it answers", () =>
@@ -584,7 +603,7 @@ describe("GET /api/services", () => {
         answer: recordedHome({ ...routes, [transmissionRoute]: transmissionRpc({ "session-stats": { json: stats } }) }),
         services: ["radarr", "transmission"]
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(answering(overview.items)).toEqual([{ service: "radarr", answers: true }, {
         service: "transmission",
         answers: true
@@ -599,7 +618,7 @@ describe("GET /api/services", () => {
         answer: recordedHome({ ...routes, [transmissionRoute]: transmissionRpc({}) }),
         services: ["transmission"]
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(overview.items).toEqual([{ service: "transmission", answers: false }])
     }).pipe(Effect.provide(TestApp)))
 
@@ -609,7 +628,7 @@ describe("GET /api/services", () => {
         answer: recordedHome(routes, { "qbittorrent GET /api/v2/transfer/info": { status: 500 } }),
         services: ["radarr", "qbittorrent"]
       })
-      const overview = yield* api.overview()
+      const overview = yield* api.overview({ query: {} })
       expect(answering(overview.items)).toEqual([
         { service: "radarr", answers: true },
         { service: "qbittorrent", answers: false }
@@ -626,7 +645,7 @@ describe("GET /api/services", () => {
           qbittorrent: ["http://umbrel.local:8080"]
         }
       })
-      expect(answering((yield* api.overview()).items)).toEqual([
+      expect(answering((yield* api.overview({ query: {} })).items)).toEqual([
         { service: "radarr", answers: true, webUrls: ["http://umbrel.local:7878", "https://radarr.example.com"] },
         { service: "qbittorrent", answers: false, webUrls: ["http://umbrel.local:8080"] },
         { service: "seerr", answers: true }
@@ -637,7 +656,7 @@ describe("GET /api/services", () => {
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* home.disconnect
-      expect(Exit.isFailure(yield* Effect.exit(api.overview()))).toBe(true)
+      expect(Exit.isFailure(yield* Effect.exit(api.overview({ query: {} })))).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -649,7 +668,7 @@ describe("a home that downloads with SABnzbd", () => {
   it.effect("its service tile: its version and its jobs, with no seeding to count", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["sabnzbd"], answer: recordedHome(sabnzbd) })
-      expect((yield* api.overview()).items).toEqual([{
+      expect((yield* api.overview({ query: {} })).items).toEqual([{
         service: "sabnzbd",
         answers: true,
         version: "4.5.5",
@@ -698,7 +717,7 @@ describe("a home that downloads with SABnzbd", () => {
         answer: recordedHome({ "sabnzbd GET /api": { status: 403, body: "API Key Incorrect" } })
       })
       expect(yield* refused.transfers.transfers()).toEqual({ notAnswering: ["sabnzbd"] })
-      expect((yield* refused.api.overview()).items).toEqual([{ service: "sabnzbd", answers: false }])
+      expect((yield* refused.api.overview({ query: {} })).items).toEqual([{ service: "sabnzbd", answers: false }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("pauses a job and removes it with its files, by SABnzbd's own id; what it refuses is said", () =>
@@ -728,7 +747,7 @@ describe("a home that downloads with SABnzbd", () => {
         { services: ["radarr", "sabnzbd"], answer: recordedHome({ ...routes, ...sabnzbd }) },
         "beforeUsenet"
       )
-      expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
+      expect(answering((yield* api.overview({ query: {} })).items)).toEqual([{ service: "radarr", answers: true }])
       expect((yield* transfers.torrents()).torrents).toEqual([])
       expect((yield* transfers.transfers()).speeds).toEqual({ down, up: 0 })
     }).pipe(Effect.provide(TestApp)))
@@ -752,7 +771,7 @@ describe("a home that downloads with NZBGet", () => {
   it.effect("its service tile: its version and its jobs, with no seeding to count", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ services: ["nzbget"], answer: recordedHome(nzbget) })
-      expect((yield* api.overview()).items).toEqual([{
+      expect((yield* api.overview({ query: {} })).items).toEqual([{
         service: "nzbget",
         answers: true,
         version: "26.0",
@@ -926,7 +945,7 @@ describe("GET /api/transfers", () => {
   it.effect("the Services tile read a minute ago doesn't hold the speeds back", () =>
     Effect.gen(function*() {
       const { api, home, transfers } = yield* phoneOn({ answer: recordedHome(listing), services: ["qbittorrent"] })
-      yield* api.overview()
+      yield* api.overview({ query: {} })
       yield* TestClock.adjust(movingAnswerKeptMs)
       yield* transfers.transfers()
       // The Services tile's calls (its speeds, its version, its torrents), then the speeds and the torrents again.

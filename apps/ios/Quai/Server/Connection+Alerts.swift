@@ -3,8 +3,9 @@ import OpenAPIRuntime
 
 // The services Quai Home reaches, and the alerts going on.
 extension Connection {
-    func loadServices() async {
-        await read(\.services) { try await $0.getServices().ok.body.json }
+    /// `now` (a pull): Quai Home asks every service again.
+    func loadServices(now: Bool = false) async {
+        await read(\.services) { try await $0.getServices(query: .init(read: now ? .now : nil)).ok.body.json }
     }
 
     /// The Transfers tile's read, every few seconds while the Home follows it: a failure keeps what

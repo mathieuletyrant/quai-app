@@ -86,7 +86,11 @@ export type ServicesOverview = typeof ServicesOverview.Type
 /** The app's Services tile: whether each service answers, and where its site opens. */
 export class ServicesTileGroup extends HttpApiGroup.make("servicesTile")
   .add(
-    HttpApiEndpoint.get("overview", "/services", { success: ServicesOverview })
+    // `read=now`: every service asked anew, as on a pull. Otherwise answers up to a minute old.
+    HttpApiEndpoint.get("overview", "/services", {
+      query: { read: Schema.optionalKey(Schema.Literal("now")) },
+      success: ServicesOverview
+    })
       .annotate(OpenApi.Identifier, "getServices")
   )
   .middleware(DeviceAuth)

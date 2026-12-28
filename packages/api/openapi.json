@@ -6714,7 +6714,19 @@
           "servicesTile"
         ],
         "operationId": "getServices",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "read",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []

@@ -75,7 +75,7 @@ struct ServicesView: View {
                 EmptyView()
             }
         }
-        .refreshable { await connection.loadServices() }
+        .refreshable { await connection.loadServices(now: true) }
         .task { await connection.loadServices() }
     }
 
