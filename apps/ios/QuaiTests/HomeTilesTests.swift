@@ -267,7 +267,7 @@ struct HomeTilesTests {
         #expect(HomeTile.radarr.viewName == "Radarr")
         #expect(HomeTile.services.viewName == "All")
         #expect(HomeTile.services.views.first == .services)
-        #expect(HomeTile.services.views.count == 18)
+        #expect(HomeTile.services.views.count == 20)
         // Not a kind: on the Home only once added.
         #expect(!HomeTile.kinds.contains(.radarr))
         #expect(!standard.isOn(.radarr))
