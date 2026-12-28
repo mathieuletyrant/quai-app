@@ -1,5 +1,33 @@
 # Changelog
 
+## [3.56.0](https://github.com/mathieuletyrant/quai-app/compare/v3.55.0...v3.56.0) (2026-12-28)
+
+
+### ✨ Features
+
+* a Machine tile, the processor, memory and network of Quai Home's machine ([db3d6d4](https://github.com/mathieuletyrant/quai-app/commit/db3d6d4a3a9360cce31ca2f2a8927602e10118f5))
+* **ios:** a menu opens the Home's screens without their tiles ([#579](https://github.com/mathieuletyrant/quai-app/issues/579)) ([c6b798e](https://github.com/mathieuletyrant/quai-app/commit/c6b798eca834bb15c627c706f3d0d312456971b0))
+* **ios:** widgets for the Home Screen and the Lock Screen ([#575](https://github.com/mathieuletyrant/quai-app/issues/575)) ([ee488d1](https://github.com/mathieuletyrant/quai-app/commit/ee488d1b2e650e6635dff753199df43c35a72271))
+* NZBGet as a download client ([c4c54d2](https://github.com/mathieuletyrant/quai-app/commit/c4c54d20d67fe48fa7489a8f09f673af87ac0dea))
+* SABnzbd as a download client ([3bef92c](https://github.com/mathieuletyrant/quai-app/commit/3bef92ce4f710cd93d1a4895db3ba6f6645df2b4)), refs [#567](https://github.com/mathieuletyrant/quai-app/issues/567)
+* Seerr's studios and networks on the Search tab ([#576](https://github.com/mathieuletyrant/quai-app/issues/576)) ([661fbca](https://github.com/mathieuletyrant/quai-app/commit/661fbca2ef6abe9a16120d08ec1cd80ad5d87e82))
+* the Transfers tile names the home's download client ([#578](https://github.com/mathieuletyrant/quai-app/issues/578)) ([4b8c7eb](https://github.com/mathieuletyrant/quai-app/commit/4b8c7ebda58cf471213b866f48dc05d18b32b5ad))
+
+
+### 🐛 Fixes
+
+* a Usenet job followed late or paused with its queue, and the clients' shared rules ([63177ab](https://github.com/mathieuletyrant/quai-app/commit/63177ab18ed252fce64dd6cf31732a81816da711))
+* NZBGet's questions name the jobs followed, and Cleanuparr keeps its downloads ([0c20eea](https://github.com/mathieuletyrant/quai-app/commit/0c20eeac328efe13296d871c955bdce3d2dc92e8))
+* the gallery offers the Machine tile once Quai Home said it can read its machine ([7f14ac9](https://github.com/mathieuletyrant/quai-app/commit/7f14ac9848a33a416cdb482a3f3f4cb9f120003a))
+* the Machine tile's curves without steps, and its unit as everywhere in the app ([518bf38](https://github.com/mathieuletyrant/quai-app/commit/518bf38b575d79fae8e7cca520f6ba6ab6821fea))
+* the Machine tile's dot stays lit when the Home is left during a read ([c1dec70](https://github.com/mathieuletyrant/quai-app/commit/c1dec709cd173f3afc410e7fb8836571881af7a3))
+* the Machine tile's symbol, read off the main actor ([4e9f35e](https://github.com/mathieuletyrant/quai-app/commit/4e9f35e8cc8a07a7028ceaeffc75729a2dc23d45))
+
+
+### ⚡ Performance
+
+* one trusted source for what Quai Home reads and lists ([#564](https://github.com/mathieuletyrant/quai-app/issues/564)) ([50a0037](https://github.com/mathieuletyrant/quai-app/commit/50a003767b3feb356bf60bddbdbc1143ecfe8879))
+
 ## [3.55.0](https://github.com/mathieuletyrant/quai-app/compare/v3.54.0...v3.55.0) (2026-12-27)
 
 
