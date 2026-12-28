@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 @testable import Quai
 
@@ -80,6 +82,57 @@ struct WidgetTests {
         #expect(last?.readAt == now)
         // Nothing kept: nothing to do.
         kept.drop(request: 1, for: Self.session("another"))
+    }
+
+    /// A Quai Home that answers a decision, and which one it was sent.
+    private final class Home: ClientTransport, @unchecked Sendable {
+        let status: HTTPResponse.Status
+        let json: String?
+        private(set) var asked: [String] = []
+
+        init(_ status: HTTPResponse.Status, _ json: String? = nil) {
+            self.status = status
+            self.json = json
+        }
+
+        func send(_ request: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            asked.append("\(operationID) \(request.path ?? "")")
+            return (HTTPResponse(status: status, headerFields: [.contentType: "application/json"]), json.map { HTTPBody($0) })
+        }
+    }
+
+    /// Approve or Decline tapped on the first of the 5 requests kept: those left, and the Widgets read again.
+    private func tap(approves: Bool, on home: Home) async -> (left: [Int]?, reloaded: [String]) {
+        kept.keep(Requests.sample(now), as: Requests.name, for: session, at: now)
+        var reloaded: [String] = []
+        await AnswerRequestIntent.answer(1, approves: approves, session: session, kept: kept, connect: { session in
+            Client(serverURL: session.urls[0], transport: home, middlewares: [QuaiErrorsMiddleware()])
+        }, reload: { reloaded.append($0) })
+        let last: KeptAnswer<Requests>? = kept.answer(Requests.name, for: session)
+        return (last?.answer.items.map(\.id), reloaded)
+    }
+
+    @Test(arguments: [(true, "approveRequest"), (false, "declineRequest")])
+    func aRequestAnsweredLeavesEveryWidget(approves: Bool, operation: String) async {
+        let home = Home(.noContent)
+        let after = await tap(approves: approves, on: home)
+        #expect(home.asked.count == 1)
+        #expect(home.asked.first?.hasPrefix("\(operation) ") == true)
+        #expect(home.asked.first?.contains("/requests/1/") == true)
+        #expect(after.left == [2, 3, 4, 5])
+        #expect(after.reloaded == [HomeWidgetKind.requests, HomeWidgetKind.counts])
+    }
+
+    @Test func aRequestDecidedElsewhereFirstLeavesToo() async {
+        let after = await tap(approves: true, on: Home(.notFound, #"{"_tag":"NotFound"}"#))
+        #expect(after.left == [2, 3, 4, 5])
+        #expect(after.reloaded == [HomeWidgetKind.requests, HomeWidgetKind.counts])
+    }
+
+    @Test func aRequestTheHomeCouldntAnswerStays() async {
+        let after = await tap(approves: true, on: Home(.internalServerError))
+        #expect(after.left == [1, 2, 3, 4, 5])
+        #expect(after.reloaded == [HomeWidgetKind.requests, HomeWidgetKind.counts])
     }
 
     // What each says.

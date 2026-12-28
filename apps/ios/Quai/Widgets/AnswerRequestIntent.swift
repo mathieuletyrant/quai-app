@@ -19,27 +19,42 @@ struct AnswerRequestIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        guard let session = ServerSession.stored() else { return .result() }
-        let id = String(request), approves = approves
+        if let session = ServerSession.stored() {
+            await Self.answer(request, approves: approves, session: session)
+        }
+        return .result()
+    }
+
+    /// iOS reads again the Widget whose button was tapped, and no other: another Requests Widget and the counts are asked for.
+    static func answer(
+        _ request: Int,
+        approves: Bool,
+        session: ServerSession,
+        kept: KeptAnswers = .shared,
+        connect: @escaping @Sendable (ServerSession) async throws -> Client = { try await $0.connect().client },
+        reload: (String) -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
+    ) async {
+        let id = String(request)
         do {
             try await WidgetReader.answer {
-                let client = try await session.connect().client
+                let client = try await connect(session)
                 if approves {
                     _ = try await client.approveRequest(path: .init(id: id)).noContent
                 } else {
                     _ = try await client.declineRequest(path: .init(id: id)).noContent
                 }
             }
-            KeptAnswers.shared.drop(request: request, for: session)
+            kept.drop(request: request, for: session)
         } catch where error.quaiError as? ConnectionError == .gone {
             // Decided elsewhere first: nothing left to answer.
-            KeptAnswers.shared.drop(request: request, for: session)
+            kept.drop(request: request, for: session)
         } catch {
             // The Widget is read again, and still shows the request: the button did nothing.
             AppLog.error("Request \(id) not answered from its Widget: \(error.quaiMessage)", .connection)
         }
-        WidgetCenter.shared.reloadTimelines(ofKind: HomeWidgetKind.counts)
-        return .result()
+        for kind in [HomeWidgetKind.requests, HomeWidgetKind.counts] {
+            reload(kind)
+        }
     }
 }
 
