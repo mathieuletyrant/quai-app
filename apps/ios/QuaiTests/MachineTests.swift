@@ -88,10 +88,16 @@ struct MachineTests {
         #expect(WhatsNew.home("3.56.0", has: WhatsNew.machineHome))
         #expect(!WhatsNew.home("3.55.0", has: WhatsNew.machineHome))
         #expect(!WhatsNew.home(nil, has: WhatsNew.machineHome))
-        #expect(Connection.offersMachine(home: "3.56.0", machine: machine()))
-        // Not read yet, or a machine it can't read: a tile that would draw nothing isn't offered.
-        #expect(!Connection.offersMachine(home: "3.56.0", machine: nil))
-        #expect(!Connection.offersMachine(home: "3.56.0", machine: .init(now: nil, hours: [])))
-        #expect(!Connection.offersMachine(home: "3.55.0", machine: machine()))
+        let unreadable = Components.Schemas.Machine(now: nil, hours: [])
+        // Called outside `#expect`: inside, its expansion warns that the call's result is unused.
+        let read: Bool = Connection.offersMachine(home: "3.56.0", machine: machine())
+        let notReadYet: Bool = Connection.offersMachine(home: "3.56.0", machine: nil)
+        let cannotRead: Bool = Connection.offersMachine(home: "3.56.0", machine: unreadable)
+        let olderHome: Bool = Connection.offersMachine(home: "3.55.0", machine: machine())
+        #expect(read)
+        // A tile that would draw nothing isn't offered.
+        #expect(!notReadYet)
+        #expect(!cannotRead)
+        #expect(!olderHome)
     }
 }
