@@ -75,6 +75,15 @@ struct MachineTests {
         #expect(MachineCurve.point(hour: 23, share: 1.4, of: 24, in: room) == CGPoint(x: 101.5, y: 2))
     }
 
+    @Test func theLineClimbsEvenlyAndIsFlatAtAPeak() {
+        // A steady climb is a straight line, not steps.
+        #expect(MachineCurve.leans([0, 3, 6, 9]) == [3, 3, 3, 3])
+        #expect(MachineCurve.leans([0, 4, 0]) == [4, 0, -4])
+        #expect(MachineCurve.leans([5, 5, 8]) == [0, 0, 3])
+        #expect(MachineCurve.leans([5]) == [0])
+        #expect(MachineCurve.leans([]).isEmpty)
+    }
+
     @Test func onlyAQuaiHomeThatReadsItsMachineOffersTheTile() {
         #expect(WhatsNew.home("3.56.0", has: WhatsNew.machineHome))
         #expect(!WhatsNew.home("3.55.0", has: WhatsNew.machineHome))

@@ -48,15 +48,12 @@ struct MachineSpeeds: Equatable {
 
     var short: Short {
         let larger = max(down, up)
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = larger >= 1_000_000_000 ? .useGB : larger >= 1_000_000 ? .useMB : .useKB
-        formatter.allowsNonnumericFormatting = false
-        formatter.includesUnit = false
-        let numbers = [down, up].map { formatter.string(fromByteCount: Int64($0)) }
-        formatter.includesUnit = true
-        formatter.includesCount = false
-        let unit = formatter.string(fromByteCount: Int64(larger)).trimmingCharacters(in: .whitespaces)
-        return Short(down: numbers[0], up: numbers[1], unit: String(localized: "\(unit)/s"))
+        let units: ByteCountFormatStyle.Units = larger >= 1_000_000_000 ? .gb : larger >= 1_000_000 ? .mb : .kb
+        // As `Format.speed` writes them ("5.2 MB"), the number and its unit apart.
+        let said = [down, up].map {
+            Int64($0).formatted(.byteCount(style: .file, allowedUnits: units, spellsOutZero: false)).split(whereSeparator: \.isWhitespace).map(String.init)
+        }
+        return Short(down: said[0].first ?? "", up: said[1].first ?? "", unit: String(localized: "\(said[0].last ?? "")/s"))
     }
 }
 
@@ -143,11 +140,29 @@ struct MachineCurve: View {
     private nonisolated static func line(through points: [CGPoint]) -> Path {
         var path = Path()
         path.addLines(Array(points.prefix(1)))
-        for (from, to) in zip(points, points.dropFirst()) {
-            let middle = (from.x + to.x) / 2
-            path.addCurve(to: to, control1: CGPoint(x: middle, y: from.y), control2: CGPoint(x: middle, y: to.y))
+        let leans = leans(points.map(\.y))
+        for next in points.indices.dropFirst() {
+            let from = points[next - 1]
+            let to = points[next]
+            let third = (to.x - from.x) / 3
+            path.addCurve(
+                to: to,
+                control1: CGPoint(x: from.x + third, y: from.y + leans[next - 1] / 3),
+                control2: CGPoint(x: to.x - third, y: to.y - leans[next] / 3)
+            )
         }
         return path
+    }
+
+    /// How much the line climbs an hour as it goes through each one: the hours around it, evened out
+    /// (their harmonic mean), and flat at a peak or a dip, so the line never passes it.
+    nonisolated static func leans(_ heights: [CGFloat]) -> [CGFloat] {
+        let steps = zip(heights.dropFirst(), heights).map { $0 - $1 }
+        guard let first = steps.first, let last = steps.last else { return heights.map { _ in 0 } }
+        let between = zip(steps, steps.dropFirst()).map { before, after in
+            before * after > 0 ? 2 * before * after / (before + after) : 0
+        }
+        return [first] + between + [last]
     }
 }
 
