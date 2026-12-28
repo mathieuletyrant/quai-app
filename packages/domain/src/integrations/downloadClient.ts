@@ -205,12 +205,6 @@ export interface DownloadClient {
    * asked along with it. A download is gone from such a client once neither has it.
    */
   readonly progressAfterRead?: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
-  /**
-   * Its answers list every download it has, whichever are asked for (NZBGet's): the question stays
-   * the same when another download is followed, so Quai Home doesn't ask again, and its last answer
-   * holds for that one too.
-   */
-  readonly listsEveryDownload?: boolean
   readonly transferRead: Read<Transfer>
   /** Its version, as it says it: "v5.1.2", "4.0.6 (38c164933e)". */
   readonly versionRead: Read<string>

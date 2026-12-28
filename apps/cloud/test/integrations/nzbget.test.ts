@@ -29,14 +29,14 @@ describe("NZBGet's downloads", () => {
         id: "nzbget:torrents",
         service: "nzbget",
         path: "/jsonrpc",
-        body: { method: "listgroups", params: [0], id: 1 },
+        body: { method: "listgroups", params: [0], id: bunny },
         everySeconds: 5
       },
       {
         id: "nzbget:finished",
         service: "nzbget",
         path: "/jsonrpc",
-        body: { method: "history", params: [false], id: 1 },
+        body: { method: "history", params: [false], id: bunny },
         everySeconds: 5
       }
     ])
@@ -134,18 +134,25 @@ describe("NZBGet's downloads", () => {
       expect((yield* warned.after(historyOf("WARNING/SCRIPT"))).map(([type]) => type)).toEqual(["download.progress"])
     }))
 
-  it.effect("a download followed after its history was last read is removed all the same: its answers list every job", () =>
+  it.effect("another download followed changes its questions: Quai Home sends its answers again, though they list the same jobs", () =>
     Effect.gen(function*() {
-      // Sintel alone is followed: both lists answer, and stay as they are from then on.
+      // Sintel alone is followed: both lists answer.
       const presence = makePresence()
       const first = followed(nzbgetClient, [sintel], ["nzbget"], presence)
       yield* TestClock.adjust("5 minutes")
       yield* first.queue(nothing)
       yield* first.after(nothing)
-      // Big Buck Bunny is followed too, and is in neither: NZBGet's answers don't change, so none is sent again.
+      // Big Buck Bunny is followed too, and is in neither: not said removed on answers from before it was followed.
       const both = followed(nzbgetClient, [sintel, bunny], ["nzbget"], presence)
-      expect(both.watches).toEqual(first.watches)
-      expect(yield* both.tick).toEqual([])
+      expect(both.watches.map((watch) => watch.body)).toEqual([
+        { method: "listgroups", params: [0], id: `${sintel},${bunny}` },
+        { method: "history", params: [false], id: `${sintel},${bunny}` }
+      ])
+      yield* TestClock.adjust(movedWithinMs)
+      expect(yield* both.tick).toEqual([["download.removed", sintel]])
+      // The answers its new questions get.
+      yield* both.queue(nothing)
+      yield* both.after(nothing)
       yield* TestClock.adjust(movedWithinMs)
       expect(yield* both.tick).toEqual([["download.removed", sintel], ["download.removed", bunny]])
     }))

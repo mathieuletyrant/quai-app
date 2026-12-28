@@ -25,15 +25,16 @@ import { epochSeconds, type QueueRecord } from "./arr.ts"
 import { eventFeed, unseenSince } from "./EventFeed.ts"
 
 /**
- * A download as Radarr and Sonarr name it, and Cleanuparr after them: a torrent's info hash, or
- * SABnzbd's job id. Never a category, a tag or a tracker, which Cleanuparr's ignore list also takes
- * and which would spare every download they cover.
+ * A download as Radarr and Sonarr name it, and Cleanuparr after them: an id a download client is
+ * followed by (a torrent's info hash, a Usenet job's id). Never a category, a tag or a tracker, which
+ * Cleanuparr's ignore list also takes and which would spare every download they cover.
  */
 export const isDownloadId = (value: unknown) =>
-  typeof value === "string" && (/^[0-9a-fA-F]{40}$/.test(value) || /^SABnzbd_nzo_[A-Za-z0-9_]{1,80}$/.test(value))
+  typeof value === "string" && value.length <= 100 &&
+  Object.values(downloadClients).some((client) => client.follows(value))
 import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
 import { pausedByHand } from "./downloadClient.ts"
-import { seedingClientsOf } from "./downloadClients.ts"
+import { downloadClients, seedingClientsOf } from "./downloadClients.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /**

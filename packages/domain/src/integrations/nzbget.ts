@@ -1,6 +1,7 @@
 import { say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
+import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   etaAt,
@@ -23,6 +24,18 @@ export const rpcPath = "/jsonrpc"
 const answer = <A, I>(result: Schema.Codec<A, I>) => Schema.Struct({ result })
 
 const read = jsonRpcRead(service, rpcPath)
+
+/**
+ * A question about the jobs followed. NZBGet lists every job whichever are asked for, so the question
+ * and its answer would stay the same when another download is followed, and Quai Home sends an
+ * answer only when it changes: the jobs followed go as the question's `id`, which NZBGet gives back.
+ */
+const readFor = <A>(
+  ids: ReadonlyArray<string>,
+  method: string,
+  params: ReadonlyArray<unknown>,
+  schema: Schema.Codec<A, unknown>
+): Read<A> => ({ service, path: rpcPath, body: jsonRpcBody(method, params, ids.join(",")), schema })
 
 /** What Radarr and Sonarr add to a job they send: its download id is the `*drone` one, not NZBGet's own. */
 const Parameters = Schema.Array(Schema.Struct({ Name: Schema.String, Value: Schema.String }))
@@ -141,9 +154,8 @@ const refusal = (body: string) => /"(result"\s*:\s*false|error"\s*:)/.test(body)
 export const nzbgetClient = {
   service,
   follows: (downloadId) => /^[0-9a-f]{32}$/i.test(downloadId),
-  progressRead: (ids) => read("listgroups", [0], progressOf(ids)),
-  progressAfterRead: (ids) => read("history", [false], finishedOf(ids)),
-  listsEveryDownload: true,
+  progressRead: (ids) => readFor(ids, "listgroups", [0], progressOf(ids)),
+  progressAfterRead: (ids) => readFor(ids, "history", [false], finishedOf(ids)),
   transferRead: read("status", [], TransferOfStatus),
   versionRead: read("version", [], VersionOfAnswer),
   torrentsRead: read("listgroups", [0], ListedOfGroups),
