@@ -107,6 +107,10 @@ final class Connection {
     var transfers: Components.Schemas.Transfers?
     /// The last read of the transfers answered.
     var transfersAnswered = true
+    /// The machine Quai Home runs on, followed while the Home shows its tile (GLOSSARY: Machine).
+    var machine: Components.Schemas.Machine?
+    /// The last read of the machine answered.
+    var machineAnswered = true
     /// Transfers' torrents (GLOSSARY: Transfers), as last read.
     var torrents: Components.Schemas.Torrents?
     /// The alerts going on, and the kinds turned on.
@@ -362,6 +366,8 @@ final class Connection {
         services = nil
         transfers = nil
         transfersAnswered = true
+        machine = nil
+        machineAnswered = true
         torrents = nil
         alerts = nil
         homeLayout = .standard

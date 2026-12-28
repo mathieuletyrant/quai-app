@@ -7319,6 +7319,69 @@
         }
       }
     },
+    "/api/machine": {
+      "get": {
+        "tags": [
+          "machine"
+        ],
+        "operationId": "getMachine",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Machine",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Machine"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/report": {
       "get": {
         "tags": [
@@ -8620,6 +8683,95 @@
           "at",
           "level",
           "text"
+        ],
+        "additionalProperties": false
+      },
+      "Machine": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "$ref": "#/components/schemas/MachineNow"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MachineHour"
+            }
+          }
+        },
+        "required": [
+          "hours"
+        ],
+        "additionalProperties": false
+      },
+      "MachineHour": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "number"
+          },
+          "cpu": {
+            "type": "number"
+          },
+          "memory": {
+            "type": "number"
+          },
+          "network": {
+            "$ref": "#/components/schemas/MachineNetwork"
+          }
+        },
+        "required": [
+          "at",
+          "cpu",
+          "memory"
+        ],
+        "additionalProperties": false
+      },
+      "MachineNetwork": {
+        "type": "object",
+        "properties": {
+          "down": {
+            "type": "number"
+          },
+          "up": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "down",
+          "up"
+        ],
+        "additionalProperties": false
+      },
+      "MachineNow": {
+        "type": "object",
+        "properties": {
+          "cpu": {
+            "type": "number"
+          },
+          "memory": {
+            "type": "object",
+            "properties": {
+              "usedBytes": {
+                "type": "number"
+              },
+              "totalBytes": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "usedBytes",
+              "totalBytes"
+            ],
+            "additionalProperties": false
+          },
+          "network": {
+            "$ref": "#/components/schemas/MachineNetwork"
+          }
+        },
+        "required": [
+          "cpu",
+          "memory"
         ],
         "additionalProperties": false
       },
@@ -13400,6 +13552,9 @@
     },
     {
       "name": "transfers"
+    },
+    {
+      "name": "machine"
     },
     {
       "name": "report"

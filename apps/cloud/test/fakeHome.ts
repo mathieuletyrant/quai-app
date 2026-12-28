@@ -13,6 +13,7 @@ import {
   type HomeEvent,
   HomeLink,
   type LinkedHome,
+  type MachineCounters,
   makeDocuments,
   offlineMessage,
   type ReadAgain,
@@ -29,12 +30,13 @@ import { Journal } from "@quai/domain/journal/Journal.ts"
 import { AddedToPick } from "@quai/domain/library/AddedToPick.ts"
 import { Channels } from "@quai/domain/push/Channels.ts"
 import { Notifier } from "@quai/domain/push/Notifier.ts"
+import { Machine } from "@quai/domain/services/Machine.ts"
 import { TransferReadings } from "@quai/domain/services/TransferReadings.ts"
 import { WatchedShares } from "@quai/domain/spotted/WatchedShares.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
-import { Context, Effect, Layer, Option, Queue } from "effect"
+import { Clock, Context, Effect, Layer, Option, Queue } from "effect"
 import { fixture } from "./fixtures.ts"
 
 /** One call the domain made to a service, as the fake home got it. */
@@ -80,6 +82,8 @@ export interface FakeHomeOptions {
   readonly trackers?: ReadonlyArray<TrackerId>
   /** How a tracker's site answers its account. Default: 404. */
   readonly answerTracker?: (tracker: TrackerId) => Answer
+  /** The counters of Quai Home's machine at a moment. Default: none, as where it can't read them. */
+  readonly machine?: (now: number) => MachineCounters | undefined
   /** The files Quai Home's disk has, by path. Default: none, as when the downloads aren't mounted. */
   readonly disk?: Readonly<Record<string, Omit<DiskFile, "realPath"> & { readonly realPath?: string }>>
 }
@@ -151,6 +155,7 @@ interface UpHome {
   readonly answer: (call: Call) => Answer
   readonly answerTracker: (tracker: TrackerId) => Answer
   readonly fileAt: (path: string) => DiskFile | undefined
+  readonly machine: (now: number) => MachineCounters | undefined
   readonly linked: () => LinkedHome
   readonly disconnect: Effect.Effect<void>
 }
@@ -211,6 +216,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
         const file = options.disk?.[path]
         return file === undefined ? undefined : { realPath: path, ...file }
       },
+      machine: (now: number) => options.machine?.(now),
       /** Connects to the tests' link and tells the domain the home is up. */
       connect: Effect.gen(function*() {
         const slot = yield* FakeLinks
@@ -320,6 +326,10 @@ const linkOn = (slot: Slot): HomeLink["Service"] => {
         home.received.push({ _tag: "FilesRead", paths })
         return paths.map(home.fileAt)
       }),
+    machine: Effect.map(
+      Effect.all([current, Clock.currentTimeMillis]),
+      ([home, now]) => Option.fromUndefinedOr(home.machine(now))
+    ),
     setWatches: (watches, again) =>
       Effect.map(current, (home) => {
         home.received.push({ _tag: "SetWatches", watches, ...(again === undefined ? {} : { again }) })
@@ -398,6 +408,7 @@ export const cloud = <E, R>(
       Layer.mergeAll(
         DiskReadings.layer,
         TransferReadings.layerWithoutLoop,
+        Machine.layerWithoutLoop,
         ShownSpaceBack.layer,
         FinishedTorrents.layer,
         AddedToPick.layer,
