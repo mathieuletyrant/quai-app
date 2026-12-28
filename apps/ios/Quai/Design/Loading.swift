@@ -42,7 +42,7 @@ struct SkeletonTile: View {
     }
 }
 
-/// A Home tile whose state Quai Home hasn't answered yet: its own header, its values as grey shapes. Small,
+/// A Home tile while Quai Home is waited for: its own header, what it shows as grey shapes. Small,
 /// it is the square its tile will be.
 struct WaitingTile: View {
     let title: String
@@ -81,7 +81,7 @@ struct WaitingTile: View {
     }
 }
 
-/// The counts' row while To fix and the requests are waited for: one button's shape.
+/// The counts' row while Quai Home is waited for: one button's shape.
 struct WaitingCountsRow: View {
     var body: some View {
         SkeletonBar(width: 132, height: 34)

@@ -153,33 +153,39 @@ struct HomeView: View {
         !connection.knowsHomeTiles && (connection.awaits(\.fixes) || connection.awaits(\.requests) || connection.awaits(\.upcoming))
     }
 
-    /// What had something to show the last time every state had answered, by name, a line each: a tile, or
-    /// the counts' row. At the next launch each keeps its place while its state is waited for; one that had
-    /// nothing isn't drawn only to go.
+    /// What had something to show the last time Quai Home had answered everything, by name, a line each: a
+    /// tile, or the counts' row. At the next launch each keeps its place while Quai Home is waited for; one
+    /// that had nothing isn't drawn only to go.
     @AppStorage(HomeShown.storageKey) private var shownBeforeNames = ""
     private var shownBefore: HomeShown { HomeShown(names: shownBeforeNames) }
 
-    /// To fix and the requests waiting haven't answered yet: no count is shown of them from an earlier launch.
-    private var awaitsCounts: Bool { connection.awaits(\.fixes) || connection.awaits(\.requests) }
+    /// One of the reads every Home makes hasn't answered yet: its tiles wait together and fill together,
+    /// so none stands full beside another still grey. A read that failed, or a server out of reach, is an answer.
+    private var awaitsHome: Bool {
+        connection.awaits(\.fixes) || connection.awaits(\.requests) || connection.awaits(\.upcoming)
+            || connection.awaits(\.services) || connection.awaits(\.trackersTile)
+            || (!connection.isRead(\.library) && connection.failure(of: \.library) == nil && connection.lastError == nil)
+    }
 
-    /// Whether a tile shows a state Quai Home hasn't answered since launch: nothing is shown of it from an
-    /// earlier launch, not even the disk the library held then.
+    /// Whether a tile still waits for Quai Home: with the Home, and for a read of its own (the ideas worked
+    /// out when asked, the transfers followed apart) until that one answers too.
     private func awaitsState(_ tile: HomeTile) -> Bool {
-        switch tile.kind {
-        case .services: connection.awaits(\.services)
-        case .trackers: connection.awaits(\.trackersTile)
-        case .storage: !connection.isRead(\.library) && connection.failure(of: \.library) == nil && connection.lastError == nil
+        if awaitsHome { return true }
+        return switch tile.kind {
         case .transfers: connection.transfers == nil && connection.transfersAnswered && connection.lastError == nil
+        case .forYou: connection.awaits(\.suggestions)
+        case .spotted: connection.awaits(\.spotted)
+        case .seerrLists: connection.awaits(\.seerrLists)
         default: false
         }
     }
 
-    /// A tile drawn as its shape: its state is waited for, and it had something to show last time.
+    /// A tile drawn as its shape: Quai Home is waited for, and it had something to show last time.
     private func waits(_ tile: HomeTile) -> Bool { awaitsState(tile) && shownBefore.had(tile) }
 
-    /// What has something to show, once every state has answered and Quai Home is in reach: nil until then.
+    /// What has something to show, once Quai Home has answered everything and is in reach: nil until then.
     private var shownNowNames: String? {
-        guard connection.knowsHomeTiles, connection.lastError == nil, !awaitsCounts, !layout.shown.contains(where: awaitsState) else { return nil }
+        guard connection.knowsHomeTiles, connection.lastError == nil, !layout.shown.contains(where: awaitsState) else { return nil }
         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
         return HomeShown(tiles: layout.shown.filter(has), counts: !counts.isEmpty).names
     }
@@ -207,7 +213,7 @@ struct HomeView: View {
                         if editing {
                             HomeEditBar(isStandard: layout == standard, status: saving.failure, edit: edit)
                                 .transition(.opacity)
-                        } else if awaitsCounts, shownBefore.hadCounts {
+                        } else if awaitsHome, shownBefore.hadCounts {
                             WaitingCountsRow()
                                 .transition(.opacity)
                         } else if !counts.isEmpty {
@@ -617,15 +623,28 @@ struct HomeView: View {
         }
     }
 
-    /// A tile's shape under its own header, while its state is waited for.
+    /// Each kind's header, as its tile draws it.
+    private static let headers: [HomeTile: (String, Color)] = [
+        .upcoming: ("calendar", Palette.releases),
+        .addedToLibrary: ("film.stack", Palette.library),
+        .wanted: ("magnifyingglass", Palette.wantedText),
+        .downloaded: ("arrow.down.to.line", Palette.downloads),
+        .seerrLists: (SeerrListTile.symbol, ServiceLook.color("seerr")),
+        .forYou: (ForYouTile.symbol, Palette.library),
+        .spotted: (ServiceLook.symbol("spotarr"), ServiceLook.color("spotarr")),
+        .storage: ("internaldrive.fill", Palette.storage),
+        .services: ("server.rack", Palette.ok),
+        .transfers: ("arrow.up.arrow.down", Palette.transfers),
+        .trackers: ("arrow.up.arrow.down", Palette.trackers),
+    ]
+
+    /// A tile's shape under its own header, while Quai Home is waited for.
     private func waitingTile(_ tile: HomeTile, small: Bool) -> WaitingTile {
-        let title = tile.service.map { ServiceLook.name($0) } ?? tile.title
-        return switch tile.kind {
-        case .trackers: WaitingTile(title: title, systemImage: "arrow.up.arrow.down", color: Palette.trackers, small: small)
-        case .storage: WaitingTile(title: title, systemImage: "internaldrive.fill", color: Palette.storage, small: small)
-        case .transfers: WaitingTile(title: title, systemImage: "arrow.up.arrow.down", color: Palette.transfers, small: small)
-        default: WaitingTile(title: title, systemImage: "server.rack", color: tile.service.map { ServiceLook.color($0) } ?? Palette.ok, small: small)
+        if let service = tile.service {
+            return WaitingTile(title: ServiceLook.name(service), systemImage: ServiceLook.symbol(service), color: ServiceLook.color(service), small: small)
         }
+        let header = Self.headers[tile.kind]
+        return WaitingTile(title: name(tile), systemImage: header?.0 ?? "square", color: header?.1 ?? Palette.ok, small: small)
     }
 
     @ViewBuilder private func kindContent(_ tile: HomeTile, size: TileSize) -> some View {

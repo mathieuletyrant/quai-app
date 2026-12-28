@@ -58,22 +58,12 @@ extension LastRead {
     /// Everything kept, read back in one go, off the main thread.
     struct Lists: Sendable {
         var library: Components.Schemas.Library?
-        var downloaded: Components.Schemas.Downloaded?
-        var suggestions: Components.Schemas.Suggestions?
-        var seerrLists: Components.Schemas.SeerrLists?
-        var spotted: Components.Schemas.Spotted?
-        var upcoming: Components.Schemas.Upcoming?
         var devicePreferences: Components.Schemas.DevicePreferences?
     }
 
     func lists() -> Lists {
         Lists(
             library: read(Components.Schemas.Library.self, named: "library"),
-            downloaded: read(Components.Schemas.Downloaded.self, named: "downloaded"),
-            suggestions: read(Components.Schemas.Suggestions.self, named: "suggestions"),
-            seerrLists: read(Components.Schemas.SeerrLists.self, named: "seerrLists"),
-            spotted: read(Components.Schemas.Spotted.self, named: "spotted"),
-            upcoming: read(Components.Schemas.Upcoming.self, named: "upcoming"),
             devicePreferences: read(Components.Schemas.DevicePreferences.self, named: "devicePreferences")
         )
     }

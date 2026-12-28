@@ -128,17 +128,11 @@ final class Connection {
     @ObservationIgnored private var showing: Task<Void, Never>?
     /// What each value's file holds, as far as this launch knows: shown from it, or written to it.
     @ObservationIgnored private var inFile: [PartialKeyPath<Connection>: AnyHashable] = [:]
-    /// What stays on the iPhone between launches, by the name of each value's file: what hardly moves, so
-    /// what Quai Home answers a moment later is nearly always the same. Never a state (To fix, the requests
-    /// waiting, the services, the disks, the trackers): shown a few seconds out of date, it would be wrong, and
-    /// acted on.
+    /// What stays on the iPhone between launches, by the name of each value's file: the Home's tiles, so each
+    /// waits at its own place, and the library, megabytes the Library tab shows at once. Nothing else: the
+    /// Home's tiles fill together once Quai Home answers, and a state shown out of date would be wrong.
     private static let lastReadFiles: [PartialKeyPath<Connection>: String] = [
         \Connection.library: "library",
-        \Connection.downloaded: "downloaded",
-        \Connection.suggestions: "suggestions",
-        \Connection.seerrLists: "seerrLists",
-        \Connection.spotted: "spotted",
-        \Connection.upcoming: "upcoming",
         \Connection.devicePreferences: "devicePreferences",
     ]
     var pendingPlayback = PendingPlayback()
@@ -229,11 +223,6 @@ final class Connection {
         // Left, or paired with another home, meanwhile: not this home's.
         guard self.lastRead == lastRead else { return }
         show(held.library, as: \.library)
-        show(held.downloaded, as: \.downloaded)
-        show(held.suggestions, as: \.suggestions)
-        show(held.seerrLists, as: \.seerrLists)
-        show(held.spotted, as: \.spotted)
-        show(held.upcoming, as: \.upcoming)
         // Only the Home's tiles: `devicePreferences` stays nil until Quai Home answers, so nothing
         // is saved from what an earlier launch read.
         if devicePreferences == nil, let preferences = held.devicePreferences {

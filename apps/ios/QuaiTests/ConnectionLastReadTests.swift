@@ -6,13 +6,14 @@ import Testing
 
 /// What a connection shows at launch of what an earlier one read, and what it writes for the next.
 @MainActor struct ConnectionLastReadTests {
-    /// A Quai Home that answers Upcoming and the services, and counts what it was asked.
+    /// A Quai Home that answers the library, Upcoming and the services.
     private final class Home: ClientTransport, @unchecked Sendable {
-        var timeZone = "Europe/Paris"
+        var version = "1"
 
         func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
             let json = switch operationID {
-            case "getUpcoming": #"{"timeZone":"\#(timeZone)","items":[],"unavailable":[],"homeOutdated":false}"#
+            case "getLibrary": #"{"items":[],"unavailable":[],"version":"\#(version)"}"#
+            case "getUpcoming": #"{"timeZone":"Europe/Paris","items":[],"unavailable":[],"homeOutdated":false}"#
             case "getServices": #"{"items":[]}"#
             default: "{}"
             }
@@ -32,75 +33,78 @@ import Testing
     /// Once the writes on their way have landed.
     private func written() { LastRead.writes.sync {} }
 
-    private var file: URL { LastRead.of(token: session.token, in: root).directory.appending(path: "upcoming.json") }
+    private var file: URL { LastRead.of(token: session.token, in: root).directory.appending(path: "library.json") }
 
-    @Test func whatHardlyMovesIsShownAtTheNextLaunchAndNotYetRead() async {
+    @Test func theLibraryIsShownAtTheNextLaunchAndNotYetRead() async {
         let first = launch()
-        await first.loadUpcoming()
-        #expect(first.isRead(\.upcoming))
+        await first.loadLibrary()
+        #expect(first.isRead(\.library))
         written()
 
         let next = launch()
-        #expect(next.upcoming == nil)
+        #expect(next.library == nil)
         await next.showLastRead()
-        #expect(next.upcoming?.timeZone == "Europe/Paris")
-        #expect(!next.isRead(\.upcoming))
+        #expect(next.library?.version == "1")
+        #expect(!next.isRead(\.library))
 
-        await next.loadUpcoming()
-        #expect(next.isRead(\.upcoming))
+        await next.loadLibrary()
+        #expect(next.isRead(\.library))
     }
 
-    @Test func aStateIsNeverShownFromAnEarlierLaunch() async {
+    @Test func nothingElseIsShownFromAnEarlierLaunch() async {
         let first = launch()
         await first.loadServices()
+        await first.loadUpcoming()
         #expect(first.services != nil)
+        #expect(first.upcoming != nil)
         written()
 
         let next = launch()
         await next.showLastRead()
         #expect(next.services == nil)
-        #expect(!next.isRead(\.services))
+        #expect(next.upcoming == nil)
+        #expect(!next.isRead(\.upcoming))
     }
 
     @Test func anAnswerTheFileAlreadyHoldsIsNotWrittenAgainAndAnotherIs() async throws {
         let first = launch()
-        await first.loadUpcoming()
+        await first.loadLibrary()
         written()
         try FileManager.default.removeItem(at: file)
 
-        await first.loadUpcoming()
+        await first.loadLibrary()
         written()
         #expect(!FileManager.default.fileExists(atPath: file.path()))
 
-        home.timeZone = "Europe/London"
-        await first.loadUpcoming()
+        home.version = "2"
+        await first.loadLibrary()
         written()
-        #expect(LastRead.of(token: session.token, in: root).read(Components.Schemas.Upcoming.self, named: "upcoming")?.timeZone == "Europe/London")
+        #expect(LastRead.of(token: session.token, in: root).read(Components.Schemas.Library.self, named: "library")?.version == "2")
     }
 
     @Test func theNextLaunchComparesWithItsFileNotWithNothing() async throws {
         let first = launch()
-        await first.loadUpcoming()
+        await first.loadLibrary()
         written()
 
         let next = launch()
         await next.showLastRead()
         try FileManager.default.removeItem(at: file)
-        await next.loadUpcoming()
+        await next.loadLibrary()
         written()
         #expect(!FileManager.default.fileExists(atPath: file.path()))
     }
 
     @Test func leavingTheHomeRemovesWhatWasKept() async {
         let first = launch()
-        await first.loadUpcoming()
+        await first.loadLibrary()
         written()
         #expect(FileManager.default.fileExists(atPath: file.path()))
 
         first.disconnect()
         written()
         #expect(!FileManager.default.fileExists(atPath: file.path()))
-        #expect(first.upcoming == nil)
-        #expect(!first.isRead(\.upcoming))
+        #expect(first.library == nil)
+        #expect(!first.isRead(\.library))
     }
 }
