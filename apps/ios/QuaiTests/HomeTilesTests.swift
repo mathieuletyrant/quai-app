@@ -294,6 +294,22 @@ struct HomeTilesTests {
         #expect(back.isOn(.seerr) && !back.isOn(.radarr) && back.isSmall(.seerr))
     }
 
+    @Test func machineIsInTheGalleryAndOnNoHomeUntilAdded() {
+        let standard = HomeLayout.standard
+        #expect(!HomeTile.kinds.contains(.machine))
+        #expect(HomeTile.galleryKinds == HomeTile.kinds + [.machine])
+        #expect(!standard.isOn(.machine))
+        #expect(standard.galleryViews(of: .machine, differ: true) == [.machine])
+        #expect(standard.galleryViews(of: .machine, differ: true, among: { $0 != .machine }).isEmpty)
+        #expect(HomeTile.machine.sizes == [.small, .large])
+        // Kept by name, and gone from its board once removed.
+        let added = standard.adding(.machine, size: .small, toBoard: 0)
+        #expect(added.isOn(.machine, size: .small))
+        #expect(added.preferences.order.last == "machine")
+        #expect(HomeLayout(added.preferences) == added)
+        #expect(added.hiding(.machine) == standard)
+    }
+
     @Test func aViewThatNeedsTheWholeWidthIsNeverSmall() {
         let standard = HomeLayout.standard
         #expect(HomeTile.storageTrend.isLargeOnly)

@@ -53,7 +53,7 @@ struct TileGallery<Preview: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 SegmentedPicker(title: String(localized: "Size"), selection: $size, options: sizes, label: \.label)
                     .accessibilityIdentifier("tile-gallery-size")
-                ForEach(HomeTile.kinds) { kind in
+                ForEach(HomeTile.galleryKinds) { kind in
                     let views = shown(of: kind)
                     // A kind the home has no view of at this size (Spotted without Spotarr) isn't listed.
                     if !views.isEmpty {

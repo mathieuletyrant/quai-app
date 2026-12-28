@@ -1,4 +1,5 @@
 import { fixKinds, said } from "@quai/api"
+import type { MachineCounters } from "@quai/domain/home/HomeLink.ts"
 import {
   arrHealthWatchId,
   prowlarrIndexerStatusWatchId,
@@ -7,7 +8,10 @@ import {
 import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
 
 const torrentsWatchId = watchIdOf("qbittorrent")
-import { Effect } from "effect"
+import { machineBetween, withMeasured } from "@quai/domain/services/Machine.ts"
+import { shownHours } from "@quai/domain/services/TransferReadings.ts"
+import { hourMs } from "@quai/domain/storage/DiskReadings.ts"
+import { Effect, Option } from "effect"
 import { type FakeHome, type FakeHomeOptions, historySince, recordedHome, type Recording } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 
@@ -645,6 +649,7 @@ export const previewHomeOptions = (days: number): FakeHomeOptions => ({
   trackers: previewTrackers,
   answerTracker: previewTrackerAnswer,
   disk: previewFiles,
+  machine: previewMachine,
   answer: recordedHome(previewRoutes(days), {
     "prowlarr GET /api/v1/indexer": { json: previewIndexers },
     "prowlarr GET /api/v1/indexerstatus": () => ({ json: previewIndexerStatuses(Date.now()) })
@@ -695,10 +700,48 @@ export const transfersHistory = (now: number): ReadonlyArray<readonly [string, u
   )
 }
 
-/** What the preview's home has kept up to `now`: its disk's, its trackers' and its transfers' readings, its fix settings. */
+/** A sum climbing by `perSecond`, faster and slower by `swing` of itself in a wave of `minutes`. */
+const climbing = (seconds: number, perSecond: number, swing: number, minutes: number) => {
+  const turn = (2 * Math.PI) / (minutes * 60)
+  return perSecond * (seconds - (swing / turn) * Math.cos(turn * seconds))
+}
+
+/** The counters of the preview's machine at `now`: 8 GB of memory, busier and quieter over the day. */
+export const previewMachine = (now: number): MachineCounters => {
+  const seconds = now / 1000
+  const wave = (minutes: number) => Math.sin((2 * Math.PI * seconds) / (minutes * 60))
+  return {
+    cpu: { total: seconds, busy: climbing(seconds, 0.13, 0.7, 640) + climbing(seconds, 0.1, 0.8, 7) },
+    memory: { usedBytes: 5_100_000_000 + 700_000_000 * wave(900) + 60_000_000 * wave(5), totalBytes: 8_000_000_000 },
+    network: {
+      interface: "eth0",
+      receivedBytes: climbing(seconds, 3_400_000, 0.9, 600) + climbing(seconds, 1_800_000, 0.7, 4),
+      sentBytes: climbing(seconds, 1_100_000, 0.6, 360)
+    }
+  }
+}
+
+/** The preview's machine readings (GLOSSARY) up to `now`: its last 24 hours. */
+export const machineHistory = (now: number): ReadonlyArray<readonly [string, unknown]> => {
+  const last = Math.floor(now / hourMs) * hourMs
+  const counted = (at: number) => ({ at, counters: previewMachine(at) })
+  const hours = Array.from({ length: shownHours }, (_, index) => last - index * hourMs).reduce<
+    ReturnType<typeof withMeasured>
+  >((kept, at) => {
+    const end = Math.min(at + hourMs, now)
+    return Option.match(machineBetween(counted(at), counted(end)), {
+      onNone: () => kept,
+      onSome: (between) => [...withMeasured([], at, end - at, between), ...kept]
+    })
+  }, [])
+  return [["machine/readings", { hours }]]
+}
+
+/** What the preview's home has kept up to `now`: its disk's, its trackers', its transfers' and its machine's readings, its fix settings. */
 export const previewDocuments = (now: number): ReadonlyArray<readonly [string, unknown]> => [
   ...storageHistory(now),
   ...trackersHistory(now),
   ...transfersHistory(now),
+  ...machineHistory(now),
   ...previewTrackerSettings(now)
 ]
