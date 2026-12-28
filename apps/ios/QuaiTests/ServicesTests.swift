@@ -21,11 +21,48 @@ struct ServicesTests {
         #expect(services.headline == "1 of 3 answer")
     }
 
-    @Test func theServicesThatDontAnswerComeFirstTheOthersInTheGrid() throws {
-        let services = try overview(#"{"items":[{"service":"radarr","answers":true},{"service":"sonarr","answers":false},{"service":"seerr","answers":true}]}"#)
-        #expect(services.notAnswering.map(\.id) == ["sonarr"])
-        #expect(services.answering.map(\.id) == ["radarr", "seerr"])
-        #expect(try overview(#"{"items":[]}"#).answering.isEmpty)
+    @Test func theServicesThatDontAnswerComeFirstThenTheOthersByWhatTheyDo() throws {
+        let services = try overview(#"{"items":[{"service":"radarr","answers":true},{"service":"sonarr","answers":false},{"service":"qbittorrent","answers":true},{"service":"jellyfin","answers":true},{"service":"seerr","answers":true},{"service":"gluetun","answers":true}]}"#)
+        #expect(services.groups.map { $0.map(\.id) } == [["sonarr"], ["radarr", "seerr"], ["qbittorrent"], ["jellyfin"], ["gluetun"]])
+        #expect(try overview(#"{"items":[]}"#).groups.isEmpty)
+        // All well: no group of its own for what doesn't answer.
+        #expect(try overview(#"{"items":[{"service":"plex","answers":true}]}"#).groups.map { $0.map(\.id) } == [["plex"]])
+    }
+
+    @Test func aServiceThatRestartsKeepsItsPlaceAnsweringOrNot() throws {
+        let services = try overview(#"{"items":[{"service":"radarr","answers":false,"container":{"restartingSince":0}},{"service":"sonarr","answers":true,"container":{}},{"service":"prowlarr","answers":false,"container":{}}]}"#)
+        #expect(services.groups.map { $0.map(\.id) } == [["prowlarr"], ["radarr", "sonarr"]])
+        #expect(services.items.map(\.isRestarting) == [true, false, false])
+    }
+
+    @Test func restartIsOfferedOnlyForAServiceWhoseContainerWasFound() throws {
+        let services = try overview(#"{"items":[{"service":"radarr","answers":true,"container":{}},{"service":"sonarr","answers":false,"container":{}},{"service":"seerr","answers":true}]}"#)
+        #expect(services.items.map(\.canRestart) == [true, true, false])
+        #expect(services.items.map(\.isRestarting) == [false, false, false])
+    }
+
+    @Test func aRowSaysUnderItsNameThatItRestartsSinceWhenItDoesntAnswerOrItsVpn() throws {
+        let services = try overview(#"{"items":[{"service":"radarr","answers":true},{"service":"sonarr","answers":false},{"service":"gluetun","answers":true}],"vpn":{"status":"running","up":true,"place":"Amsterdam, Netherlands"}}"#)
+        let vpn = services.vpn
+        // Answering, with no more to say: nothing.
+        #expect(services.items[0].rowLine(vpn: vpn, restarting: false) == nil)
+        #expect(services.items[0].rowLine(vpn: vpn, restarting: true)?.text == "Restarting…")
+        #expect(services.items[1].rowLine(vpn: vpn, restarting: false)?.text == "Didn't answer")
+        #expect(services.items[1].rowLine(vpn: vpn, restarting: false)?.alert == true)
+        // Restarting wins over not answering: it is expected not to.
+        #expect(services.items[1].rowLine(vpn: vpn, restarting: true)?.alert == false)
+        #expect(services.items[2].rowLine(vpn: vpn, restarting: false)?.text == "VPN up · Amsterdam, Netherlands")
+        #expect(services.items[2].rowLine(vpn: vpn, restarting: false)?.alert == false)
+        // A home whose Gluetun doesn't say its VPN: its row is as any other.
+        #expect(services.items[2].rowLine(vpn: nil, restarting: false) == nil)
+        let down = try overview(#"{"items":[{"service":"gluetun","answers":true}],"vpn":{"status":"stopped","up":false}}"#)
+        #expect(down.items[0].rowLine(vpn: down.vpn, restarting: false)?.text == "VPN down · stopped")
+        #expect(down.items[0].rowLine(vpn: down.vpn, restarting: false)?.alert == true)
+    }
+
+    @Test func everyServiceTheAppKnowsHasItsPlaceInTheList() {
+        #expect(Set(ServiceRoles.all.joined()) == Set(Components.Schemas.Service.allCases.map(\.rawValue)))
+        #expect(ServiceRoles.all.joined().count == Components.Schemas.Service.allCases.count)
     }
 
     @Test func theSmallTileSaysItAllToVoiceOver() throws {
@@ -33,31 +70,6 @@ struct ServicesTests {
         #expect(well.spoken == "Services, All 2 answer, VPN up · Amsterdam, Netherlands")
         let down = try overview(#"{"items":[{"service":"radarr","answers":false},{"service":"sonarr","answers":true}]}"#)
         #expect(down.spoken == "Services, 1 of 2 answer, Radarr down")
-    }
-
-    @Test func gluetunIsTheVpnsCardNotInTheGridUnlessItHasASiteOrSaysNoVpn() throws {
-        let vpn = #""vpn":{"status":"running","up":true}"#
-        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true}],\#(vpn)}"#).answering.isEmpty)
-        // A site to open: it keeps its place in the grid.
-        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true,"webUrls":["http://umbrel.local:8000"]}],\#(vpn)}"#).answering.map(\.id) == ["gluetun"])
-        // Its role doesn't allow the VPN's status: no card, so it stays among the others.
-        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true}]}"#).answering.map(\.id) == ["gluetun"])
-        // Not answering: first, as any other.
-        let silent = try overview(#"{"items":[{"service":"gluetun","answers":false}]}"#)
-        #expect(silent.notAnswering.map(\.id) == ["gluetun"])
-        #expect(silent.answering.isEmpty)
-    }
-
-    @Test func theNoteOnArrowsIsThereWhenAServiceOfTheGridHasNoSite() throws {
-        let vpn = #""vpn":{"status":"running","up":true}"#
-        let site = #""webUrls":["http://umbrel.local:7878"]"#
-        #expect(try overview(#"{"items":[{"service":"radarr","answers":true}]}"#).missesASite)
-        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)}]}"#).missesASite)
-        // Gluetun in the grid, its VPN not read: as any other. The VPN's card has no arrow to explain.
-        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true}]}"#).missesASite)
-        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)},{"service":"gluetun","answers":true}],\#(vpn)}"#).missesASite)
-        // Not answering: it isn't in the grid.
-        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)},{"service":"sonarr","answers":false}]}"#).missesASite)
     }
 
     @Test func theVpnUpSaysWhereItComesOutAndThePortForwarded() throws {

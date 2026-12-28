@@ -105,6 +105,13 @@ extension Connection {
         await loadServices()
     }
 
+    /// Docker restarts the service's container (GLOSSARY: Restart): answered once it has, the service is asked
+    /// again, and its row restarts until it answers.
+    func restart(_ service: Components.Schemas.Service) async throws {
+        _ = try await requiredClient().restartService(path: .init(service: service)).noContent
+        await loadServices(now: true)
+    }
+
     /// Whether Quai Home reaches this service, as the alerts say; unknown (not read yet, an older
     /// Cloud): yes, so nothing hides by mistake.
     func reaches(_ service: Components.Schemas.Service) -> Bool {
