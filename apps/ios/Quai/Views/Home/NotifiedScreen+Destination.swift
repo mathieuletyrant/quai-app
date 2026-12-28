@@ -2,7 +2,7 @@ import SwiftUI
 
 extension NotifiedScreen {
     /// The screen itself, over the Home: from a notification, a Widget or a Home count.
-    @ViewBuilder var destination: some View {
+    @MainActor @ViewBuilder var destination: some View {
         switch self {
         case .fixes: FixesView()
         case .upcoming: UpcomingView()
