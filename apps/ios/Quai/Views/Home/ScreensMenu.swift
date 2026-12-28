@@ -58,7 +58,7 @@ enum HomeScreen: String, CaseIterable, Identifiable {
         service.isDownloadClient && listsTorrents ? .transfers : .services
     }
 
-    @ViewBuilder var view: some View {
+    @MainActor @ViewBuilder var view: some View {
         switch self {
         case .upcoming: UpcomingView()
         case .transfers: TransfersView()
