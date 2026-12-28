@@ -22,7 +22,7 @@ import Testing
     /// Prowlarr's answers are kept a minute: an indexer that works again stayed red on the tile through a pull.
     @Test func thePullReadsTheTrackersAnewAndAnOpeningDoesNot() async throws {
         let home = Home()
-        let session = ServerSession(token: "iphone", urls: [URL(string: "http://quai")!])
+        let session = try ServerSession(token: "iphone", urls: [#require(URL(string: "http://quai"))])
         let connection = Connection(
             session: session,
             client: Client(serverURL: session.urls[0], transport: home),
