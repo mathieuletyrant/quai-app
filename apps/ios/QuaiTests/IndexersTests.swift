@@ -46,6 +46,33 @@ struct IndexersTests {
         #expect(home.headline == "2 of 4 work")
     }
 
+    /// SwiftUI draws a line again only when its entry differs: one read again isn't the one before.
+    @Test func aLineDiffersOnceItsStateOrItsRatioDoes() throws {
+        let red = try trackers(ratio("Aurora", failing), others: other(4, "Reel", state: "failing"))
+        let green = try trackers(ratio("Aurora", works), others: other(4, "Reel"))
+        for id in ["tracker-aurora", "indexer-4"] {
+            let before = try #require(red.entry(id))
+            let after = try #require(green.entry(id))
+            #expect(before.id == after.id)
+            #expect(before != after)
+            #expect(before == red.entry(id))
+        }
+        let low = try trackers(ratio("Aurora", #""ratio":1,"#)).entry("tracker-aurora")
+        #expect(try low != trackers(ratio("Aurora", #""ratio":2,"#)).entry("tracker-aurora"))
+    }
+
+    /// An indexer without a ratio has no tracker's card: its page shows its row while it calls for someone.
+    @Test func thePageOfAnIndexerWithoutARatioOffersWhatItsStateCallsFor() throws {
+        let list = [other(1, "Reel", state: "failing"), other(2, "Geek", state: "disabled"), other(3, "YTS"), other(4, "Nyaa", state: nil)]
+        let home = try trackers(ratio("Aurora", failing), others: list.joined(separator: ","))
+        #expect(home.entry("indexer-1")?.indexerToSettle?.name == "Reel")
+        #expect(home.entry("indexer-2")?.indexerToSettle?.name == "Geek")
+        #expect(home.entry("indexer-3")?.indexerToSettle == nil)
+        #expect(home.entry("indexer-4")?.indexerToSettle == nil)
+        // A tracker's card carries its own button.
+        #expect(home.entry("tracker-aurora")?.indexerToSettle == nil)
+    }
+
     @Test func theHeadlineLeavesTheDisabledOnesOut() throws {
         let all = [other(1, "A"), other(2, "B"), other(3, "C", state: "disabled")].joined(separator: ",")
         #expect(try trackers(others: all).headline == "All 2 work")

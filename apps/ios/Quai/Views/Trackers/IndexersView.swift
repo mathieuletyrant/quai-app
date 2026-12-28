@@ -215,7 +215,8 @@ struct OtherIndexersSection: View {
     }
 }
 
-private struct OtherIndexerRow: View {
+/// One of the other indexers: its state, and the button that state calls for.
+struct OtherIndexerRow: View {
     let indexer: OtherIndexer
     @Environment(Connection.self) private var connection
 

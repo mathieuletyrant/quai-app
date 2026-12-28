@@ -121,7 +121,9 @@ enum TrackersShownAs: String, CaseIterable, Identifiable {
 }
 
 /// One line of the Trackers screen: a tracker followed, or a private indexer Quai reads no ratio of
-/// whose downloads it counts (GLOSSARY: Tracker downloads). Opens its page.
+/// whose downloads it counts (GLOSSARY: Tracker downloads). Opens its page. Equal only when all it
+/// shows is: SwiftUI doesn't draw a line again when its entry equals the one before, so by its id
+/// alone a line would keep its first state.
 enum TrackerEntry: Identifiable, Hashable {
     case tracker(TrackerRatio)
     case indexer(OtherIndexer)
@@ -160,8 +162,12 @@ enum TrackerEntry: Identifiable, Hashable {
         return nil
     }
 
-    static func == (left: Self, right: Self) -> Bool { left.id == right.id }
-    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    /// An indexer without a ratio that is failing or disabled: with no tracker's card to carry it, its
+    /// page shows its row, with Test again or Enable.
+    var indexerToSettle: OtherIndexer? {
+        guard case let .indexer(indexer) = self, let state = indexer.indexerState, state.state != .works else { return nil }
+        return indexer
+    }
 }
 
 extension Components.Schemas.Trackers {

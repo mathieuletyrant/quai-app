@@ -4,7 +4,7 @@ import SwiftUI
 /// download marked under the curve, its bonus points, what its state calls for), then its downloads
 /// of the period in one list, by standing, those that cost the ratio most first (GLOSSARY: Tracker
 /// downloads, Standing, Ratio effect). A mark tapped on the chart picks its download in the list.
-/// A private indexer Quai reads no ratio of has its downloads alone.
+/// A private indexer Quai reads no ratio of has its downloads alone, under what its state calls for.
 struct TrackerPage: View {
     /// The line's id: the page shows the latest answer's.
     let id: String
@@ -34,6 +34,8 @@ struct TrackerPage: View {
             SegmentedPicker(title: String(localized: "Period"), selection: $period, options: StoragePeriod.allCases, label: \.title)
             if let tracker = entry?.ratio {
                 TrackerCard(tracker: tracker, period: shownPeriod, downloads: downloads, picked: $picked)
+            } else if let indexer = entry?.indexerToSettle {
+                GroupedSection { OtherIndexerRow(indexer: indexer) }
             }
             if let entry {
                 if entry.downloads == nil {
