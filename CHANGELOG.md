@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.56.1](https://github.com/mathieuletyrant/quai-app/compare/v3.56.0...v3.56.1) (2026-12-28)
+
+
+### 🐛 Fixes
+
+* a pull reads the services anew ([#581](https://github.com/mathieuletyrant/quai-app/issues/581)) ([d783443](https://github.com/mathieuletyrant/quai-app/commit/d783443a723b50ebe1a702e5b1e0ab78a33c1fd0))
+* **ios:** a pull shows an indexer that works again, on Trackers and on the Home ([#580](https://github.com/mathieuletyrant/quai-app/issues/580)) ([67e7184](https://github.com/mathieuletyrant/quai-app/commit/67e71841b4eafb4eb47559ec40b23982b98c04b5))
+
 ## [3.56.0](https://github.com/mathieuletyrant/quai-app/compare/v3.55.0...v3.56.0) (2026-12-28)
 
 
