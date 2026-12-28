@@ -1134,6 +1134,46 @@
         }
       }
     },
+    "%lld clients" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld client"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clients"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld client"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clients"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld coming" : {
       "localizations" : {
         "en" : {
@@ -4824,6 +4864,16 @@
         }
       }
     },
+    "Disney, A24, Netflix, HBO: tap a logo on the Search tab to see its titles, and which ones you have." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disney, A24, Netflix, HBO : touchez un logo dans l'onglet Recherche pour voir ses titres, et ceux que vous avez."
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "fr" : {
@@ -6771,6 +6821,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réseau"
+          }
+        }
+      }
+    },
+    "Networks" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaînes"
           }
         }
       }
@@ -10326,6 +10386,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Studios"
+          }
+        }
+      }
+    },
+    "Studios and networks, in Search" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studios et chaînes, dans Recherche"
           }
         }
       }

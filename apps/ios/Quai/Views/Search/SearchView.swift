@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The Search tab: a title typed or dictated, Radarr's and Sonarr's results, and the one to add or request. Before
-/// a search, in a home with Seerr, the Seerr lists (GLOSSARY: Seerr list) as rows of posters, which the button
-/// beside the microphone shows or hides, and its long press chooses among. Opened by
-/// the Lock Screen widget (keyboard up) and the control (already listening), and by another app: on a text, or on
+/// a search, in a home with Seerr, its studios and networks as rows of logos, then the Seerr lists (GLOSSARY: Seerr
+/// list) as rows of posters, which the button beside the microphone shows or hides, and its long press chooses among.
+/// Opened by the Lock Screen widget (keyboard up) and the control (already listening), and by another app: on a text, or on
 /// one title's page (GLOSSARY: Title link).
 struct SearchView: View {
     @Environment(Connection.self) private var connection
@@ -35,6 +35,8 @@ struct SearchView: View {
 
     /// The home's Seerr lists, in Seerr's order: none in a home without Seerr, or while Seerr was never read.
     private var seerrLists: [SeerrList] { connection.seerrLists?.items ?? [] }
+    /// Its studios and its networks, over them.
+    private var logoRows: [SeerrLogos] { connection.seerrLists?.logoRows ?? [] }
     /// What this iPhone chose of them: shown or hidden, and the ones unchecked.
     private var chosen: SeerrListsOnSearch { connection.seerrListsOnSearch }
 
@@ -60,7 +62,7 @@ struct SearchView: View {
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                if !seerrLists.isEmpty {
+                if !seerrLists.isEmpty || !logoRows.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) { seerrListsButton }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -122,9 +124,8 @@ struct SearchView: View {
     /// Beside the microphone: a tap shows or hides the Seerr lists, a long press chooses the ones shown.
     private var seerrListsButton: some View {
         Menu {
-            ForEach(seerrLists) { list in
-                Toggle(list.name, isOn: Binding(get: { chosen.isChecked(list) }, set: { choose(chosen.checking(list, $0)) }))
-            }
+            ForEach(logoRows) { checkbox($0.id, $0.name) }
+            ForEach(seerrLists) { checkbox($0.id, $0.name) }
         } label: {
             Image(systemName: SeerrListTile.symbol)
                 .foregroundStyle(chosen.shown ? Palette.accent : Palette.secondaryText)
@@ -135,6 +136,10 @@ struct SearchView: View {
         .menuActionDismissBehavior(.disabled)
         .accessibilityLabel(chosen.shown ? "Hide Seerr's lists" : "Show Seerr's lists")
         .accessibilityIdentifier("seerr-lists-button")
+    }
+
+    private func checkbox(_ id: String, _ name: String) -> some View {
+        Toggle(name, isOn: Binding(get: { chosen.isChecked(id) }, set: { choose(chosen.checking(id, $0)) }))
     }
 
     private func choose(_ lists: SeerrListsOnSearch) {
@@ -162,10 +167,12 @@ struct SearchView: View {
             if named != nil {
                 ScreenLoading()
             } else if !dictation.isListening {
+                let logos = chosen.rows(of: logoRows)
                 let rows = chosen.rows(of: seerrLists)
-                if rows.isEmpty {
+                if logos.isEmpty, rows.isEmpty {
                     SearchHint(listen: listen)
                 }
+                ForEach(logos) { SeerrLogoRow(row: $0) }
                 ForEach(rows) { list in
                     SeerrListRow(list: list, state: { requests.state(of: $0) }, open: { requests.open($0, in: connection) })
                 }

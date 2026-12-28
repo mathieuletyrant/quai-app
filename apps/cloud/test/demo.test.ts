@@ -386,6 +386,8 @@ describe("the demo home", () => {
           ) => title.title)
         ).toEqual([])
       }
+      // Real brands' logos stay out of a home of made-up titles.
+      expect([lists.studios, lists.networks]).toEqual([[], []])
       // A tile shows the titles free to request: Trending has enough of them for its largest size.
       const trending = lists.items[0]!.titles
       expect(trending.filter((title) => title.state === "requestable").length).toBeGreaterThanOrEqual(6)

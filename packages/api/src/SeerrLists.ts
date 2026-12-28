@@ -20,6 +20,19 @@ export const SeerrList = Schema.Struct({
 }).annotate({ identifier: "SeerrList" })
 export type SeerrList = typeof SeerrList.Type
 
+/** A studio or a network (GLOSSARY) of Seerr's own home page: its logo, which opens its titles. */
+export const SeerrLogo = Schema.Struct({
+  /** What its titles are asked by (`GET /api/seerr-lists/studio-41077?page=1`): `studio-` or `network-`, then TMDB's number. */
+  id: Schema.String,
+  name: Schema.String,
+  /**
+   * TMDB's transparent PNG as it is, in the logo's own colors, at `/t/p/w500/`: the app swaps that width
+   * for TMDB's duotone filter, to draw the logo in one ink.
+   */
+  logoUrl: Schema.String
+}).annotate({ identifier: "SeerrLogo" })
+export type SeerrLogo = typeof SeerrLogo.Type
+
 /**
  * The Seerr lists of a home: the rows enabled in Seerr, in Seerr's order, as Quai Home last read
  * them (each kept an hour). `status` as the requests' (`unavailable`: Seerr didn't answer, the
@@ -27,11 +40,18 @@ export type SeerrList = typeof SeerrList.Type
  */
 export const SeerrLists = Schema.Struct({
   items: Schema.Array(SeerrList),
+  /**
+   * The studios, in Seerr's order: none while their row is disabled in Seerr; no key
+   * from a Quai Home before 3.56. Temporary (docs/temporary-code.md): optional for it.
+   */
+  studios: Schema.optionalKey(Schema.Array(SeerrLogo)),
+  /** The networks, the same way. */
+  networks: Schema.optionalKey(Schema.Array(SeerrLogo)),
   status: RequestsStatus
 }).annotate({ identifier: "SeerrLists" })
 export type SeerrLists = typeof SeerrLists.Type
 
-/** The titles of a Seerr list after its first ones, a page (20) at a time. */
+/** The titles of a Seerr list after its first ones, or a studio's or a network's, a page (20) at a time. */
 export const SeerrListPage = Schema.Struct({
   titles: Schema.Array(SearchResult),
   /** Whether a page follows this one: 100 titles at most are listed. */
@@ -49,7 +69,7 @@ export class SeerrListsGroup extends HttpApiGroup.make("seerrLists")
     }).annotate(OpenApi.Identifier, "listSeerrLists"),
     HttpApiEndpoint.get("page", "/seerr-lists/:id", {
       params: { id: Schema.String },
-      /** From 2 (the first page comes with the lists) to 5. */
+      /** From 2 (the first page comes with the lists), or from 1 for a studio or a network, to 5. */
       query: { page: Schema.String },
       success: SeerrListPage,
       error: HttpApiError.NotFound

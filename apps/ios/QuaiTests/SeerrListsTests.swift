@@ -43,25 +43,25 @@ struct SeerrListsTests {
         #expect(untouched.shown)
         #expect(untouched.rows(of: lists).map(\.id) == ["trending", "popularMovies", "custom-13"])
         // Hidden: no row, the choice of lists kept for when they are shown again.
-        let unchecked = untouched.checking(lists[1], false)
+        let unchecked = untouched.checking(lists[1].id, false)
         #expect(unchecked.rows(of: lists).map(\.id) == ["trending", "custom-13"])
         let hidden = unchecked.toggled()
         #expect(!hidden.shown)
         #expect(hidden.rows(of: lists).isEmpty)
         #expect(hidden.toggled() == unchecked)
         // Checked again; checking one that is, or unchecking one that isn't, changes nothing.
-        #expect(unchecked.checking(lists[1], true) == untouched)
-        #expect(untouched.checking(lists[0], true) == untouched)
-        #expect(unchecked.checking(lists[1], false) == unchecked)
+        #expect(unchecked.checking(lists[1].id, true) == untouched)
+        #expect(untouched.checking(lists[0].id, true) == untouched)
+        #expect(unchecked.checking(lists[1].id, false) == unchecked)
         // A list new in Seerr comes checked; one gone from Seerr leaves no row.
         let newer = try lists + [list("custom-20", [])]
         #expect(unchecked.rows(of: newer).map(\.id) == ["trending", "custom-13", "custom-20"])
-        #expect(unchecked.rows(of: []).isEmpty)
+        #expect(unchecked.rows(of: [SeerrList]()).isEmpty)
     }
 
     @Test func theSearchTabsChoiceIsKeptInTheIPhonesPreferences() throws {
         let lists = try [list("trending", []), list("custom-13", [])]
-        let chosen = SeerrListsOnSearch().checking(lists[1], false).checking(lists[0], false).toggled()
+        let chosen = SeerrListsOnSearch().checking(lists[1].id, false).checking(lists[0].id, false).toggled()
         #expect(chosen.preferences.shown == false)
         #expect(chosen.preferences.unchecked == ["custom-13", "trending"])
         #expect(SeerrListsOnSearch(chosen.preferences) == chosen)
@@ -107,6 +107,55 @@ struct SeerrListsTests {
         #expect(rated.tilePoster.title == "Arrival")
         #expect(rated.tilePoster.line == rated.cardLine)
         #expect(rated.tilePoster.short == "2016")
+    }
+
+    private func lists(_ json: String) throws -> Components.Schemas.SeerrLists {
+        try JSONDecoder().decode(Components.Schemas.SeerrLists.self, from: Data(json.utf8))
+    }
+
+    private let a24 = #"{"id":"studio-41077","name":"A24","logoUrl":"https://image.tmdb.org/t/p/w500/a24.png"}"#
+    private let hbo = #"{"id":"network-49","name":"HBO","logoUrl":"https://image.tmdb.org/t/p/w500/hbo.png"}"#
+
+    @Test func theStudiosThenTheNetworksAreRowsWhileSeerrHasThem() throws {
+        let both = try lists(#"{"items":[],"studios":[\#(a24)],"networks":[\#(hbo)],"status":"ok"}"#)
+        #expect(both.logoRows.map(\.id) == ["studios", "networks"])
+        #expect(both.logoRows.map { $0.logos.map(\.name) } == [["A24"], ["HBO"]])
+        // A row disabled in Seerr, and a Quai Home from before them.
+        #expect(try lists(#"{"items":[],"studios":[],"networks":[\#(hbo)],"status":"ok"}"#).logoRows.map(\.id) == ["networks"])
+        #expect(try lists(#"{"items":[],"status":"ok"}"#).logoRows.isEmpty)
+        // Checked and hidden as the lists are.
+        let chosen = SeerrListsOnSearch().checking("studios", false)
+        #expect(chosen.rows(of: both.logoRows).map(\.id) == ["networks"])
+        #expect(chosen.preferences.unchecked == ["studios"])
+        #expect(chosen.toggled().rows(of: both.logoRows).isEmpty)
+    }
+
+    @Test func aLogoIsLightOnADarkScreenAndDarkOnALightOne() throws {
+        let logo = try JSONDecoder().decode(SeerrLogo.self, from: Data(a24.utf8))
+        #expect(logo.url(on: .dark)?.absoluteString == "https://image.tmdb.org/t/p/w500_filter(duotone,ffffff,bababa)/a24.png")
+        #expect(logo.url(on: .light)?.absoluteString == "https://image.tmdb.org/t/p/w500_filter(duotone,000000,454545)/a24.png")
+    }
+
+    @Test func aStudiosTitlesAreReadFromTheFirstPage() throws {
+        var pages = SeerrListPages(from: 1)
+        #expect(pages.next == 1)
+        // No list has them: there is still a page to read.
+        #expect(pages.hasMore(after: nil))
+        #expect(!pages.cameEmpty)
+        try pages.took(page([title(1)], more: true))
+        #expect(pages.next == 2)
+        #expect(pages.hasMore(after: nil))
+        try pages.took(page([title(2)], more: false))
+        #expect(!pages.hasMore(after: nil))
+        #expect(pages.all(after: []).map(\.tmdbId) == [1, 2])
+        #expect(!pages.cameEmpty)
+        // Seerr silent: nothing came, and the screen says so.
+        var silent = SeerrListPages(from: 1)
+        try silent.took(page([], more: false))
+        #expect(silent.cameEmpty)
+        var list = SeerrListPages()
+        try list.took(page([], more: false))
+        #expect(!list.cameEmpty)
     }
 
     @Test func aQuaiHomeFromBeforeTheSeerrListsIsNotAskedForThem() {

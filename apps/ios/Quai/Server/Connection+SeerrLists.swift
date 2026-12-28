@@ -21,7 +21,7 @@ extension Connection {
     /// One of the home's Seerr lists, by its id; nil once Seerr no longer has it.
     func seerrList(_ id: String) -> SeerrList? { seerrLists?.items.first { $0.id == id } }
 
-    /// A Seerr list's next titles: its page `page`, from 2.
+    /// A Seerr list's next titles: its page `page`, from 2; a studio's or a network's, from 1.
     func seerrListPage(of id: String, page: Int) async throws -> Components.Schemas.SeerrListPage {
         try await reading { try await $0.getSeerrListPage(path: .init(id: id), query: .init(page: String(page))).ok.body.json }
     }
@@ -47,10 +47,11 @@ extension Connection {
 }
 
 /// The Seerr lists of an iPhone's Search tab, before a search (GLOSSARY: Seerr list): whether it
-/// shows them, and the ones it unchecked. A list it never unchecked shows: one new in Seerr does.
+/// shows them, and the ones it unchecked, the studios and the networks among them. One it never unchecked shows: a
+/// list new in Seerr does.
 struct SeerrListsOnSearch: Equatable {
     var shown = true
-    /// The lists unchecked, by id.
+    /// The lists unchecked, by id, and the rows of logos.
     var unchecked: Set<String> = []
 
     init(shown: Bool = true, unchecked: Set<String> = []) {
@@ -63,17 +64,17 @@ struct SeerrListsOnSearch: Equatable {
         self.init(shown: preferences?.shown ?? true, unchecked: Set(preferences?.unchecked ?? []))
     }
 
-    func isChecked(_ list: SeerrList) -> Bool { !unchecked.contains(list.id) }
+    func isChecked(_ id: String) -> Bool { !unchecked.contains(id) }
 
-    /// The lists the Search tab shows as rows, in Seerr's order: none while they are hidden.
-    func rows(of lists: [SeerrList]) -> [SeerrList] { shown ? lists.filter(isChecked) : [] }
+    /// The lists, or the rows of logos, the Search tab shows, in their order: none while they are hidden.
+    func rows<Row: Identifiable<String>>(of rows: [Row]) -> [Row] { shown ? rows.filter { isChecked($0.id) } : [] }
 
     /// Shown made hidden, hidden made shown.
     func toggled() -> SeerrListsOnSearch { SeerrListsOnSearch(shown: !shown, unchecked: unchecked) }
 
-    /// With a list checked or not.
-    func checking(_ list: SeerrList, _ checked: Bool) -> SeerrListsOnSearch {
-        SeerrListsOnSearch(shown: shown, unchecked: checked ? unchecked.subtracting([list.id]) : unchecked.union([list.id]))
+    /// With a list, or a row of logos, checked or not.
+    func checking(_ id: String, _ checked: Bool) -> SeerrListsOnSearch {
+        SeerrListsOnSearch(shown: shown, unchecked: checked ? unchecked.subtracting([id]) : unchecked.union([id]))
     }
 
     /// As the preferences keep it: the unchecked ones by id, sorted.

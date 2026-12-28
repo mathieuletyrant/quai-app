@@ -25,6 +25,13 @@ struct WhatsNew {
             line: String(localized: "Upcoming, Requests, Storage and what needs you, on the Home Screen and the Lock Screen. Approve a request without opening Quai.")
         ),
         Novelty(
+            id: "studiosAndNetworks",
+            systemImage: "building.2",
+            title: String(localized: "Studios and networks, in Search"),
+            line: String(localized: "Disney, A24, Netflix, HBO: tap a logo on the Search tab to see its titles, and which ones you have."),
+            needsHome: seerrLogosHome
+        ),
+        Novelty(
             id: "machineTile",
             systemImage: "cpu",
             title: String(localized: "Your machine on the Home"),
@@ -318,6 +325,8 @@ struct WhatsNew {
     static let languageHome = "3.55.0"
     /// The first Quai Home that reads Seerr's lists, and keeps an iPhone's extra large tiles.
     static let seerrListsHome = "3.55.0"
+    /// The first Quai Home that has Seerr's studios and networks.
+    static let seerrLogosHome = "3.56.0"
     /// The first Quai Home that reads the Usenet download clients, SABnzbd and NZBGet.
     static let usenetHome = "3.56.0"
     /// The first Quai Home that reads the machine it runs on.

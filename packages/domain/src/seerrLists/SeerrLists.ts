@@ -14,6 +14,7 @@ import {
   SeerrListTitles,
   slidersRead
 } from "../integrations/seerrLists.ts"
+import { logoTitles, shownLogos } from "../integrations/seerrLogos.ts"
 import { heldInLibrary } from "../library/Held.ts"
 import { Requests } from "../requests/Requests.ts"
 
@@ -47,7 +48,10 @@ const keptLimit = 500
 export class SeerrLists extends Context.Service<SeerrLists, {
   /** `pull`: Seerr read anew. */
   readonly list: (asked?: { readonly pull?: boolean }) => Effect.Effect<Lists, HomeOffline>
-  /** A list's page after the first (2 to 5); NotFound for another page, a list Seerr no longer has, or no Seerr. */
+  /**
+   * A list's page after the first (2 to 5), or a studio's or a network's (1 to 5: none comes with the
+   * lists); NotFound for another page, one Seerr no longer has, or no Seerr.
+   */
   readonly page: (id: string, page: string) => Effect.Effect<SeerrListPage, HomeOffline | HttpApiError.NotFound>
 }>()("quai/SeerrLists") {
   static readonly layer = Layer.effect(
@@ -90,11 +94,11 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         for (const [path, answer] of kept) kept.set(path, { value: answer.value, at: 0 })
       })
 
-      /** Seerr's rows that are lists, today's date dating what is to come. */
+      /** Seerr's rows, and those that are lists, today's date dating what is to come. */
       const rows = Effect.gen(function*() {
         const today = dayOf(yield* Clock.currentTimeMillis, yield* time.zone)
         const { answered, value } = yield* hourly(slidersRead, (sliders) => sliders)
-        return { rows: Option.map(value, (sliders) => listedRows(sliders, today)), answered }
+        return { rows: Option.map(value, (sliders) => ({ sliders, lists: listedRows(sliders, today) })), answered }
       })
 
       /**
@@ -131,11 +135,12 @@ export class SeerrLists extends Context.Service<SeerrLists, {
             }
             const listed = yield* rows
             if (Option.isNone(listed.rows)) return { items: [], status: "unavailable" }
+            const { lists, sliders } = listed.rows.value
             const [place, pages] = yield* Effect.all([
               placing,
-              Effect.forEach(listed.rows.value, (row) => pageOf(row, 1, listed.answered), { concurrency: 4 })
+              Effect.forEach(lists, (row) => pageOf(row, 1, listed.answered), { concurrency: 4 })
             ], { concurrency: "unbounded" })
-            const items = listed.rows.value.flatMap((row, index): ReadonlyArray<SeerrList> =>
+            const items = lists.flatMap((row, index): ReadonlyArray<SeerrList> =>
               Option.match(pages[index]!.page, {
                 // Never read: left out, the others are lists all the same.
                 onNone: () => [],
@@ -144,18 +149,21 @@ export class SeerrLists extends Context.Service<SeerrLists, {
             )
             // Seerr itself silent, or every list it was asked: what is shown is what was last read.
             const silent = !listed.answered || (pages.length > 0 && pages.every((page) => !page.answered))
-            return { items, status: silent ? "unavailable" : "ok" }
+            return { items, ...shownLogos(sliders), status: silent ? "unavailable" : "ok" }
           }),
 
         page: (id, raw) =>
           Effect.gen(function*() {
             const page = Number(raw)
-            if (!/^\d+$/.test(raw) || page < 2 || page > lastPage || !(yield* reaches)) {
+            if (!/^\d+$/.test(raw) || page < 1 || page > lastPage || !(yield* reaches)) {
               return yield* Effect.fail(new HttpApiError.NotFound())
             }
-            const row = Option.getOrUndefined((yield* rows).rows)?.find((listed) => listed.id === id)
-            if (row === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
-            const read = (yield* pageOf(row, page)).page
+            const { lists, sliders } = Option.getOrElse((yield* rows).rows, () => ({ lists: [], sliders: [] }))
+            // A list's first page came with it.
+            const list = page === 1 ? undefined : lists.find((row) => row.id === id)
+            const titles = list ?? logoTitles(sliders, id)
+            if (titles === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
+            const read = (yield* pageOf(titles, page)).page
             // Seerr silent on a page never read: the list ends where it is.
             if (Option.isNone(read)) return { titles: [], more: false }
             return (yield* placing)(read.value)
