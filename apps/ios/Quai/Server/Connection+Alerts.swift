@@ -29,9 +29,14 @@ extension Connection {
         machineAnswered = true
     }
 
-    /// Whether the tile gallery offers the Machine tile: with a Quai Home that reads its machine, and can.
-    var offersMachine: Bool {
-        WhatsNew.home(health?.version, has: WhatsNew.machineHome) && machine.map { $0.now != nil } != false
+    /// Whether this Quai Home has the machine's read: from before, it isn't asked.
+    var readsMachine: Bool { WhatsNew.home(health?.version, has: WhatsNew.machineHome) }
+
+    /// Whether the tile gallery offers the Machine tile: once Quai Home said it can read its machine.
+    var offersMachine: Bool { Self.offersMachine(home: health?.version, machine: machine) }
+
+    nonisolated static func offersMachine(home version: String?, machine: Components.Schemas.Machine?) -> Bool {
+        WhatsNew.home(version, has: WhatsNew.machineHome) && machine?.now != nil
     }
 
     /// Whether this Quai Home lists its download clients' torrents: the Transfers tile opens them.

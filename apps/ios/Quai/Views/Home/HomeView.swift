@@ -139,11 +139,11 @@ struct HomeView: View {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
-    /// Whether the Home follows its Machine tile: as Transfers', and while the gallery draws it.
+    /// Whether the Home follows its Machine tile: as Transfers', and while the gallery is open, which offers it once read.
     private var machineFollow: HomeFollow {
         HomeFollow(
             tab: tab, active: scenePhase == .active, shown: isShown,
-            hidden: !layout.isOn(.machine) && !(showsGallery && connection.offersMachine)
+            hidden: !layout.isOn(.machine) && !(showsGallery && connection.readsMachine)
         )
     }
 
