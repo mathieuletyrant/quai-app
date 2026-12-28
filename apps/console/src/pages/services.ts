@@ -1,13 +1,5 @@
-import { DownloadClientService, type HomeProtocol, type ServiceCheck, type ServiceSetup } from "@quai/api"
+import { type HomeProtocol, type ServiceCheck, type ServiceSetup, takesLogin } from "@quai/api"
 import { tell, type TextKey } from "../text.ts"
-
-/**
- * A download client takes a login (a user name and a password) where the other services take a key, but
- * SABnzbd, which takes a key; so does Maintainerr, whose API has no key (the login of a web server in front of it).
- */
-export const takesLogin = (service: HomeProtocol.HomeService) =>
-  service === "maintainerr" ||
-  (service !== "sabnzbd" && DownloadClientService.literals.some((client) => client === service))
 
 /** What each outcome reads as, in a pill. */
 const checkLabels: Record<ServiceCheck["outcome"], TextKey> = {

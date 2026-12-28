@@ -1,15 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { inLanguage } from "@quai/api"
 import { torrentStateOf, unknownEta } from "@quai/domain/integrations/downloadClient.ts"
-import {
-  canRemove,
-  downloadProgress,
-  finishedWatchId,
-  makePresence,
-  movedWithinMs,
-  seeds,
-  torrentsWatchId
-} from "@quai/domain/integrations/downloadClients.ts"
+import { canRemove, downloadProgress, movedWithinMs, seeds } from "@quai/domain/integrations/downloadClients.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 import { jobId, sabnzbdClient, secondsLeft } from "@quai/domain/integrations/sabnzbd.ts"
@@ -18,7 +10,7 @@ import { torrentOf, transfersOf } from "@quai/domain/services/Transfers.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixtureText } from "../fixtures.ts"
-import { activity, ctx, dune } from "./clients.ts"
+import { activity, ctx, dune, followed } from "./clients.ts"
 
 // The jobs the fixtures were recorded with, as Radarr and Sonarr give their ids to Quai: in lowercase.
 const bunny = "sabnzbd_nzo_qxuqmlqz"
@@ -29,23 +21,8 @@ const noHistory = JSON.stringify({ history: { slots: [] } })
 const historyOf = (status: string, id = "SABnzbd_nzo_qxuqmlqz") =>
   JSON.stringify({ history: { slots: [{ nzo_id: id, status }] } })
 
-/** SABnzbd's two watches in a home, read as the events each answer makes. */
-const home = (running: ReadonlyArray<string>, services: WatchContext["services"] = ["sabnzbd"]) => {
-  const context = ctx(running.map(activity), services)
-  const watcher = downloadProgress(sabnzbdClient, makePresence()).watcher!
-  const watches = watcher.watches(context)
-  const read = (id: string) => (answer: string, status = 200) =>
-    Effect.map(
-      watcher.read({ watch: watches.find((watch) => watch.id === id)!, status, body: answer }, context),
-      (events) => events.map((event) => [event.type, event.downloadId, event.values])
-    )
-  return {
-    watches,
-    queue: read(torrentsWatchId("sabnzbd")),
-    history: read(finishedWatchId("sabnzbd")),
-    tick: Effect.map(watcher.tick!(context), (events) => events.map((event) => [event.type, event.downloadId]))
-  }
-}
+const home = (running: ReadonlyArray<string>, services?: WatchContext["services"]) =>
+  followed(sabnzbdClient, running, services)
 
 describe("SABnzbd's downloads", () => {
   it("two watches of the jobs followed, their ids in SABnzbd's own case: its queue, and its history", () => {
@@ -103,7 +80,7 @@ describe("SABnzbd's downloads", () => {
 
   it.effect("once it has all of it, the job is in its history: done, while it unpacks and after", () =>
     Effect.gen(function*() {
-      const { history } = home([bunny])
+      const { after: history } = home([bunny])
       const done = [["download.progress", bunny, { progress: 1, bytesPerSecond: 0 }]]
       // Recorded: waiting to be unpacked (`Queued`), then `Completed`.
       expect(yield* history(body("history-unpacking"))).toEqual(done)
@@ -112,7 +89,7 @@ describe("SABnzbd's downloads", () => {
 
   it.effect("moved from the queue to the history between two reads, it isn't removed", () =>
     Effect.gen(function*() {
-      const { history, queue, tick } = home([bunny])
+      const { after: history, queue, tick } = home([bunny])
       yield* TestClock.adjust("5 minutes")
       yield* history(noHistory)
       expect(yield* queue(body("queue-ids"))).toHaveLength(2)
@@ -127,7 +104,7 @@ describe("SABnzbd's downloads", () => {
 
   it.effect("in neither after that moment, it is removed: deleted in SABnzbd, or failed", () =>
     Effect.gen(function*() {
-      const { history, queue, tick } = home([bunny])
+      const { after: history, queue, tick } = home([bunny])
       yield* TestClock.adjust("5 minutes")
       yield* history(noHistory)
       expect(yield* queue(noJob)).toEqual([])
@@ -137,12 +114,12 @@ describe("SABnzbd's downloads", () => {
       const failed = home([bunny])
       yield* failed.queue(noJob)
       yield* TestClock.adjust(movedWithinMs)
-      expect((yield* failed.history(historyOf("Failed"))).map(([type]) => type)).toEqual(["download.removed"])
+      expect((yield* failed.after(historyOf("Failed"))).map(([type]) => type)).toEqual(["download.removed"])
     }))
 
   it.effect("its history not read yet, or not answering, nothing is removed", () =>
     Effect.gen(function*() {
-      const { history, queue, tick } = home([bunny])
+      const { after: history, queue, tick } = home([bunny])
       yield* TestClock.adjust("5 minutes")
       yield* queue(noJob)
       yield* TestClock.adjust("1 minute")
@@ -200,6 +177,20 @@ describe("SABnzbd in Transfers and its service tile", () => {
       addedAt: 1798439615,
       removable: true
     })
+  })
+
+  it("a queue paused whole: its jobs are paused, whatever each says of itself", () => {
+    // Recorded on a queue paused whole: the job itself still says `Queued`.
+    const whole = JSON.stringify({
+      queue: {
+        version: "4.5.5",
+        paused: true,
+        kbpersec: "0.00",
+        slots: [{ nzo_id: "SABnzbd_nzo_a77rjumv", filename: "A", status: "Queued", mb: "214.58", mbleft: "214.58" }]
+      }
+    })
+    const [job] = Option.getOrThrow(readBody(sabnzbdClient.torrentsRead, whole))
+    expect([torrentStateOf(job!), job!.eta]).toEqual(["paused", unknownEta])
   })
 
   it("a job all taken but still in the queue isn't said seeding", () => {

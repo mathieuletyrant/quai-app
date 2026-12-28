@@ -1,4 +1,5 @@
 import { type HomeProtocol, say } from "@quai/api"
+import { jsonRpcBody } from "@quai/domain/integrations/jsonRpc.ts"
 import type { AccessHeader } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
@@ -344,11 +345,10 @@ export const delugeExchange =
           response,
           answer: Option.getOrUndefined(delugeAnswer(text))
         })))
-    const rpcBody = (method: string, params: ReadonlyArray<unknown>) => ({ method, params, id: 1 })
 
     const login = Effect.gen(function*() {
       if (endpoint.password === null) return yield* Effect.fail(error(noPassword))
-      const { answer, response } = yield* asked(post(rpcBody("auth.login", [Redacted.value(endpoint.password)])))
+      const { answer, response } = yield* asked(post(jsonRpcBody("auth.login", [Redacted.value(endpoint.password)])))
       const cookie = delugeCookie(response.headers["set-cookie"])
       if (answer?.result !== true || cookie === null) {
         return yield* Effect.fail(error(say("serviceAuth.wrongPassword")))
@@ -365,19 +365,19 @@ export const delugeExchange =
 
     /** Has the Web UI connect to its daemon: the first it knows, as its own page offers. */
     const connect = Effect.gen(function*() {
-      const hosts = (yield* inSession(post(rpcBody("web.get_hosts", [])))).answer?.result
+      const hosts = (yield* inSession(post(jsonRpcBody("web.get_hosts", [])))).answer?.result
       const host = Array.isArray(hosts) && Array.isArray(hosts[0]) ? hosts[0][0] : undefined
       if (typeof host !== "string") {
         return yield* Effect.fail(error(say("serviceAuth.noDaemon")))
       }
-      yield* asked(post(rpcBody("web.connect", [host])))
+      yield* asked(post(jsonRpcBody("web.connect", [host])))
     })
 
     return Effect.gen(function*() {
       const first = yield* Effect.timeoutOption(inSession(request), delugeHangMs)
       if (Option.isSome(first) && first.value.answer?.error?.code !== 2) return first.value.response
       if (Option.isNone(first)) {
-        const connected = (yield* inSession(post(rpcBody("web.connected", [])))).answer?.result
+        const connected = (yield* inSession(post(jsonRpcBody("web.connected", [])))).answer?.result
         if (connected !== false) return yield* Effect.fail(error(say("serviceAuth.timedOut")))
       }
       yield* connect

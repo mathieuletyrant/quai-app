@@ -2,7 +2,16 @@ import { say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
-import { type DownloadClient, ListedTorrent, TorrentProgress, Transfer, unknownEta } from "./downloadClient.ts"
+import {
+  type DownloadClient,
+  finishedJob,
+  listedJob,
+  ListedTorrent,
+  progressOfSizes,
+  TorrentProgress,
+  Transfer,
+  unknownEta
+} from "./downloadClient.ts"
 import { readAs } from "./Integration.ts"
 
 const service = "sabnzbd"
@@ -31,6 +40,8 @@ type Slot = typeof Slot.Type
 const Queue = Schema.Struct({
   queue: Schema.Struct({
     version: Schema.String,
+    /** The whole queue paused: no job downloads, whatever each says of itself. */
+    paused: Schema.optional(Schema.Boolean),
     /** Kilobytes per second, every job's: SABnzbd takes them one at a time. */
     kbpersec: Schema.String,
     slots: Schema.Array(Slot)
@@ -51,52 +62,46 @@ export const secondsLeft = (timeleft: string | undefined): number => {
   return seconds > 0 ? seconds : unknownEta
 }
 
-const paused = (slot: Slot) => slot.status === "Paused"
-
-/** How far a job is; never done while it is in the queue, which it leaves once it has all of it. */
-const progressOf = (slot: Slot) => {
-  const size = Number(slot.mb)
-  return size > 0 ? Math.min(0.999, Math.max(0, (size - Number(slot.mbleft)) / size)) : 0
-}
+/** Paused itself, or with the whole queue: a job resumed alone stays paused while the queue is. */
+const pausedIn = (queue: Queue["queue"]) => (slot: Slot) => queue.paused === true || slot.status === "Paused"
 
 /**
  * The job that takes the queue's speed: SABnzbd downloads one at a time, the first that isn't
  * paused. Of the jobs in an answer, the first not paused that leads the queue or has started.
  */
-const takingSpeed = (slots: ReadonlyArray<Slot>): Slot | undefined =>
-  slots.find((slot) => !paused(slot) && (slot.index === 0 || Number(slot.mbleft) < Number(slot.mb)))
+const takingSpeed = (queue: Queue["queue"]): Slot | undefined =>
+  queue.slots.find((slot) => !pausedIn(queue)(slot) && (slot.index === 0 || Number(slot.mbleft) < Number(slot.mb)))
 
 const speedOf = (queue: Queue["queue"]) => Math.round(Number(queue.kbpersec) * 1024) || 0
 
-/** What each job in an answer takes, in bytes per second, and the time it has left. */
+/** Each job of an answer: how far it is, what it takes in bytes per second, the time it has left. */
 const going = (queue: Queue["queue"]) => {
-  const active = takingSpeed(queue.slots)
+  const active = takingSpeed(queue)
+  const paused = pausedIn(queue)
   return (slot: Slot) => ({
+    hash: slot.nzo_id,
+    progress: progressOfSizes(Number(slot.mb), Number(slot.mbleft)),
     dlspeed: slot === active ? speedOf(queue) : 0,
-    eta: paused(slot) ? unknownEta : secondsLeft(slot.timeleft)
+    eta: paused(slot) ? unknownEta : secondsLeft(slot.timeleft),
+    paused: paused(slot)
   })
 }
 
-const ProgressOfQueue = readAs(Queue, Schema.Array(TorrentProgress), ({ queue }) => {
-  const now = going(queue)
-  return queue.slots.map((slot) => ({ hash: slot.nzo_id, progress: progressOf(slot), ...now(slot) }))
-})
+const ProgressOfQueue = readAs(
+  Queue,
+  Schema.Array(TorrentProgress),
+  ({ queue }) => queue.slots.map(going(queue)).map(({ paused: _paused, ...progress }) => progress)
+)
 
-const ListedOfQueue = readAs(Queue, Schema.Array(ListedTorrent), ({ queue }) => {
-  const now = going(queue)
-  return queue.slots.map((slot) => ({
-    hash: slot.nzo_id,
-    name: slot.filename,
-    progress: progressOf(slot),
-    state: paused(slot) ? "paused" : "downloading",
-    size: Math.round(Number(slot.mb) * megabyte) || 0,
-    // Usenet sends nothing back.
-    ratio: 0,
-    upspeed: 0,
-    ...now(slot),
-    ...(slot.time_added === undefined ? {} : { added_on: slot.time_added })
-  }))
-})
+const ListedOfQueue = readAs(Queue, Schema.Array(ListedTorrent), ({ queue }) =>
+  queue.slots.map((slot) =>
+    listedJob({
+      ...going(queue)(slot),
+      name: slot.filename,
+      size: Math.round(Number(slot.mb) * megabyte) || 0,
+      ...(slot.time_added === undefined ? {} : { added_on: slot.time_added })
+    })
+  ))
 
 const TransferOfQueue = readAs(Queue, Transfer, ({ queue }) => ({
   dl_info_speed: speedOf(queue),
@@ -114,13 +119,7 @@ const History = Schema.Struct({
 const ProgressOfHistory = readAs(
   History,
   Schema.Array(TorrentProgress),
-  ({ history }) =>
-    history.slots.filter((slot) => slot.status !== "Failed").map((slot) => ({
-      hash: slot.nzo_id,
-      progress: 1,
-      dlspeed: 0,
-      eta: unknownEta
-    }))
+  ({ history }) => history.slots.filter((slot) => slot.status !== "Failed").map((slot) => finishedJob(slot.nzo_id))
 )
 
 /** A job's id in SABnzbd's own case, which it tells them apart by: Radarr's and Sonarr's come to Quai in lowercase. */
@@ -143,8 +142,8 @@ const queueCall = (name: string, ids: ReadonlyArray<string>, more = ""): CallReq
 const refusal = (body: string) => /"status"\s*:\s*false/.test(body) ? say("sabnzbd.refused") : undefined
 
 /**
- * SABnzbd, through its API (`/api`, the question in `mode`, its key added by Quai Home): the one
- * download client on Usenet. A download is a job (`SABnzbd_nzo_…`), in its queue until it has all
+ * SABnzbd, through its API (`/api`, the question in `mode`, its key added by Quai Home): a download
+ * client on Usenet, as NZBGet is. A download is a job (`SABnzbd_nzo_…`), in its queue until it has all
  * of it, then in its history. It takes its jobs one at a time, so the queue's speed is one job's. It
  * seeds nothing and sends nothing: no finished torrents (no seed cleanup, no Free up space), no
  * ratio, no Not connectable alert, nothing sent in the Transfer readings, which it doesn't count for.

@@ -172,7 +172,7 @@ struct TitleDetailView: View {
                     subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
             }
-            if detail?.hasFiles == true, let torrents = torrents?.shown(hasDownloadClient: connection.hasDownloadClient) {
+            if detail?.hasFiles == true, let torrents = torrents?.shown(hasSeedingClient: connection.hasSeedingClient) {
                 TitleTorrentsSection(torrents: torrents, opensTransfersAs: connection.listsTorrents ? item.title : nil)
             }
             ForEach([detailError, torrentsError ?? torrents?.unavailableLine, subtitlesError].compactMap(\.self), id: \.self) { problem in

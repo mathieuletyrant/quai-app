@@ -117,13 +117,18 @@ export const makePresence = () => {
     readonly has: ReadonlySet<string>
     /** Since when each download asked about is missing from this answer, epoch milliseconds. */
     readonly missingSince: ReadonlyMap<string, number>
+    /** When this answer came, epoch milliseconds. */
+    readonly at: number
   }>()
-  /** Missing from this watch's last answer about it, since when; undefined while it has it or didn't say. */
-  const missingSince = (watchId: string, downloadId: string) => {
+  /**
+   * Missing from this watch's last answer about it, since when; undefined while it has it or didn't
+   * say. An answer that lists `every` download says of one it wasn't asked about too: missing since
+   * that answer was last heard.
+   */
+  const missingSince = (watchId: string, downloadId: string, every: boolean) => {
     const answer = answers.get(watchId)
-    return answer?.asked.has(downloadId) === true && !answer.has.has(downloadId)
-      ? answer.missingSince.get(downloadId)
-      : undefined
+    if (answer === undefined || answer.has.has(downloadId)) return undefined
+    return answer.missingSince.get(downloadId) ?? (every ? answer.at : undefined)
   }
   return {
     answered: (
@@ -137,7 +142,8 @@ export const makePresence = () => {
       answers.set(watchId, {
         asked: new Set(asked),
         has,
-        missingSince: new Map(asked.filter((id) => !has.has(id)).map((id) => [id, before?.get(id) ?? now]))
+        missingSince: new Map(asked.filter((id) => !has.has(id)).map((id) => [id, before?.get(id) ?? now])),
+        at: now
       })
     },
     silent: (watchId: string) => {
@@ -151,10 +157,12 @@ export const makePresence = () => {
     inNone: (downloadId: string, reached: ReadonlyArray<DownloadClient>, now: number) => {
       const following = reached.filter((client) => client.follows(downloadId))
       return following.length > 0 && following.every((client) => {
-        const [first, ...after] = progressReads(client, [])
-        const left = missingSince(first!.id, downloadId)
-        return left !== undefined && (after.length === 0 || now - left >= movedWithinMs) &&
-          after.every(({ id }) => missingSince(id, downloadId) !== undefined)
+        const every = client.listsEveryDownload === true
+        const left = missingSince(torrentsWatchId(client.service), downloadId, every)
+        if (left === undefined) return false
+        return client.progressAfterRead === undefined ||
+          (now - left >= movedWithinMs &&
+            missingSince(finishedWatchId(client.service), downloadId, every) !== undefined)
       })
     }
   }

@@ -29,7 +29,7 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Maintainerr, Cleanuparr,
+Transmission, Deluge, rTorrent, SABnzbd, NZBGet, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Maintainerr, Cleanuparr,
 Gluetun, Bazarr, Spotarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
@@ -822,7 +822,7 @@ until the screen is left: **Open** goes to its *Title page* (*Search now* and *I
 once Seerr has sent the title to Radarr or Sonarr.
 
 **Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
-queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).
+queue until it is imported. Its download id is the torrent's hash (or the Usenet job's id).
 _Avoid_: torrent (when it isn't the download client's side), queue item
 
 **Release**. What an indexer offers for a title, to grab: one torrent or NZB with its quality,

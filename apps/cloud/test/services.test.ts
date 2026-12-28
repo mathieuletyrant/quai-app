@@ -781,10 +781,10 @@ describe("a home that downloads with NZBGet", () => {
       expect(home.calls.at(-1)).toMatchObject({
         method: "POST",
         path: "/jsonrpc",
-        body: { method: "editqueue", params: ["GroupPause", "", [2]] }
+        body: { method: "editqueue", params: ["GroupPause", "", [2]], id: 1 }
       })
       yield* transfers.act({ params: { action: "remove" }, payload: job })
-      expect(home.calls.at(-1)?.body).toEqual({ method: "editqueue", params: ["GroupFinalDelete", "", [2]] })
+      expect(home.calls.at(-1)?.body).toEqual({ method: "editqueue", params: ["GroupFinalDelete", "", [2]], id: 1 })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("NZBGet refusing its login: named, no speeds; a command it didn't run is said", () =>

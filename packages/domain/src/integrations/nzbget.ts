@@ -1,27 +1,28 @@
 import { say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { Read } from "../home/HomeReads.ts"
-import { type DownloadClient, ListedTorrent, TorrentProgress, Transfer, unknownEta } from "./downloadClient.ts"
+import {
+  type DownloadClient,
+  etaAt,
+  finishedJob,
+  listedJob,
+  ListedTorrent,
+  progressOfSizes,
+  TorrentProgress,
+  Transfer
+} from "./downloadClient.ts"
 import { readAs } from "./Integration.ts"
+import { jsonRpcBody, jsonRpcRead } from "./jsonRpc.ts"
 
 const service = "nzbget"
 
 /** Where NZBGet's JSON-RPC is served: one path, the question in the body. */
 export const rpcPath = "/jsonrpc"
 
-/** A question to its JSON-RPC. Always with its parameters, even none: a body of text alone would go as a form. */
-export const rpcBody = (method: string, params: ReadonlyArray<unknown> = []) => ({ method, params })
-
 /** Its answer: the `result`, in an envelope. */
 const answer = <A, I>(result: Schema.Codec<A, I>) => Schema.Struct({ result })
 
-const read = <A>(method: string, params: ReadonlyArray<unknown>, schema: Schema.Codec<A, unknown>): Read<A> => ({
-  service,
-  path: rpcPath,
-  body: rpcBody(method, params),
-  schema
-})
+const read = jsonRpcRead(service, rpcPath)
 
 /** What Radarr and Sonarr add to a job they send: its download id is the `*drone` one, not NZBGet's own. */
 const Parameters = Schema.Array(Schema.Struct({ Name: Schema.String, Value: Schema.String }))
@@ -65,12 +66,7 @@ const going = (job: Group) => {
   const speed = job.Status === "DOWNLOADING" && job.DownloadTimeSec > 0
     ? Math.round(bytes(job.DownloadedSizeLo, job.DownloadedSizeHi) / job.DownloadTimeSec)
     : 0
-  return {
-    size,
-    progress: size > 0 ? Math.min(1, Math.max(0, (size - left) / size)) : 0,
-    dlspeed: speed,
-    eta: speed > 0 && left > 0 ? Math.round(left / speed) : unknownEta
-  }
+  return { size, progress: progressOfSizes(size, left), dlspeed: speed, eta: etaAt(left, speed) }
 }
 
 /** The jobs followed among the queue's, by the id Radarr or Sonarr gave each: NZBGet lists them all. */
@@ -83,23 +79,14 @@ const progressOf = (ids: ReadonlyArray<string>) =>
       return [{ hash, progress, dlspeed, eta }]
     }))
 
-const ListedOfGroups = readAs(Groups, Schema.Array(ListedTorrent), ({ result }) =>
-  result.map((job) => {
-    const { dlspeed, eta, progress, size } = going(job)
-    return {
-      hash: String(job.NZBID),
-      name: job.NZBName,
-      // Never done while NZBGet still works on it: seeding is a torrent's.
-      progress: Math.min(0.999, progress),
-      state: job.Status === "PAUSED" ? "paused" : "downloading",
-      size,
-      // Usenet sends nothing back.
-      ratio: 0,
-      dlspeed,
-      upspeed: 0,
-      eta
-    }
-  }))
+const ListedOfGroups = readAs(
+  Groups,
+  Schema.Array(ListedTorrent),
+  ({ result }) =>
+    result.map((job) =>
+      listedJob({ hash: String(job.NZBID), name: job.NZBName, paused: job.Status === "PAUSED", ...going(job) })
+    )
+)
 
 /** A job NZBGet is done with: `SUCCESS/…`, `WARNING/…`, or `FAILURE/…` and `DELETED/…` for one it doesn't have. */
 const History = answer(Schema.Array(Schema.Struct({ Status: Schema.String, Parameters })))
@@ -111,7 +98,7 @@ const finishedOf = (ids: ReadonlyArray<string>) =>
       const hash = droneOf(job)
       return hash === undefined || !ids.includes(hash) || /^(FAILURE|DELETED)/.test(job.Status)
         ? []
-        : [{ hash, progress: 1, dlspeed: 0, eta: unknownEta }]
+        : [finishedJob(hash)]
     }))
 
 const Status = answer(Schema.Struct({
@@ -136,7 +123,7 @@ const queueCall = (command: string, ids: ReadonlyArray<string>): CallRequest => 
   service,
   method: "POST",
   path: rpcPath,
-  body: rpcBody("editqueue", [command, "", ids.map(Number)])
+  body: jsonRpcBody("editqueue", [command, "", ids.map(Number)])
 })
 
 /** What it didn't do, it answers 200 to all the same: a `result` of false, or an `error`. */
@@ -156,6 +143,7 @@ export const nzbgetClient = {
   follows: (downloadId) => /^[0-9a-f]{32}$/i.test(downloadId),
   progressRead: (ids) => read("listgroups", [0], progressOf(ids)),
   progressAfterRead: (ids) => read("history", [false], finishedOf(ids)),
+  listsEveryDownload: true,
   transferRead: read("status", [], TransferOfStatus),
   versionRead: read("version", [], VersionOfAnswer),
   torrentsRead: read("listgroups", [0], ListedOfGroups),

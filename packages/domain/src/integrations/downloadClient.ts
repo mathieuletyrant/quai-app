@@ -6,7 +6,7 @@ import type { Read } from "../home/HomeReads.ts"
 
 /** A download's progress, as the Download flow shows it. */
 export const TorrentProgress = Schema.Struct({
-  /** Its download id (GLOSSARY: download): a torrent's hash, SABnzbd's job id. */
+  /** Its download id (GLOSSARY: download): a torrent's hash, a Usenet job's id. */
   hash: Schema.String,
   /** 0 to 1. */
   progress: Schema.Number,
@@ -25,6 +25,13 @@ export const isTorrentHash = (downloadId: string) => /^([0-9a-f]{40}|[0-9a-f]{64
 
 /** An ETA the client can't tell: qBittorrent's own "unknown" (100 days), which every client's is read as. */
 export const unknownEta = 8_640_000
+
+/** The time left for `left` bytes at `speed` bytes per second; `unknownEta` when nothing comes down, or nothing is left. */
+export const etaAt = (left: number, speed: number) => speed > 0 && left > 0 ? Math.round(left / speed) : unknownEta
+
+/** How far a download of `size` is with `left` still to take, 0 to 1; 0 while its size isn't known. */
+export const progressOfSizes = (size: number, left: number) =>
+  size > 0 ? Math.min(1, Math.max(0, (size - left) / size)) : 0
 
 /**
  * A finished torrent, as Upcoming and Free up space read it: what Cleanuparr's download cleaner
@@ -108,6 +115,28 @@ export const torrentStateOf = (torrent: Pick<ListedTorrent, "state" | "progress"
     ? "seeding"
     : "downloading"
 
+/**
+ * A Usenet client's job as Transfers lists it: downloading or paused. Never seeding, even all taken
+ * (the client still repairs or unpacks it); Usenet sends nothing back, so no ratio and no upload.
+ */
+export const listedJob = (
+  job: Pick<ListedTorrent, "hash" | "name" | "progress" | "size" | "dlspeed" | "eta" | "added_on"> & {
+    readonly paused: boolean
+  }
+): ListedTorrent => {
+  const { paused, ...listed } = job
+  return {
+    ...listed,
+    progress: Math.min(0.999, job.progress),
+    state: paused ? "paused" : "downloading",
+    ratio: 0,
+    upspeed: 0
+  }
+}
+
+/** A Usenet client's job it is done with, in its history: all of it taken. */
+export const finishedJob = (hash: string): TorrentProgress => ({ hash, progress: 1, dlspeed: 0, eta: unknownEta })
+
 export const TorrentFile = Schema.Struct({
   /** Its path under the torrent's folder. */
   name: Schema.String,
@@ -176,6 +205,12 @@ export interface DownloadClient {
    * asked along with it. A download is gone from such a client once neither has it.
    */
   readonly progressAfterRead?: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
+  /**
+   * Its answers list every download it has, whichever are asked for (NZBGet's): the question stays
+   * the same when another download is followed, so Quai Home doesn't ask again, and its last answer
+   * holds for that one too.
+   */
+  readonly listsEveryDownload?: boolean
   readonly transferRead: Read<Transfer>
   /** Its version, as it says it: "v5.1.2", "4.0.6 (38c164933e)". */
   readonly versionRead: Read<string>

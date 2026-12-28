@@ -3,6 +3,7 @@ import {
   journalSourceNames,
   type ServiceCheck,
   type ServiceSetup,
+  takesLogin,
   type WebAddresses,
   type WebAddressField
 } from "@quai/api"
@@ -32,7 +33,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, groupedServices, takesLogin } from "./services.ts"
+import { checkLabel, groupedServices } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 

@@ -1,11 +1,10 @@
-import { type HomeProtocol, journalSourceNames, say, type ServiceCheck } from "@quai/api"
+import { type HomeProtocol, journalSourceNames, say, type ServiceCheck, takesLogin } from "@quai/api"
 import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
 import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { ServiceAuth } from "./ServiceAuth.ts"
-import { takesLogin } from "./ServiceSettings.ts"
 
 /**
  * What the Services page reads to check a service: a route that needs the key (a public one would

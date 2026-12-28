@@ -4,13 +4,13 @@ import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
+  etaAt,
   FinishedTorrent,
   isTorrentHash,
   ListedTorrent,
   TorrentFile,
   TorrentProgress,
-  Transfer,
-  unknownEta
+  Transfer
 } from "./downloadClient.ts"
 import { readAs } from "./Integration.ts"
 import { xmlRpcAnswer, xmlRpcCall, xmlRpcMulticall, type XmlRpcParam } from "./xmlRpc.ts"
@@ -59,7 +59,7 @@ const progressOf = (hashes: ReadonlyArray<string>) =>
         progress: size > 0 ? done / size : 0,
         dlspeed: rate,
         // rTorrent tells no ETA: what is left at the speed it goes.
-        eta: rate > 0 ? Math.round((size - done) / rate) : unknownEta
+        eta: etaAt(size - done, rate)
       }]
     }))
 
@@ -157,7 +157,7 @@ const Listed = readAs(Rows, Schema.Array(ListedTorrent), (rows) =>
       dlspeed: Number(down),
       upspeed: Number(up),
       // rTorrent tells no ETA: what is left at the speed it goes.
-      eta: Number(down) > 0 && left > 0 ? Math.round(left / Number(down)) : unknownEta,
+      eta: etaAt(left, Number(down)),
       added_on: Number(loadedAt),
       tracker: String(trackers ?? "").split("#")[0] ?? ""
     }

@@ -1,22 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import { inLanguage } from "@quai/api"
 import { torrentStateOf, unknownEta } from "@quai/domain/integrations/downloadClient.ts"
-import {
-  canRemove,
-  downloadProgress,
-  finishedWatchId,
-  makePresence,
-  movedWithinMs,
-  seeds,
-  torrentsWatchId
-} from "@quai/domain/integrations/downloadClients.ts"
+import { canRemove, makePresence, movedWithinMs, seeds } from "@quai/domain/integrations/downloadClients.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { nzbgetClient } from "@quai/domain/integrations/nzbget.ts"
 import { sabnzbdClient } from "@quai/domain/integrations/sabnzbd.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixtureText } from "../fixtures.ts"
-import { activity, ctx, dune } from "./clients.ts"
+import { dune, followed } from "./clients.ts"
 
 // The ids Radarr gave the jobs the fixtures were recorded with (`*drone`), which it keeps as their download ids.
 const bunny = "5d2b1f0c9a3e4b7d8c6f1a2b3c4d5e6f"
@@ -26,23 +18,8 @@ const nothing = JSON.stringify({ version: "1.1", result: [] })
 const historyOf = (status: string) =>
   JSON.stringify({ result: [{ Status: status, Parameters: [{ Name: "*drone", Value: bunny.toUpperCase() }] }] })
 
-/** NZBGet's two watches in a home, read as the events each answer makes. */
-const home = (running: ReadonlyArray<string>, services: WatchContext["services"] = ["nzbget"]) => {
-  const context = ctx(running.map(activity), services)
-  const watcher = downloadProgress(nzbgetClient, makePresence()).watcher!
-  const watches = watcher.watches(context)
-  const read = (id: string) => (answer: string, status = 200) =>
-    Effect.map(
-      watcher.read({ watch: watches.find((watch) => watch.id === id)!, status, body: answer }, context),
-      (events) => events.map((event) => [event.type, event.downloadId, event.values])
-    )
-  return {
-    watches,
-    queue: read(torrentsWatchId("nzbget")),
-    history: read(finishedWatchId("nzbget")),
-    tick: Effect.map(watcher.tick!(context), (events) => events.map((event) => [event.type, event.downloadId]))
-  }
-}
+const home = (running: ReadonlyArray<string>, services?: WatchContext["services"]) =>
+  followed(nzbgetClient, running, services)
 
 describe("NZBGet's downloads", () => {
   it("two watches while a job is followed, of its whole queue and its history: it lists every job", () => {
@@ -52,14 +29,14 @@ describe("NZBGet's downloads", () => {
         id: "nzbget:torrents",
         service: "nzbget",
         path: "/jsonrpc",
-        body: { method: "listgroups", params: [0] },
+        body: { method: "listgroups", params: [0], id: 1 },
         everySeconds: 5
       },
       {
         id: "nzbget:finished",
         service: "nzbget",
         path: "/jsonrpc",
-        body: { method: "history", params: [false] },
+        body: { method: "history", params: [false], id: 1 },
         everySeconds: 5
       }
     ])
@@ -120,7 +97,7 @@ describe("NZBGet's downloads", () => {
 
   it.effect("in its history once done; moved there between two reads, it isn't removed", () =>
     Effect.gen(function*() {
-      const { history, queue, tick } = home([bunny])
+      const { after: history, queue, tick } = home([bunny])
       yield* TestClock.adjust("5 minutes")
       yield* history(nothing)
       expect(yield* queue(body("listgroups"))).toHaveLength(1)
@@ -138,7 +115,7 @@ describe("NZBGet's downloads", () => {
 
   it.effect("in neither after that moment, failed or deleted: removed", () =>
     Effect.gen(function*() {
-      const { history, queue, tick } = home([bunny])
+      const { after: history, queue, tick } = home([bunny])
       yield* TestClock.adjust("5 minutes")
       yield* history(nothing)
       yield* queue(nothing)
@@ -149,17 +126,33 @@ describe("NZBGet's downloads", () => {
         const gone = home([bunny])
         yield* gone.queue(nothing)
         yield* TestClock.adjust(movedWithinMs)
-        expect((yield* gone.history(historyOf(status))).map(([type]) => type)).toEqual(["download.removed"])
+        expect((yield* gone.after(historyOf(status))).map(([type]) => type)).toEqual(["download.removed"])
       }
       // A warning is still a job it has; its id is read whatever its case.
       const warned = home([bunny])
       yield* warned.queue(nothing)
-      expect((yield* warned.history(historyOf("WARNING/SCRIPT"))).map(([type]) => type)).toEqual(["download.progress"])
+      expect((yield* warned.after(historyOf("WARNING/SCRIPT"))).map(([type]) => type)).toEqual(["download.progress"])
+    }))
+
+  it.effect("a download followed after its history was last read is removed all the same: its answers list every job", () =>
+    Effect.gen(function*() {
+      // Sintel alone is followed: both lists answer, and stay as they are from then on.
+      const presence = makePresence()
+      const first = followed(nzbgetClient, [sintel], ["nzbget"], presence)
+      yield* TestClock.adjust("5 minutes")
+      yield* first.queue(nothing)
+      yield* first.after(nothing)
+      // Big Buck Bunny is followed too, and is in neither: NZBGet's answers don't change, so none is sent again.
+      const both = followed(nzbgetClient, [sintel, bunny], ["nzbget"], presence)
+      expect(both.watches).toEqual(first.watches)
+      expect(yield* both.tick).toEqual([])
+      yield* TestClock.adjust(movedWithinMs)
+      expect(yield* both.tick).toEqual([["download.removed", sintel], ["download.removed", bunny]])
     }))
 
   it.effect("NZBGet refusing its login says nothing: nothing is removed", () =>
     Effect.gen(function*() {
-      const { history, queue, tick } = home([bunny])
+      const { after: history, queue, tick } = home([bunny])
       yield* TestClock.adjust("5 minutes")
       yield* queue(nothing)
       expect(yield* history("", 401)).toEqual([])

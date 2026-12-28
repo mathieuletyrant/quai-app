@@ -851,7 +851,7 @@ describe("NZBGet's JSON-RPC", () => {
     service: "nzbget",
     method: "POST",
     path: "/jsonrpc",
-    body: { method: "listgroups", params: [0] }
+    body: { method: "listgroups", params: [0], id: 1 }
   })
 
   it.effect("its question goes as JSON, with its control login as Basic auth; without one, none is sent", () => {
@@ -864,7 +864,7 @@ describe("NZBGet's JSON-RPC", () => {
       expect([seen[0]!.method, seen[0]!.url.href, seen[0]!.body]).toEqual([
         "POST",
         "http://nzbget:6789/jsonrpc",
-        "{\"method\":\"listgroups\",\"params\":[0]}"
+        "{\"method\":\"listgroups\",\"params\":[0],\"id\":1}"
       ])
       expect(seen[0]!.headers["authorization"]).toBe(`Basic ${Buffer.from("nzbget:secret").toString("base64")}`)
       yield* run.pipe(Effect.provide(callsWith(() => ({ json: { result: [] } }), seen, configLayer({ nzbget: open }))))

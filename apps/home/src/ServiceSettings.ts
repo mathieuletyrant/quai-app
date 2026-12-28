@@ -1,12 +1,12 @@
 import {
   type AccessHeaderInput,
-  DownloadClientService,
   type HomeProtocol,
   InvalidService,
   say,
   type ServiceInput,
   type ServiceSetup,
   SetByEnvironment,
+  takesLogin,
   type WebAddresses,
   type WebAddressField
 } from "@quai/api"
@@ -56,16 +56,6 @@ export const writePrivateFile = (fs: FileSystem.FileSystem, path: string, text: 
     Effect.mapError((cause) => new StoreError({ message: `could not write ${path}`, cause }))
   )
 }
-
-/**
- * The services that take a login rather than a key: the download clients but SABnzbd, which takes a
- * key, and Maintainerr, whose API has no key (a login is then the one of a web server in front of it).
- */
-export const takesLogin = (
-  service: HomeService
-): service is Exclude<DownloadClientService, "sabnzbd"> | "maintainerr" =>
-  service === "maintainerr" ||
-  (service !== "sabnzbd" && DownloadClientService.literals.some((client) => client === service))
 
 /** A saved service as `ServiceAuth` uses it. A download client may log in without a user name. */
 export const endpointOf = (service: HomeService, saved: SavedService): Endpoints[HomeService] =>

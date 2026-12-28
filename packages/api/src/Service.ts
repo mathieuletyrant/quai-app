@@ -44,6 +44,14 @@ export const DownloadClientService = Service.pick([
 export type DownloadClientService = typeof DownloadClientService.Type
 
 /**
+ * The services that take a login rather than a key: the download clients but SABnzbd, which takes a
+ * key, and Maintainerr, whose API has no key (a login is then the one of a web server in front of it).
+ */
+export const takesLogin = (service: string): service is Exclude<DownloadClientService, "sabnzbd"> | "maintainerr" =>
+  service === "maintainerr" ||
+  (service !== "sabnzbd" && DownloadClientService.literals.some((client) => client === service))
+
+/**
  * The download clients that seed what they finished: the torrent ones. Only their finished torrents
  * are read (seed cleanups, Free up space, a title's torrents, the ratios); SABnzbd and NZBGet, on
  * Usenet, have none.
