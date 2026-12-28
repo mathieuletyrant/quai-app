@@ -85,7 +85,7 @@ final class Connection {
     }
     /// This iPhone's own flows, as last read; nil until read once.
     var flows: [Components.Schemas.Flow]?
-    /// This iPhone's preferences as last read (notifications, Home tiles); nil until read once.
+    /// This iPhone's preferences as last read (notifications, Home tiles); nil until Quai Home answered once.
     var devicePreferences: Components.Schemas.DevicePreferences?
     /// The events and buttons flows are built from, as last read; nil until read once.
     var flowCatalog: FlowCatalog?
@@ -117,6 +117,24 @@ final class Connection {
     /// What Quai Home said of itself, read through the Cloud: its version, the Cloud's, the update out.
     private(set) var health: Components.Schemas.Health?
     private var session: ServerSession?
+    /// Where what this iPhone reads of its home is kept between launches; none while it isn't paired.
+    private var lastRead: LastRead? { session.map { LastRead.of(token: $0.token, in: lastReadRoot) } }
+    @ObservationIgnored private var lastReadRoot = LastRead.root
+    /// A test's client, in place of the one found on the session's addresses.
+    @ObservationIgnored private var fixedClient: Client?
+    /// What was read since the app launched: what `showLastRead` put on screen wasn't.
+    @ObservationIgnored private var readSinceLaunch: Set<PartialKeyPath<Connection>> = []
+    /// Once what was last read is on screen, or on its way there.
+    @ObservationIgnored private var showing: Task<Void, Never>?
+    /// What each value's file holds, as far as this launch knows: shown from it, or written to it.
+    @ObservationIgnored private var inFile: [PartialKeyPath<Connection>: AnyHashable] = [:]
+    /// What stays on the iPhone between launches, by the name of each value's file: the Home's tiles, so each
+    /// waits at its own place, and the library, megabytes the Library tab shows at once. Nothing else: the
+    /// Home's tiles fill together once Quai Home answers, and a state shown out of date would be wrong.
+    private static let lastReadFiles: [PartialKeyPath<Connection>: String] = [
+        \Connection.library: "library",
+        \Connection.devicePreferences: "devicePreferences",
+    ]
     var pendingPlayback = PendingPlayback()
     /// The server at the address that answers, kept until a call can't reach it, the network changes or
     /// the app comes back in front.
@@ -178,6 +196,63 @@ final class Connection {
     init() {
         session = ServerSession.stored()
         serverURL = session?.urls.first
+    }
+
+    #if DEBUG
+    /// A connection already paired, on a client and a folder of its own: a test's.
+    init(session: ServerSession, client: Client, lastReadRoot: URL) {
+        self.session = session
+        serverURL = session.urls.first
+        self.lastReadRoot = lastReadRoot
+        fixedClient = client
+    }
+    #endif
+
+    /// At launch: what this iPhone last read of its home, on screen at once, while Quai Home is
+    /// asked again. Once per launch, and every read waits for it: a read that began before would
+    /// ask for a whole library this iPhone already has, and its answer would be shown over.
+    func showLastRead() async {
+        if showing == nil { showing = Task { await self.showWhatWasLastRead() } }
+        await showing?.value
+    }
+
+    /// Read off the main thread: a library runs to megabytes.
+    private func showWhatWasLastRead() async {
+        guard let lastRead else { return }
+        let held = await Task.detached(priority: .userInitiated) { lastRead.lists() }.value
+        // Left, or paired with another home, meanwhile: not this home's.
+        guard self.lastRead == lastRead else { return }
+        show(held.library, as: \.library)
+        // Only the Home's tiles: `devicePreferences` stays nil until Quai Home answers, so nothing
+        // is saved from what an earlier launch read.
+        if devicePreferences == nil, let preferences = held.devicePreferences {
+            homeLayout = HomeLayout(preferences.homeTiles)
+            inFile[\Connection.devicePreferences] = AnyHashable(preferences)
+        }
+    }
+
+    private func show<Value: Hashable>(_ held: Value?, as value: ReferenceWritableKeyPath<Connection, Value?>) {
+        guard let held, self[keyPath: value] == nil else { return }
+        self[keyPath: value] = held
+        inFile[value] = AnyHashable(held)
+    }
+
+    /// Whether Quai Home answered this value since the app launched: a screen that reads something
+    /// once reads it then, even when the last launch's is on screen.
+    func isRead(_ value: PartialKeyPath<Connection>) -> Bool { readSinceLaunch.contains(value) }
+
+    /// Whether this iPhone knows its Home's tiles: read from Quai Home, or kept from an earlier launch.
+    var knowsHomeTiles: Bool { devicePreferences != nil || inFile[\Connection.devicePreferences] != nil }
+
+    /// Writes what Quai Home just answered for the next launch, when it is one of the values that
+    /// stay and isn't what its file already holds (a library that hasn't changed, a poll). Compared
+    /// with the file, not with the screen: the screen may be ahead (a request just decided).
+    func remember(_ read: some Hashable & Encodable, of value: PartialKeyPath<Connection>) {
+        guard let lastRead, let name = Self.lastReadFiles[value] else { return }
+        let answer = AnyHashable(read)
+        guard inFile[value] != answer else { return }
+        inFile[value] = answer
+        lastRead.keep(read, named: name)
     }
 
     // MARK: Pairing
@@ -258,6 +333,10 @@ final class Connection {
     func disconnect() {
         ServerSession.clear()
         PendingReports.clear()
+        LastRead.clear(lastReadRoot)
+        UserDefaults.standard.removeObject(forKey: HomeShown.storageKey)
+        readSinceLaunch = []
+        inFile = [:]
         session = nil
         server.forget()
         serverURL = nil
@@ -351,6 +430,7 @@ final class Connection {
     /// A client on the address that answers first, the same until it no longer does.
     func requiredClient() async throws -> Client {
         guard let session else { throw ConnectionError.unreachable }
+        if let fixedClient { return fixedClient }
         #if DEBUG
         if let readDelay { try await Task.sleep(for: readDelay) }
         #endif
@@ -376,9 +456,14 @@ final class Connection {
         _ value: ReferenceWritableKeyPath<Connection, Value?>,
         _ call: (Client) async throws -> Value
     ) async {
+        await showLastRead()
+        let home = lastRead
         do {
-            self[keyPath: value] = try await reading(call)
+            let read = try await reading(call)
+            self[keyPath: value] = read
             didRead(value)
+            // Still the home that was asked: an answer that comes after leaving it isn't written for the next one.
+            if home == lastRead, let answer = read as? any Hashable & Encodable { remember(answer, of: value) }
         } catch {
             didFail(error, value)
         }
@@ -422,7 +507,10 @@ final class Connection {
     /// Why a value couldn't be read, for its screen; nil once it was, or while the server is out of reach.
     func failure(of value: PartialKeyPath<Connection>) -> String? { failures[value] }
 
-    func didRead(_ value: PartialKeyPath<Connection>) { say(nil, of: value) }
+    func didRead(_ value: PartialKeyPath<Connection>) {
+        readSinceLaunch.insert(value)
+        say(nil, of: value)
+    }
 
     func didFail(_ error: any Error, _ value: PartialKeyPath<Connection>) {
         switch ReadFailure(error, shown: failure(of: value)) {

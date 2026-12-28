@@ -1,5 +1,6 @@
 import { say } from "@quai/api"
 import { Option, Schema } from "effect"
+import { movingAnswerKeptMs } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   FinishedTorrent,
@@ -217,12 +218,15 @@ export const delugeClient = {
   service,
   follows: isTorrentHash,
   progressRead: (hashes) => rpc("core.get_torrents_status", [{ id: hashes }, progress.fields], progress.schema),
-  transferRead: sessionRead,
+  transferRead: { ...sessionRead, keptMs: movingAnswerKeptMs },
   versionRead: {
     ...rpc("daemon.get_version", [], readAs(answer(Schema.String), Schema.String, (body) => body.result)),
     tolerated: true
   },
-  torrentsRead: rpc("core.get_torrents_status", [{}, listed.fields], listed.schema),
+  torrentsRead: {
+    ...rpc("core.get_torrents_status", [{}, listed.fields], listed.schema),
+    keptMs: movingAnswerKeptMs
+  },
   seeding: {
     finishedRead: rpc("core.get_torrents_status", [{}, finished.fields], finished.schema),
     filesRead: (hash) => rpc("core.get_torrent_status", [hash, ["files"]], Files)

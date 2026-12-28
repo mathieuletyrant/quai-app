@@ -1,10 +1,11 @@
 import {
   CurrentDevice,
   type DeviceId,
+  DownloadClientService,
   type Fix,
   type Fixes as FixList,
   FixFailed,
-  type FixService,
+  FixService,
   FixSettings,
   type GrabRelease,
   HomeOffline,
@@ -17,7 +18,6 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { HttpApiError } from "effect/http-api"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { type CallRequest, HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
@@ -81,16 +81,6 @@ const decodeHidden = Schema.decodeUnknownOption(Hidden)
 
 type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
-/** The services the To fix rules read: a pull reads them all again. */
-const fixServices: ReadonlyArray<FixService> = [
-  "radarr",
-  "sonarr",
-  "reclaimerr",
-  "maintainerr",
-  "cleanuparr",
-  "prowlarr"
-]
-
 /**
  * Whether the iPhone asking sees the To fix list it has worked out: what's new on it isn't
  * notified to that iPhone. Off for another screen built on it (Upcoming), which shows only part.
@@ -114,6 +104,9 @@ const withLibraryId = (fix: Fix): Fix => {
   if (ref?._tag === "NotMonitoredSeries") return { ...fix, libraryId: LibraryId.series(ref.seriesId) }
   return fix
 }
+
+/** The services To fix reads: a write to one of them outdates the list worked out before it. */
+const fixServices = [...FixService.literals, ...DownloadClientService.literals, "seerr"] as const
 
 /**
  * The To fix list (packages/api `Fixes.ts`): fixed rules run on what Quai Home reads, a worked-out
@@ -174,7 +167,6 @@ export class Fixes extends Context.Service<Fixes, {
       const link = yield* HomeLink
       const journal = yield* Journal
       const notices = yield* FixNotices
-      const changes = yield* HomeChanges
 
       /** A write (or a read that must succeed) through Quai Home: its failure, or the service's refusal, in words. */
       const write = (call: CallRequest, options?: { readonly timeoutMs?: number }) =>
@@ -401,12 +393,11 @@ export class Fixes extends Context.Service<Fixes, {
       const toFix = yield* workedOutList<WorkedOut, HomeOffline, never>({
         name: "fixes",
         everyMs: workedOutEveryMs,
+        // A title deleted takes its fixes with it; a release grabbed, its No source; a tracker
+        // enabled, its Ratio back. Not what it never reads: a playback paused, a subtitle searched.
+        changed: reads.writtenSoFar(fixServices),
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
-            // A pull reads every service again: what was read a moment ago may be what it pulls for.
-            if (why === "pull") {
-              yield* Effect.forEach(fixServices, (service) => reads.forget(service), { discard: true })
-            }
             const next = carryOver(before?.value, yield* detect(), startedAt)
             const shown = yield* shownOf(next)
             const device = yield* Effect.serviceOption(CurrentDevice)
@@ -430,8 +421,6 @@ export class Fixes extends Context.Service<Fixes, {
         })
 
       const changing = toFix.changing
-      // A title deleted takes its fixes with it; a release grabbed, its No source; a tracker enabled, its Ratio back.
-      yield* changes.follow(["titleDeleted", "releaseGrabbed", "trackerSwitched"], { waited: changing })
 
       const check = toFix.check
 
@@ -668,22 +657,19 @@ export class Fixes extends Context.Service<Fixes, {
           )),
 
         deleteTitle: (id) =>
-          changes.changing(
-            "titleDeleted",
-            Effect.flatMap(
-              offering(id, "delete"),
-              (found) =>
-                acted(
-                  "delete",
-                  say("fixes.deleted"),
-                  found,
-                  onMedia(found, say("fixes.nothingToDelete"), (adapter, target) =>
-                    isNotMonitored(target)
-                      ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
-                      : undefined)
-                )
-            )
-          ),
+          changing(Effect.flatMap(
+            offering(id, "delete"),
+            (found) =>
+              acted(
+                "delete",
+                say("fixes.deleted"),
+                found,
+                onMedia(found, say("fixes.nothingToDelete"), (adapter, target) =>
+                  isNotMonitored(target)
+                    ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
+                    : undefined)
+              )
+          )),
 
         releases: (id) =>
           offering(id, "searchReleases").pipe(
@@ -692,24 +678,15 @@ export class Fixes extends Context.Service<Fixes, {
           ),
 
         disable: (id) =>
-          changes.changing(
-            "trackerSwitched",
-            onTracker(
-              id,
-              "disable",
-              say("fixes.trackerDisabled")
-            )
-          ),
-        enable: (id) =>
-          changes.changing(
-            "trackerSwitched",
-            onTracker(id, "enable", say("fixes.trackerEnabled"))
-          ),
+          changing(onTracker(
+            id,
+            "disable",
+            say("fixes.trackerDisabled")
+          )),
+        enable: (id) => changing(onTracker(id, "enable", say("fixes.trackerEnabled"))),
 
         grab: (id, release) =>
-          changes.changing(
-            "releaseGrabbed",
-            // Still without a file now: a title that got one in the meantime is no longer a problem (404).
+          changing( // Still without a file now: a title that got one in the meantime is no longer a problem (404).
             Effect.flatMap(offering(id, "searchReleases"), (found) =>
               acted(
                 "grab",

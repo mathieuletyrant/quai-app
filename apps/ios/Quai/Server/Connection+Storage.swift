@@ -28,7 +28,7 @@ extension Connection {
     }
 
     /// The titles no longer in the library whose torrents only seed, with their posters and seed
-    /// times: the large Storage tile's line, Storage's row and its sheet. Quai Home works the list out every 15 minutes and serves it at once;
+    /// times: the large Storage tile's line, Storage's row and its sheet. Quai Home works the list out when it is read and keeps it 15 minutes;
     /// `now` (a pull) works it out again.
     func loadSeedingOnly(now: Bool = false) async {
         await read(\.seedingOnly) {

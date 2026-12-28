@@ -4,6 +4,44 @@ import SwiftUI
 /// kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
 /// a service tile among them for each service (`services:radarr`), and a tile for each Seerr list
 /// (`seerr:trending`).
+/// What the Home had to show the last time Quai Home had answered everything: its tiles by name and the
+/// counts' row, a line each, kept on this iPhone. At the next launch each keeps its place while Quai Home is
+/// waited for. A Seerr list's tile carries the list's name after a tab: its header says it while it waits.
+struct HomeShown: Equatable {
+    static let storageKey = "homeShown"
+    /// Not a tile's name: none is a single word starting so.
+    private static let counts = "counts-row"
+
+    let names: String
+
+    init(names: String) { self.names = names }
+
+    init(tiles: [HomeTile], counts: Bool, listName: (HomeTile) -> String? = { _ in nil }) {
+        let lines = tiles.map { tile in
+            // On one line, whatever Seerr calls the list.
+            let name = listName(tile)?.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
+            return name.map { "\(tile.id)\t\($0)" } ?? tile.id
+        }
+        names = (lines + (counts ? [Self.counts] : [])).joined(separator: "\n")
+    }
+
+    /// Each line's list name by its tile's name; none is an empty one.
+    private var lines: [Substring: Substring] {
+        names.split(separator: "\n").reduce(into: [:]) { lines, line in
+            let parts = line.split(separator: "\t", maxSplits: 1)
+            if let id = parts.first { lines[id] = parts.count > 1 ? parts[1] : "" }
+        }
+    }
+
+    func had(_ tile: HomeTile) -> Bool { lines[Substring(tile.id)] != nil }
+    var hadCounts: Bool { lines[Substring(Self.counts)] != nil }
+
+    /// The name a Seerr list's tile had, when it was kept.
+    func listName(of tile: HomeTile) -> String? {
+        lines[Substring(tile.id)].flatMap { $0.isEmpty ? nil : String($0) }
+    }
+}
+
 enum HomeTile: Hashable, Identifiable {
     case upcoming, addedToLibrary, wanted, downloaded
     /// The first Seerr list of the home, where For you was: it holds that list's place on a Home that

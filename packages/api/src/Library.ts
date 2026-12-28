@@ -520,8 +520,9 @@ const id = { id: Schema.String }
 export class LibraryGroup extends HttpApiGroup.make("library")
   .add(
     // `unless`: the `version` of the library the app holds. Still the same: 304, and nothing is sent.
+    // `read=now` (a pull to refresh): Radarr and Sonarr are read anew, not from their answers kept.
     HttpApiEndpoint.get("library", "/library", {
-      query: { unless: Schema.optionalKey(Schema.String) },
+      query: { unless: Schema.optionalKey(Schema.String), read: Schema.optionalKey(Schema.Literal("now")) },
       success: [Library, HttpApiSchema.Empty(304)]
     })
       .annotate(OpenApi.Identifier, "getLibrary")

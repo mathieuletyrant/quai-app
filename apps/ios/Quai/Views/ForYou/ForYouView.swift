@@ -108,7 +108,7 @@ struct ForYouView: View {
             .task {
                 requests.requested = { _ in await connection.loadSuggestions() }
                 await connection.loadSuggestions()
-                if connection.library == nil { await connection.loadLibrary() }
+                if !connection.isRead(\.library) { await connection.loadLibrary() }
             }
             .titleRequests(requests)
             .failureAlert(asking)

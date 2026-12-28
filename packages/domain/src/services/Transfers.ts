@@ -13,7 +13,7 @@ import {
 import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { type CallRequest, HomeLink, linkedHome } from "../home/HomeLink.ts"
-import { answerKeptMs, AnswersKeptFor, HomeReads, type Read } from "../home/HomeReads.ts"
+import { HomeReads, type Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   type ListedTorrent,
@@ -134,8 +134,7 @@ export class Transfers extends Context.Service<Transfers, {
             (client) => Effect.map(reads.read(read(client)), (answer) => [client, answer] as const),
             { concurrency: "unbounded" }
           )
-          // The app follows both: a speed of a minute ago, as a screen may be shown, would stand still.
-        }).pipe(Effect.provideService(AnswersKeptFor, answerKeptMs))
+        })
 
       const failed = (message: string) => new TorrentActionFailed({ message })
 

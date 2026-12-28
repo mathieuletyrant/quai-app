@@ -19,7 +19,7 @@ import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome, settle } from "../fakeHome.ts"
+import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { TestApp } from "../testApp.ts"
 
@@ -341,6 +341,20 @@ describe("For you routes", () => {
       expect(list.items[1]).toMatchObject({ because: ["Severance"], title: { title: "Silo", rating: 8.1 } })
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a pull works the ideas out again, Seerr and the libraries read anew within the minute", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: library() })
+      yield* api.suggestions({ query: {} })
+      const asked = home.calls.length
+      // Not a pull: the ideas kept, nothing read.
+      yield* api.suggestions({ query: {} })
+      expect(home.calls.length).toBe(asked)
+      yield* api.suggestions({ query: { read: "now" } })
+      const anew = home.calls.slice(asked).map((call) => `${call.service} ${call.path.split("?")[0]}`)
+      expect(anew).toContain("radarr /api/v3/movie")
+      expect(anew).toContain("seerr /api/v1/movie/1084199/recommendations")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("each idea's genres, as TMDB names its kind's", () =>
     Effect.gen(function*() {
       const { api, home } = yield* setUp({ services, answer: library() })
@@ -482,8 +496,7 @@ describe("For you routes", () => {
       )
       expect(yield* because).toEqual(new Set(["Runner", "Nero", "Severance"]))
       yield* fixes.delete({ params: { id: "unmonitored-movie-48" } })
-      // Worked out in the background: an hour before the next on its own.
-      yield* settle
+      // Outdated by the delete: worked out again for this reader.
       expect(yield* because).toEqual(new Set(["Nero", "Severance"]))
     }).pipe(Effect.provide(TestApp)))
 

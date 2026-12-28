@@ -118,7 +118,7 @@ struct TileTitlesView: View {
             }
         }
         .refreshable {
-            async let library: Void = connection.loadLibrary()
+            async let library: Void = connection.loadLibrary(now: true)
             if shows == .downloaded { await connection.loadDownloaded() }
             await library
         }

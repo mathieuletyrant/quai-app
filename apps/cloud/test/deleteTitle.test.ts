@@ -10,7 +10,7 @@ import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect } from "effect"
 import { HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording, settle } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 import { iPhoneAuth } from "./iphoneAuth.ts"
 import { TestApp } from "./testApp.ts"
@@ -198,6 +198,12 @@ const phoneOn = (
       freeUpSpace: () =>
         Effect.map(
           storage.seedingOnly({ query: { read: "now" } }),
+          (list) => list.items.map((item) => item.torrents.map((one) => one.hash))
+        ),
+      /** The list as a screen reads it: the one kept, while it serves. */
+      freeUpSpaceKept: () =>
+        Effect.map(
+          storage.seedingOnly({ query: {} }),
           (list) => list.items.map((item) => item.torrents.map((one) => one.hash))
         ),
       /** The app's journal, its deletions, oldest first. */
@@ -604,6 +610,27 @@ describe("POST /api/library/:id/delete", () => {
       expect(yield* freeUpSpace()).toEqual([[unrelated]])
       yield* remove("movie:12")
       expect(yield* freeUpSpace()).toContainEqual([grabbed, crossSeed])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Free up space is outdated by the delete: nothing read for it until its next reader, who gets it", () =>
+    Effect.gen(function*() {
+      const disk = { ...hardlinked }
+      const { freeUpSpaceKept, home, remove } = yield* phoneOn({
+        "radarr DELETE /api/v3/movie/12": () => {
+          for (const path of ["/downloads/film.mkv", "/downloads/cross-seed/film.mkv"]) {
+            disk[path] = { id: "film", links: 2 }
+          }
+          return { json: {} }
+        }
+      }, { disk })
+      expect(yield* freeUpSpaceKept()).toEqual([[unrelated]])
+      yield* remove("movie:12")
+      yield* settle
+      const reads = home.calls.length
+      yield* TestClock.adjust("1 minute")
+      expect(home.calls.length).toBe(reads)
+      // Within its 15 minutes, and not a pull: the list kept is from before the delete, never served.
+      expect(yield* freeUpSpaceKept()).toContainEqual([grabbed, crossSeed])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("its fix is gone from To fix as soon as it is deleted", () =>

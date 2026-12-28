@@ -8,6 +8,8 @@ extension Connection {
     /// `now` (a pull) has the worked-out lists worked out again.
     func reload(_ tab: AppTab, now: Bool = false) async {
         guard isPaired else { return }
+        // The Home's tiles as last read say what to read.
+        await showLastRead()
         await withDiscardingTaskGroup { group in
             for read in tab.reads {
                 group.addTask { await self.load(read, now: now) }
@@ -34,7 +36,7 @@ extension Connection {
         case .requests: await loadRequests(now: now)
         case .seerrLists: await loadSeerrLists(now: now)
         case .upcoming: await loadUpcoming(now: now)
-        case .library, .downloaded: await loadTitles(read)
+        case .library, .downloaded: await loadTitles(read, now: now)
         case .journal: await loadJournal()
         case .services: await loadServices()
         case .trackers: await loadTrackersTile()
@@ -43,8 +45,8 @@ extension Connection {
     }
 
     /// The library's titles, or those of them that arrived lately.
-    private func loadTitles(_ read: TabRead) async {
-        if read == .downloaded { await loadDownloaded() } else { await loadLibrary() }
+    private func loadTitles(_ read: TabRead, now: Bool) async {
+        if read == .downloaded { await loadDownloaded() } else { await loadLibrary(now: now) }
     }
 
     /// A read that hasn't answered yet: no value, no failure of its own, and the server not out of

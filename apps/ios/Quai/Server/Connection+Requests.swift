@@ -3,8 +3,8 @@ import OpenAPIRuntime
 
 // Seerr's requests: those waiting for approval, and the Seerr user this iPhone requests as.
 extension Connection {
-    /// The requests waiting, as Quai Home last worked them out (every 2 minutes, and after each
-    /// decision); `now` (a pull) has Seerr read anew.
+    /// The requests waiting, as Quai Home last worked them out (kept 2 minutes, and worked out again
+    /// after each decision); `now` (a pull) has Seerr read anew.
     func loadRequests(now: Bool = false) async {
         await read(\.requests) {
             try await $0.listRequests(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json

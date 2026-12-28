@@ -1,7 +1,7 @@
 import { say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   finishedJob,
@@ -130,7 +130,13 @@ const jobs = (ids: ReadonlyArray<string>) => encodeURIComponent(ids.map(jobId).j
 /** The whole queue: its jobs, its speed and its version, in one answer every read of them shares. */
 const queuePath = api("mode=queue")
 
-const read = <A>(schema: Schema.Codec<A, unknown>): Read<A> => ({ service, path: queuePath, schema })
+// One answer for the three reads, kept as long as the one that moves most.
+const read = <A>(schema: Schema.Codec<A, unknown>): Read<A> => ({
+  service,
+  path: queuePath,
+  schema,
+  keptMs: movingAnswerKeptMs
+})
 
 const queueCall = (name: string, ids: ReadonlyArray<string>, more = ""): CallRequest => ({
   service,

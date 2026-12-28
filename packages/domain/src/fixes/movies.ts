@@ -1,6 +1,6 @@
 import { InvalidFix, say } from "@quai/api"
 import { Effect, Option, Result } from "effect"
-import type { Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import {
   echoed,
   epochSeconds,
@@ -37,7 +37,7 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { grabsLookedBackFrom, slowly } from "./WorkedOut.ts"
+import { grabsLookedBackFrom } from "./WorkedOut.ts"
 
 /** What a movie's problem acts on: its blocked download, the movie without a source, or not monitored. */
 export type MovieTarget =
@@ -81,7 +81,12 @@ export const queuedMovie = (records: ReadonlyArray<QueueRecord>): QueuedMedia =>
 }
 
 /** Radarr's queue, with the movies. */
-export const radarrQueue: Read<typeof QueuePage.Type> = { service: "radarr", path: radarrQueuePath, schema: QueuePage }
+export const radarrQueue: Read<typeof QueuePage.Type> = {
+  service: "radarr",
+  path: radarrQueuePath,
+  schema: QueuePage,
+  keptMs: movingAnswerKeptMs
+}
 
 /** A finished download Radarr won't import. Import anyway needs the movie, and no file for it yet. */
 export const blockedMovie = (record: QueueRecord): Detected<MovieTarget> => {
@@ -224,12 +229,12 @@ export const movies: MediaFixes<MovieTarget> = {
     Effect.map(
       Effect.all([
         reads.read(radarrQueue),
-        // What's missing, the grabs and the library move least: read as old as To fix allows.
-        slowly(reads.all({
-          missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing },
+        reads.all({
+          // What's missing moves as little as the grabs and the library.
+          missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing, keptMs: slowAnswerKeptMs },
           grabs: radarrGrabsRead(grabsLookedBackFrom(nowMs)),
           movies: radarrMoviesRead
-        }))
+        })
       ], { concurrency: "unbounded" }),
       ([queue, { values }]) =>
         // The rules need every read.

@@ -12,7 +12,7 @@ import { Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { Alerts } from "../alerts/Alerts.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
-import { AnswersKeptFor, HomeReads } from "../home/HomeReads.ts"
+import { HomeReads } from "../home/HomeReads.ts"
 import { Hub } from "../integrations/Hub.ts"
 import {
   candidatesRead,
@@ -27,13 +27,6 @@ import {
 } from "../integrations/spotarr.ts"
 import { heldInLibrary } from "../library/Held.ts"
 import { hasEnded, WatchedShares } from "./WatchedShares.ts"
-
-/**
- * How long one of Spotarr's answers serves the app: an Identification is followed every few
- * seconds, and what it reads must be what Spotarr says now. The library's answers stay as long as
- * any screen's.
- */
-export const spottedKeptMs = 2_000
 
 type SpottedError = SpottedFailed | HttpApiError.NotFound | HomeOffline
 
@@ -90,7 +83,6 @@ export class Spotted extends Context.Service<Spotted, {
         reaches,
         (has) => has ? Effect.void : Effect.fail(new HttpApiError.NotFound())
       )
-      const fresh = <A, E>(effect: Effect.Effect<A, E>) => Effect.provideService(effect, AnswersKeptFor, spottedKeptMs)
 
       const inLibrary = heldInLibrary(reads)
 
@@ -102,7 +94,7 @@ export class Spotted extends Context.Service<Spotted, {
 
       const list = Effect.gen(function*(): Effect.fn.Return<SpottedList, HomeOffline> {
         if (!(yield* reaches)) return { items: [], shares: [], status: "notConfigured", unavailable: [] }
-        const [answer, library] = yield* Effect.all([fresh(reads.read(candidatesRead)), inLibrary], {
+        const [answer, library] = yield* Effect.all([reads.read(candidatesRead), inLibrary], {
           concurrency: "unbounded"
         })
         if (Option.isNone(answer)) {
@@ -148,7 +140,7 @@ export class Spotted extends Context.Service<Spotted, {
         share: (id, reader) =>
           Effect.gen(function*() {
             yield* reached
-            const answer = yield* fresh(reads.read(shareRead(id)))
+            const answer = yield* reads.read(shareRead(id))
             if (Option.isNone(answer)) {
               return yield* Effect.fail(
                 new SpottedFailed({

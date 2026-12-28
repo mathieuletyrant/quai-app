@@ -20,7 +20,7 @@ import {
 } from "@quai/domain/integrations/seerr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
-import { Requests, requestsWorkedOutEveryMs } from "@quai/domain/requests/Requests.ts"
+import { Requests, requestsKeptMs } from "@quai/domain/requests/Requests.ts"
 import { Effect, Exit, Layer, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -391,8 +391,27 @@ describe("requests routes", () => {
       // Approved in Seerr's own page: the next working out.
       state.pending = []
       expect(yield* ids).toEqual([13])
-      yield* TestClock.adjust(requestsWorkedOutEveryMs)
+      yield* TestClock.adjust(requestsKeptMs)
       expect(yield* ids).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Approve on one decided in Seerr meanwhile is refused, and the list is worked out again all the same", () =>
+    Effect.gen(function*() {
+      const state = {
+        request12: "pending" as "pending" | "approved" | "gone",
+        pending: [12, 13] as ReadonlyArray<number>
+      }
+      const { api } = yield* setUp({ services, answer: seerrAnswers(state) })
+      const ids = Effect.map(api.list({ query: {} }), (list) => list.items.map((request) => request.id))
+      expect(yield* ids).toEqual([12, 13])
+      // Approved in Seerr's own page: nothing is written by Quai, the action alone says the list is outdated.
+      state.request12 = "approved"
+      state.pending = [13]
+      // Seerr's answers are kept a minute, the list two.
+      yield* TestClock.adjust(60_000)
+      expect(yield* ids).toEqual([12, 13])
+      yield* Effect.flip(api.approve({ params: { id: "12" } }))
+      expect(yield* ids).toEqual([13])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("one approved or declined on its Live Activity leaves the list at once too", () =>
@@ -426,14 +445,14 @@ describe("requests routes", () => {
       })
       expect((yield* api.list({ query: {} })).status).toBe("ok")
       silent.on = true
-      yield* TestClock.adjust(requestsWorkedOutEveryMs)
+      yield* TestClock.adjust(requestsKeptMs)
       const kept = yield* api.list({ query: { unavailable: "since" } })
       expect([kept.status, kept.items.map((request) => request.id), kept.unavailableSince])
-        .toEqual(["unavailable", [12, 13], Math.floor((now + requestsWorkedOutEveryMs) / 1000)])
-      yield* TestClock.adjust(requestsWorkedOutEveryMs)
+        .toEqual(["unavailable", [12, 13], Math.floor((now + requestsKeptMs) / 1000)])
+      yield* TestClock.adjust(requestsKeptMs)
       // Still silent: since when it first was. An app that didn't ask gets no since.
       expect((yield* api.list({ query: { unavailable: "since" } })).unavailableSince).toBe(
-        Math.floor((now + requestsWorkedOutEveryMs) / 1000)
+        Math.floor((now + requestsKeptMs) / 1000)
       )
       expect((yield* api.list({ query: {} })).unavailableSince).toBeUndefined()
       silent.on = false

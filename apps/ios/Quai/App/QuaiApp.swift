@@ -69,6 +69,7 @@ struct QuaiApp: App {
                         return connection.health?.version
                     }
                 }
+                .task { await connection.showLastRead() }
                 .task { await connection.watchNetwork() }
                 .task { await connection.watchPushToStartTokens() }
                 .task { await connection.watchActivities() }

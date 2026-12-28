@@ -53,6 +53,9 @@ export const historyEverySeconds = 60
 
 export const historyWatchId = (service: WebhookService) => `history:${service}`
 
+/** Whether a watch is a service's history, read instead of its webhook. */
+export const isHistoryWatch = (watchId: string) => watchId.startsWith("history:")
+
 /** A service's latest history rows, newest first, each with its title. */
 export const historyRead = <S extends WebhookService>(
   service: S

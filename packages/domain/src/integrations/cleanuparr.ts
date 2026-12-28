@@ -16,7 +16,7 @@ import type { Detected, RemovalTarget } from "../fixes/Detected.ts"
 import * as FixId from "../fixes/FixId.ts"
 import type { QueuedMedia } from "../fixes/MediaFixes.ts"
 import { type CopiesLeft, type GoneItem, goneItem, outcomeMetadata, outcomeText } from "../gone/Gone.ts"
-import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { HomeReads, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import { withMetadata } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
@@ -99,7 +99,8 @@ export type QueueCleanerSettings = typeof QueueCleanerSettings.Type
 export const settingsRead: Read<QueueCleanerSettings> = {
   service: "cleanuparr",
   path: "/api/configuration/queue_cleaner",
-  schema: QueueCleanerSettings
+  schema: QueueCleanerSettings,
+  keptMs: slowAnswerKeptMs
 }
 
 /** `StallRuleResponse` and `SlowRuleResponse`: which downloads a rule covers, and its limit. */
@@ -114,12 +115,14 @@ export type QueueRules = typeof QueueRules.Type
 export const stallRulesRead: Read<QueueRules> = {
   service: "cleanuparr",
   path: "/api/queue-rules/stall",
-  schema: QueueRules
+  schema: QueueRules,
+  keptMs: slowAnswerKeptMs
 }
 export const slowRulesRead: Read<QueueRules> = {
   service: "cleanuparr",
   path: "/api/queue-rules/slow",
-  schema: QueueRules
+  schema: QueueRules,
+  keptMs: slowAnswerKeptMs
 }
 
 /** `JobInfo`: when the queue cleaner runs next (none when it isn't scheduled). */

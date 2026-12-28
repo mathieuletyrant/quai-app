@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, inLanguage, QuaiApi, shareLinkMaxLength } from "@quai/api"
-import { retryCall, spottedOf } from "@quai/domain/integrations/spotarr.ts"
-import { spottedKeptMs } from "@quai/domain/spotted/Spotted.ts"
+import { retryCall, spottedKeptMs, spottedOf } from "@quai/domain/integrations/spotarr.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"

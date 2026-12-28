@@ -72,7 +72,7 @@ struct LibraryView: View {
                     .padding(.bottom, 8)
             }
             // Read each time the tab opens (`RootView`).
-            .refreshable { await connection.loadLibrary() }
+            .refreshable { await connection.loadLibrary(now: true) }
         }
         .titleOpening($opening)
     }

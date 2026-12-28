@@ -1,7 +1,7 @@
 import { say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { Read } from "../home/HomeReads.ts"
+import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   etaAt,
@@ -156,9 +156,9 @@ export const nzbgetClient = {
   follows: (downloadId) => /^[0-9a-f]{32}$/i.test(downloadId),
   progressRead: (ids) => readFor(ids, "listgroups", [0], progressOf(ids)),
   progressAfterRead: (ids) => readFor(ids, "history", [false], finishedOf(ids)),
-  transferRead: read("status", [], TransferOfStatus),
+  transferRead: { ...read("status", [], TransferOfStatus), keptMs: movingAnswerKeptMs },
   versionRead: read("version", [], VersionOfAnswer),
-  torrentsRead: read("listgroups", [0], ListedOfGroups),
+  torrentsRead: { ...read("listgroups", [0], ListedOfGroups), keptMs: movingAnswerKeptMs },
   notConnectable: {},
   pausing: {
     pause: (ids) => [queueCall("GroupPause", ids)],

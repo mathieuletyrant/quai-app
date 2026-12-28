@@ -1,10 +1,9 @@
 import { type HomeOffline, type Suggestion, type Suggestions as SuggestionsList, type TitleKind } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
-import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeDocuments, HomeLink, linkedHome, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
+import { workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds } from "../integrations/arr.ts"
 import type { Watched } from "../integrations/mediaServer.ts"
 import { mediaServersOf } from "../integrations/mediaServers.ts"
@@ -14,10 +13,11 @@ import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 
 /**
  * For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
- * last on its media servers and the last titles added to Radarr and Sonarr. Quai Home works them out every
- * hour, and after a title is added or deleted: each working out asks Seerr (TMDB) once per title it comes from.
+ * last on its media servers and the last titles added to Radarr and Sonarr. Worked out when read,
+ * then kept an hour, or until a title is added or deleted: each working out asks Seerr (TMDB) once
+ * per title it comes from, so nothing is asked while nobody looks.
  */
-export const suggestionsWorkedOutEveryMs = 3600_000
+export const suggestionsKeptMs = 3600_000
 
 /** How many of the titles watched last, and of the titles added last, the ideas come from. */
 export const sourcesLimit = 15
@@ -200,7 +200,7 @@ export interface SuggestionsWorkedOut {
 }
 
 /**
- * For you for the app (`/api/suggestions`): the ideas, worked out by Quai Home on its own pace, and
+ * For you for the app (`/api/suggestions`): the ideas, worked out when read and kept, and
  * an idea hidden for the whole home.
  */
 export class Suggestions extends Context.Service<Suggestions, {
@@ -208,8 +208,6 @@ export class Suggestions extends Context.Service<Suggestions, {
   readonly list: (
     asked?: { readonly pull?: boolean; readonly since?: boolean }
   ) => Effect.Effect<SuggestionsList, HomeOffline>
-  /** Works the ideas out, on Quai Home's own pace. Never fails: offline, next time. */
-  readonly check: Effect.Effect<void>
   /** Hides an idea (`movie:438631`) for good, on every iPhone of the home. */
   readonly hide: (id: string) => Effect.Effect<void, HomeOffline | HttpApiError.NotFound>
   /** No idea comes from this title (`movie:550`, one of the ideas' sources) any more, for the whole home. */
@@ -217,15 +215,13 @@ export class Suggestions extends Context.Service<Suggestions, {
   /** Ideas come from a title set aside again; NotFound when it isn't set aside. */
   readonly bringBack: (id: string) => Effect.Effect<void, HomeOffline | HttpApiError.NotFound>
 }>()("quai/Suggestions") {
-  /** Without its own loop: tests work the list out themselves. */
-  static readonly layerWithoutLoop = Layer.effect(
+  static readonly layer = Layer.effect(
     Suggestions,
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const link = yield* HomeLink
       const seerr = yield* Seerr
       const documents = yield* HomeDocuments
-      const changes = yield* HomeChanges
 
       /** The library's titles with a TMDB id: an idea from Radarr and Sonarr each, whichever answers. */
       const library = Effect.gen(function*() {
@@ -275,12 +271,14 @@ export class Suggestions extends Context.Service<Suggestions, {
 
       const workedOut = yield* workedOutList<SuggestionsWorkedOut, HomeOffline, never>({
         name: "suggestions",
-        everyMs: suggestionsWorkedOutEveryMs,
+        everyMs: suggestionsKeptMs,
+        // For you leaves out a title added or asked for, and its recommendations count; a title
+        // deleted's no longer do: worked out again for whoever reads it next, not once per change.
+        changed: reads.writtenSoFar(["radarr", "sonarr", "seerr"]),
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             const home = yield* linkedHome(link)
             if (!home.services.includes("seerr")) return { list: { items: [], status: "notConfigured" as const } }
-            if (why === "pull") yield* reads.forget("seerr")
             const silent = (): SuggestionsWorkedOut => ({
               list: { ...(before?.value.list ?? { items: [] }), status: "unavailable" },
               silentSince: before?.value.silentSince ?? startedAt
@@ -332,10 +330,6 @@ export class Suggestions extends Context.Service<Suggestions, {
           })
       })
 
-      const check = workedOut.check
-      // For you leaves out a title added, and its recommendations count; a title deleted's no longer do.
-      yield* changes.follow(["titleAdded", "titleDeleted"], { after: check })
-
       return {
         list: (asked) =>
           Effect.gen(function*() {
@@ -350,8 +344,6 @@ export class Suggestions extends Context.Service<Suggestions, {
               ...(aside.length === 0 ? {} : { setAside: aside })
             }
           }),
-
-        check,
 
         hide: (id) =>
           workedOut.changing(Effect.gen(function*() {
@@ -383,12 +375,4 @@ export class Suggestions extends Context.Service<Suggestions, {
       }
     })
   )
-
-  /** Worked out at once, then every hour. */
-  static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(
-      Effect.service(Suggestions),
-      ({ check }) => atItsOwnPace("suggestions", suggestionsWorkedOutEveryMs, check)
-    )
-  ).pipe(Layer.provideMerge(Suggestions.layerWithoutLoop))
 }
