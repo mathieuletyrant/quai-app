@@ -1057,7 +1057,7 @@ kinds the home watches (`FixSettings`, Settings → To fix → This home): a kin
 the list, and notifies no iPhone.
 
 **Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A fix that enters the To fix list,
-told once to each iPhone that wants its kind (Settings → To fix), but the one whose pull found it: by default a planned deletion (when it's planned and
+told once to each iPhone that wants its kind (Settings → To fix), but the one whose pull found it (a Widget's reading, which shows how many alone, isn't one): by default a planned deletion (when it's planned and
 on its last day), an import blocked, a stuck removal, a low ratio and a ratio back. Tapping it opens To fix. Not an alert:
 nothing is broken, someone has a decision to make.
 

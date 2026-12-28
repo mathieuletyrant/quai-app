@@ -643,6 +643,32 @@ describe("the To fix list, a worked-out list", () => {
       expect(sent).toHaveLength(1)
     }).pipe(Effect.provide(testAppPushingTo(sent)))
   })
+  it.effect("a Widget that has the list worked out shows how many alone: its iPhone is notified too", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      let planned = false
+      const { api, deviceId } = yield* setUp({
+        answer: recorded({
+          "reclaimerr GET /api/v1/candidates": () => {
+            const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
+            return { json: planned ? page : { ...page, items: page.items.filter((item) => item.id !== 42) } }
+          }
+        })
+      })
+      yield* (yield* Devices).update(deviceId, { notificationToken: "tok-widget" })
+      yield* (yield* Fixes).check
+      planned = true
+      yield* TestClock.adjust(workedOutEveryMs)
+      yield* api.list({ query: { seen: "no" } })
+      expect(sent.map((request) => [request.deviceToken, (request.body as any).aps.alert.title])).toEqual([
+        ["tok-widget", "Up will be deleted in 5 days"]
+      ])
+      // Told once: the app opened next sees it, and says nothing more.
+      yield* TestClock.adjust(workedOutEveryMs)
+      yield* api.list({ query: {} })
+      expect(sent).toHaveLength(1)
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  })
 })
 
 describe("To fix's reads, by what moves", () => {

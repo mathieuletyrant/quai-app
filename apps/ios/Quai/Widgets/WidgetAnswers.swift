@@ -129,7 +129,8 @@ struct WidgetCounts: HomeWidgetAnswer {
     var shown: [HomeCount] { HomeCount.of(fixes: fixes, requests: requests, alerts: alerts) }
 
     static func ask(_ client: Client) async throws -> Self {
-        async let fixes = client.listFixes(query: .init(unavailable: .since, library: .id)).ok.body.json.items.count
+        // `seen: .no`: nobody reads the list here, so a new fix is still notified to this iPhone.
+        async let fixes = client.listFixes(query: .init(unavailable: .since, library: .id, seen: .no)).ok.body.json.items.count
         async let requests = client.listRequests(query: .init(unavailable: .since)).ok.body.json.items.count
         async let alerts = client.listAlerts().ok.body.json.items.count
         return try await Self(fixes: fixes, requests: requests, alerts: alerts)

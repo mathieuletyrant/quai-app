@@ -1,13 +1,13 @@
 import { QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
-import { Fixes } from "../fixes/Fixes.ts"
+import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import { AppReads, readable, readableOnly } from "./AppReads.ts"
 
 /**
  * The To fix list for the app: `/api/fixes`, behind the iPhone's token. The list as Quai Home last
  * worked it out, or worked out now on a pull (`read=now`): the iPhone that pulled isn't notified of
- * what it sees.
+ * what it sees. A Widget's reading (`seen=no`) shows it nothing: it's notified as the others are.
  */
 export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =>
   Effect.gen(function*() {
@@ -20,7 +20,7 @@ export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =
             pull: query.read === "now",
             since: query.unavailable === "since",
             libraryId: query.library === "id"
-          })
+          }).pipe(Effect.provideService(ReaderSeesToFix, query.seen !== "no"))
           // A fix of a service the app doesn't read (Maintainerr's planned deletions) would fail its answer.
           return {
             ...list,

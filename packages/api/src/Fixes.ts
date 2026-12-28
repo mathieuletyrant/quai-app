@@ -305,7 +305,12 @@ export class FixesGroup extends HttpApiGroup.make("fixes")
   .add(
     HttpApiEndpoint.get("list", "/fixes", {
       // `library=id`: each not monitored title with its `libraryId`, which an app from before it can't read.
-      query: { ...WorkedOutQuery, library: Schema.optionalKey(Schema.Literal("id")) },
+      // `seen=no`: asked by a Widget, which shows how many alone, so what's new is notified to this iPhone too.
+      query: {
+        ...WorkedOutQuery,
+        library: Schema.optionalKey(Schema.Literal("id")),
+        seen: Schema.optionalKey(Schema.Literal("no"))
+      },
       success: Fixes
     })
       .annotate(OpenApi.Identifier, "listFixes"),
