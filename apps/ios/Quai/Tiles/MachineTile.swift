@@ -192,7 +192,7 @@ struct MachineTile: View {
     /// The last 24 hours; nil before a first one was kept.
     var day: MachineDay?
 
-    static let symbol = "cpu"
+    nonisolated static let symbol = "cpu"
 
     var body: some View {
         Group {
