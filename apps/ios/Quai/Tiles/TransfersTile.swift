@@ -113,7 +113,7 @@ struct TransfersDay: Equatable {
     let sent: [Double]
     let taken: [Double]
 
-    static let periodLabel = "24 h"
+    nonisolated static let periodLabel = "24 h"
 
     /// Nil from a Quai Home that keeps no hours, or before it kept a first one: no bars.
     init?(_ hours: [Components.Schemas.TransferHour]?) {
@@ -224,13 +224,19 @@ struct TransfersTile: View {
     }
 
     /// The header's: whose speeds these are, and over how long what is drawn goes: "qBittorrent · 24 h".
-    private func detail(_ day: TransfersDay?) -> String? {
+    private func detail(_ day: TransfersDay?) -> String? { Self.detail(whose: whose, day: day) }
+
+    nonisolated static func detail(whose: String?, day: TransfersDay?) -> String? {
         let parts = [whose, day == nil ? nil : TransfersDay.periodLabel].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The home's download clients, unless none answers: the reading then says which is down.
-    private var whose: String? { reading.isNotAnswering ? nil : clients }
+    private var whose: String? { Self.whose(clients, reading: reading) }
+
+    nonisolated static func whose(_ clients: String?, reading: TransfersReading) -> String? {
+        reading.isNotAnswering ? nil : clients
+    }
 
     /// The day's bars, and under them what they add up to.
     private func smallDay(_ day: TransfersDay) -> some View {
