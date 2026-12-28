@@ -345,6 +345,12 @@ struct AppScreenshots {
             try await Self.settle()
             Self.screenshot(window, "01-home-machine-\(name)")
         }
+        // A read left halfway, as when the Home is left, isn't one that failed.
+        connection.machineAnswered = true
+        let left = Task { await connection.loadMachine() }
+        left.cancel()
+        await left.value
+        #expect(connection.machineAnswered)
     }
 
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
@@ -378,15 +384,13 @@ struct AppScreenshots {
             connection.upcoming != nil && connection.library != nil && connection.services != nil
         }
         try await Self.settle()
-        // On a slow simulator the tiles are drawn before they take a drag: wait for the first one.
-        try await Self.until("a view of the Home that takes a drag") { !Self.dragInteractions(in: window).isEmpty }
-        let drags = Self.dragInteractions(in: window)
-        try #require(!drags.isEmpty, "no view of the Home takes a drag")
-        let lifts = stride(from: 200.0, to: window.bounds.height - 120, by: 20).map { height in
-            let finger = HeldFinger(at: CGPoint(x: window.bounds.midX, y: height), in: window)
-            return drags.contains { $0.delegate?.dragInteraction($0, itemsForBeginning: finger).isEmpty == false }
+        // On a slow simulator the tiles are drawn before they take a drag, and take one before they
+        // give what it lifts: what is waited for is a tile lifted from its middle.
+        var tallest = 0
+        try await Self.until("a tile lifted by a finger held on its middle") {
+            tallest = Self.tallestLift(in: window)
+            return tallest > 5
         }
-        let tallest = lifts.split(separator: false).map(\.count).max() ?? 0
         #expect(tallest > 5, "a finger held on the middle of a tile lifts nothing")
     }
 
@@ -1052,6 +1056,16 @@ struct AppScreenshots {
     /// Whether a toggle (a UISwitch under SwiftUI's) shows anywhere in the view.
     private static func hasSwitch(in view: UIView) -> Bool {
         view is UISwitch || view.subviews.contains { hasSwitch(in: $0) }
+    }
+
+    /// How many points in a row, 20 apart down the middle of the window, a finger held there lifts something from.
+    private static func tallestLift(in window: UIWindow) -> Int {
+        let drags = dragInteractions(in: window)
+        let lifts = stride(from: 200.0, to: window.bounds.height - 120, by: 20).map { height in
+            let finger = HeldFinger(at: CGPoint(x: window.bounds.midX, y: height), in: window)
+            return drags.contains { $0.delegate?.dragInteraction($0, itemsForBeginning: finger).isEmpty == false }
+        }
+        return lifts.split(separator: false).map(\.count).max() ?? 0
     }
 
     /// Every drag interaction in the view, depth first.

@@ -18,10 +18,11 @@ extension Connection {
         transfersAnswered = true
     }
 
-    /// The Machine tile's read, as `loadTransfers`.
+    /// The Machine tile's read, as `loadTransfers`. One the Home left before its answer (it can take a second) says
+    /// nothing of the machine: the dot stays as it was.
     func loadMachine() async {
         guard let read = try? await requiredClient().getMachine().ok.body.json else {
-            machineAnswered = false
+            if !Task.isCancelled { machineAnswered = false }
             return
         }
         machine = read
