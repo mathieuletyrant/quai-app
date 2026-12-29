@@ -2644,6 +2644,16 @@
         }
       }
     },
+    "A title left the list in the meantime, so nothing was removed. The list is up to date now: try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un titre a quitté la liste entre-temps, donc rien n'a été retiré. La liste est maintenant à jour : réessayez."
+          }
+        }
+      }
+    },
     "A Transfers tile on the Home follows what your download clients take and send, every few seconds." : {
       "localizations" : {
         "fr" : {

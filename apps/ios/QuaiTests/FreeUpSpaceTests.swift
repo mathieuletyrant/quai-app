@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 @testable import Quai
 
@@ -182,5 +184,49 @@ struct FreeUpSpaceTests {
         """#)
         let time = Date(timeIntervalSince1970: 1_800_000_000).formatted(date: .omitted, time: .shortened)
         #expect(kept.note == "Radarr didn't answer since \(time): the titles are as they were then. Tap Refresh to try again.")
+    }
+}
+
+/// A removal Quai Home refuses because one of its titles left the list while the sheet was open.
+@MainActor struct FreeUpSpaceRemovalTests {
+    /// A Quai Home that no longer lists "Up": it refuses a removal naming it, and nothing goes.
+    private final class Home: ClientTransport, @unchecked Sendable {
+        var refusal = (status: HTTPResponse.Status.notFound, body: #"{"_tag":"NotFound"}"#)
+        var reads = 0
+
+        func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            let json: HTTPFields = [.contentType: "application/json"]
+            if operationID == "removeSeedingOnly" {
+                return (HTTPResponse(status: refusal.status, headerFields: json), HTTPBody(refusal.body))
+            }
+            reads += 1
+            let list = #"{"items":[{"id":"a","title":"Andor","sizeBytes":1,"why":"notInLibrary","torrents":[]}],"sizeBytes":1,"unavailable":[]}"#
+            return (HTTPResponse(status: .ok, headerFields: json), HTTPBody(list))
+        }
+    }
+
+    private let home = Home()
+
+    private func paired() -> Connection {
+        let session = ServerSession(token: "julie", urls: [URL(string: "http://quai")!])
+        let client = Client(serverURL: session.urls[0], transport: home, middlewares: [QuaiErrorsMiddleware()])
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        return Connection(session: session, client: client, lastReadRoot: root)
+    }
+
+    @Test func aTitleGoneSinceReadsTheListAgainAndSaysToTryAgain() async {
+        let connection = paired()
+        await #expect(throws: ConnectionError.refused("A title left the list in the meantime, so nothing was removed. The list is up to date now: try again.")) {
+            try await connection.removeSeedingOnly(["a", "up"])
+        }
+        // Without "Up": what stays ticked can go at the next try.
+        #expect(connection.seedingOnly?.items.map(\.id) == ["a"])
+    }
+
+    @Test func anotherRefusalLeavesTheListAsItIs() async {
+        home.refusal = (.badGateway, #"{"_tag":"FreeUpSpaceFailed","message":"qBittorrent refused"}"#)
+        let connection = paired()
+        await #expect(throws: (any Error).self) { try await connection.removeSeedingOnly(["a"]) }
+        #expect(home.reads == 0)
     }
 }

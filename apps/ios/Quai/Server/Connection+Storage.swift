@@ -37,9 +37,15 @@ extension Connection {
     }
 
     /// Takes the titles chosen out of the download client, their files with them; then reads the list again.
+    /// One that left the list since it was read refuses them all: read again too, so that the next try is without it.
     func removeSeedingOnly(_ ids: [String]) async throws -> Components.Schemas.SpaceFreed {
-        let freed = try await requiredClient().removeSeedingOnly(body: .json(.init(ids: ids))).ok.body.json
-        await loadSeedingOnly()
-        return freed
+        do {
+            let freed = try await requiredClient().removeSeedingOnly(body: .json(.init(ids: ids))).ok.body.json
+            await loadSeedingOnly()
+            return freed
+        } catch where error.quaiError as? ConnectionError == .gone {
+            await loadSeedingOnly(now: true)
+            throw ConnectionError.refused(String(localized: "A title left the list in the meantime, so nothing was removed. The list is up to date now: try again."))
+        }
     }
 }
