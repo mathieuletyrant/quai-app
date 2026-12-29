@@ -13,9 +13,9 @@
 -->
 <style>
 @font-face { font-family: Inter; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
-:root { --page: #E8ECEB; --ink: #111315; --yellow: #FFC230; --purple: #8B8CF8; --playback: #B57EDC; }
+:root { --page: #0B0B0E; --ink: #F5F5F7; --yellow: #FFC230; --purple: #8B8CF8; --playback: #B57EDC; }
 * { box-sizing: border-box; margin: 0; }
-body { background: #FFF; font-family: Inter, -apple-system, system-ui, sans-serif; color: var(--ink); }
+body { background: #333; font-family: Inter, -apple-system, system-ui, sans-serif; color: var(--ink); }
 .shot { width: 1320px; height: 2868px; position: relative; overflow: hidden; margin: 0 auto 40px; background: var(--page); }
 .shot h1 {
   position: absolute; top: 90px; left: 70px; right: 70px; height: 290px; display: grid; place-items: center;
@@ -23,9 +23,12 @@ body { background: #FFF; font-family: Inter, -apple-system, system-ui, sans-seri
 }
 
 /* The phone: an app capture (1206 × 2622) or a Lock Screen drawn in points (402 × 874). */
-.phone { position: absolute; left: 50%; top: 440px; transform: translateX(-50%); border-radius: 166px; background: #000; padding: 22px; }
+.phone { position: absolute; left: 50%; top: 440px; transform: translateX(-50%); border-radius: 166px; background: #000; padding: 22px; box-shadow: 0 0 0 7px #85868C; }
 .screen { width: 1060px; height: 2304px; border-radius: 144px; overflow: hidden; position: relative; background: #0A0A0D; }
 .screen > img { width: 100%; height: 100%; display: block; }
+/* The tile the picture is about, cut from its capture and shown larger, out of the phone. */
+.tile { position: absolute; overflow: hidden; box-shadow: 0 0 0 3px #3A3A42, 0 24px 70px #000; }
+.tile img { position: absolute; width: 1060px; height: 2304px; }
 .points { position: absolute; top: 0; left: 0; width: 402px; height: 874px; transform: scale(2.6368); transform-origin: 0 0; color: #FFF; }
 .island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
 .status { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 46px; font-size: 17px; font-weight: 600; }
@@ -38,7 +41,7 @@ body { background: #FFF; font-family: Inter, -apple-system, system-ui, sans-seri
 .duo .screen { width: 2310px; height: 1625px; border-radius: 78px; }
 
 /* The Lock Screen */
-.lock { background: #24403D; }
+.lock { background: #1E3A5F; }
 .lock .date { position: absolute; top: 74px; width: 100%; text-align: center; font-size: 21px; font-weight: 600; }
 .lock .time { position: absolute; top: 92px; width: 100%; text-align: center; font-size: 100px; font-weight: 600; letter-spacing: -2px; }
 .lock .stack { position: absolute; left: 12px; right: 12px; bottom: 112px; display: flex; flex-direction: column; gap: 8px; }
@@ -121,32 +124,41 @@ body { background: #FFF; font-family: Inter, -apple-system, system-ui, sans-seri
   </div></div></div>
 </section>
 
-<section class="shot" id="03-library">
+<section class="shot" id="03-machine">
+  <h1 data-fr="Processeur, mémoire et&nbsp;réseau du serveur">Your server’s CPU, memory and&nbsp;network</h1>
+  <div class="phone"><div class="screen"><img data-screen="machine" alt=""><div class="points" data-time="9:41"></div></div>
+    <div class="tile" data-tile="16 191 370 251"><img data-screen="machine" alt=""></div></div>
+</section>
+
+<section class="shot" id="04-library">
   <h1 data-fr="Parcourez vos films et&nbsp;vos séries">Browse your movies and&nbsp;series</h1>
   <div class="phone"><div class="screen"><img data-screen="library" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<section class="shot" id="04-search">
+<section class="shot" id="05-search">
   <h1 data-fr="Cherchez un titre et&nbsp;ajoutez-le">Search for a title and&nbsp;add&nbsp;it</h1>
-  <div class="phone"><div class="screen"><img data-screen="search" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone"><div class="screen"><img data-screen="search" alt=""><div class="points" data-time="9:41"></div></div>
+    <div class="tile" data-tile="16 393 370 102"><img data-screen="search" alt=""></div></div>
 </section>
 
-<section class="shot" id="05-widgets">
+<section class="shot" id="06-widgets">
   <h1 data-fr="Approuvez les demandes depuis un widget">Approve requests from a&nbsp;widget</h1>
-  <div class="phone"><div class="screen"><img data-screen="widgets" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone"><div class="screen"><img data-screen="widgets" alt=""><div class="points" data-time="9:41"></div></div>
+    <div class="tile" data-tile="32 286 338 158"><img data-screen="widgets" alt=""></div></div>
 </section>
 
-<section class="shot" id="06-upcoming">
+<section class="shot" id="07-upcoming">
   <h1 data-fr="Voyez ce qui sort cette semaine">See what comes out this&nbsp;week</h1>
   <div class="phone"><div class="screen"><img data-screen="upcoming" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<section class="shot" id="07-to-fix">
+<section class="shot" id="08-to-fix">
   <h1 data-fr="Gardez un titre avant qu’il soit supprimé">Keep a title before it’s&nbsp;deleted</h1>
-  <div class="phone"><div class="screen"><img data-screen="to-fix" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone"><div class="screen"><img data-screen="to-fix" alt=""><div class="points" data-time="9:41"></div></div>
+    <div class="tile" data-tile="16 302.7 370 143" data-tile-fr="16 302.7 370 122"><img data-screen="to-fix" alt=""></div></div>
 </section>
 
-<section class="shot" id="08-services">
+<section class="shot" id="09-services">
   <h1 data-fr="Vérifiez que vos services répondent">Check that your services are&nbsp;running</h1>
   <div class="phone"><div class="screen"><img data-screen="services" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
@@ -182,6 +194,16 @@ body { background: #FFF; font-family: Inter, -apple-system, system-ui, sans-seri
   document.documentElement.lang = language
   if (language === "fr") for (const text of document.querySelectorAll("[data-fr]")) text.innerHTML = text.dataset.fr
   for (const image of document.querySelectorAll("[data-screen]")) image.src = `screens/${language}/${image.dataset.screen}.png`
+  // "x y width height" in the capture's points; shown a sixth larger, around its middle.
+  const point = 1060 / 402, larger = 7 / 6
+  for (const tile of document.querySelectorAll("[data-tile]")) {
+    const [x, y, width, height] = ((language === "fr" && tile.dataset.tileFr) || tile.dataset.tile).split(" ").map((n) => n * point)
+    Object.assign(tile.style, {
+      left: `${22 + x}px`, top: `${22 + y}px`, width: `${width}px`, height: `${height}px`,
+      borderRadius: `${24 * point}px`, transform: `scale(${larger})`
+    })
+    Object.assign(tile.firstChild.style, { left: `${-x}px`, top: `${-y}px` })
+  }
   for (const points of document.querySelectorAll("[data-time]")) {
     points.prepend(document.getElementById("status").content.cloneNode(true))
     points.querySelector(".status span").textContent = points.dataset.time
