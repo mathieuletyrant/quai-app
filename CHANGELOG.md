@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.57.0](https://github.com/mathieuletyrant/quai-app/compare/v3.56.1...v3.57.0) (2026-12-29)
+
+
+### ✨ Features
+
+* restart a service's container from the Services screen ([#583](https://github.com/mathieuletyrant/quai-app/issues/583)) ([1e6067c](https://github.com/mathieuletyrant/quai-app/commit/1e6067cbadcf40c2829a6de67f92340f4e98bbf3))
+* the machine's temperature, and choose what the Machine and Trackers tiles show ([#584](https://github.com/mathieuletyrant/quai-app/issues/584)) ([7972513](https://github.com/mathieuletyrant/quai-app/commit/797251383e763e4bb10de1007936ec46fd051e83))
+
 ## [3.56.1](https://github.com/mathieuletyrant/quai-app/compare/v3.56.0...v3.56.1) (2026-12-28)
 
 
