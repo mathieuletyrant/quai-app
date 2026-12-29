@@ -191,9 +191,34 @@ struct TransfersTests {
         #expect(!FollowedTiles(transfers: false, machine: true).isEmpty)
     }
 
+    @Test @MainActor func aReadThatHangsHoldsNoOtherAndIsntAskedAgain() async throws {
+        let asked = Asked()
+        let following = Task {
+            await HomeFollow.each([
+                { asked.quick += 1 },
+                {
+                    asked.hanging += 1
+                    try? await Task.sleep(for: .seconds(600))
+                },
+            ], every: .milliseconds(5), patience: .milliseconds(5))
+        }
+        for _ in 0..<200 where asked.quick < 3 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(asked.quick >= 3)
+        #expect(asked.hanging == 1)
+        // Left, it ends at once, the one that hangs with it.
+        following.cancel()
+        await following.value
+    }
+
     @Test func theDotBeatsWhileTheReadsAnswerAndIsStillWithReduceMotion() {
         #expect(FollowDot.beats(follows: true, reduceMotion: false))
         #expect(!FollowDot.beats(follows: false, reduceMotion: false))
         #expect(!FollowDot.beats(follows: true, reduceMotion: true))
     }
+}
+
+/// How many times each read was asked.
+@MainActor private final class Asked {
+    var quick = 0
+    var hanging = 0
 }

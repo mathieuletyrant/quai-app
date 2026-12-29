@@ -427,7 +427,7 @@ nothing was kept for isn't one at zero: the curves break over it.
 _Avoid_: history, metrics
 
 **Follow**. A screen reading something again every few seconds while it is shown, and only then: the
-Home follows its Transfers and its **Machine** tiles, and Transfers its torrents, every 5 seconds; the two tiles are read at the same time. What is followed stops being read once its screen
+Home follows its Transfers and its **Machine** tiles, and Transfers its torrents, every 5 seconds; the two tiles are read at the same time, one that takes long to answer not holding the other. What is followed stops being read once its screen
 is covered, its tab left or the app behind. A followed tile says so by the dot at the end of its
 header (`FollowDot`).
 _Avoid_: live (the Live Activities', the Live bar's), poll, watch (a **Watch** is Quai Home's)

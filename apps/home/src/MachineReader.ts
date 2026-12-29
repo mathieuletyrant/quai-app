@@ -45,8 +45,9 @@ const networkOf = (dev: string, route: string): MachineCounters["network"] => {
     : undefined
 }
 
-/** The processor's sensors among `hwmon`'s, by their driver: Intel's, then AMD's. */
-const isProcessorDriver = (name: string) => ["coretemp", "k10temp", "zenpower"].includes(name.trim())
+/** The processor's sensors among `hwmon`'s, by their driver. */
+const isIntelDriver = (name: string) => name.trim() === "coretemp"
+const isAmdDriver = (name: string) => ["k10temp", "zenpower"].includes(name.trim())
 /** Among the thermal zones, by their type: Intel's, then the small boards' ("cpu-thermal", "soc_thermal"). Not the case's ("acpitz"). */
 const isProcessorZone = (type: string) => /^(x86_pkg_temp|cpu.*|soc[-_]?thermal)$/.test(type.trim())
 
@@ -62,19 +63,24 @@ const degreesOf = (text: string): number | undefined => {
  */
 const temperatureOf = (fs: FileSystem.FileSystem, sys: string) => {
   const text = (path: string) => Effect.orElseSucceed(fs.readFileString(path), () => "")
-  const sensors = (dir: string, says: string, isProcessor: (said: string) => boolean, reads: string) =>
+  const list = (dir: string) => Effect.orElseSucceed(fs.readDirectory(dir), () => [])
+  const sensors = (kind: string, says: string, isProcessor: (said: string) => boolean, reads: RegExp) =>
     Effect.gen(function*() {
-      const names = yield* Effect.orElseSucceed(fs.readDirectory(`${sys}/${dir}`), () => [])
-      return yield* Effect.forEach(names, (name) =>
-        Effect.flatMap(
-          text(`${sys}/${dir}/${name}/${says}`),
-          (said) => isProcessor(said) ? text(`${sys}/${dir}/${name}/${reads}`) : Effect.succeed("")
-        ), { concurrency: "unbounded" })
+      const found = yield* Effect.forEach(yield* list(`${sys}/${kind}`), (name) =>
+        Effect.gen(function*() {
+          const dir = `${sys}/${kind}/${name}`
+          if (!isProcessor(yield* text(`${dir}/${says}`))) return []
+          return yield* Effect.forEach((yield* list(dir)).filter((file) => reads.test(file)), (file) =>
+            text(`${dir}/${file}`))
+        }), { concurrency: "unbounded" })
+      return found.flat()
     })
   return Effect.map(
     Effect.all([
-      sensors("hwmon", "name", isProcessorDriver, "temp1_input"),
-      sensors("thermal", "type", isProcessorZone, "temp")
+      // Intel's: the package first, or on a processor without that sensor its cores alone, from the second.
+      sensors("hwmon", "name", isIntelDriver, /^temp\d+_input$/),
+      sensors("hwmon", "name", isAmdDriver, /^temp1_input$/),
+      sensors("thermal", "type", isProcessorZone, /^temp$/)
     ]),
     (read) => {
       const degrees = read.flat().map(degreesOf).filter((value) => value !== undefined)

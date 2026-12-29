@@ -456,10 +456,11 @@ struct HomeLayout: Equatable {
 
     /// Off the Home: a kind hidden where it is, another view gone from its board.
     func hiding(_ tile: HomeTile) -> HomeLayout {
-        guard tile.isOtherView else { return with(hidden: hidden.union([tile])) }
+        let notShown = notShown.filter { $0.key != tile }
+        guard tile.isOtherView else { return with(hidden: hidden.union([tile]), notShown: notShown) }
         return with(
             boards: boards.map { $0.filter { $0 != tile } }, small: small.subtracting([tile]), extraLarge: extraLarge.subtracting([tile]),
-            notShown: notShown.filter { $0.key != tile }
+            notShown: notShown
         )
     }
 

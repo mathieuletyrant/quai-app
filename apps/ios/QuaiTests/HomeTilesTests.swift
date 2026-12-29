@@ -325,6 +325,8 @@ struct HomeTilesTests {
         #expect(machine.toggling("temperature", among: names, on: .machine) == machine)
         // Removed from the Home, it comes back with all it has.
         #expect(two.hiding(.machine).notShown.isEmpty)
+        let trackers = HomeLayout.standard.toggling("tracker-a", among: ["tracker-a", "tracker-b"], on: .trackers)
+        #expect(trackers.hiding(.trackers).adding(.trackers, toBoard: 0).notShown.isEmpty)
     }
 
     @Test func whatComesLaterIsShownAndWhatIsGoneForNowStaysOff() {

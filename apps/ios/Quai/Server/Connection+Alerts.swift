@@ -29,11 +29,12 @@ extension Connection {
         machineAnswered = true
     }
 
-    /// One read of each tile the Home follows, asked at the same time; done once both have answered.
-    func loadFollowed(_ tiles: FollowedTiles) async {
-        async let transfers: Void = tiles.transfers ? loadTransfers() : ()
-        async let machine: Void = tiles.machine ? loadMachine() : ()
-        _ = await (transfers, machine)
+    /// The read of each tile the Home follows, for `HomeFollow.each` to ask together.
+    func reads(of tiles: FollowedTiles) -> [@MainActor @Sendable () async -> Void] {
+        var reads: [@MainActor @Sendable () async -> Void] = []
+        if tiles.transfers { reads.append { await self.loadTransfers() } }
+        if tiles.machine { reads.append { await self.loadMachine() } }
+        return reads
     }
 
     /// Whether this Quai Home has the machine's read: from before, it isn't asked.

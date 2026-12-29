@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One thing a tile can show or not, in its menu under Show (GLOSSARY: Home tiles): a measure of the
+/// One thing a tile can show or not, in its menu under Show (GLOSSARY: Show): a measure of the
 /// Machine tile, a tracker of the Trackers tile.
 struct TileChoice: Identifiable, Equatable {
     /// The name the iPhone's preferences keep it by (`notShown`).

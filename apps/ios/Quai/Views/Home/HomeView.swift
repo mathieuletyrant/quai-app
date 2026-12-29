@@ -64,13 +64,34 @@ struct HomeFollow: Equatable {
 
     var follows: Bool { tab == .home && active && shown && !hidden }
 
-    /// Reads now, then every period, until its task is cancelled.
-    @MainActor static func each(_ read: @MainActor () async -> Void) async {
-        while !Task.isCancelled {
-            await read()
-            try? await Task.sleep(for: period)
+    /// Asks every read at the same time, now then every period, until its task is cancelled. The period starts once
+    /// they have answered (sooner, Quai Home would give the answer it still keeps), or once `patience` is over: a
+    /// download client that hangs doesn't hold the machine's read, and its own isn't asked again meanwhile.
+    @MainActor static func each(
+        _ reads: [@MainActor @Sendable () async -> Void], every period: Duration = period, patience: Duration = .seconds(2)
+    ) async {
+        let onTheirWay = ReadsOnTheirWay()
+        await withDiscardingTaskGroup { group in
+            while !Task.isCancelled {
+                for (place, read) in reads.enumerated() where onTheirWay.places.insert(place).inserted {
+                    group.addTask { @MainActor in
+                        await read()
+                        onTheirWay.places.remove(place)
+                    }
+                }
+                let asked = ContinuousClock.now
+                while !onTheirWay.places.isEmpty, !Task.isCancelled, ContinuousClock.now - asked < patience {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                try? await Task.sleep(for: period)
+            }
         }
     }
+}
+
+/// The reads of `HomeFollow.each` not answered yet, by their place among them.
+@MainActor private final class ReadsOnTheirWay {
+    var places: Set<Int> = []
 }
 
 /// Which of the tiles showing speeds the Home follows now. One task reads them, on one clock: with a clock each they
@@ -357,7 +378,7 @@ struct HomeView: View {
             .task(id: followedTiles) {
                 let tiles = followedTiles
                 guard !tiles.isEmpty else { return }
-                await HomeFollow.each { await connection.loadFollowed(tiles) }
+                await HomeFollow.each(connection.reads(of: tiles))
             }
         }
     }

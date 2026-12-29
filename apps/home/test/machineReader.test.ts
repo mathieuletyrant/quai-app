@@ -100,6 +100,25 @@ describe("the counters of Quai Home's machine", () => {
       expect(yield* temperature(others)).toBeUndefined()
     }))
 
+  it.effect("an Intel processor with no sensor of its whole package: its hottest core", () =>
+    Effect.gen(function*() {
+      const cores = {
+        "hwmon/hwmon0/name": "coretemp\n",
+        "hwmon/hwmon0/temp2_input": "55000\n",
+        "hwmon/hwmon0/temp3_input": "57000\n",
+        // Its limit, not a reading.
+        "hwmon/hwmon0/temp3_max": "105000\n"
+      }
+      expect(yield* temperature(cores)).toBe(57)
+      // AMD's others are no hotter spot of the processor's.
+      const amd = {
+        "hwmon/hwmon0/name": "k10temp\n",
+        "hwmon/hwmon0/temp1_input": "48000\n",
+        "hwmon/hwmon0/temp3_input": "61000\n"
+      }
+      expect(yield* temperature(amd)).toBe(48)
+    }))
+
   it.effect("no temperature: no sensor, one that can't be read, or one that says what no processor is at", () =>
     Effect.gen(function*() {
       expect(yield* temperature({})).toBeUndefined()
