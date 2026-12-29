@@ -3,12 +3,12 @@ import SwiftUI
 extension SeerrList: Identifiable {}
 
 /// A Seerr list's titles after its first ones (GLOSSARY: Seerr list), read a page at a time as its
-/// screen reaches its foot, until the list ends. A studio's or a network's, and any list's sorted or filtered,
+/// screen reaches its foot, until the list ends. A genre's, a studio's or a network's, and any list's sorted or filtered,
 /// come the same way, all of them.
 struct SeerrListPages: Equatable {
     /// The titles of the pages read, in Seerr's order.
     private(set) var titles: [SearchResult] = []
-    /// The first page read: a list's own first one came with it, none did with a studio or a network.
+    /// The first page read: a list's own first one came with it, none did with a genre, a studio or a network.
     private let first: Int
     /// Quai Home said Seerr didn't answer: none listed doesn't mean there is none.
     private(set) var unavailable = false
@@ -26,8 +26,8 @@ struct SeerrListPages: Equatable {
     /// its first page, until a page says none follows.
     func hasMore(after list: SeerrList?) -> Bool { !ended && (first == 1 || list?.more == true) }
 
-    /// Read from its first page, and no title in it: Seerr didn't answer, as no studio or network has none, unless
-    /// it was filtered.
+    /// Read from its first page, and no title in it: Seerr didn't answer, as no studio or network has none;
+    /// a genre may, and a list that was filtered.
     var cameEmpty: Bool { first == 1 && ended && titles.isEmpty }
 
     /// With a page read: its titles after the others, and whether one follows.
@@ -45,8 +45,8 @@ struct SeerrListPages: Equatable {
     }
 }
 
-/// A Seerr list (GLOSSARY: Seerr list), opened from its Home tile or its row of the Search tab, or a studio's or a
-/// network's titles, opened from its logo there:
+/// A Seerr list (GLOSSARY: Seerr list), opened from its Home tile or its row of the Search tab, or a genre's, a studio's or a
+/// network's titles, opened from there:
 /// every title it lists with where it stands, the movies or the series alone when it has both, sorted and
 /// filtered from its header, and more of them as its foot is reached. A title opens its page.
 struct SeerrListView: View {
@@ -54,7 +54,7 @@ struct SeerrListView: View {
     let id: String
     /// Its name when it was opened: kept if Seerr drops the list meanwhile.
     let name: String
-    /// The first page to read: 1 for a studio or a network, whose titles don't come with the lists.
+    /// The first page to read: 1 for a genre, a studio or a network, whose titles don't come with the lists.
     let firstPage: Int
     @State private var query: SeerrListQuery
     /// The genres to filter by: none until Quai Home named them.
@@ -63,7 +63,7 @@ struct SeerrListView: View {
     @State private var kindsRead: Set<TitleKind> = []
     @State private var requests = TitleRequests()
     @State private var pages: SeerrListPages
-    /// Why a studio's or a network's first titles couldn't be read.
+    /// Why a genre's, a studio's or a network's first titles couldn't be read.
     @State private var failure: String?
     /// The foot of the list is on screen: its next page is read.
     @State private var footShown = false
@@ -76,6 +76,8 @@ struct SeerrListView: View {
         _pages = State(initialValue: SeerrListPages(from: query.asked.isNarrowed ? 1 : firstPage))
     }
 
+    /// A genre's titles aren't filtered by genre, whose names aren't read.
+    private var isGenre: Bool { SeerrListOrder.isGenre(id) }
     private var list: SeerrList? { connection.seerrList(id) }
     /// The titles read: the list's own first ones come before the pages', in Seerr's order alone.
     private var titles: [SearchResult] { pages.all(after: query.asked.isNarrowed ? [] : list?.titles ?? []) }
@@ -121,8 +123,10 @@ struct SeerrListView: View {
             }
             if let failure {
                 MessageTile.failure(String(localized: "Can't read this page"), failure)
-            } else if pages.unavailable || (pages.cameEmpty && !query.asked.isNarrowed) {
+            } else if pages.unavailable || (pages.cameEmpty && !query.asked.isNarrowed && !isGenre) {
                 MessageTile.failure(String(localized: "Seerr didn't answer"), String(localized: "Try again in a moment."))
+            } else if isGenre, pages.cameEmpty, query == SeerrListQuery() {
+                MessageTile(title: String(localized: "Nothing to show"), message: String(localized: "Seerr has no title of this genre."), systemImage: SeerrListTile.symbol, color: Palette.library)
             } else if nothingPasses {
                 MessageTile(
                     title: query.isFiltered ? String(localized: "Nothing for these filters") : String(localized: "Nothing to sort"),
@@ -140,7 +144,7 @@ struct SeerrListView: View {
         .refreshable {
             await connection.loadSeerrLists(now: true)
             readAgain()
-            genres = await connection.seerrGenres() ?? genres
+            if !isGenre { genres = await connection.seerrGenres() ?? genres }
         }
         .task {
             // A title requested stands as requested at once, here and on the Home.
@@ -150,7 +154,7 @@ struct SeerrListView: View {
             if !connection.isRead(\.library) { await connection.loadLibrary() }
         }
         .task {
-            if genres == nil { genres = await connection.seerrGenres() }
+            if genres == nil, !isGenre { genres = await connection.seerrGenres() }
         }
         .titleRequests(requests)
     }

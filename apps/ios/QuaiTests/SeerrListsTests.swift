@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import Quai
 
 /// The Seerr lists (GLOSSARY: Seerr list), as the iPhone shows them on the Home and the Search tab.
@@ -128,6 +129,41 @@ struct SeerrListsTests {
         #expect(chosen.rows(of: both.logoRows).map(\.id) == ["networks"])
         #expect(chosen.preferences.unchecked == ["studios"])
         #expect(chosen.toggled().rows(of: both.logoRows).isEmpty)
+    }
+
+    private func genres(_ json: String) throws -> SeerrGenres { try JSONDecoder().decode(SeerrGenres.self, from: Data(json.utf8)) }
+
+    @Test func theGenresAreRowsWhileSeerrHasThem() throws {
+        let both = try genres(#"{"movie":[{"id":28,"name":"Action"}],"series":[{"id":18,"name":"Drama"}]}"#).shelves
+        #expect(both.map(\.id) == ["movieGenres", "seriesGenres"])
+        #expect(both.map { $0.list(of: $0.genres[0]) } == ["movieGenre-28", "seriesGenre-18"])
+        // A kind disabled in Seerr, and both.
+        #expect(try genres(#"{"movie":[],"series":[{"id":18,"name":"Drama"}]}"#).shelves.map(\.id) == ["seriesGenres"])
+        #expect(try genres(#"{"movie":[],"series":[]}"#).shelves.isEmpty)
+        // Checked and hidden as the lists are.
+        let chosen = SeerrListsOnSearch().checking("movieGenres", false)
+        #expect(chosen.rows(of: both).map(\.id) == ["seriesGenres"])
+        #expect(chosen.toggled().rows(of: both).isEmpty)
+    }
+
+    @Test @MainActor func everyGenreOfTMDBHasASymbolThatExists() {
+        let movies = [28, 12, 16, 35, 80, 99, 18, 10_751, 14, 36, 27, 10_402, 9648, 10_749, 878, 10_770, 53, 10_752, 37]
+        let series = [10_759, 16, 35, 80, 99, 18, 10_751, 10_762, 9648, 10_763, 10_764, 10_765, 10_766, 10_767, 10_768, 37]
+        for genre in movies + series {
+            let look = SeerrGenreLook.of(genre)
+            #expect(look != .other, "genre \(genre) has no look")
+            #expect(UIImage(systemName: look.systemImage) != nil, "\(look.systemImage) is no symbol")
+        }
+        // One TMDB adds.
+        #expect(SeerrGenreLook.of(1) == .other)
+        #expect(UIImage(systemName: SeerrGenreLook.other.systemImage) != nil)
+    }
+
+    @Test func aGenresTitlesAreByPopularityAndNotFilteredByGenre() {
+        #expect(["movieGenre-28", "seriesGenre-18"].allSatisfy(SeerrListOrder.isGenre))
+        #expect(!["custom-13", "studio-2", "trending"].contains(where: SeerrListOrder.isGenre))
+        #expect(SeerrListOrder.seerr.label(for: "movieGenre-28") == SeerrListOrder.seerr.label(for: "popularMovies"))
+        #expect(SeerrListOrder.offered(for: "movieGenre-28") == SeerrListOrder.allCases)
     }
 
     @Test func aLogoIsLightOnADarkScreenAndDarkOnALightOne() throws {

@@ -9,23 +9,34 @@ extension Connection {
 
     /// The home's Seerr lists, each with its first titles: Quai Home keeps what Seerr lists for an
     /// hour, so served at once. `now` (a pull) has Seerr read anew. Not asked of a Quai Home from
-    /// before them: its version is read first, when the app just opened.
+    /// before them: its version is read first, when the app just opened. With them the genres of Seerr's Discover
+    /// page: over the lists on the Search tab, they would push them down if they came after.
     func loadSeerrLists(now: Bool = false) async {
         if health == nil { await loadHealth() }
         guard readsSeerrLists else { return }
+        // A pull has Seerr read anew by the lists: the genres are asked after it, or they'd be the ones from before.
+        async let genres: Void = now ? () : loadSeerrGenresShown()
         await read(\.seerrLists) {
             try await $0.listSeerrLists(query: .init(read: now ? .now : nil)).ok.body.json
         }
+        await genres
+        if now { await loadSeerrGenresShown() }
+    }
+
+    /// The genres of Seerr's own Discover page, for the Search tab, asked of a Quai Home that has them.
+    private func loadSeerrGenresShown() async {
+        guard narrowsSeerrLists else { return }
+        await read(\.seerrGenresShown) { try await $0.listShownSeerrGenres().ok.body.json }
     }
 
     /// One of the home's Seerr lists, by its id; nil once Seerr no longer has it.
     func seerrList(_ id: String) -> SeerrList? { seerrLists?.items.first { $0.id == id } }
 
-    /// Whether this Quai Home sorts and filters a Seerr list. Temporary (docs/temporary-code.md): one from
+    /// Whether this Quai Home sorts and filters a Seerr list, and has a genre's titles. Temporary (docs/temporary-code.md): one from
     /// before answers in Seerr's order whatever is asked.
     var narrowsSeerrLists: Bool { WhatsNew.home(health?.version, has: WhatsNew.narrowedSeerrListsHome) }
 
-    /// A Seerr list's next titles: its page `page`, from 2; a studio's or a network's, or any list's sorted
+    /// A Seerr list's next titles: its page `page`, from 2; a genre's, a studio's or a network's, or any list's sorted
     /// or filtered, from 1.
     func seerrListPage(of id: String, page: Int, asked: SeerrListQuery.Asked = .init()) async throws -> Components.Schemas.SeerrListPage {
         let query = Operations.GetSeerrListPage.Input.Query(
@@ -66,11 +77,11 @@ extension Connection {
 }
 
 /// The Seerr lists of an iPhone's Search tab, before a search (GLOSSARY: Seerr list): whether it
-/// shows them, and the ones it unchecked, the studios and the networks among them. One it never unchecked shows: a
+/// shows them, and the ones it unchecked, the genres, the studios and the networks among them. One it never unchecked shows: a
 /// list new in Seerr does.
 struct SeerrListsOnSearch: Equatable {
     var shown = true
-    /// The lists unchecked, by id, and the rows of logos.
+    /// The lists unchecked, by id, and the rows of genres and of logos.
     var unchecked: Set<String> = []
 
     init(shown: Bool = true, unchecked: Set<String> = []) {
@@ -85,7 +96,7 @@ struct SeerrListsOnSearch: Equatable {
 
     func isChecked(_ id: String) -> Bool { !unchecked.contains(id) }
 
-    /// The lists, or the rows of logos, the Search tab shows, in their order: none while they are hidden.
+    /// The lists, or the rows of genres or of logos, the Search tab shows, in their order: none while they are hidden.
     func rows<Row: Identifiable<String>>(of rows: [Row]) -> [Row] { shown ? rows.filter { isChecked($0.id) } : [] }
 
     /// Shown made hidden, hidden made shown.

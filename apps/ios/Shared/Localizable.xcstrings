@@ -5760,6 +5760,16 @@
         }
       }
     },
+    "Genres, in Search" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres, dans Recherche"
+          }
+        }
+      }
+    },
     "Get help" : {
       "localizations" : {
         "fr" : {
@@ -6971,6 +6981,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Film"
+          }
+        }
+      }
+    },
+    "Movie genres" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres de films"
           }
         }
       }
@@ -9612,6 +9632,16 @@
         }
       }
     },
+    "Seerr has no title of this genre." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr n'a aucun titre de ce genre."
+          }
+        }
+      }
+    },
     "Seerr's lists" : {
       "localizations" : {
         "fr" : {
@@ -9638,6 +9668,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Netflix, A24, Tendances : chaque liste, studio et chaîne par note ou date de sortie, par genre, ou sans ce que vous avez déjà."
+          }
+        }
+      }
+    },
+    "Seerr's movie and series genres, at the top of the Search tab: each opens its titles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les genres de films et de séries de Seerr, en haut de l'onglet Recherche : chacun ouvre ses titres."
+          }
+        }
+      }
+    },
+    "Series genres" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres de séries"
           }
         }
       }

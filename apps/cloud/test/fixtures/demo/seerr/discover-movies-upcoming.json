@@ -9,7 +9,8 @@
       "title": "Charge",
       "genreIds": [
         16,
-        12
+        28,
+        878
       ],
       "releaseDate": "2027-02-12",
       "posterPath": "https://quai.stream/posters/charge.jpg",
@@ -23,7 +24,7 @@
       "title": "Pigeon Run",
       "genreIds": [
         16,
-        12
+        35
       ],
       "releaseDate": "2027-03-26",
       "posterPath": "https://quai.stream/posters/pigeon-run.jpg",
@@ -37,7 +38,7 @@
       "title": "Hero",
       "genreIds": [
         16,
-        12
+        14
       ],
       "releaseDate": "2027-05-07",
       "posterPath": "https://quai.stream/posters/hero.jpg",

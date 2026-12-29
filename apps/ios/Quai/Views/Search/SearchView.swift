@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Search tab: a title typed or dictated, Radarr's and Sonarr's results, and the one to add or request. Before
-/// a search, in a home with Seerr, its studios and networks as rows of logos, then the Seerr lists (GLOSSARY: Seerr
+/// a search, in a home with Seerr, its genres, its studios and networks as rows of logos, then the Seerr lists (GLOSSARY: Seerr
 /// list) as rows of posters, which the button beside the microphone shows or hides, and its long press chooses among.
 /// Opened by the Lock Screen widget (keyboard up) and the control (already listening), and by another app: on a text, or on
 /// one title's page (GLOSSARY: Title link).
@@ -35,7 +35,9 @@ struct SearchView: View {
 
     /// The home's Seerr lists, in Seerr's order: none in a home without Seerr, or while Seerr was never read.
     private var seerrLists: [SeerrList] { connection.seerrLists?.items ?? [] }
-    /// Its studios and its networks, over them.
+    /// The movies' genres and the series', at the top.
+    private var genreShelves: [SeerrGenreShelf] { connection.seerrGenresShown?.shelves ?? [] }
+    /// Its studios and its networks, over the lists.
     private var logoRows: [SeerrLogos] { connection.seerrLists?.logoRows ?? [] }
     /// What this iPhone chose of them: shown or hidden, and the ones unchecked.
     private var chosen: SeerrListsOnSearch { connection.seerrListsOnSearch }
@@ -62,7 +64,7 @@ struct SearchView: View {
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                if !seerrLists.isEmpty || !logoRows.isEmpty {
+                if !seerrLists.isEmpty || !logoRows.isEmpty || !genreShelves.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) { seerrListsButton }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -124,6 +126,7 @@ struct SearchView: View {
     /// Beside the microphone: a tap shows or hides the Seerr lists, a long press chooses the ones shown.
     private var seerrListsButton: some View {
         Menu {
+            ForEach(genreShelves) { checkbox($0.id, $0.name) }
             ForEach(logoRows) { checkbox($0.id, $0.name) }
             ForEach(seerrLists) { checkbox($0.id, $0.name) }
         } label: {
@@ -167,11 +170,13 @@ struct SearchView: View {
             if named != nil {
                 ScreenLoading()
             } else if !dictation.isListening {
+                let genres = chosen.rows(of: genreShelves)
                 let logos = chosen.rows(of: logoRows)
                 let rows = chosen.rows(of: seerrLists)
-                if logos.isEmpty, rows.isEmpty {
+                if genres.isEmpty, logos.isEmpty, rows.isEmpty {
                     SearchHint(listen: listen)
                 }
+                ForEach(genres) { SeerrGenreRow(shelf: $0) }
                 ForEach(logos) { SeerrLogoRow(row: $0) }
                 ForEach(rows) { list in
                     SeerrListRow(list: list, state: { requests.state(of: $0) }, open: { requests.open($0, in: connection) })

@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "seerrGenres",
+            systemImage: "theatermasks.fill",
+            title: String(localized: "Genres, in Search"),
+            line: String(localized: "Seerr's movie and series genres, at the top of the Search tab: each opens its titles."),
+            needsHome: narrowedSeerrListsHome
+        ),
+        Novelty(
             id: "narrowedSeerrLists",
             systemImage: "line.3.horizontal.decrease",
             title: String(localized: "Sort and filter Seerr's lists"),
@@ -381,7 +388,7 @@ struct WhatsNew {
     static let playbacksHome = "3.58.0"
     /// The first Quai Home that names a title's files, and replaces one by the release picked.
     static let titleFilesHome = "3.58.0"
-    /// The first Quai Home that sorts and filters Seerr's lists.
+    /// The first Quai Home that sorts and filters Seerr's lists, and has its genres.
     static let narrowedSeerrListsHome = "3.59.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.

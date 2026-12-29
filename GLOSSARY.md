@@ -743,7 +743,7 @@ discover
 lists it: its five fixed ones (*Trending*, *Popular movies*, *Upcoming movies*, *Popular series*, *Upcoming
 series*) and every one the admin made there (by keyword, genre, studio, network, search or streaming service,
 under the name they gave it). Only the ones enabled in Seerr, in Seerr's order; its rows that list no title
-(genres, **Studios**, **Networks**) or that Quai has of its own (recently added, recent requests, a watchlist) are not
+(**Genres**, **Studios**, **Networks**) or that Quai has of its own (recently added, recent requests, a watchlist) are not
 Seerr lists. Not worked out by Quai: Quai Home reads a list in Seerr when an iPhone shows it and keeps it an hour
 (a pull reads it anew), and keeps the last one read while Seerr is silent; a list never read is left out, with no
 message. Each title says where it stands (*In library*, *Requested*), from the **Library** and the requests
@@ -752,7 +752,7 @@ first 20 and stays out when none is; opened, the list shows every title, up to 1
 it has both. On the Search tab, before a search, a row of posters scrolling sideways for each, every title with
 where it stands: the button beside the microphone shows or hides them, its long press checks the ones shown, both
 kept in the iPhone's preferences (`seerrListsOnSearch`; shown, every one, until it chooses, a new list too).
-A list's screen sorts and filters its titles from its header, and so does a studio's or a network's: by rating (from 100
+A list's screen sorts and filters its titles from its header, and so does a genre's, a studio's or a network's: by rating (from 100
 votes), release date or title in place of Seerr's order; one genre, the titles rated 7 or 8 and more, those not in
 library. Seerr does it over TMDB's whole catalogue, so 100 other titles may come; in *Trending* and an admin's search,
 which Seerr only lists, for A to Z and for the upcoming ones by date, Quai Home does it over the 100 titles listed. Nothing of it is kept: a list opens
@@ -760,6 +760,14 @@ in Seerr's order.
 Nothing is done to a title there but opening it. Any iPhone sees them, with a requester or not. Only in a home
 with Seerr.
 _Avoid_: discover (Seerr's page), slider (Seerr's word), row, category, recommendations, ideas (those are **For you**'s)
+
+**Genre** (`SeerrGenre`). One of TMDB's (Action, Drama), as Seerr names it: movies and series each have their own.
+On the Search tab, before a search, the *Movie genres* then the *Series genres* of Seerr's Discover page
+(`GET /api/seerr-genres/shown`) are two rows at the very top, over the **Studios**: a symbol of its own color and its
+name, scrolling sideways, each row only while it is enabled in Seerr. The same button shows or hides them, and its long
+press checks each one (`movieGenres`, `seriesGenres` in `seerrListsOnSearch`). A genre opens its titles, as a Seerr
+list's screen does, sorted and filtered the same but by genre. Not Seerr lists: no Home tile.
+_Avoid_: category, tag
 
 **Studio** / **Network** (`SeerrLogo`). Who made a movie (A24, Pixar) and who airs a series (HBO, Netflix), as TMDB
 and Sonarr say it. On the Search tab, before a search, the *Studios* then the *Networks* of Seerr's Discover page are
@@ -1281,6 +1289,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Upcoming / coming / going | À venir / arrivées / départs |
 | For you / an idea / set aside | Pour vous / une idée / mis de côté |
 | Seerr list / Trending / Popular / Upcoming (a list) | Liste Seerr / Tendances / Populaires / À venir |
+| Genre / Movie genres / Series genres | Genre / Genres de films / Genres de séries |
 | Studio / Network | Studio / Chaîne |
 | Popularity / Newest / Release date / Seerr's order (a list's order) | Popularité / Plus récents / Date de sortie / Ordre de Seerr |
 | Small / Large / Extra Large (a tile) | Petite / Grande / Très grande |

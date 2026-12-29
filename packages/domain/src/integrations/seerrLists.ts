@@ -63,7 +63,7 @@ export type SeerrListTitles = typeof SeerrListTitles.Type
 type Parameters = Readonly<Record<string, string>>
 
 /** Where Seerr lists a row's titles. */
-interface Source {
+export interface Source {
   /** The path of one of its pages, from 1. */
   readonly path: (page: number) => string
   /**
@@ -117,6 +117,10 @@ const streamedOn = (kind: TitleKind) => (data: string): Source | undefined => {
   return made === null ? undefined : discovered(kind, { watchRegion: made[1]!, watchProviders: made[2]! })
 }
 
+/** Whether a row of Seerr's home page is enabled there. */
+export const enabledRow = (sliders: ReadonlyArray<SeerrSlider>, type: number) =>
+  sliders.some((slider) => slider.type === type && slider.enabled !== false)
+
 /** A row filtered by numbers TMDB gives (keywords, genres), under `parameter`. */
 const filteredBy = (kind: TitleKind, parameter: string) => (data: string): Source | undefined =>
   numbers(data) ? discovered(kind, { [parameter]: data }) : undefined
@@ -127,6 +131,21 @@ export const madeBy = (by: "studio" | "network") => (data: string): Source | und
   return /^\d+$/.test(data)
     ? { path: paged(`${cataloguePath[kind]}/${by}/${data}`), catalogue: { kind, parameters: { [by]: data } } }
     : undefined
+}
+
+/** Seerr's type for each kind's genres, which list no title: each genre opens its own. */
+const genreRows = { movie: SliderType.movieGenres, series: SliderType.seriesGenres } as const
+
+/** Whether Seerr's home page has a kind's genres. */
+export const showsGenres = (sliders: ReadonlyArray<SeerrSlider>, kind: TitleKind) =>
+  enabledRow(sliders, genreRows[kind])
+
+/** Where the titles of a genre shown are, by its id (`movieGenre-28`); none for any other id. */
+export const genreTitles = (sliders: ReadonlyArray<SeerrSlider>, id: string): Source | undefined => {
+  const made = /^(movie|series)Genre-(\d+)$/.exec(id)
+  if (made === null) return undefined
+  const kind = made[1] as TitleKind
+  return showsGenres(sliders, kind) ? discovered(kind, { genre: made[2]! }) : undefined
 }
 
 /** Where each type of row an admin makes lists its titles, from what the row is made of. */
@@ -153,7 +172,7 @@ export const customId = (sliderId: number) => `custom-${sliderId}`
 
 /**
  * The Seerr lists of a home, from Seerr's rows: those enabled that list titles, in Seerr's order.
- * Left out: the genres, the studios and the networks (`seerrLogos.ts` has those two), what Quai has
+ * Left out: the genres (`genreTitles`), the studios and the networks (`seerrLogos.ts`), what Quai has
  * of its own (recently added, recent requests), one user's watchlist, and a custom row with no title
  * or nothing it is made of.
  */
@@ -237,8 +256,8 @@ const ratingParameters = ({ rating, sort }: Narrowing): Parameters => ({
  * search, and for two orders, put on the titles it lists: what is to come by date (alone, it starts with
  * what nobody waits for), and A to Z (the whole catalogue's is no list anyone reads).
  */
-export const narrowed = (row: ListedRow, narrowing: Narrowing, today: string): {
-  readonly path: ListedRow["path"]
+export const narrowed = (row: Source, narrowing: Narrowing, today: string): {
+  readonly path: Source["path"]
   readonly rest: Narrowing
 } => {
   if (row.catalogue === undefined || !isNarrowed(narrowing)) return { path: row.path, rest: narrowing }

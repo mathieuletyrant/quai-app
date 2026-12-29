@@ -10,6 +10,7 @@ export const SeerrListsHandlers = HttpApiBuilder.group(QuaiApi, "seerrLists", (h
     return handlers
       .handle("list", ({ query }) => lists.list({ pull: query.read === "now" }))
       .handle("genres", () => lists.genres)
+      .handle("shownGenres", () => lists.shownGenres)
       .handle("page", ({ params, query }) => {
         const { page, ...narrowing } = query
         return lists.page(params.id, page, narrowing)

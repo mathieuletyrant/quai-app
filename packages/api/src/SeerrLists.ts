@@ -41,7 +41,11 @@ export const SeerrGenre = Schema.Struct({
 }).annotate({ identifier: "SeerrGenre" })
 export type SeerrGenre = typeof SeerrGenre.Type
 
-/** The genres a list's titles are filtered by, in Seerr's order: each kind has its own, none while Seerr doesn't name them. */
+/**
+ * The genres of each kind, in Seerr's order; none while Seerr doesn't name them. A list's titles are filtered by
+ * them, and one opens its titles (`GET /api/seerr-lists/movieGenre-28?page=1`): `movieGenre-` or `seriesGenre-`,
+ * then its number.
+ */
 export const SeerrGenres = Schema.Struct({
   movie: Schema.Array(SeerrGenre),
   series: Schema.Array(SeerrGenre)
@@ -72,14 +76,14 @@ export const SeerrLists = Schema.Struct({
 }).annotate({ identifier: "SeerrLists" })
 export type SeerrLists = typeof SeerrLists.Type
 
-/** The titles of a Seerr list after its first ones, or a studio's or a network's, a page (20) at a time. */
+/** The titles of a Seerr list after its first ones, or a genre's, a studio's or a network's, a page (20) at a time. */
 export const SeerrListPage = Schema.Struct({
   titles: Schema.Array(SearchResult),
   /** Whether a page follows this one: 100 titles at most are listed. */
   more: Schema.Boolean,
   /**
    * Seerr didn't answer: there may be titles where none is listed. Said only of a page sorted or
-   * filtered, where none may pass: an app from before those refuses a field it doesn't know.
+   * filtered, and of a genre's, where there may be none: an app from before those refuses a field it doesn't know.
    */
   unavailable: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "SeerrListPage" })
@@ -95,10 +99,13 @@ export class SeerrListsGroup extends HttpApiGroup.make("seerrLists")
     }).annotate(OpenApi.Identifier, "listSeerrLists"),
     HttpApiEndpoint.get("genres", "/seerr-genres", { success: SeerrGenres })
       .annotate(OpenApi.Identifier, "listSeerrGenres"),
+    // The genres of Seerr's own home page, for the Search tab: a kind has none while its genres are disabled there.
+    HttpApiEndpoint.get("shownGenres", "/seerr-genres/shown", { success: SeerrGenres })
+      .annotate(OpenApi.Identifier, "listShownSeerrGenres"),
     HttpApiEndpoint.get("page", "/seerr-lists/:id", {
       params: { id: Schema.String },
       query: {
-        /** From 2 (the first page comes with the lists), or from 1 for a studio, a network or a list sorted or filtered, to 5. */
+        /** From 2 (the first page comes with the lists), or from 1 for a genre, a studio, a network or a list sorted or filtered, to 5. */
         page: Schema.String,
         /** No key: in Seerr's order. */
         sort: Schema.optionalKey(SeerrListSort),

@@ -1,5 +1,5 @@
 import type { SeerrLogo } from "@quai/api"
-import { type ListedRow, madeBy, type SeerrSlider, SliderType } from "./seerrLists.ts"
+import { enabledRow, type ListedRow, madeBy, type SeerrSlider, SliderType } from "./seerrLists.ts"
 
 /**
  * The studios and the networks (GLOSSARY) of Seerr's own home page. Its API says only whether each
@@ -54,11 +54,8 @@ const rows = {
 } as const
 type Row = typeof rows[keyof typeof rows]
 
-const enabled = (sliders: ReadonlyArray<SeerrSlider>, row: Row) =>
-  sliders.some((slider) => slider.type === row.type && slider.enabled !== false)
-
 const logosOf = (sliders: ReadonlyArray<SeerrSlider>, row: Row): ReadonlyArray<SeerrLogo> =>
-  enabled(sliders, row)
+  enabledRow(sliders, row.type)
     ? row.made.map(([tmdbId, name, logo]) => ({
       id: `${row.prefix}-${tmdbId}`,
       name,
@@ -75,7 +72,9 @@ export const shownLogos = (sliders: ReadonlyArray<SeerrSlider>) => ({
 /** Where the titles of a studio or a network shown are, by its id; none for any other id. */
 export const logoTitles = (sliders: ReadonlyArray<SeerrSlider>, id: string): ListedRow | undefined => {
   for (const row of Object.values(rows)) {
-    const made = enabled(sliders, row) ? row.made.find(([tmdbId]) => `${row.prefix}-${tmdbId}` === id) : undefined
+    const made = enabledRow(sliders, row.type)
+      ? row.made.find(([tmdbId]) => `${row.prefix}-${tmdbId}` === id)
+      : undefined
     const source = made && row.source(String(made[0]))
     if (made !== undefined && source !== undefined) return { id, name: made[1], ...source }
   }

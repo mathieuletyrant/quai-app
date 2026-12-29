@@ -13,9 +13,9 @@ import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { genresRead } from "../integrations/seerr.ts"
 import {
+  genreTitles,
   isNarrowed,
   lastPage,
-  type ListedRow,
   listedRows,
   type ListedTitle,
   listedTitles,
@@ -26,7 +26,9 @@ import {
   pageSize,
   placed,
   SeerrListTitles,
-  slidersRead
+  showsGenres,
+  slidersRead,
+  type Source
 } from "../integrations/seerrLists.ts"
 import { logoTitles, shownLogos } from "../integrations/seerrLogos.ts"
 import { heldInLibrary } from "../library/Held.ts"
@@ -69,8 +71,10 @@ export class SeerrLists extends Context.Service<SeerrLists, {
   readonly list: (asked?: { readonly pull?: boolean }) => Effect.Effect<Lists, HomeOffline>
   /** The genres to filter by; none in a home without Seerr. */
   readonly genres: Effect.Effect<Genres, HomeOffline>
+  /** The genres of Seerr's own home page: a kind's while they are enabled there. */
+  readonly shownGenres: Effect.Effect<Genres, HomeOffline>
   /**
-   * A list's page after the first (2 to 5), or a studio's or a network's (1 to 5: none comes with the
+   * A list's page after the first (2 to 5), or a genre's, a studio's or a network's (1 to 5: none comes with the
    * lists); narrowed, sorted or filtered, from 1 for a list too. NotFound for another page, one Seerr no
    * longer has, or no Seerr.
    */
@@ -138,7 +142,7 @@ export class SeerrLists extends Context.Service<SeerrLists, {
        * A page of a row; the titles are tolerated: TMDB failing a list says nothing of Seerr's health.
        * `ask` false: Seerr didn't list its rows a moment ago, so it is asked nothing more.
        */
-      const pageOf = (row: Pick<ListedRow, "path">, page: number, ask = true) =>
+      const pageOf = (row: Pick<Source, "path">, page: number, ask = true) =>
         Effect.map(
           hourly(
             { service: "seerr", path: row.path(page), schema: SeerrListTitles, tolerated: true },
@@ -155,7 +159,7 @@ export class SeerrLists extends Context.Service<SeerrLists, {
        * Every title a row lists, up to its limit; none when Seerr didn't answer one of its pages: sorted
        * or filtered without it, titles would be missing unsaid. The pages that came are kept for the next ask.
        */
-      const everyTitle = (row: Pick<ListedRow, "path">) =>
+      const everyTitle = (row: Pick<Source, "path">) =>
         Effect.gen(function*() {
           const first = (yield* pageOf(row, 1)).page
           if (Option.isNone(first)) return Option.none<ReadonlyArray<ListedTitle>>()
@@ -168,7 +172,7 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         })
 
       /** A page of a row in the order, and with the filters, an iPhone asked: Seerr's work, then Quai's on what it lists. */
-      const narrowedPage = (row: ListedRow, page: number, narrowing: Narrowing, today: string) =>
+      const narrowedPage = (row: Source, page: number, narrowing: Narrowing, today: string) =>
         Effect.gen(function*() {
           const { path, rest } = narrowed(row, narrowing, today)
           if (!isNarrowed(rest)) return (yield* pageOf({ path }, page)).page
@@ -180,11 +184,12 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         })
 
       /** A kind's genres to filter by, in Seerr's order; none while Seerr doesn't name them. */
-      const genresOf = (kind: TitleKind) =>
+      const genresOf = (kind: TitleKind, ask = true) =>
         Effect.map(
           hourly(
             genresRead(kind),
-            (genres) => genres
+            (genres) => genres,
+            ask
           ),
           ({ value }) => Option.getOrElse(value, () => [])
         )
@@ -234,6 +239,15 @@ export class SeerrLists extends Context.Service<SeerrLists, {
           return yield* Effect.all({ movie: genresOf("movie"), series: genresOf("series") }, { concurrency: 2 })
         }),
 
+        shownGenres: Effect.gen(function*() {
+          if (!(yield* reaches)) return { movie: [], series: [] }
+          const listed = yield* rows
+          const sliders = Option.match(listed.rows, { onNone: () => [], onSome: (read) => read.sliders })
+          const shown = (kind: TitleKind) =>
+            showsGenres(sliders, kind) ? genresOf(kind, listed.answered) : Effect.succeed([])
+          return yield* Effect.all({ movie: shown("movie"), series: shown("series") }, { concurrency: 2 })
+        }),
+
         page: (id, raw, narrowing = {}) =>
           Effect.gen(function*() {
             const page = Number(raw)
@@ -244,12 +258,17 @@ export class SeerrLists extends Context.Service<SeerrLists, {
             const { lists, sliders } = Option.getOrElse(read.rows, () => ({ lists: [], sliders: [] }))
             // A list's first page came with it, in Seerr's order.
             const list = page === 1 && !isNarrowed(narrowing) ? undefined : lists.find((row) => row.id === id)
-            const titles = list ?? logoTitles(sliders, id)
+            const genre = genreTitles(sliders, id)
+            const titles = list ?? logoTitles(sliders, id) ?? genre
             if (titles === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
             const listed = yield* narrowedPage(titles, page, narrowing, read.today)
             // Seerr silent on a page never read: the list ends where it is.
             if (Option.isNone(listed)) {
-              return { titles: [], more: false, ...(isNarrowed(narrowing) ? { unavailable: true } : {}) }
+              return {
+                titles: [],
+                more: false,
+                ...(isNarrowed(narrowing) || genre !== undefined ? { unavailable: true } : {})
+              }
             }
             return (yield* placing)(listed.value)
           })

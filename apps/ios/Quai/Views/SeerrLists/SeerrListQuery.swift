@@ -17,6 +17,9 @@ enum SeerrListOrder: CaseIterable, Identifiable {
     /// Whether a list is one of Seerr's own of titles not out yet.
     static func isToCome(_ list: String) -> Bool { ["upcomingMovies", "upcomingSeries"].contains(list) }
 
+    /// Whether a list is a genre's titles: filtered by another one, few would be left to say what it is.
+    static func isGenre(_ list: String) -> Bool { list.hasPrefix("movieGenre-") || list.hasPrefix("seriesGenre-") }
+
     /// In the menu. Trending and the admin's lists have an order of Seerr's own; its others are by popularity.
     func label(for list: String) -> String {
         switch self {
@@ -49,7 +52,7 @@ enum SeerrListOrder: CaseIterable, Identifiable {
     }
 }
 
-/// How a Seerr list's screen shows its titles, a studio's or a network's too: their order and the ones
+/// How a Seerr list's screen shows its titles, a genre's, a studio's or a network's too: their order and the ones
 /// it keeps. Quai Home sorts and filters over more than what is on screen; a kind and the titles not in
 /// the library are kept here.
 struct SeerrListQuery: Equatable {
