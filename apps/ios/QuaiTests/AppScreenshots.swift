@@ -388,28 +388,23 @@ struct AppScreenshots {
         #expect(connection.machineAnswered)
     }
 
-    /// The Homes the App Store shows (apps/ios/AppStore): the Machine and the Transfers with the last downloads'
-    /// posters, then both tiles large.
+    /// The Home the App Store shows (apps/ios/AppStore): the Machine small, the Transfers, the last downloads' posters.
     @Test func homeForTheStore() async throws {
         let connection = try await Self.pairedConnection()
-        let homes: [(String, HomeLayout)] = [
-            ("store", HomeLayout(order: [.machine, .services, .transfers, .downloaded, .upcoming], hidden: [], small: [.machine, .services])),
-            ("store-machine", HomeLayout(order: [.machine, .transfers, .addedToLibrary, .wanted], hidden: [], small: [.addedToLibrary, .wanted])),
-        ]
-        for (name, layout) in homes {
-            var preferences = try await connection.preferences()
-            preferences.homeTiles = layout.preferences
-            try await connection.save(preferences)
-            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
-            try await Self.until("the machine, the transfers and the titles", timeout: .seconds(60)) {
-                connection.machine?.now != nil && connection.transfers != nil && connection.services != nil
-                    && connection.library != nil && connection.downloaded != nil && connection.upcoming != nil && connection.fixes != nil
-                    && connection.requests != nil && connection.alerts != nil
-            }
-            // The posters load after what names them.
-            try await Self.settle(4)
-            Self.screenshot(window, "01-home-\(name)")
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(
+            order: [.machine, .services, .transfers, .downloaded, .upcoming], hidden: [], small: [.machine, .services]
+        ).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("the machine, the transfers and the titles", timeout: .seconds(60)) {
+            connection.machine?.now != nil && connection.transfers != nil && connection.services != nil
+                && connection.downloaded != nil && connection.upcoming != nil && connection.fixes != nil
+                && connection.requests != nil && connection.alerts != nil
         }
+        // The posters load after what names them.
+        try await Self.settle(4)
+        Self.screenshot(window, "01-home-store")
     }
 
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
