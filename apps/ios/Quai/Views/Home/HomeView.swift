@@ -74,10 +74,7 @@ struct HomeFollow: Equatable {
         await withDiscardingTaskGroup { group in
             while !Task.isCancelled {
                 for (place, read) in reads.enumerated() where onTheirWay.places.insert(place).inserted {
-                    group.addTask { @MainActor in
-                        await read()
-                        onTheirWay.places.remove(place)
-                    }
+                    group.addTask { await onTheirWay.answer(read, at: place) }
                 }
                 let asked = ContinuousClock.now
                 while !onTheirWay.places.isEmpty, !Task.isCancelled, ContinuousClock.now - asked < patience {
@@ -92,6 +89,11 @@ struct HomeFollow: Equatable {
 /// The reads of `HomeFollow.each` not answered yet, by their place among them.
 @MainActor private final class ReadsOnTheirWay {
     var places: Set<Int> = []
+
+    func answer(_ read: @MainActor @Sendable () async -> Void, at place: Int) async {
+        await read()
+        places.remove(place)
+    }
 }
 
 /// Which of the tiles showing speeds the Home follows now. One task reads them, on one clock: with a clock each they
