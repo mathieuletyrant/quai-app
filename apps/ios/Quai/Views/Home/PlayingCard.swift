@@ -22,9 +22,10 @@ extension RunningPlayback {
         [playback.player, playback.viewer].compactMap(\.self).joined(separator: " · ")
     }
 
-    /// Where it plays and in which app, "Living Room · Apple TV".
-    var playerAndApp: String {
-        [playback.player, app].compactMap(\.self).joined(separator: " · ")
+    /// In which app it plays and for whom, "Apple TV · marc"; nil when its media server says neither.
+    var appAndViewer: String? {
+        let known = [app, playback.viewer].compactMap(\.self)
+        return known.isEmpty ? nil : known.joined(separator: " · ")
     }
 
     /// The poster of the title it is of, as the library has it; nil for one not in it.
@@ -37,10 +38,14 @@ extension RunningPlayback {
 }
 
 extension Components.Schemas.PlaybackStream {
-    /// What the file holds and, converted, what its player is sent: "4K · HEVC → 720p · H.264". Nil when its server says neither.
-    var formats: String? {
-        let known = [file, sent].compactMap(\.self)
-        return known.isEmpty ? nil : known.joined(separator: " → ")
+    /// How its player gets it: what it is converted to, "→ 720p · H.264", when its server says it, else its play
+    /// method. Both don't fit beside the file's formats.
+    var delivery: String? { sent.map { "→ \($0)" } ?? method?.label }
+
+    /// The same, read aloud: the arrow alone doesn't say it is transcoded.
+    var spokenDelivery: String? {
+        let known = [method?.label, sent].compactMap(\.self)
+        return known.isEmpty ? nil : known.joined(separator: ", ")
     }
 }
 
@@ -75,10 +80,10 @@ struct PlayingCard: View {
                         .font(QuaiFont.headline)
                         .foregroundStyle(Palette.primaryText)
                         .lineLimit(2)
-                    // Each on its line: side by side, they break in the middle beside the buttons.
-                    Text(playback.playerAndApp).lineLimit(2)
-                    if let viewer = playback.playback.viewer {
-                        Text(viewer).lineLimit(1)
+                    // The player on its own line: with the app beside it, it breaks in the middle beside the buttons.
+                    Text(playback.playback.player).lineLimit(1)
+                    if let appAndViewer = playback.appAndViewer {
+                        Text(appAndViewer).lineLimit(1)
                     }
                 }
                 .font(QuaiFont.subheadline)
@@ -119,11 +124,11 @@ struct PlaybackStreamRow: View {
                 HStack(spacing: 8) {
                     formats
                     Spacer(minLength: 8)
-                    method
+                    delivery
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     formats
-                    method
+                    delivery
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -134,11 +139,11 @@ struct PlaybackStreamRow: View {
     }
 
     private var formats: some View {
-        Text(stream.formats ?? name).foregroundStyle(Palette.primaryText)
+        Text(stream.file ?? name).foregroundStyle(Palette.primaryText)
     }
 
-    @ViewBuilder private var method: some View {
-        if let method = stream.method { Text(method.label) }
+    @ViewBuilder private var delivery: some View {
+        if let delivery = stream.delivery { Text(delivery).accessibilityLabel(stream.spokenDelivery ?? delivery) }
     }
 }
 

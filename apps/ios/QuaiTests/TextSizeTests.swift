@@ -57,7 +57,9 @@ struct TextSizeTests {
         #expect(height(long, at: .large) == height(short, at: .large))
         #expect(height(long, at: .accessibility2) > height(short, at: .accessibility2))
         let converted = row(.init(file: "4K · HEVC · Dolby Vision", sent: "720p · H.264", method: .transcode))
-        #expect(height(converted, at: .large, width: 280) > height(short, at: .large, width: 280))
+        // A card's room on an iPhone, then too little.
+        #expect(height(converted, at: .large, width: 330) == height(short, at: .large, width: 330))
+        #expect(height(converted, at: .large, width: 220) > height(short, at: .large, width: 220))
     }
 
     @Test func aCardsButtonsStackOnlyAtTheAccessibilitySizes() {

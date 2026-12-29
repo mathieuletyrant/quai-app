@@ -76,9 +76,12 @@ struct PlaybackCardTests {
         #expect(try LiveItem.playing(.test(paused: true, more: #""actions":["playback.stop"]"#)).subtitle == "Paused · Living Room TV")
     }
 
-    @Test func theCardSaysItsAppBesideItsPlayer() throws {
-        #expect(try RunningPlayback.test(more: #""app":"Apple TV","actions":[]"#).playerAndApp == "Living Room TV · Apple TV")
-        #expect(try RunningPlayback.test().playerAndApp == "Living Room TV")
+    @Test func theCardSaysItsAppBesideItsViewer() throws {
+        #expect(try RunningPlayback.test(more: #""app":"Apple TV","actions":[]"#).appAndViewer == "Apple TV")
+        let watched = #"{"player":"TV","viewer":"marc"}"#
+        #expect(try RunningPlayback.test(playback: watched, more: #""app":"Apple TV","actions":[]"#).appAndViewer == "Apple TV · marc")
+        #expect(try RunningPlayback.test(playback: watched).appAndViewer == "marc")
+        #expect(try RunningPlayback.test().appAndViewer == nil)
     }
 
     @Test func onlyTheButtonsItsPlayerTakes() throws {
@@ -91,12 +94,11 @@ struct PlaybackCardTests {
         let playback = try RunningPlayback.test(more: #"""
         "video":{"file":"4K · HEVC","sent":"720p · H.264","method":"transcode"},"audio":{"file":"E-AC-3 5.1","method":"directPlay"},"actions":[]
         """#)
-        #expect(playback.video?.formats == "4K · HEVC → 720p · H.264")
-        #expect(playback.video?.method?.label == "Transcoding")
-        #expect(playback.audio?.formats == "E-AC-3 5.1")
-        #expect(playback.audio?.method?.label == "Direct play")
+        #expect(playback.video?.delivery == "→ 720p · H.264")
+        #expect(playback.video?.spokenDelivery == "Transcoding, 720p · H.264")
+        #expect(playback.audio?.delivery == "Direct play")
         // How it is sent alone.
-        #expect(Components.Schemas.PlaybackStream(method: .directStream).formats == nil)
+        #expect(Components.Schemas.PlaybackStream(method: .transcode).delivery == "Transcoding")
     }
 
     @Test func howFarInItIsOfHowLong() throws {
