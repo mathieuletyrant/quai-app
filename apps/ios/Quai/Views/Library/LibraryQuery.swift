@@ -243,9 +243,16 @@ final class LibraryShown {
         let titles: [LibraryItem]
     }
 
+    private struct Counted {
+        let items: [LibraryItem]
+        let filter: LibraryFilter
+        let search: String
+        let counts: [KindFilter: Int]
+    }
+
     private var scoped: Scoped?
     private var shown: (query: Query, titles: [LibraryItem])?
-    private var counted: (query: Query, counts: [KindFilter: Int])?
+    private var counted: Counted?
     private var indexed: (titles: [LibraryItem], letters: [String])?
 
     /// The scope's titles, whatever the filter, in Quai Home's order.
@@ -265,16 +272,14 @@ final class LibraryShown {
         return titles
     }
 
-    /// How many titles each kind would show, under the same filter and search.
-    func counts(_ query: Query) -> [KindFilter: Int] {
-        // The kind chosen and the order change no count.
-        var query = query
-        query.scope = .all
-        query.sort = .standard
-        if let counted, counted.query == query { return counted.counts }
-        let kept = query.items.filter { query.filter.includes($0) && $0.matches(query.search) }
+    /// How many titles each kind would show under this filter and search; none until the library is
+    /// read (`nil`), when a 0 would say it is empty.
+    func counts(of items: [LibraryItem]?, filter: LibraryFilter, search: String) -> [KindFilter: Int] {
+        guard let items else { return [:] }
+        if let counted, counted.filter == filter, counted.search == search, counted.items == items { return counted.counts }
+        let kept = items.filter { filter.includes($0) && $0.matches(search) }
         let counts = Dictionary(uniqueKeysWithValues: KindFilter.allCases.map { ($0, $0.apply(kept).count) })
-        counted = (query, counts)
+        counted = Counted(items: items, filter: filter, search: search, counts: counts)
         return counts
     }
 

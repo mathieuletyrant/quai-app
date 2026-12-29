@@ -30,12 +30,12 @@ struct LibraryView: View {
     }
 
     private var inScope: [LibraryItem] { memo.inScope(connection.library?.items ?? [], scope) }
-    private var query: LibraryShown.Query {
-        .init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search)
+    private var shown: [LibraryItem] {
+        memo.titles(.init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search))
     }
-    private var shown: [LibraryItem] { memo.titles(query) }
-    /// None until the library is read: a 0 would say it is empty.
-    private var counts: [KindFilter: Int] { connection.library == nil ? [:] : memo.counts(query) }
+    private var counts: [KindFilter: Int] {
+        memo.counts(of: connection.library?.items, filter: filter, search: search)
+    }
     private var indexed: Bool { sort == .title && shown.count > 12 }
 
     var body: some View {
