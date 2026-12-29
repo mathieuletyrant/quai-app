@@ -267,10 +267,10 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-small-bottom")
     }
 
-    /// The Home as a home arranges it, Services and Trackers side by side first: the App Store's
-    /// and the README's Home (apps/ios/AppStore/screens/home.png), and the site's
+    /// The Home as a home arranges it, Services and Trackers side by side first: the site's
     /// (apps/site/public/screens, 858 wide, with the Library, a series' page, Delete, Upcoming and Services).
-    /// The store's others: 01-home-upcoming, 02-library-poster-facts, 02-library-delete and 07-search.
+    /// The App Store's (apps/ios/AppStore/screens) are main screens: 01-home, 01-home-to-fix, 01-home-upcoming,
+    /// 01-home-services, 02-library, 07-search and 10-widgets-medium-dark, in English and in French.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeArranged() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
