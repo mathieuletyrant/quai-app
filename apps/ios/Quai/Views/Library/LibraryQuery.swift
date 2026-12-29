@@ -245,6 +245,7 @@ final class LibraryShown {
 
     private var scoped: Scoped?
     private var shown: (query: Query, titles: [LibraryItem])?
+    private var counted: (query: Query, counts: [KindFilter: Int])?
     private var indexed: (titles: [LibraryItem], letters: [String])?
 
     /// The scope's titles, whatever the filter, in Quai Home's order.
@@ -262,6 +263,19 @@ final class LibraryShown {
         let titles = query.sort.sorted(kept)
         shown = (query, titles)
         return titles
+    }
+
+    /// How many titles each kind would show, under the same filter and search.
+    func counts(_ query: Query) -> [KindFilter: Int] {
+        // The kind chosen and the order change no count.
+        var query = query
+        query.scope = .all
+        query.sort = .standard
+        if let counted, counted.query == query { return counted.counts }
+        let kept = query.items.filter { query.filter.includes($0) && $0.matches(query.search) }
+        let counts = Dictionary(uniqueKeysWithValues: KindFilter.allCases.map { ($0, $0.apply(kept).count) })
+        counted = (query, counts)
+        return counts
     }
 
     /// The letters of the A to Z index beside these titles.

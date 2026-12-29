@@ -25,6 +25,11 @@ enum KindFilter: String, CaseIterable, Identifiable {
         }
     }
 
+    /// "Movies (12)": its label with how many titles it shows, or alone while that isn't known.
+    func segment(count: Int?) -> String {
+        count.map { "\(label) (\($0))" } ?? label
+    }
+
     func includes(_ title: some Kinded) -> Bool {
         switch self {
         case .all: true
@@ -43,11 +48,14 @@ enum KindFilter: String, CaseIterable, Identifiable {
     }
 }
 
-/// The segmented All, Movies, Series.
+/// The segmented All, Movies, Series, each with how many titles it shows where the screen has them all.
 struct KindPicker: View {
     @Binding var selection: KindFilter
+    var counts: [KindFilter: Int] = [:]
 
     var body: some View {
-        SegmentedPicker(title: String(localized: "Show"), selection: $selection, options: KindFilter.allCases, label: \.label)
+        SegmentedPicker(title: String(localized: "Show"), selection: $selection, options: KindFilter.allCases) {
+            $0.segment(count: counts[$0])
+        }
     }
 }

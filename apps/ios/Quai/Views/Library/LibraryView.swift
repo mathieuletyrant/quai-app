@@ -30,9 +30,12 @@ struct LibraryView: View {
     }
 
     private var inScope: [LibraryItem] { memo.inScope(connection.library?.items ?? [], scope) }
-    private var shown: [LibraryItem] {
-        memo.titles(.init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search))
+    private var query: LibraryShown.Query {
+        .init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search)
     }
+    private var shown: [LibraryItem] { memo.titles(query) }
+    /// None until the library is read: a 0 would say it is empty.
+    private var counts: [KindFilter: Int] { connection.library == nil ? [:] : memo.counts(query) }
     private var indexed: Bool { sort == .title && shown.count > 12 }
 
     var body: some View {
@@ -42,7 +45,7 @@ struct LibraryView: View {
                     TabHeader(eyebrow: summary, title: String(localized: "Library"))
                 } content: {
                     controls
-                    KindPicker(selection: $scope)
+                    KindPicker(selection: $scope, counts: counts)
                     if filter != .all { activeFilter }
                     if let error = connection.failure(of: \.library) {
                         MessageTile.failure(String(localized: "Can't load the library"), error)
