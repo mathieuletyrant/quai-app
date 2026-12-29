@@ -1,4 +1,11 @@
-import { ConsoleSession, consoleSession, HomeConsoleApi, type HomeOverview, HomeProtocol } from "@quai/api"
+import {
+  ConsoleSession,
+  consoleSession,
+  type DockerSetup,
+  HomeConsoleApi,
+  type HomeOverview,
+  HomeProtocol
+} from "@quai/api"
 import { isConsolePath } from "@quai/domain/home/HomeLink.ts"
 import { homeUpdate } from "@quai/domain/Version.ts"
 import { Effect, Layer, Option, Redacted } from "effect"
@@ -7,6 +14,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { CloudSeen } from "./CloudSeen.ts"
 import { cloudAppUrl, HomeConfig } from "./Config.ts"
 import { ConsoleAuth, sessionMs } from "./ConsoleAuth.ts"
+import { Containers } from "./Containers.ts"
 import { HomeKey } from "./HomeKey.ts"
 import { Link } from "./Link.ts"
 import { LocalHome } from "./LocalHome.ts"
@@ -102,9 +110,17 @@ const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handl
   Effect.gen(function*() {
     const settings = yield* ServiceSettings
     const auth = yield* ServiceAuth
+    const containers = yield* Containers
     const check = (service: HomeProtocol.HomeService) => Effect.provideService(checkService(service), ServiceAuth, auth)
     return handlers
       .handle("list", () => settings.list)
+      .handle("docker", () =>
+        Effect.map(containers.state, (docker): DockerSetup =>
+          docker._tag === "NotSet"
+            ? { state: "notSet", services: [] }
+            : docker._tag === "NotAnswering"
+            ? { state: "notAnswering", reason: docker.reason, services: [] }
+            : { state: "answering", services: [...docker.containers.keys()] }))
       .handle("save", ({ params, payload }) =>
         Effect.gen(function*() {
           yield* settings.save(params.service, payload).pipe(Effect.catchTag("StoreError", storeFailed))

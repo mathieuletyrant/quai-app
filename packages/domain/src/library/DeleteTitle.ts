@@ -1,6 +1,5 @@
 import {
   CantDelete,
-  type CurrentDevice,
   type DeleteTitle as Choice,
   type DownloadClientService,
   journalSourceNames,
@@ -18,6 +17,7 @@ import { movieKey, seriesKey } from "../flows/Events.ts"
 import { type CopiesLeft, copiesLeftWords } from "../gone/Gone.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { type Asking, signing } from "../home/Signing.ts"
 import { type ArrFile, isStillDownloading } from "../integrations/arr.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
@@ -47,21 +47,9 @@ interface Going {
   readonly staying?: ReadonlyArray<TitleTorrent>
 }
 
-/** The iPhone that asks. */
-type Asking = Pick<CurrentDevice["Service"], "name" | "signs">
-
-/**
- * Only for an iPhone that signs its requests: Quai Cloud, which carries them, could make one for an
- * iPhone known by its token alone.
- */
-const signing = (device: Asking) =>
-  device.signs
-    ? Effect.void
-    : Effect.fail(
-      new CantDelete({
-        message: say("deleteTitle.pairAgain")
-      })
-    )
+/** Delete, refused to an iPhone that doesn't sign its requests. */
+const signingToDelete = (device: Asking) =>
+  signing(device, () => new CantDelete({ message: say("deleteTitle.pairAgain") }))
 
 const torrentsText = (count: number) => sayCount("deleteTitle.torrents", count)
 
@@ -374,10 +362,10 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
 
       return {
         deletion: (device, libraryId) =>
-          Effect.andThen(signing(device), Effect.map(workedOut(libraryId), (found) => found.deletion)),
+          Effect.andThen(signingToDelete(device), Effect.map(workedOut(libraryId), (found) => found.deletion)),
         delete: (device, libraryId, choice) =>
           Effect.gen(function*() {
-            yield* signing(device)
+            yield* signingToDelete(device)
             const found = yield* workedOut(libraryId)
             const wrong = misfit(found, choice)
             if (wrong !== undefined) return yield* new CantDelete({ message: wrong })

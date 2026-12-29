@@ -18,19 +18,67 @@ extension Components.Schemas.ServiceState: Identifiable {
 
     /// Under its name on the Services screen when it doesn't answer: "No answer since 4:31 PM".
     var stateLine: String { notAnswering.prefix(1).uppercased() + notAnswering.dropFirst() }
+
+    /// Whether Quai Home found its container (GLOSSARY): Restart is offered.
+    var canRestart: Bool { container != nil }
+
+    /// A restart was asked from Quai, and it doesn't answer again yet.
+    var isRestarting: Bool { isRestarting(at: Date()) }
+
+    /// For 2 minutes at most, as Quai Home says it: an answer kept from before, read again later, restarts nothing.
+    func isRestarting(at now: Date) -> Bool {
+        guard let since = container?.restartingSince else { return false }
+        return now.timeIntervalSince1970 * 1000 - since < 120_000
+    }
+
+    /// What its row says under its name, and whether in the alert red: that it restarts, or since when it doesn't
+    /// answer. Nothing for a service that answers.
+    func rowLine(restarting: Bool) -> (text: String, alert: Bool)? {
+        if restarting { return (String(localized: "Restarting…"), false) }
+        return answers ? nil : (stateLine, true)
+    }
+}
+
+/// A group of the Services screen: the services that do the same, under its title.
+struct ServiceGroup: Identifiable {
+    let title: String
+    let services: [String]
+    var items: [ServiceState] = []
+    var id: String { title }
+
+    /// In the screen's order, as the console's Services page has them: what fills the library, what downloads,
+    /// what plays, the VPN.
+    static var all: [ServiceGroup] {
+        [
+            .init(title: String(localized: "Library"), services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"]),
+            .init(title: String(localized: "Downloads"), services: ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd", "nzbget"]),
+            .init(title: String(localized: "Media servers"), services: ["jellyfin", "plex", "silo"]),
+            .init(title: "VPN", services: ["gluetun"]),
+        ]
+    }
 }
 
 extension Components.Schemas.ServicesOverview {
     var notAnswering: [ServiceState] { items.filter { !$0.answers } }
 
-    /// The Services screen's grid: the services that answer, each a tap from its site. Gluetun is
-    /// the VPN's card when it says its VPN, unless it has a site to open.
-    var answering: [ServiceState] {
-        items.filter { $0.answers && !($0.service == .gluetun && vpn != nil && !$0.hasSite) }
+    /// The VPN the screen's summary shows: Gluetun answers, and said it.
+    var summedUpVpn: Components.Schemas.VpnState? {
+        items.contains { $0.service == .gluetun && $0.answers } ? vpn : nil
     }
 
-    /// Whether a service of the grid has no arrow: the note under it says why.
-    var missesASite: Bool { answering.contains { !$0.hasSite } }
+    /// The Services screen's list, by group. A service that doesn't answer comes first in its group, and its group
+    /// before the others; one that restarts keeps its place. Gluetun is in the summary, when that shows its VPN.
+    var groups: [ServiceGroup] {
+        let listed = items.filter { summedUpVpn == nil || $0.service != .gluetun }
+        func isDown(_ item: ServiceState) -> Bool { !item.answers && !item.isRestarting }
+        let filled = ServiceGroup.all.compactMap { group -> ServiceGroup? in
+            var group = group
+            let own = group.services.flatMap { service in listed.filter { $0.id == service } }
+            group.items = own.filter(isDown) + own.filter { !isDown($0) }
+            return own.isEmpty ? nil : group
+        }
+        return filled.filter { $0.items.contains(where: isDown) } + filled.filter { !$0.items.contains(where: isDown) }
+    }
 
     /// "All 7 answer", "6 of 7 answer".
     var headline: String {
@@ -50,58 +98,70 @@ extension Components.Schemas.ServicesOverview {
     }
 }
 
-/// The Services screen, behind the tile: the services that don't answer first, then the home's VPN,
-/// then the others in a grid, each one's site in one tap, at its address at home when it answers
-/// there, else from outside.
+extension View {
+    /// Restart (GLOSSARY) is confirmed each time, in a dialog hung on the view it was asked from.
+    func confirmsRestart(of name: String, isPresented: Binding<Bool>, restart: @escaping () -> Void) -> some View {
+        confirmationDialog("Restart \(name)?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Restart", action: restart)
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+}
+
+extension Asking {
+    /// Has Docker restart a service's container: it takes a few seconds, what asked waits, a refusal is said.
+    func restart(_ item: ServiceState, on connection: Connection) {
+        run(item.id, failing: String(localized: "\(item.name) wasn't restarted")) { try await connection.restart(item.service) }
+    }
+}
+
+/// The Services screen, behind the tile: how many services answer and the home's VPN (`ServicesSummary`), then every
+/// service by what it does. A row: its site in a tap (at its address at home when it answers there, else from
+/// outside), and its menu, where Restart is; not answering, since when, and Restart itself.
 struct ServicesView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var textSize
     @State private var siteOpening = SiteOpening()
+    /// One for every row: a row that changes group while Docker works still has its refusal said.
+    @State private var asking = Asking()
 
-    /// Two services on a line, one at the accessibility text sizes: a name is read whole.
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: Metrics.tileSpacing), count: textSize.isAccessibilitySize ? 1 : 2)
-    }
+    private var restarting: Bool { connection.services?.items.contains(where: \.isRestarting) ?? false }
 
     var body: some View {
         Screen {
-            ScreenHeader(title: String(localized: "Services"), subtitle: connection.services?.headline)
+            ScreenHeader(title: String(localized: "Services"), subtitle: connection.services.flatMap { $0.summedUpVpn == nil ? $0.headline : nil })
         } content: {
             // Never empty: its notes are its services.
             ReadStates(\.services, failing: String(localized: "Can't load the services"), isEmpty: false) {
-                if let services = connection.services { sections(services) }
+                if let services = connection.services {
+                    if let vpn = services.summedUpVpn { ServicesSummary(services: services, vpn: vpn) }
+                    ForEach(services.groups) { group in
+                        GroupedSection(header: group.title) {
+                            ForEach(group.items) { item in
+                                ServiceRow(
+                                    item: item,
+                                    opening: siteOpening.isOpening(item.id),
+                                    restarting: item.isRestarting || asking.isWaiting(for: item.id),
+                                    open: open,
+                                    restart: { asking.restart(item, on: connection) }
+                                )
+                            }
+                        }
+                    }
+                }
             } empty: {
                 EmptyView()
             }
         }
+        .failureAlert(asking)
         .refreshable { await connection.loadServices(now: true) }
         .task { await connection.loadServices() }
-    }
-
-    @ViewBuilder private func sections(_ services: Components.Schemas.ServicesOverview) -> some View {
-        if !services.notAnswering.isEmpty {
-            GroupedSection {
-                ForEach(services.notAnswering) { item in
-                    ServiceButton(item: item, opening: siteOpening.isOpening(item.id), open: open) { NotAnsweringRow(item: item, opening: $0) }
-                }
-            }
-        }
-        if let vpn = services.vpn { VpnSection(vpn: vpn) }
-        if !services.answering.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                LazyVGrid(columns: columns, spacing: Metrics.tileSpacing) {
-                    ForEach(services.answering) { item in
-                        ServiceButton(item: item, opening: siteOpening.isOpening(item.id), open: open) { ServiceCell(item: item, opening: $0) }
-                    }
-                }
-                if services.missesASite {
-                    Text("A service without an arrow has no site set. Set it in the console's Services page.")
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                        .padding(.horizontal, 16)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        // A restart, asked from here or from another iPhone: read again until the service answers.
+        .task(id: restarting) {
+            while restarting, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                if Task.isCancelled { return }
+                await connection.loadServices(now: true)
             }
         }
     }
@@ -115,138 +175,98 @@ struct ServicesView: View {
     }
 }
 
-/// A service on the Services screen: a tap opens its site, when it has one.
-private struct ServiceButton<Label: View>: View {
+/// One service on the Services screen: its symbol, its name, and its menu (Open, Restart), a long press away too.
+/// A tap opens its site. Not answering, since when in the alert red, and Restart in the menu's place.
+private struct ServiceRow: View {
     let item: ServiceState
     let opening: Bool
+    /// Docker restarts it, or it doesn't answer again yet.
+    let restarting: Bool
     let open: (ServiceState) -> Void
-    /// Drawn with whether its site is being opened.
-    @ViewBuilder let label: (_ opening: Bool) -> Label
+    let restart: () -> Void
+    @State private var confirmingRestart = false
+
+    private var hasActions: Bool { item.hasSite || item.canRestart }
+    private var offersRestart: Bool { !item.answers && !restarting && item.canRestart }
 
     var body: some View {
+        HStack(spacing: 0) {
+            main
+            if offersRestart {
+                Button("Restart") { confirmingRestart = true }
+                    .buttonStyle(FixButtonStyle(prominent: false))
+                    .fixedSize()
+                    .padding(.trailing, 14)
+                    .accessibilityLabel("Restart \(item.name)")
+            } else if hasActions {
+                menu
+            }
+        }
+        // The row alone lifts under a long press, with the tile's own colour behind it.
+        .background(Palette.tile)
+        .contentShape(.contextMenuPreview, Rectangle())
+        .contextMenu { actions }
+        .confirmsRestart(of: item.name, isPresented: $confirmingRestart, restart: restart)
+    }
+
+    /// The row but its menu: what a tap is for.
+    @ViewBuilder private var main: some View {
         if item.hasSite {
-            Button { open(item) } label: { label(opening) }
-                .buttonStyle(TileButtonStyle(isPart: !item.answers))
+            Button { open(item) } label: { label }
+                .buttonStyle(TileButtonStyle(isPart: true))
                 .disabled(opening)
                 .accessibilityHint("Opens \(item.name)'s site")
                 .accessibilityIdentifier("open-site-\(item.id)")
         } else {
-            label(false)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("No site set")
+            label.accessibilityElement(children: .combine)
         }
     }
-}
 
-/// The arrow of a service whose site opens in a tap, a spinner while Quai finds which address answers.
-struct SiteArrow: View {
-    let item: ServiceState
-    let opening: Bool
-
-    var body: some View {
-        if opening {
-            ProgressView().controlSize(.small)
-        } else if item.hasSite {
-            Image(systemName: "arrow.up.right")
-                .font(.system(.footnote, weight: .semibold))
-                .foregroundStyle(Palette.tertiaryText)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// A service that answers: its dot, its name.
-private struct ServiceCell: View {
-    let item: ServiceState
-    let opening: Bool
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Circle().fill(Palette.ok).frame(width: 8, height: 8).accessibilityHidden(true)
-            Text(item.name)
-                .font(QuaiFont.body)
-                .foregroundStyle(Palette.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Spacer(minLength: 4)
-            SiteArrow(item: item, opening: opening)
-        }
-        .padding(.horizontal, 14)
-        .rowHeight(56)
-        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-        .contentShape(Rectangle())
-    }
-}
-
-/// A service that doesn't answer: since when, in the alert red.
-private struct NotAnsweringRow: View {
-    let item: ServiceState
-    let opening: Bool
-
-    var body: some View {
+    private var label: some View {
         HStack(spacing: 12) {
-            Circle().fill(Palette.alert).frame(width: 10, height: 10).accessibilityHidden(true)
+            SymbolSquare(systemImage: ServiceLook.symbol(item.id), color: ServiceLook.color(item.id), size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                    .font(QuaiFont.body)
+                    .font(QuaiFont.body.weight(.semibold))
                     .foregroundStyle(Palette.primaryText)
-                Text(item.stateLine)
+                    .lineLimit(1)
+                if let line = item.rowLine(restarting: restarting) {
+                    HStack(spacing: 6) {
+                        if line.alert { Circle().fill(Palette.alert).frame(width: 7, height: 7) }
+                        Text(line.text)
+                    }
                     .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.alert)
+                    .foregroundStyle(line.alert ? Palette.alert : Palette.secondaryText)
+                }
             }
             Spacer(minLength: 8)
-            SiteArrow(item: item, opening: opening)
+            if opening || restarting { ProgressView().controlSize(.small) }
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 14)
+        .padding(.trailing, hasActions ? 0 : 14)
         .rowHeight(60)
         .contentShape(Rectangle())
     }
-}
 
-/// The home's VPN, under Gluetun's name as the services around it: up, where it comes out, its address
-/// and the port forwarded; down, its status and since when, opening the Alerts, where Restart the VPN is.
-private struct VpnSection: View {
-    let vpn: Components.Schemas.VpnState
-
-    var body: some View {
-        GroupedSection {
-            if vpn.up {
-                state
-                if let address = vpn.address { ListRow(title: String(localized: "Address"), value: address).textSelection(.enabled) }
-                if let port = vpn.port { ListRow(title: String(localized: "Forwarded port"), value: port).textSelection(.enabled) }
-            } else {
-                NavigationLink { AlertsView() } label: { state }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Opens the alerts, where the VPN restarts")
-            }
-        }
-        .accessibilityIdentifier("vpn-section")
-    }
-
-    private var state: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "lock.shield.fill")
+    private var menu: some View {
+        Menu { actions } label: {
+            Image(systemName: "ellipsis")
                 .font(.system(.body, weight: .semibold))
-                .foregroundStyle(vpn.up ? Palette.ok : Palette.alert)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ServiceLook.name("gluetun"))
-                    .font(QuaiFont.body)
-                    .foregroundStyle(Palette.primaryText)
-                Text(vpn.stateLine)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(vpn.up ? Palette.secondaryText : Palette.alert)
-            }
-            Spacer(minLength: 8)
-            if !vpn.up {
-                Image(systemName: "chevron.right")
-                    .font(.system(.footnote, weight: .semibold))
-                    .foregroundStyle(Palette.tertiaryText)
-            }
+                .foregroundStyle(Palette.secondaryText)
+                .frame(width: 48, height: 44)
+                .contentShape(Rectangle())
         }
-        .padding(.horizontal, 14)
-        .rowHeight(60)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: "\(item.name), \(String(localized: "More"))"))
+        .accessibilityIdentifier("service-menu-\(item.id)")
+    }
+
+    @ViewBuilder private var actions: some View {
+        if item.hasSite {
+            Button { open(item) } label: { Label("Open", systemImage: "arrow.up.right") }
+        }
+        if item.canRestart {
+            Button { confirmingRestart = true } label: { Label("Restart", systemImage: "arrow.clockwise") }
+                .disabled(restarting)
+        }
     }
 }

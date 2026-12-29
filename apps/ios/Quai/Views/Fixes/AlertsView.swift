@@ -31,6 +31,8 @@ struct AlertsView: View {
         .task {
             while !Task.isCancelled {
                 await connection.loadAlerts()
+                // Whose container Quai Home found: a service down alert's Restart.
+                if alerts.contains(where: { $0.kind == .serviceDown }) { await connection.loadServices() }
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -38,12 +40,19 @@ struct AlertsView: View {
 }
 
 /// One alert: what, since when, its detail and service, and its button when it has one (Test again,
-/// Restart the VPN).
+/// Restart the VPN, Restart).
 struct AlertRow: View {
     let alert: Components.Schemas.ActiveAlert
     @Environment(Connection.self) private var connection
     @State private var asking = Asking()
     @State private var freesUpSpace = false
+    @State private var confirmingRestart = false
+
+    /// The service of a service down alert, when Quai Home found its container: Restart is offered.
+    private var toRestart: ServiceState? {
+        guard alert.kind == .serviceDown else { return nil }
+        return connection.services?.items.first { $0.service == alert.source && $0.canRestart }
+    }
 
     private var since: Text {
         Text(Date(timeIntervalSince1970: alert.since / 1000), format: .dateTime.hour().minute())
@@ -70,6 +79,7 @@ struct AlertRow: View {
             if alert.actions?.contains(.restartVpn) == true { restartVpnButton }
             // The app's own button, not the alert's: an older app wouldn't read a new action.
             if alert.kind == .diskLow { freeUpSpaceButton }
+            if let toRestart { restartButton(toRestart) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .failureAlert(asking)
@@ -99,6 +109,22 @@ struct AlertRow: View {
         .buttonStyle(FixButtonStyle(prominent: false))
         .disabled(asking.isWaiting(for: "test"))
         .padding(.top, 6)
+    }
+
+    /// Docker restarts the service's container, once confirmed: it takes a few seconds, the button waits.
+    private func restartButton(_ item: ServiceState) -> some View {
+        let waits = asking.isWaiting(for: item.id) || item.isRestarting
+        return Button { confirmingRestart = true } label: {
+            HStack(spacing: 6) {
+                if waits { ProgressView().controlSize(.small) }
+                Text(waits ? String(localized: "Restarting…") : String(localized: "Restart"))
+            }
+        }
+        .buttonStyle(FixButtonStyle(prominent: false))
+        .disabled(waits)
+        .padding(.top, 6)
+        .confirmsRestart(of: item.name, isPresented: $confirmingRestart) { asking.restart(item, on: connection) }
+        .accessibilityIdentifier("restart-service")
     }
 
     /// Gluetun stops its VPN and starts it again: it takes a few seconds, the button waits.

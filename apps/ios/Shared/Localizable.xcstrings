@@ -741,6 +741,16 @@
         }
       }
     },
+    "%@ wasn't restarted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'a pas été redémarré"
+          }
+        }
+      }
+    },
     "%@ will be deleted" : {
       "localizations" : {
         "fr" : {
@@ -1130,6 +1140,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld et plus"
+          }
+        }
+      }
+    },
+    "%lld answer" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld answers"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld answer"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld répond"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld répondent"
+                }
+              }
+            }
           }
         }
       }
@@ -2564,6 +2614,16 @@
         }
       }
     },
+    "A service's menu on the Services screen restarts its container, once Quai Home is given Docker. A service down alert has it too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le menu d'un service, sur l'écran Services, redémarre son conteneur, une fois Docker donné à Quai Home. L'alerte « Service hors service » l'a aussi."
+          }
+        }
+      }
+    },
     "A Transfers tile on the Home follows what your download clients take and send, every few seconds." : {
       "localizations" : {
         "fr" : {
@@ -2800,16 +2860,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La page d'une série supprime les fichiers d'une saison et garde le reste ; Surveiller la fait revenir."
-          }
-        }
-      }
-    },
-    "A service without an arrow has no site set. Set it in the console's Services page." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un service sans flèche n'a pas de site défini. Définissez-le dans la page Services de la console."
           }
         }
       }
@@ -3394,6 +3444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anime"
+          }
+        }
+      }
+    },
+    "answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "répondent"
           }
         }
       }
@@ -4890,6 +4950,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disney, A24, Netflix, HBO : touchez un logo dans l'onglet Recherche pour voir ses titres, et ceux que vous avez."
+          }
+        }
+      }
+    },
+    "doesn't answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne répond pas"
+          }
+        }
+      }
+    },
+    "don't answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne répondent pas"
           }
         }
       }
@@ -6456,6 +6536,16 @@
         }
       }
     },
+    "Media servers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveurs multimédias"
+          }
+        }
+      }
+    },
     "Memory" : {
       "localizations" : {
         "fr" : {
@@ -7187,16 +7277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune demande n'attend votre approbation."
-          }
-        }
-      }
-    },
-    "No site set" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun site défini"
           }
         }
       }
@@ -8893,6 +8973,56 @@
         }
       }
     },
+    "Restart" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer"
+          }
+        }
+      }
+    },
+    "Restart %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer %@"
+          }
+        }
+      }
+    },
+    "Restart %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer %@ ?"
+          }
+        }
+      }
+    },
+    "Restart a service" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer un service"
+          }
+        }
+      }
+    },
+    "Restarting…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrage…"
+          }
+        }
+      }
+    },
     "RUNNING LOW" : {
       "localizations" : {
         "fr" : {
@@ -9332,6 +9462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher les listes Seerr"
+          }
+        }
+      }
+    },
+    "Shows its address and the port forwarded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche son adresse et le port redirigé"
           }
         }
       }

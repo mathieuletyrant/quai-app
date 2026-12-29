@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { AlertService } from "./Alerts.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 
@@ -21,6 +21,16 @@ export const ServiceFigure = Schema.Struct({
   at: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "ServiceFigure" })
 export type ServiceFigure = typeof ServiceFigure.Type
+
+/** A service's container (GLOSSARY), found by Quai Home in Docker: the app offers Restart. */
+export const ServiceContainer = Schema.Struct({
+  /**
+   * Epoch milliseconds a restart was asked from Quai, while it restarts: until the service answers
+   * again, 2 minutes at most.
+   */
+  restartingSince: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "ServiceContainer" })
+export type ServiceContainer = typeof ServiceContainer.Type
 
 /** One service Quai Home reaches, as the Home's Services tile shows it. */
 export const ServiceState = Schema.Struct({
@@ -46,9 +56,11 @@ export const ServiceState = Schema.Struct({
   /**
    * What it says of itself, a line each: Gluetun's VPN ("VPN up · Amsterdam, Netherlands",
    * "185.107.56.20 · port 51413 forwarded"). Absent when it says nothing more than whether it
-   * answers. For the apps from before the Services screen's VPN card, which reads `vpn`.
+   * answers. For the apps from before `vpn`, which the Services screen reads.
    */
-  details: Schema.optionalKey(Schema.Array(Schema.String))
+  details: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Its container, when Quai Home found it. Absent for one it didn't find, in a home without Docker, and for Gluetun. */
+  container: Schema.optionalKey(ServiceContainer)
 }).annotate({ identifier: "ServiceState" })
 export type ServiceState = typeof ServiceState.Type
 
@@ -83,7 +95,15 @@ export const ServicesOverview = Schema.Struct({
 }).annotate({ identifier: "ServicesOverview" })
 export type ServicesOverview = typeof ServicesOverview.Type
 
-/** The app's Services tile: whether each service answers, and where its site opens. */
+/**
+ * A restart (GLOSSARY) that didn't happen, in words: the iPhone doesn't sign its requests, or Docker's
+ * own reason.
+ */
+export class CantRestart extends Schema.TaggedError<CantRestart>()("CantRestart", {
+  message: Schema.String
+}, { httpApiStatus: 400 }) {}
+
+/** The app's Services tile: whether each service answers, where its site opens, and its container restarted. */
 export class ServicesTileGroup extends HttpApiGroup.make("servicesTile")
   .add(
     // `read=now`: every service asked anew, as on a pull. Otherwise answers up to a minute old.
@@ -92,6 +112,14 @@ export class ServicesTileGroup extends HttpApiGroup.make("servicesTile")
       success: ServicesOverview
     })
       .annotate(OpenApi.Identifier, "getServices")
+  )
+  .add(
+    // Restart: answers once Docker has restarted the container. NotFound: Quai Home found no container for it.
+    HttpApiEndpoint.post("restart", "/services/:service/restart", {
+      params: { service: AlertService },
+      error: [CantRestart, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "restartService")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)

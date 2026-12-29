@@ -33,6 +33,14 @@ Transmission, Deluge, rTorrent, SABnzbd, NZBGet, Jellyfin, Plex, Silo, Seerr, Re
 Gluetun, Bazarr, Spotarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
+**Container** (`ServiceContainer`, `apps/home/src/Containers.ts`). What Docker runs a **service** in. Quai Home finds
+a service's from its address: the one container the address's host names, by its name, its Compose service, an alias or
+its address on a Docker network. None for a host two containers answer to, for a container two services' addresses name,
+and for one another container goes out through. Docker is asked at `QUAI_DOCKER_URL`, a socket proxy that lets through
+the list of containers and a restart, never Docker's socket itself; not set, no service has a container. The domain
+hears which services have one, never a container's name: one gone since it was listed is said without it.
+_Avoid_: docker (that is what runs it), pod, instance
+
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
 service that downloads what Radarr and Sonarr grab: qBittorrent, Transmission, Deluge or rTorrent,
 which take torrents and seed them, and SABnzbd and NZBGet, which take Usenet's NZBs and seed nothing. A home
@@ -112,8 +120,8 @@ forwarded port, so nothing shows that anything goes through it, WireGuard being 
 its address up once each time its tunnel starts: a lookup that failed leaves a working VPN without
 one, which its forwarded port then shows is up), where it comes out (its address, and its city and country when Gluetun
 found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
-provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), each on its line in the Services screen's VPN card (`VpnState`;
-an app from before the card reads `ServiceState.details`, under Gluetun).
+provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), on Gluetun's tile at the top of the Services screen, which unfolds to the address and the port (`VpnState`;
+an app from before it reads `ServiceState.details`, under Gluetun).
 On the Home, up it is a line of the Services tile, with where it comes out. Down, that line says so
 and the *VPN tile* comes before every other tile, in Gluetun's word and since when: it opens the
 Alerts, where **Restart the VPN** is. It isn't one of the Home tiles an iPhone arranges.
@@ -1069,6 +1077,15 @@ then starts it again, each once the one before is done. Running again, the alert
 read. Refused when the role of Quai's key doesn't allow `PUT /v1/vpn/status`: Gluetun's reason.
 _Avoid_: reconnect, reset
 
+**Restart** (`Restart`, `packages/domain/src/services/Restart.ts`). Docker restarting a service's **container**, asked
+from a service's row on the Services screen or from its service down alert, and confirmed each time. Offered for every
+service whose container Quai Home found, answering or not; never for Gluetun's (the download client behind it would lose
+its network, and *Restart the VPN* is there), nor for Quai's own. Only from an iPhone that signs its requests, as
+**Delete**. The row is *restarting* from the ask until the service answers again once Docker is done, 2 minutes at most;
+still silent then, it is not answering as before. Refused by Docker: its reason. Each one is a line of the journal,
+naming the iPhone. The demo home says it done after a few seconds, and restarts nothing.
+_Avoid_: reboot (that is the machine), reload, relaunch
+
 **No webhook** (`noWebhook`, `packages/domain/src/integrations/noWebhook.ts`). Radarr or Sonarr (each its
 own alert) with no webhook to Quai Home, as Quai Home says when it sets them up, at its start and when
 the service's address or key changes: `QUAI_INTERNAL_URL` isn't set, or the service refused the
@@ -1257,6 +1274,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Planned deletion / Seed cleanup / Stuck removal | Suppression prévue / Nettoyage des seeds / Retrait d'un téléchargement bloqué |
 | Import blocked / No source / Low ratio / Ratio back | Import bloqué / Aucune source / Ratio bas / Ratio revenu |
 | Disable / Enable | Désactiver / Activer |
+| Restart / Restarting / Container | Redémarrer / Redémarrage / Conteneur |
 | Live now / Live Activity / Player / Viewer / playback | En direct / Activité en direct / Lecteur / Spectateur / lecture |
 | Tile / Board / Tile gallery / view / Screens (the menu) | Tuile / Tableau / Galerie de tuiles / vue / Écrans |
 | Widget / Home Screen / Lock Screen | Widget / écran d'accueil / écran verrouillé |

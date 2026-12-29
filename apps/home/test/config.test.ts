@@ -88,6 +88,13 @@ describe("HomeConfig", () => {
       expect((yield* configFrom({})).consolePublicUrl).toBeNull()
     }))
 
+  it.effect("where Quai Home asks Docker: QUAI_DOCKER_URL, if set, without a trailing slash", () =>
+    Effect.gen(function*() {
+      expect((yield* configFrom({ QUAI_DOCKER_URL: "http://docker:2375/" })).dockerUrl).toBe("http://docker:2375")
+      expect((yield* configFrom({ QUAI_DOCKER_URL: " " })).dockerUrl).toBeNull()
+      expect((yield* configFrom({})).dockerUrl).toBeNull()
+    }))
+
   it.effect("an address without its key is only a suggestion for the Services page", () =>
     Effect.gen(function*() {
       const config = yield* configFrom({

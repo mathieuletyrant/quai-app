@@ -22,3 +22,19 @@ services:
       - ./quai-home:/data
       # Optional, for the Machine tile's network: the machine's network counters, read-only.
       # - /proc/1/net:/machine/net:ro
+
+  # Optional, for Restart: the only way to Docker Quai Home is given. It lets through the list of
+  # containers and a restart, from Quai Home alone. With it, set QUAI_DOCKER_URL: http://docker:2375
+  # on quai-home.
+  # docker:
+  #   image: ghcr.io/wollomatic/socket-proxy:1.14.0
+  #   restart: unless-stopped
+  #   user: "0:0"
+  #   read_only: true
+  #   command:
+  #     - -listenip=0.0.0.0
+  #     - -allowfrom=quai-home
+  #     - -allowGET=/containers/json
+  #     - -allowPOST=/containers/[a-zA-Z0-9_.-]+/restart
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock:ro

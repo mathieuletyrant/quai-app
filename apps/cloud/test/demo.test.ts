@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, QuaiApi } from "@quai/api"
 import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import { demoTrackers } from "@quai/domain/trackers/demo.ts"
 import { Effect, Fiber } from "effect"
@@ -208,9 +208,30 @@ describe("the demo home", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { name: "App Review", apnsEnvironment: "production", code: qr.code, deviceKey: key.publicKey }
       })
-      const { library } = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
-        Effect.provide(iPhoneAuth(token, { privateKey: key.privateKey }))
+      const { library, servicesTile } = yield* HttpApiTest.groups(QuaiApi, ["library", "servicesTile"]).pipe(
+        Effect.provide(iPhoneAuth(token, {
+          privateKey: key.privateKey,
+          // As the app of today: it reads a service's container.
+          change: (signed) => HttpClientRequest.setHeader(signed, appReadsHeader, appReads.restart)
+        }))
       )
+      // Restart: Radarr restarts for a few seconds, then it is back.
+      const services = yield* servicesTile.overview({ query: {} })
+      expect(services.items.filter((item) => item.container !== undefined).map((item) => item.service)).toEqual([
+        "radarr",
+        "sonarr",
+        "prowlarr",
+        "qbittorrent",
+        "jellyfin",
+        "seerr"
+      ])
+      const restart = yield* Effect.forkChild(servicesTile.restart({ params: { service: "radarr" } }))
+      yield* TestClock.adjust(1000)
+      const restarting = yield* servicesTile.overview({ query: { read: "now" } })
+      expect(restarting.items[0]?.container?.restartingSince).toBeDefined()
+      yield* TestClock.adjust(3000)
+      yield* Fiber.join(restart)
+      expect((yield* servicesTile.overview({ query: { read: "now" } })).items[0]?.container).toEqual({})
       const items = (yield* library.library({ query: {} }))?.items ?? []
       expect(items.length).toBeGreaterThan(0)
       const pages = yield* Effect.forEach(items, (item) => library.title({ params: { id: item.id } }))

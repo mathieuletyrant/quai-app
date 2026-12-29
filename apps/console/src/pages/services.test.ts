@@ -2,7 +2,7 @@ import { HomeProtocol, type ServiceSetup } from "@quai/api"
 import { takesLogin } from "@quai/api"
 import { afterEach, describe, expect, it } from "vitest"
 import { showIn } from "../text.ts"
-import { checkLabel, groupedServices, serviceGroups } from "./services.ts"
+import { checkLabel, dockerLine, groupedServices, serviceGroups } from "./services.ts"
 
 afterEach(() => showIn("en"))
 
@@ -68,5 +68,21 @@ describe("the Services page's groups", () => {
     showIn("fr")
     const titles = groupedServices(HomeProtocol.HomeService.literals.map(setup)).map((group) => group.title)
     expect(titles).toEqual(["Bibliothèque", "Téléchargements", "Serveurs multimédias", "VPN"])
+  })
+})
+
+describe("Docker's line on the Services page", () => {
+  it("not set, why it doesn't answer, or the services whose container it found", () => {
+    expect(dockerLine({ state: "notSet", services: [] })).toBe("Not set: QUAI_DOCKER_URL")
+    expect(dockerLine({ state: "notAnswering", reason: "Forbidden", services: [] })).toBe("No answer: Forbidden")
+    expect(dockerLine({ state: "answering", services: [] })).toBe("Connected · no service's container found")
+    expect(dockerLine({ state: "answering", services: ["radarr", "qbittorrent"] })).toBe(
+      "Connected · containers found: Radarr, qBittorrent"
+    )
+  })
+
+  it("in French once the console is", () => {
+    showIn("fr")
+    expect(dockerLine({ state: "answering", services: ["sonarr"] })).toBe("Connecté · conteneurs trouvés\u00a0: Sonarr")
   })
 })

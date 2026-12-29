@@ -18,6 +18,7 @@ import { mediaServers } from "../integrations/mediaServers.ts"
 import { candidatesRead } from "../integrations/reclaimerr.ts"
 import { pendingRead } from "../integrations/seerr.ts"
 import { spotarrStatusRead } from "../integrations/spotarr.ts"
+import { Restart } from "./Restart.ts"
 import { readServiceTile } from "./ServiceFigures.ts"
 
 /**
@@ -57,7 +58,8 @@ export const siteOf = (service: HomeProtocol.HomeService, webUrls: WebUrls) => {
 
 /**
  * The Home's Services tile: whether each service Quai Home reaches answers (asked anew on a pull,
- * `ReadSince`), where each service's site opens, and what each says of itself for its service tile. It acts on nothing.
+ * `ReadSince`), where each service's site opens, and what each says of itself for its service tile,
+ * and which has a container to restart (`Restart`). It acts on nothing.
  */
 export class Services extends Context.Service<Services, {
   readonly overview: Effect.Effect<ServicesOverview, HomeOffline>
@@ -68,6 +70,7 @@ export class Services extends Context.Service<Services, {
       const reads = yield* HomeReads
       const link = yield* HomeLink
       const alerts = yield* Alerts
+      const restart = yield* Restart
 
       const overview = Effect.gen(function*() {
         const home = yield* linkedHome(link)
@@ -95,6 +98,7 @@ export class Services extends Context.Service<Services, {
         )
         const details = vpnDetails(vpnState)
         const webUrls = home.webUrls ?? {}
+        const containers = yield* restart.containers(new Map(answered))
         // Only of a service that answered: one that doesn't is asked nothing more.
         const tiles = new Map(
           yield* Effect.forEach(
@@ -108,7 +112,8 @@ export class Services extends Context.Service<Services, {
             ...serviceState(service, answers, going),
             ...tiles.get(service),
             ...siteOf(service, webUrls),
-            ...(service === "gluetun" && details.length > 0 ? { details } : {})
+            ...(service === "gluetun" && details.length > 0 ? { details } : {}),
+            ...(containers.has(service) ? { container: containers.get(service)! } : {})
           })),
           ...(Option.isSome(vpnState) ? { vpn: vpnState.value } : {})
         }

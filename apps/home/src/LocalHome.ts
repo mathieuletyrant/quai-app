@@ -14,6 +14,7 @@ import {
 import { Clock, Context, Effect, FileSystem, Layer, Option, PubSub, Queue, Ref, Schema } from "effect"
 import { Calls } from "./Calls.ts"
 import { configuredServices, HomeConfig } from "./Config.ts"
+import { Containers } from "./Containers.ts"
 import { diskFiles } from "./Disk.ts"
 import { HomeKey } from "./HomeKey.ts"
 import { HomeStore } from "./HomeStore.ts"
@@ -66,6 +67,7 @@ export class LocalHome extends Context.Service<LocalHome, {
       const settings = yield* ServiceSettings
       const accounts = yield* TrackerAccounts
       const calls = yield* Calls
+      const containers = yield* Containers
       const watches = yield* Watches
       const store = yield* HomeStore
       const journal = yield* Journal
@@ -129,6 +131,8 @@ export class LocalHome extends Context.Service<LocalHome, {
         readTracker: (tracker) => accounts.read(tracker),
         files: diskFiles(fs, downloadsDir),
         machine: machineCounters(fs, machineNetDir),
+        containers: containers.found,
+        restartContainer: containers.restart,
         setWatches: (list, again) => watcher.set(list, again),
         appendJournal: (entries) => journal.append(entries),
         readJournal: (query) => journal.read(query),

@@ -650,6 +650,9 @@ export const previewHomeOptions = (days: number): FakeHomeOptions => ({
   answerTracker: previewTrackerAnswer,
   disk: previewFiles,
   machine: previewMachine,
+  // Restart: said done after a few seconds, and nothing is restarted (the demo is one home for everyone).
+  containers: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "bazarr"],
+  restartContainer: () => ({ afterMs: 4000 }),
   answer: recordedHome(previewRoutes(days), {
     "prowlarr GET /api/v1/indexer": { json: previewIndexers },
     "prowlarr GET /api/v1/indexerstatus": () => ({ json: previewIndexerStatuses(Date.now()) })

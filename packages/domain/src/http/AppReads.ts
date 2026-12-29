@@ -46,6 +46,8 @@ export interface AppReads {
   readonly usenetClients: boolean
   /** The machine's temperature, now and in its hours. */
   readonly machineTemperature: boolean
+  /** A service's container, on its state: Restart. */
+  readonly restart: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -61,7 +63,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     flowFollows: true,
     spotarr: true,
     usenetClients: true,
-    machineTemperature: true
+    machineTemperature: true,
+    restart: true
   })
 })
 
@@ -80,7 +83,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     flowFollows: named.includes(appReads.flowFollows),
     spotarr: named.includes(appReads.spotarr),
     usenetClients: named.includes(appReads.usenetClients),
-    machineTemperature: named.includes(appReads.machineTemperature)
+    machineTemperature: named.includes(appReads.machineTemperature),
+    restart: named.includes(appReads.restart)
   }
 }
 

@@ -10,6 +10,7 @@ import { CloudSeen } from "./CloudSeen.ts"
 import { HomeConfig } from "./Config.ts"
 import { ConsoleAuth } from "./ConsoleAuth.ts"
 import { ConsoleFilesLive, ConsoleRelayLive, HomeApiLive, OpenApiLive } from "./ConsoleServer.ts"
+import { Containers } from "./Containers.ts"
 import { DomainLive } from "./Domain.ts"
 import { HomeKey } from "./HomeKey.ts"
 import { HomeLogs } from "./HomeLogs.ts"
@@ -56,7 +57,7 @@ const Services = LocalHome.layer.pipe(
   Layer.provideMerge(Watches.layer),
   Layer.provideMerge(TrackerAccounts.layer.pipe(Layer.provide(NodeFileSystem.layer))),
   Layer.provideMerge(Calls.layer),
-  Layer.provideMerge(ServiceAuth.layer),
+  Layer.provideMerge(Layer.mergeAll(ServiceAuth.layer, Containers.layer)),
   Layer.provide(NodeHttpClient.layerUndici),
   Layer.provideMerge(ConsoleAuth.layer),
   Layer.provideMerge(Home)

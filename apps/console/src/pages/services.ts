@@ -1,4 +1,11 @@
-import { type HomeProtocol, type ServiceCheck, type ServiceSetup, takesLogin } from "@quai/api"
+import {
+  type DockerSetup,
+  type HomeProtocol,
+  journalSourceNames,
+  type ServiceCheck,
+  type ServiceSetup,
+  takesLogin
+} from "@quai/api"
 import { tell, type TextKey } from "../text.ts"
 
 /** What each outcome reads as, in a pill. */
@@ -44,3 +51,15 @@ export const groupedServices = (list: ReadonlyArray<ServiceSetup>) =>
       setups: group.services.flatMap((service) => list.filter((setup) => setup.service === service))
     }))
     .filter((group) => group.setups.length > 0)
+
+/** Docker's line on the Services page: not set, why it doesn't answer, or the services whose container it found. */
+export const dockerLine = (docker: DockerSetup) =>
+  docker.state === "notSet"
+    ? tell("services.docker.notSet")
+    : docker.state === "notAnswering"
+    ? tell("services.docker.notAnswering", { reason: docker.reason ?? "" })
+    : docker.services.length === 0
+    ? tell("services.docker.noContainer")
+    : tell("services.docker.containers", {
+      services: docker.services.map((service) => journalSourceNames[service]).join(", ")
+    })
