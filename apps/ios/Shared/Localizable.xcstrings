@@ -8707,16 +8707,6 @@
         }
       }
     },
-    "Players" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lecteurs"
-          }
-        }
-      }
-    },
     "Plum" : {
       "localizations" : {
         "fr" : {
