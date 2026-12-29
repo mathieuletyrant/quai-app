@@ -184,11 +184,12 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         })
 
       /** A kind's genres to filter by, in Seerr's order; none while Seerr doesn't name them. */
-      const genresOf = (kind: TitleKind) =>
+      const genresOf = (kind: TitleKind, ask = true) =>
         Effect.map(
           hourly(
             genresRead(kind),
-            (genres) => genres
+            (genres) => genres,
+            ask
           ),
           ({ value }) => Option.getOrElse(value, () => [])
         )
@@ -240,8 +241,10 @@ export class SeerrLists extends Context.Service<SeerrLists, {
 
         shownGenres: Effect.gen(function*() {
           if (!(yield* reaches)) return { movie: [], series: [] }
-          const sliders = Option.getOrElse((yield* hourly(slidersRead, (rows) => rows)).value, () => [])
-          const shown = (kind: TitleKind) => showsGenres(sliders, kind) ? genresOf(kind) : Effect.succeed([])
+          const listed = yield* rows
+          const sliders = Option.match(listed.rows, { onNone: () => [], onSome: (read) => read.sliders })
+          const shown = (kind: TitleKind) =>
+            showsGenres(sliders, kind) ? genresOf(kind, listed.answered) : Effect.succeed([])
           return yield* Effect.all({ movie: shown("movie"), series: shown("series") }, { concurrency: 2 })
         }),
 
@@ -255,12 +258,17 @@ export class SeerrLists extends Context.Service<SeerrLists, {
             const { lists, sliders } = Option.getOrElse(read.rows, () => ({ lists: [], sliders: [] }))
             // A list's first page came with it, in Seerr's order.
             const list = page === 1 && !isNarrowed(narrowing) ? undefined : lists.find((row) => row.id === id)
-            const titles = list ?? logoTitles(sliders, id) ?? genreTitles(sliders, id)
+            const genre = genreTitles(sliders, id)
+            const titles = list ?? logoTitles(sliders, id) ?? genre
             if (titles === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
             const listed = yield* narrowedPage(titles, page, narrowing, read.today)
             // Seerr silent on a page never read: the list ends where it is.
             if (Option.isNone(listed)) {
-              return { titles: [], more: false, ...(isNarrowed(narrowing) ? { unavailable: true } : {}) }
+              return {
+                titles: [],
+                more: false,
+                ...(isNarrowed(narrowing) || genre !== undefined ? { unavailable: true } : {})
+              }
             }
             return (yield* placing)(listed.value)
           })

@@ -9,7 +9,7 @@
       "title": "Coffee Run",
       "genreIds": [
         16,
-        12
+        18
       ],
       "releaseDate": "2020-05-29",
       "posterPath": "https://quai.stream/posters/coffee-run.jpg",
@@ -22,8 +22,8 @@
       "mediaType": "movie",
       "title": "Glass Orchard",
       "genreIds": [
-        16,
-        12
+        14,
+        18
       ],
       "releaseDate": "2024-03-08",
       "posterPath": "https://quai.stream/posters/glass-orchard.jpg",
@@ -37,7 +37,9 @@
       "title": "Agent 327: Operation Barbershop",
       "genreIds": [
         16,
-        12
+        28,
+        35,
+        80
       ],
       "releaseDate": "2017-05-15",
       "posterPath": "https://quai.stream/posters/agent-327.jpg",
@@ -51,7 +53,9 @@
       "title": "Paper Comets",
       "genreIds": [
         16,
-        12
+        10751,
+        12,
+        878
       ],
       "releaseDate": "2025-09-19",
       "posterPath": "https://quai.stream/posters/paper-comets.jpg",
@@ -65,7 +69,8 @@
       "title": "Cosmos Laundromat",
       "genreIds": [
         16,
-        12
+        14,
+        9648
       ],
       "releaseDate": "2015-08-10",
       "posterPath": "https://quai.stream/posters/cosmos-laundromat.jpg",
@@ -79,7 +84,8 @@
       "title": "Big Buck Bunny",
       "genreIds": [
         16,
-        12
+        35,
+        10751
       ],
       "releaseDate": "2008-05-30",
       "posterPath": "https://quai.stream/posters/big-buck-bunny.jpg",
@@ -96,7 +102,9 @@
       "title": "Sintel",
       "genreIds": [
         16,
-        12
+        12,
+        14,
+        28
       ],
       "releaseDate": "2010-09-27",
       "posterPath": "https://quai.stream/posters/sintel.jpg",
@@ -113,7 +121,8 @@
       "title": "Sprite Fright",
       "genreIds": [
         16,
-        12
+        27,
+        35
       ],
       "releaseDate": "2021-10-29",
       "posterPath": "https://quai.stream/posters/sprite-fright.jpg",

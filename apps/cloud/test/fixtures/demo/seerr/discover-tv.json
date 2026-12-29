@@ -8,7 +8,9 @@
       "mediaType": "tv",
       "name": "The Quiet Station",
       "genreIds": [
-        18
+        18,
+        9648,
+        10765
       ],
       "firstAirDate": "2024-01-12",
       "posterPath": "https://quai.stream/posters/the-quiet-station.jpg",
@@ -21,7 +23,9 @@
       "mediaType": "tv",
       "name": "Saltwater Hours",
       "genreIds": [
-        18
+        18,
+        10759,
+        10751
       ],
       "firstAirDate": "2025-04-03",
       "posterPath": "https://quai.stream/posters/saltwater-hours.jpg",
@@ -34,7 +38,8 @@
       "mediaType": "tv",
       "name": "Harbor Lights",
       "genreIds": [
-        18
+        18,
+        80
       ],
       "firstAirDate": "2022-02-17",
       "posterPath": "https://quai.stream/posters/harbor-lights.jpg",
@@ -50,7 +55,8 @@
       "mediaType": "tv",
       "name": "Northbound",
       "genreIds": [
-        18
+        18,
+        10759
       ],
       "firstAirDate": "2022-06-23",
       "posterPath": "https://quai.stream/posters/northbound.jpg",

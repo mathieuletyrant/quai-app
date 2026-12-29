@@ -750,6 +750,58 @@ describe("Seerr lists routes", () => {
       expect(yield* silent.api.shownGenres()).toEqual({ movie: [], series: [] })
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("Seerr silent after the hour: the genres last read stay, and it isn't asked for them", () =>
+    Effect.gen(function*() {
+      const answers = { down: false }
+      const up = seerr({ ...genreFixtures, "seerr GET /api/v1/settings/discover": genreRows(true, true) })
+      const { api, home } = yield* setUp({
+        services,
+        answer: (call) => answers.down && call.path.startsWith("/api/v1/") ? { status: 500 } : up(call)
+      })
+      const shown = yield* api.shownGenres()
+      expect(shown.series.length).toBeGreaterThan(0)
+      yield* TestClock.adjust(seerrListKeptMs)
+      answers.down = true
+      const before = home.calls.length
+      expect(yield* api.shownGenres()).toEqual(shown)
+      expect(home.calls.slice(before).filter((call) => call.path.includes("/genres/"))).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a genre with no title isn't Seerr being silent", () =>
+    Effect.gen(function*() {
+      const page = { params: { id: "movieGenre-18" }, query: { page: "1" } }
+      const rows = { "seerr GET /api/v1/settings/discover": genreRows(true, true) }
+      const empty = yield* setUp({
+        services,
+        answer: seerr({ ...rows, "seerr GET /api/v1/discover/movies": { json: { totalPages: 0, results: [] } } })
+      })
+      expect(yield* empty.api.page(page)).toEqual({ titles: [], more: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent on a genre: its page says so", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: seerr({
+          "seerr GET /api/v1/settings/discover": genreRows(true, true),
+          "seerr GET /api/v1/discover/movies": { status: 500 }
+        })
+      })
+      const page = yield* api.page({ params: { id: "movieGenre-18" }, query: { page: "1" } })
+      expect(page).toEqual({ titles: [], more: false, unavailable: true })
+    }).pipe(Effect.provide(TestApp)))
+
+  it("every genre of the demo home opens on a title", () => {
+    for (const [genres, titles] of [["genres-movie", "discover-movies"], ["genres-tv", "discover-tv"]]) {
+      const named = fixture(`demo/seerr/${genres}.json`) as ReadonlyArray<{ readonly id: number }>
+      const { results } = fixture(`demo/seerr/${titles}.json`) as {
+        readonly results: ReadonlyArray<{ readonly genreIds: ReadonlyArray<number> }>
+      }
+      const held = new Set(results.flatMap((title) => title.genreIds))
+      expect(named.filter((genre) => !held.has(genre.id))).toEqual([])
+    }
+  })
+
   it.effect("a genre's titles from the first page, sorted as a list's; none while its kind is disabled", () =>
     Effect.gen(function*() {
       const { api, home } = yield* setUp({

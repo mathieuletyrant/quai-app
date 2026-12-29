@@ -59,10 +59,7 @@ struct SearchView: View {
                 .padding(.bottom, Metrics.tabBarClearance)
             }
             .scrollDismissesKeyboard(.immediately)
-            .refreshable {
-                await connection.loadSeerrLists(now: true)
-                await connection.loadSeerrGenresShown()
-            }
+            .refreshable { await connection.loadSeerrLists(now: true) }
             .background(Palette.background.ignoresSafeArea())
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.large)

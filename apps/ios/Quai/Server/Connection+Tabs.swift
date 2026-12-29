@@ -34,7 +34,7 @@ extension Connection {
         case .fixes: await loadFixes(now: now)
         case .homeTiles: await loadPreferences()
         case .requests: await loadRequests(now: now)
-        case .seerrLists, .seerrGenres: await loadSeerr(read, now: now)
+        case .seerrLists: await loadSeerrLists(now: now)
         case .upcoming: await loadUpcoming(now: now)
         case .library, .downloaded: await loadTitles(read, now: now)
         case .journal: await loadJournal()
@@ -42,11 +42,6 @@ extension Connection {
         case .trackers: await loadTrackersTile(now: now)
         case .seedingOnly: await loadSeedingOnly()
         }
-    }
-
-    /// Seerr's lists, or the genres of its Discover page.
-    private func loadSeerr(_ read: TabRead, now: Bool) async {
-        if read == .seerrGenres { await loadSeerrGenresShown() } else { await loadSeerrLists(now: now) }
     }
 
     /// The library's titles, or those of them that arrived lately.
@@ -67,7 +62,7 @@ extension Connection {
 
 /// What a tab shows, read each time it opens.
 enum TabRead: Equatable {
-    case fixes, homeTiles, requests, seerrLists, seerrGenres, upcoming, library, downloaded, journal, services, trackers, seedingOnly
+    case fixes, homeTiles, requests, seerrLists, upcoming, library, downloaded, journal, services, trackers, seedingOnly
 }
 
 extension AppTab {
@@ -79,7 +74,7 @@ extension AppTab {
         case .library: [.library]
         // The library: a running activity shows its title's poster and opens its page.
         case .activity: [.journal, .library]
-        case .search: [.seerrLists, .seerrGenres]
+        case .search: [.seerrLists]
         case .settings: []
         }
     }

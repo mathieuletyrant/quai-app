@@ -52,7 +52,7 @@ enum SeerrListOrder: CaseIterable, Identifiable {
     }
 }
 
-/// How a Seerr list's screen shows its titles, a studio's or a network's too: their order and the ones
+/// How a Seerr list's screen shows its titles, a genre's, a studio's or a network's too: their order and the ones
 /// it keeps. Quai Home sorts and filters over more than what is on screen; a kind and the titles not in
 /// the library are kept here.
 struct SeerrListQuery: Equatable {

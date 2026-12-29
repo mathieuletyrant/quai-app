@@ -83,7 +83,7 @@ export const SeerrListPage = Schema.Struct({
   more: Schema.Boolean,
   /**
    * Seerr didn't answer: there may be titles where none is listed. Said only of a page sorted or
-   * filtered, where none may pass: an app from before those refuses a field it doesn't know.
+   * filtered, and of a genre's, where there may be none: an app from before those refuses a field it doesn't know.
    */
   unavailable: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "SeerrListPage" })

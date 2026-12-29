@@ -83,7 +83,7 @@ struct TabReadTests {
         #expect(AppTab.library.reads == [.library])
         #expect(AppTab.activity.reads == [.journal, .library])
         #expect(AppTab.settings.reads.isEmpty)
-        #expect(AppTab.search.reads == [.seerrLists, .seerrGenres])
+        #expect(AppTab.search.reads == [.seerrLists])
     }
 
     @Test func theServerOutOfReachIsTheServersStatus() {

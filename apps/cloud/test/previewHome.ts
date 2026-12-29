@@ -344,7 +344,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   // The ideas' genres, named: For you is filtered by them.
   "seerr GET /api/v1/genres/movie": "demo/seerr/genres-movie.json",
   "seerr GET /api/v1/genres/tv": "demo/seerr/genres-tv.json",
-  // The Seerr lists: its five fixed rows, the others disabled.
+  // The Seerr lists: its five fixed rows and the genres (each with a title), the others disabled.
   "seerr GET /api/v1/settings/discover": "demo/seerr/discover-settings.json",
   "seerr GET /api/v1/discover/trending": "demo/seerr/discover-trending.json",
   "seerr GET /api/v1/discover/movies": seerrListed(

@@ -9,18 +9,22 @@ extension Connection {
 
     /// The home's Seerr lists, each with its first titles: Quai Home keeps what Seerr lists for an
     /// hour, so served at once. `now` (a pull) has Seerr read anew. Not asked of a Quai Home from
-    /// before them: its version is read first, when the app just opened.
+    /// before them: its version is read first, when the app just opened. With them the genres of Seerr's Discover
+    /// page: over the lists on the Search tab, they would push them down if they came after.
     func loadSeerrLists(now: Bool = false) async {
         if health == nil { await loadHealth() }
         guard readsSeerrLists else { return }
+        // A pull has Seerr read anew by the lists: the genres are asked after it, or they'd be the ones from before.
+        async let genres: Void = now ? () : loadSeerrGenresShown()
         await read(\.seerrLists) {
             try await $0.listSeerrLists(query: .init(read: now ? .now : nil)).ok.body.json
         }
+        await genres
+        if now { await loadSeerrGenresShown() }
     }
 
     /// The genres of Seerr's own Discover page, for the Search tab, asked of a Quai Home that has them.
-    func loadSeerrGenresShown() async {
-        if health == nil { await loadHealth() }
+    private func loadSeerrGenresShown() async {
         guard narrowsSeerrLists else { return }
         await read(\.seerrGenresShown) { try await $0.listShownSeerrGenres().ok.body.json }
     }

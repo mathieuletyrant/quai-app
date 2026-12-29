@@ -9592,6 +9592,16 @@
         }
       }
     },
+    "Seerr has no title of this genre." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr n'a aucun titre de ce genre."
+          }
+        }
+      }
+    },
     "Seerr's lists" : {
       "localizations" : {
         "fr" : {
