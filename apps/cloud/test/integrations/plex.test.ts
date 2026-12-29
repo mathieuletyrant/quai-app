@@ -15,6 +15,7 @@ import {
 import { mediaServersOf } from "@quai/domain/integrations/mediaServers.ts"
 import {
   Accounts,
+  clientsRead,
   Devices,
   History,
   historyRead,
@@ -88,7 +89,8 @@ describe("Plex sessions", () => {
         remote: { player: "a1b2c3d4e5f6-tv" },
         // Who plays it, and the series its episode is of, by Plex's id: its ids are asked next.
         viewer: "mathieu",
-        of: { kind: "series", id: "210" }
+        of: { kind: "series", id: "210" },
+        app: "Plex for Apple TV"
       },
       {
         key: chrome,
@@ -100,9 +102,27 @@ describe("Plex sessions", () => {
         runtimeMs: 9_960_000,
         remote: { player: "9f8e7d6c5b4a-chrome" },
         viewer: "julie",
-        of: { kind: "movie", id: "101" }
+        of: { kind: "movie", id: "101" },
+        app: "Plex Web"
       }
     ])
+  })
+
+  it("streams Plex writes otherwise than expected: the playback stays, without them", () => {
+    const [first] = sessions.MediaContainer.Metadata!
+    const odd = { MediaContainer: { Metadata: [{ ...first!, Media: "none", TranscodeSession: 3 }] } }
+    const [playing] = playingFrom(Schema.decodeUnknownSync(Sessions)(odd))
+    expect(playing?.title).toBe("Severance · S02E03")
+    expect("video" in playing! || "audio" in playing! || "file" in playing!).toBe(false)
+  })
+
+  it("the players Plex commands: those that take playback, or don't say; none is none, not unreadable", () => {
+    const of = (container: object) => readBody(clientsRead, JSON.stringify({ MediaContainer: container }))
+    expect(readBody(clientsRead, body("clients"))).toEqual(Option.some(["a1b2c3d4e5f6-tv"]))
+    expect(of({ size: 1, Server: [{ machineIdentifier: "old" }] })).toEqual(Option.some(["old"]))
+    expect(of({ size: 0 })).toEqual(Option.some([]))
+    // Some, under a name Quai doesn't know: not "none".
+    expect(of({ size: 2, Client: [] })).toEqual(Option.none())
   })
 
   it("nothing plays: Plex leaves the list out, which is none, not an answer Quai can't read", () => {
@@ -320,7 +340,10 @@ describe("Plex integration", () => {
       const titles = [{ kind: "series", tmdbId: 157014, tvdbId: 407046 }, { kind: "movie", tmdbId: 693134 }]
       expect(yield* read).toEqual(titles)
       expect(yield* read).toEqual(titles)
-      expect(home.calls.map((call) => call.path)).toEqual(["/library/metadata/101,210?includeGuids=1"])
+      // Which players it commands is asked too, for the buttons.
+      expect(home.calls.map((call) => call.path).filter((path) => path !== "/clients")).toEqual([
+        "/library/metadata/101,210?includeGuids=1"
+      ])
     }).pipe(Effect.provide(link)))
 
   it.effect("availability of a movie: among the latest by its id; no user to list the library as", () =>
@@ -393,8 +416,10 @@ describe("Plex integration", () => {
       yield* press("playback.playPause", tv)
       yield* press("playback.playPause", chrome)
       yield* press("playback.stop", tv)
-      // Its remote's calls: the reading also asked the titles of what plays.
-      const remote = home.calls.filter((call) => !call.path.startsWith("/library/metadata/"))
+      // Its remote's calls: the reading also asked the titles of what plays, and the players Plex commands.
+      const remote = home.calls.filter((call) =>
+        !call.path.startsWith("/library/metadata/") && call.path !== "/clients"
+      )
       expect(remote.map((call) => [call.method, call.path])).toEqual([
         ["GET", "/player/playback/pause?type=video&commandID=1&X-Plex-Target-Client-Identifier=a1b2c3d4e5f6-tv"],
         ["GET", "/player/playback/play?type=video&commandID=1&X-Plex-Target-Client-Identifier=9f8e7d6c5b4a-chrome"],

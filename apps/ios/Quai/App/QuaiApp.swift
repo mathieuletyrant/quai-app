@@ -170,7 +170,7 @@ struct RootView: View {
                     Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
                     Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchView(link: $searchLink, titleLink: $titleLink) }
                 }
-                .modifier(LiveAccessory(live: LiveNow(Today(connection.activities, subjects: connection.flowSubjects)), tab: tab) { showsLive = true })
+                .modifier(LiveAccessory(live: LiveNow(connection.playbacks, Today(connection.activities, subjects: connection.flowSubjects)), tab: tab) { showsLive = true })
                 .sheet(isPresented: $showsLive) { LiveSheet() }
                 .task(id: opening) {
                     if opening.reads { await connection.reload(opening.tab) }

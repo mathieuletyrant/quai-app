@@ -137,7 +137,7 @@ struct FlowEditorView: View {
             }
         case .playback:
             if connection.playbackFlowsFollow {
-                GroupedSection(header: String(localized: "Viewers")) {
+                GroupedSection(header: String(localized: "Live Activity · Viewers")) {
                     ViewerRows(
                         offered: ViewersView.offered(connection.viewers, followed: flow.filter.followedViewers),
                         followed: Binding { flow.filter.followedViewers } set: { draft?.filter.viewers = $0 }
@@ -153,7 +153,7 @@ struct FlowEditorView: View {
     /// The players this flow follows, among those the media servers know. None of them on is every
     /// player, its first row.
     private func players(_ filter: Components.Schemas.FlowFilter) -> some View {
-        GroupedSection(header: String(localized: "Players")) {
+        GroupedSection(header: String(localized: "Live Activity · Players")) {
             ToggleRow(title: String(localized: "Every player"), isOn: Binding { filter.followedPlayers.isEmpty } set: { on in if on { draft?.filter.players = nil } })
                 .disabled(filter.followedPlayers.isEmpty)
                 .accessibilityIdentifier("player-every")

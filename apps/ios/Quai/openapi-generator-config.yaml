@@ -18,6 +18,7 @@ filter:
     - servicesTile
     - transfers
     - machine
+    - playbacks
     - trackers
     - flows
     - report

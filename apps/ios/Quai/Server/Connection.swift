@@ -30,6 +30,8 @@ enum ServerStatus: Equatable {
 final class Connection {
     private(set) var serverURL: URL?
     var activities: [Components.Schemas.RunningActivity] = []
+    /// Everything that plays on the home's media servers, whatever this iPhone's flows follow.
+    var playbacks: [Components.Schemas.RunningPlayback] = []
     /// What each flow's activities follow, by flow id: the Home groups activities by it.
     var flowSubjects: [String: Components.Schemas.FlowSubject] = [:]
     /// The last error of the activities' refresh (the Home and Activity tabs show it).
@@ -348,6 +350,7 @@ final class Connection {
         pairingError = nil
         hasAnswered = false
         activities = []
+        playbacks = []
         flowSubjects = [:]
         failures = [:]
         library = nil

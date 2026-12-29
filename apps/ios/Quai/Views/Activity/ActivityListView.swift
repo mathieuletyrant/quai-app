@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The Activity tab: every running activity, as its Live Activity tells it.
+/// The Activity tab: everything that plays, then every running activity, as its Live Activity tells it.
 struct ActivityListView: View {
     @Environment(Connection.self) private var connection
 
     private var eyebrow: String {
-        let count = connection.activities.count
+        let count = connection.playbacks.count + connection.activities.count
         return count == 0 ? String(localized: "Nothing live") : String(localized: "\(count) live")
     }
 
@@ -14,7 +14,7 @@ struct ActivityListView: View {
             Screen {
                 TabHeader(eyebrow: eyebrow, title: String(localized: "Activity"))
             } content: {
-                if connection.activities.isEmpty {
+                if connection.playbacks.isEmpty, connection.activities.isEmpty {
                     if connection.lastError == nil {
                         MessageTile(
                             title: String(localized: "Nothing in progress"),
@@ -24,7 +24,7 @@ struct ActivityListView: View {
                         )
                     }
                 } else {
-                    ActivityCards(activities: connection.activities)
+                    ActivityCards(playbacks: connection.playbacks, activities: connection.activities)
                 }
                 JournalSection()
             }

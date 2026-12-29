@@ -22,6 +22,7 @@ import { AddedToPick } from "./library/AddedToPick.ts"
 import { DeleteTitle } from "./library/DeleteTitle.ts"
 import { Library } from "./library/Library.ts"
 import { TitleSubtitles } from "./library/TitleSubtitles.ts"
+import { Playbacks } from "./playbacks/Playbacks.ts"
 import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
 import { TodaysReleases } from "./releases/TodaysReleases.ts"
@@ -59,6 +60,7 @@ export const HomeServices = Layer.mergeAll(
   SeerrLists.layer.pipe(Layer.provideMerge(Requests.layer)),
   Suggestions.layer,
   AlertActions.layer,
+  Playbacks.layer,
   RatioReadings.layer,
   // After the Hub: a Share just sent is watched at once.
   Spotted.layer

@@ -3,6 +3,7 @@ import {
   InvalidAction,
   journalSourceNames,
   type MediaServerService,
+  PlaybackStream,
   type PlayedTitle,
   say,
   type TitleKind
@@ -26,6 +27,7 @@ import {
   type WatchContext,
   watchOf
 } from "./Integration.ts"
+import { makePlayedTitles } from "./playedTitles.ts"
 
 /** Something playing on a player, as Quai follows it. */
 export interface Playing {
@@ -45,6 +47,15 @@ export interface Playing {
   readonly viewer?: string
   /** The title played, when the server says which. */
   readonly of?: PlayingOf
+  /** The app it plays in, when the server names one. */
+  readonly app?: string
+  /** What is played and how it is sent, as far as the server says. */
+  readonly video?: PlaybackStream
+  readonly audio?: PlaybackStream
+  /** The buttons its player takes; absent when the server doesn't say: all of them. */
+  readonly controls?: ReadonlyArray<PlaybackCommand>
+  /** The file it plays, by the server's own ids, when its session says too little of it (Plex, transcoding). */
+  readonly file?: { readonly item: string; readonly media?: string }
 }
 
 /**
@@ -96,7 +107,12 @@ export const PlayingNow = Schema.Array(Schema.Struct({
     kind: Schema.Literals(["movie", "series"]),
     id: Schema.String,
     ids: Schema.optionalKey(Schema.Array(Schema.Tuple([Schema.String, Schema.String])))
-  }))
+  })),
+  app: Schema.optionalKey(Schema.String),
+  video: Schema.optionalKey(PlaybackStream),
+  audio: Schema.optionalKey(PlaybackStream),
+  controls: Schema.optionalKey(Schema.Array(Schema.Literals(["playPause", "stop"]))),
+  file: Schema.optionalKey(Schema.Struct({ item: Schema.String, media: Schema.optionalKey(Schema.String) }))
 }))
 export const Viewers = Schema.Array(Schema.String)
 export const Players = Schema.Array(Schema.String)
@@ -128,6 +144,11 @@ export interface MediaServer {
   readonly service: MediaServerService
   /** What plays on it now. */
   readonly playingRead: Read<ReadonlyArray<Playing>>
+  /** What plays, with what its sessions leave out and the server says elsewhere; as it was when it doesn't answer. */
+  readonly completed?: (
+    playing: ReadonlyArray<Playing>,
+    reads: HomeReads["Service"]
+  ) => Effect.Effect<ReadonlyArray<Playing>, HomeOffline>
   /** Its version, as it says it, for a server whose answer Quai knows. */
   readonly versionRead?: Read<string>
   /** How many movies, series and episodes its library holds, for a server that counts them; None when it didn't answer. */
@@ -181,28 +202,6 @@ export const playbackServer = (subjectKey: string): MediaServerService => {
   return kind === "playback" && (server === "plex" || server === "silo") ? server : "jellyfin"
 }
 
-/** A positive whole number a service gave as text; none for anything else. */
-const wholeId = (value: string | undefined): number | undefined => {
-  const id = Number(value)
-  return value !== undefined && Number.isInteger(id) && id > 0 ? id : undefined
-}
-
-/**
- * The title a playback is of, by the ids the library knows a title by: a movie's TMDB id, a series'
- * TVDB or TMDB id. Null when the server knows it by none of them.
- */
-export const playedTitle = (
-  kind: TitleKind,
-  ids: ReadonlyArray<readonly [provider: string, id: string]>
-): PlayedTitle | null => {
-  const idOf = (provider: string) => wholeId(ids.find(([known]) => known === provider)?.[1])
-  const tmdbId = idOf("tmdb")
-  const tvdbId = kind === "series" ? idOf("tvdb") : undefined
-  return tmdbId === undefined && tvdbId === undefined
-    ? null
-    : { kind, ...(tmdbId === undefined ? {} : { tmdbId }), ...(tvdbId === undefined ? {} : { tvdbId }) }
-}
-
 const playbackSubject = (playing: Playing, of: PlayedTitle | undefined) => ({
   kind: "playback" as const,
   key: playing.key,
@@ -210,7 +209,8 @@ const playbackSubject = (playing: Playing, of: PlayedTitle | undefined) => ({
   player: playing.player,
   ...(playing.viewer === undefined ? {} : { viewer: playing.viewer }),
   ...(of === undefined ? {} : { of }),
-  ...(playing.runtimeMs === null || playing.runtimeMs === 0 ? {} : { runtimeMs: playing.runtimeMs })
+  ...(playing.runtimeMs === null || playing.runtimeMs === 0 ? {} : { runtimeMs: playing.runtimeMs }),
+  ...(playing.controls === undefined ? {} : { controls: playing.controls })
 })
 
 /**
@@ -309,6 +309,24 @@ const available = (activity: Activity): ReadonlyArray<FlowEvent> => [{
   }
 }]
 
+/** Presses a playback's button on its media server: `playing` as last read, when it still plays. */
+export const pressOn = (
+  server: MediaServer,
+  reads: HomeReads["Service"],
+  { command, playing, subjectKey }: {
+    readonly command: PlaybackCommand
+    readonly subjectKey: string
+    readonly playing: Playing | undefined
+  }
+): Effect.Effect<void, InvalidAction> =>
+  Effect.flatMap(Clock.currentTimeMillis, (nowMs) => {
+    const name = journalSourceNames[server.service]
+    const call = server.control(command, subjectKey, playing, nowMs)
+    return typeof call === "string"
+      ? Effect.fail(new InvalidAction({ message: say("mediaServer.saidBy", { name, call }) }))
+      : actionCall(reads, name, call)
+  })
+
 /**
  * A media server doesn't push to Quai: Quai Home reads, every 15 s, whether imported titles are
  * available (while some activity awaits it) and what plays (while a playback flow is on). A series
@@ -327,36 +345,12 @@ export const mediaServerIntegration = (server: MediaServer) =>
     const series = new Map<string, string>()
     // Whose library is listed, once the server said.
     let listedAs: string | null = null
-    // The titles played, by the server's ids of them: null for one it knows by no id of the library's.
-    const played = new Map<string, PlayedTitle | null>()
+    const titles = makePlayedTitles(server, reads)
 
-    /**
-     * Finds the titles of what plays, each once: from its session when it names them, else asked
-     * of the server. One it didn't answer for is asked again at the next reading.
-     */
-    const findPlayed = (now: ReadonlyArray<Playing>) =>
-      Effect.gen(function*() {
-        const playingIds = new Set(now.flatMap((entry) => entry.of === undefined ? [] : [entry.of.id]))
-        for (const id of played.keys()) if (!playingIds.has(id)) played.delete(id)
-        const asked = new Map<string, PlayingOf>()
-        for (const { of } of now) {
-          if (of === undefined || played.has(of.id)) continue
-          const named = playedTitle(of.kind, of.ids ?? [])
-          if (named === null) asked.set(of.id, of)
-          else played.set(of.id, named)
-        }
-        if (asked.size === 0) return
-        const titles = yield* reads.read(server.titlesRead([...asked.keys()], listedAs)).pipe(
-          Effect.catchTag("HomeOffline", () => Effect.succeedNone)
-        )
-        if (Option.isNone(titles)) return
-        for (const of of asked.values()) {
-          const found = titles.value.find((title) => title.id === of.id)
-          played.set(of.id, found === undefined ? null : playedTitle(of.kind, found.ids))
-        }
-      })
-
-    const titleOf = (playing: Playing) => playing.of === undefined ? undefined : played.get(playing.of.id) ?? undefined
+    const completed = (now: ReadonlyArray<Playing>) =>
+      server.completed === undefined || now.length === 0
+        ? Effect.succeed(now)
+        : server.completed(now, reads).pipe(Effect.catchTag("HomeOffline", () => Effect.succeed(now)))
 
     const command = (pressed: PlaybackCommand): ActionHandler => (activity) => {
       if (!activity.subjectKey.startsWith("playback:")) {
@@ -364,11 +358,10 @@ export const mediaServerIntegration = (server: MediaServer) =>
           new InvalidAction({ message: say("mediaServer.notAPlayback") })
         )
       }
-      return Effect.flatMap(Clock.currentTimeMillis, (nowMs) => {
-        const call = server.control(pressed, activity.subjectKey, playing.get(activity.subjectKey), nowMs)
-        return typeof call === "string"
-          ? Effect.fail(new InvalidAction({ message: say("mediaServer.saidBy", { name, call }) }))
-          : actionCall(reads, name, call)
+      return pressOn(server, reads, {
+        command: pressed,
+        subjectKey: activity.subjectKey,
+        playing: playing.get(activity.subjectKey)
       })
     }
 
@@ -430,18 +423,19 @@ export const mediaServerIntegration = (server: MediaServer) =>
             watches.push(watchOf(ids.sessions, server.playingRead, 15))
           } else {
             playing = new Map()
-            played.clear()
+            titles.clear()
           }
           return watches
         },
         read: (snapshot, context) =>
           Effect.gen(function*() {
             if (snapshot.watch.id === ids.sessions) {
-              const now = yield* readSnapshot(server.playingRead, snapshot)
-              if (Option.isNone(now)) return []
-              yield* findPlayed(now.value)
-              const events = playbackEvents(playing, now.value, yield* Clock.currentTimeMillis, titleOf)
-              playing = new Map(now.value.map((entry) => [entry.key, entry]))
+              const read = yield* readSnapshot(server.playingRead, snapshot)
+              if (Option.isNone(read)) return []
+              const now = yield* completed(read.value)
+              yield* titles.find(now, listedAs)
+              const events = playbackEvents(playing, now, yield* Clock.currentTimeMillis, titles.of)
+              playing = new Map(now.map((entry) => [entry.key, entry]))
               return events
             }
             if (snapshot.watch.id === ids.users && server.library.listedAsRead !== undefined) {

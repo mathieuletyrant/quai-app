@@ -118,7 +118,6 @@ struct TodayTests {
         #expect(today.downloading.map(\.attributes.title) == ["Runner", "Dune"])
         #expect(today.requested.map(\.attributes.title) == ["Nero"])
         #expect(today.ready.map(\.attributes.title) == ["Severance"])
-        #expect(today.playing.map(\.attributes.title) == ["The Bear"])
         #expect(!today.isEmpty)
     }
 
@@ -126,35 +125,36 @@ struct TodayTests {
         let today = try Today([
             activity("download", "Dune", progress: 0.2),
             activity("download", "Nero"),
-            activity("playback", "The Bear"),
             activity("download", "Runner", progress: 0.6),
-        ], subjects: ["download": .media, "playback": .playback])
-        let live = LiveNow(today)
-        #expect(live.items.map(\.activity.attributes.title) == ["The Bear", "Runner", "Dune", "Nero"])
-        #expect(live.playing.map(\.attributes.title) == ["The Bear"])
+        ], subjects: ["download": .media])
+        let live = try LiveNow([.test("The Bear")], today)
+        #expect(live.items.map(\.title) == ["The Bear", "Runner", "Dune", "Nero"])
+        #expect(live.playing.map(\.title) == ["The Bear"])
         #expect(live.media.map(\.attributes.title) == ["Runner", "Dune", "Nero"])
         // Searching or importing, with no progress: still on its way, still in the bar.
-        #expect(try !LiveNow(Today([activity("download", "Nero")], subjects: [:])).isEmpty)
-        #expect(try LiveNow(Today([activity("download", "Severance", tone: "done")], subjects: [:])).isEmpty)
+        #expect(try !LiveNow([], Today([activity("download", "Nero")], subjects: [:])).isEmpty)
+        #expect(try LiveNow([], Today([activity("download", "Severance", tone: "done")], subjects: [:])).isEmpty)
     }
 
     @Test func theLiveBarFloatsOverEveryTabButActivity() throws {
-        let live = try LiveNow(Today([activity("download", "Nero")], subjects: [:]))
+        let live = try LiveNow([], Today([activity("download", "Nero")], subjects: [:]))
         #expect(live.showsBar(over: .home))
         #expect(live.showsBar(over: .library))
         #expect(live.showsBar(over: .settings))
         #expect(live.showsBar(over: .search))
         #expect(!live.showsBar(over: .activity))
-        #expect(!LiveNow(Today([], subjects: [:])).showsBar(over: .home))
+        #expect(!LiveNow([], Today([], subjects: [:])).showsBar(over: .home))
     }
 
-    @Test func onlyAPlaybackGoingOnHasThePlaybackCard() throws {
+    /// What plays is a list of its own, whatever the flows follow: a flow's Live Activity of it adds nothing.
+    @Test func aPlaybacksActivityIsNotAmongWhatIsLive() throws {
         let subjects: [String: Components.Schemas.FlowSubject] = ["download": .media, "playback": .playback]
-        #expect(try activity("playback", "The Bear").isPlaying(subjects: subjects))
-        #expect(try !activity("playback", "The Bear", tone: "done").isPlaying(subjects: subjects))
-        #expect(try !activity("download", "Dune", progress: 0.2).isPlaying(subjects: subjects))
+        let playing = try activity("playback", "The Bear")
+        #expect(playing.isPlayback(subjects: subjects))
+        #expect(try !activity("download", "Dune", progress: 0.2).isPlayback(subjects: subjects))
         // Its flow not read yet.
-        #expect(try !activity("playback", "The Bear").isPlaying(subjects: [:]))
+        #expect(!playing.isPlayback(subjects: [:]))
+        #expect(LiveNow([], Today([playing], subjects: subjects)).isEmpty)
     }
 
     @Test func removeIsOfferedOnATitleOnItsWayNeverOnAPlaybackOrOneDone() throws {

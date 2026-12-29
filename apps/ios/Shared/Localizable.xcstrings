@@ -5354,6 +5354,16 @@
         }
       }
     },
+    "Everything that plays" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ce qui se lit"
+          }
+        }
+      }
+    },
     "Everything wanted is in the library" : {
       "localizations" : {
         "fr" : {
@@ -6412,6 +6422,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activités en direct"
+          }
+        }
+      }
+    },
+    "Live Activity · Players" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activité en direct · Lecteurs"
+          }
+        }
+      }
+    },
+    "Live Activity · Viewers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activité en direct · Spectateurs"
           }
         }
       }
@@ -10800,6 +10830,16 @@
         }
       }
     },
+    "The Activity tab and Live now show every playback, its quality and whether it is transcoded. A flow's viewers and players choose its Live Activities alone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'onglet Activité et En direct montrent toutes les lectures, leur qualité et si elles sont transcodées. Les spectateurs et les lecteurs d'un flux ne choisissent que ses Activités en direct."
+          }
+        }
+      }
+    },
     "The Korean show" : {
       "localizations" : {
         "fr" : {
@@ -11356,6 +11396,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trackers montre lesquels des indexeurs de Prowlarr fonctionnent, les publics aussi, et reteste celui qui échoue."
+          }
+        }
+      }
+    },
+    "Transcoding" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcodage"
           }
         }
       }
@@ -12149,6 +12199,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "n'a pas répondu"
+          }
+        }
+      }
+    },
+    "Direct play" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture directe"
+          }
+        }
+      }
+    },
+    "Direct stream" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flux direct"
           }
         }
       }

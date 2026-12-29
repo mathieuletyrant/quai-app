@@ -12,6 +12,7 @@ import { FlowsHandlers } from "./http/FlowsHandlers.ts"
 import { AppJournalHandlers, JournalHandlers } from "./http/JournalHandlers.ts"
 import { LibraryHandlers } from "./http/LibraryHandlers.ts"
 import { MachineHandlers } from "./http/MachineHandlers.ts"
+import { PlaybacksHandlers } from "./http/PlaybacksHandlers.ts"
 import { PushHandlers } from "./http/PushHandlers.ts"
 import { RequestsHandlers } from "./http/RequestsHandlers.ts"
 import { SeerrListsHandlers } from "./http/SeerrListsHandlers.ts"
@@ -44,6 +45,7 @@ export const ApiLive = HttpApiBuilder.layer(QuaiApi, { openapiPath: "/api/openap
     TrackersHandlers,
     TransfersHandlers,
     MachineHandlers,
+    PlaybacksHandlers,
     ReportHandlers,
     SpottedHandlers,
     SeerrListsHandlers

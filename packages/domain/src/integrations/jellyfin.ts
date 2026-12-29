@@ -1,7 +1,7 @@
-import { say } from "@quai/api"
+import { type PlayMethod, say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { MediaLookup } from "../flows/Events.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
+import { type HomeReads, movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import { readAs } from "./Integration.ts"
 import {
   type EpisodeOnServer,
@@ -18,6 +18,7 @@ import {
   Viewers,
   type Watched
 } from "./mediaServer.ts"
+import { audioName, readLeniently, resolutionName, streamOf, streamsOf, textOf, videoName } from "./streams.ts"
 
 const Item = Schema.Struct({
   Id: Schema.String,
@@ -181,6 +182,12 @@ const Session = Schema.Struct({
   Id: Schema.String,
   DeviceName: Schema.optional(Schema.String),
   UserName: Schema.optional(Schema.NullOr(Schema.String)),
+  /** The app: "Jellyfin Web". */
+  Client: Schema.optional(Schema.Unknown),
+  /** Whether its app takes commands: Jellyfin drops one sent to an app that doesn't. */
+  SupportsRemoteControl: Schema.optional(Schema.Unknown),
+  /** Read apart (`transcodingOf`, `tracksOf`): what they lack never costs the playback. */
+  TranscodingInfo: Schema.optional(Schema.Unknown),
   NowPlayingItem: Schema.optional(Schema.Struct({
     Id: Schema.String,
     Name: Schema.String,
@@ -193,11 +200,15 @@ const Session = Schema.Struct({
     SeriesName: Schema.optional(Schema.String),
     ParentIndexNumber: Schema.optional(Schema.Number),
     IndexNumber: Schema.optional(Schema.Number),
-    RunTimeTicks: Schema.optional(Schema.Number)
+    RunTimeTicks: Schema.optional(Schema.Number),
+    /** The file's tracks, once its app said which file it plays. */
+    MediaStreams: Schema.optional(Schema.Unknown)
   })),
   PlayState: Schema.optional(Schema.Struct({
     PositionTicks: Schema.optional(Schema.Number),
-    IsPaused: Schema.optional(Schema.Boolean)
+    IsPaused: Schema.optional(Schema.Boolean),
+    PlayMethod: Schema.optional(Schema.Unknown),
+    AudioStreamIndex: Schema.optional(Schema.Unknown)
   }))
 })
 export const Sessions = Schema.Array(Session)
@@ -212,6 +223,70 @@ const playingOf = (item: NowPlaying): PlayingOf | undefined => {
   return { kind: "movie", id: item.Id, ids }
 }
 
+const Unread = Schema.optional(Schema.Unknown)
+const tracksOf = readLeniently(Schema.Array(Schema.Struct({
+  Type: Unread,
+  Index: Unread,
+  IsDefault: Unread,
+  Codec: Unread,
+  Width: Unread,
+  Height: Unread,
+  VideoRangeType: Unread,
+  Channels: Unread
+})))
+const transcodingOf = readLeniently(Schema.Struct({
+  IsVideoDirect: Unread,
+  IsAudioDirect: Unread,
+  VideoCodec: Unread,
+  AudioCodec: Unread,
+  Width: Unread,
+  Height: Unread,
+  AudioChannels: Unread
+}))
+
+/** "Dolby Vision", "HDR10": Jellyfin's range types, Dolby Vision's (`DOVIWithHDR10`…) as one. */
+const rangeOf = (type: unknown): string | undefined => {
+  const range = textOf(type)
+  if (range === undefined || range === "SDR" || range === "Unknown") return undefined
+  if (range === "DOVIInvalid") return undefined
+  return range.startsWith("DOVI") ? "Dolby Vision" : range === "HDR10Plus" ? "HDR10+" : range
+}
+
+/** What a session plays and how it is sent: transcoding, each stream may still go as it is. */
+const streamsPlayed = (session: typeof Session.Type) => {
+  const tracks = tracksOf(session.NowPlayingItem?.MediaStreams)
+  const video = tracks?.find((track) => track.Type === "Video")
+  const audios = tracks?.filter((track) => track.Type === "Audio") ?? []
+  const audio = audios.find((track) => track.Index === session.PlayState?.AudioStreamIndex) ??
+    audios.find((track) => track.IsDefault === true) ?? audios[0]
+  const sent = transcodingOf(session.TranscodingInfo)
+  const methodOf = (direct: unknown): PlayMethod | undefined => {
+    const method = session.PlayState?.PlayMethod
+    if (method === "DirectPlay") return "directPlay"
+    if (method === "DirectStream") return "directStream"
+    return method === "Transcode" ? (direct === true ? "directStream" : "transcode") : undefined
+  }
+  return streamsOf({
+    video: streamOf({
+      method: methodOf(sent?.IsVideoDirect),
+      file: videoName({
+        resolution: resolutionName({ width: video?.Width, height: video?.Height }),
+        codec: video?.Codec,
+        range: rangeOf(video?.VideoRangeType)
+      }),
+      sent: videoName({
+        resolution: resolutionName({ width: sent?.Width, height: sent?.Height }),
+        codec: sent?.VideoCodec
+      })
+    }),
+    audio: streamOf({
+      method: methodOf(sent?.IsAudioDirect),
+      file: audioName({ codec: audio?.Codec, channels: audio?.Channels }),
+      sent: audioName({ codec: sent?.AudioCodec, channels: sent?.AudioChannels })
+    })
+  })
+}
+
 export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playing> =>
   sessions.flatMap((session) => {
     const item = session.NowPlayingItem
@@ -223,6 +298,7 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
         : null
     const runtime = item.RunTimeTicks
     const position = session.PlayState?.PositionTicks ?? 0
+    const app = textOf(session.Client)
     return [{
       key: `playback:${session.Id}:${item.Id}`,
       title: episode ?? item.Name,
@@ -233,7 +309,10 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       positionMs: position / 10_000,
       runtimeMs: runtime === undefined ? null : runtime / 10_000,
       ...(session.UserName ? { viewer: session.UserName } : {}),
-      ...(of === undefined ? {} : { of })
+      ...(of === undefined ? {} : { of }),
+      ...(app === undefined ? {} : { app }),
+      ...streamsPlayed(session),
+      ...(session.SupportsRemoteControl === false ? { controls: [] } : {})
     }]
   })
 
@@ -241,7 +320,8 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
 export const playingRead: Read<ReadonlyArray<Playing>> = {
   service: "jellyfin",
   path: query("/Sessions", { ActiveWithinSeconds: "120" }),
-  schema: readAs(Sessions, PlayingNow, playingFrom)
+  schema: readAs(Sessions, PlayingNow, playingFrom),
+  keptMs: movingAnswerKeptMs
 }
 
 /** The Jellyfin session a playback subject belongs to (`playback:<session>:<item>`). */

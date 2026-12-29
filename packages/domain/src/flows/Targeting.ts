@@ -1,4 +1,5 @@
 import {
+  type ActionType,
   type ActivityAttributes,
   type ActivityContent,
   type Flow,
@@ -11,18 +12,24 @@ import type { Activity, Push } from "./Engine.ts"
 import type { Values } from "./Events.ts"
 import { ownId } from "./Owned.ts"
 
+/** A step's buttons, but a playback's that its player doesn't take. */
+const buttonsOf = (step: FlowStep, activity: Activity): ReadonlyArray<ActionType> => {
+  const controls: ReadonlyArray<string> | undefined = activity.playback?.controls
+  return (step.actions ?? []).filter((action) =>
+    controls === undefined || !action.startsWith("playback.") || controls.includes(action.slice("playback.".length))
+  )
+}
+
 export const attributesFor = (flow: Flow, activity: Activity): ActivityAttributes => ({
   key: activity.key,
   flowId: ownId(flow),
   title: activity.title,
   color: flow.color,
   icon: flow.icon,
-  steps: flow.steps.map((step) => ({
-    id: step.id,
-    label: step.label,
-    icon: step.icon,
-    ...(step.actions !== undefined && step.actions.length > 0 ? { actions: step.actions } : {})
-  }))
+  steps: flow.steps.map((step) => {
+    const actions = buttonsOf(step, activity)
+    return { id: step.id, label: step.label, icon: step.icon, ...(actions.length > 0 ? { actions } : {}) }
+  })
 })
 
 const seconds = (ms: number) => Math.floor(ms / 1000)

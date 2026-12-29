@@ -99,6 +99,20 @@ describe("what an iPhone gets of its own flow", () => {
     ])
   })
 
+  it("playback: only the buttons its player takes; every one while its server doesn't say", () => {
+    const buttons = (controls?: ReadonlyArray<"playPause" | "stop">) => {
+      const running = activity({
+        flowId: "playback",
+        playback: { player: "TV", ...(controls === undefined ? {} : { controls }) }
+      })
+      const delivery = deliveryFor({ _tag: "Start", activity: running }, playback, fresh, 0)
+      return delivery._tag === "Start" ? delivery.attributes.steps[0]?.actions : undefined
+    }
+    expect(buttons()).toEqual(["playback.playPause", "playback.stop"])
+    expect(buttons(["stop"])).toEqual(["playback.stop"])
+    expect(buttons([])).toBeUndefined()
+  })
+
   it("playback paused: the bar holds at its fraction", () => {
     const delivery = deliveryFor(
       { _tag: "Update", activity: activity({ flowId: "playback", values: { paused: true, progress: 0.25 } }) },

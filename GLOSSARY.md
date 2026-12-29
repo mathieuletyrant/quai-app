@@ -100,8 +100,9 @@ for it; what a server can't do, it refuses in words. A playback's key names Plex
 (`playback:plex:<session>:<item>`) or Silo (`playback:silo:<session>:<item>`), Jellyfin's names
 none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's token.
 It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to the player
-through the server (a player that takes no remote control refuses it); its Stop ends the session
-from the server, which Plex does with a Plex Pass only. Silo takes an administrator's API key, and is
+through the server, for a player Plex says it can command (`/clients`) alone; its Stop ends the session
+from the server, which Plex does with a Plex Pass only, and isn't offered for a session Plex named after
+its app's token (`token=…`): the app would play on. Silo takes an administrator's API key, and is
 read through its own API, not its Jellyfin-compatible one (which shows the key's own plays alone,
 and has no remote control): Silo names a title by the id it is known by (`movie-tmdb-603`,
 `series-tvdb-371980`, `episode-tvdb-371980-2-3`), so Quai asks for the title of a lookup by those
@@ -455,6 +456,18 @@ _Avoid_: changelog, release notes, news
 never a fix. One that came with a Quai Home version (`needsHome`) isn't told before the home runs it.
 _Avoid_: feature (what it tells about), announcement, tip
 
+**Playback** (`RunningPlayback`, `Playbacks`). What plays on one of the home's media servers now: its
+title, its **Player**, its app when the server names one besides (*Plex for Apple TV*), its **Viewer**, its
+video and its audio, each with its **Play method**, and the buttons its player takes, none for one that
+can't be controlled. The app lists every one (the **Live bar**, *Live now*, the Activity tab), whatever the
+flows follow and with none on: a flow's viewers, players and buttons shape its Live Activities alone.
+_Avoid_: session, stream (its video or its audio), now playing
+
+**Play method** (`PlayMethod`). How a media server sends a playback's video, or its audio: *Direct play*, the
+file as it is; *Direct stream*, the stream as it is in another container; *Transcoding*, converted: the file's
+own format is then said with the one sent instead (`4K · HEVC → 720p · H.264`).
+_Avoid_: remux, copy, decision (the servers' own words), conversion
+
 **Player** (`player`). A TV, a box, a browser a media server plays on, by the name the server gives
 it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback says the player it
 is on, and a playback flow can follow some players alone (its filter's `players`; none named is
@@ -464,9 +477,8 @@ _Avoid_: Jellyfin device, device (an iPhone's word in code), client
 **Viewer** (`viewer`, `FollowedViewers`). Who plays a title on a media server: the server's own
 account, by the name the server gives it (Silo's profile). A playback whose server names none shows
 none: it is *Not named*. A playback flow chooses the viewers it follows (its filter's `viewers`),
-in its editor, among those the home's media servers name: its Live Activities are theirs alone, and
-so are the **Live bar** and its list, which show the flows' playbacks. None chosen is *Everyone*,
-not named included. Not a **Requester**, who is Seerr's, nor someone of the house with an iPhone.
+in its editor, among those the home's media servers name: its Live Activities are theirs alone. The
+app shows every **Playback**, whoever plays it. None chosen is *Everyone*, not named included. Not a **Requester**, who is Seerr's, nor someone of the house with an iPhone.
 _Avoid_: user (whose: Seerr's, the server's?), watcher, account, Unknown (for one not named)
 
 **Language**. The language the app is shown in: English or French, the iPhone's own, or the one chosen for Quai alone
@@ -605,8 +617,8 @@ one service: its webhook reader, its watches, its actions, its alert sources.
 and webhooks to their integration and the events to the engine, and beats on `heartbeat`.
 
 **Live bar** (`LiveBar`). The bar above the app's tab bar while something plays or downloads, one
-running activity at a time; a playback by its title's poster, its player and its viewer. Not over the
-Activity tab, which opens on the same activities (iOS 26.0 can't take it away: it stays there too).
+at a time, every **Playback** first; a playback by its title's poster, its player and its viewer. Not over the
+Activity tab, which opens on the same ones (iOS 26.0 can't take it away: it stays there too).
 
 ## Titles and the stack
 
@@ -1276,6 +1288,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Disable / Enable | Désactiver / Activer |
 | Restart / Restarting / Container | Redémarrer / Redémarrage / Conteneur |
 | Live now / Live Activity / Player / Viewer / playback | En direct / Activité en direct / Lecteur / Spectateur / lecture |
+| Direct play / Direct stream / Transcoding | Lecture directe / Flux direct / Transcodage |
 | Tile / Board / Tile gallery / view / Screens (the menu) | Tuile / Tableau / Galerie de tuiles / vue / Écrans |
 | Widget / Home Screen / Lock Screen | Widget / écran d'accueil / écran verrouillé |
 | Pair / pairing / This iPhone | Associer / association / Cet iPhone |

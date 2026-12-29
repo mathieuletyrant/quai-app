@@ -1,8 +1,8 @@
-import { say } from "@quai/api"
+import { type PlayMethod, say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 import type { MediaLookup } from "../flows/Events.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
+import { type HomeReads, movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import { readAs } from "./Integration.ts"
 import {
   type EpisodeOnServer,
@@ -19,6 +19,7 @@ import {
   Viewers,
   type Watched
 } from "./mediaServer.ts"
+import { audioName, resolutionName, streamOf, streamsOf, textOf, videoName } from "./streams.ts"
 
 // Silo's native API (siloserver.org/docs/api, its contract at `/api/v2/openapi.json`), read with an
 // administrator's API key: its `/api/v2/admin` routes see every account and profile. Its
@@ -50,7 +51,21 @@ const Session = Schema.Struct({
   /** Seconds, both; the duration null when unknown. */
   position_seconds: Schema.optional(Schema.Number),
   file_duration: Schema.optional(Schema.NullOr(Schema.Number)),
-  is_paused: Schema.optional(Schema.Boolean)
+  is_paused: Schema.optional(Schema.Boolean),
+  /** Whether its player takes Pause and Resume; Silo stops any session by itself. */
+  has_playback_control: Schema.optional(Schema.Unknown),
+  /** `direct`, `remux` or `transcode`, both; absent when unknown. */
+  video_decision: Schema.optional(Schema.Unknown),
+  audio_decision: Schema.optional(Schema.Unknown),
+  source_video_codec: Schema.optional(Schema.Unknown),
+  source_video_resolution: Schema.optional(Schema.Unknown),
+  source_video_height: Schema.optional(Schema.Unknown),
+  source_audio_codec: Schema.optional(Schema.Unknown),
+  source_audio_channels: Schema.optional(Schema.Unknown),
+  target_video_codec: Schema.optional(Schema.Unknown),
+  target_resolution: Schema.optional(Schema.Unknown),
+  target_audio_codec: Schema.optional(Schema.Unknown),
+  target_audio_channels: Schema.optional(Schema.Unknown)
 })
 export const Sessions = page(Session)
 
@@ -66,6 +81,36 @@ const playingOf = (contentId: string | undefined): PlayingOf | undefined => {
   if (contentId === undefined) return undefined
   const id = contentId.startsWith("movie-") ? contentId : seriesOfEpisode(contentId)
   return id === null ? undefined : { kind: id.startsWith("movie-") ? "movie" : "series", id, ids: anchorOf(id) }
+}
+
+/** Silo's word for what it does with each stream. */
+const methods: Readonly<Record<string, PlayMethod>> = {
+  direct: "directPlay",
+  remux: "directStream",
+  transcode: "transcode"
+}
+
+/** What a session plays and how it is sent. */
+const streamsPlayed = (session: typeof Session.Type) => {
+  return streamsOf({
+    video: streamOf({
+      method: methods[textOf(session.video_decision) ?? ""],
+      file: videoName({
+        resolution: resolutionName({ named: session.source_video_resolution }) ??
+          resolutionName({ height: session.source_video_height }),
+        codec: session.source_video_codec
+      }),
+      sent: videoName({
+        resolution: resolutionName({ named: session.target_resolution }),
+        codec: session.target_video_codec
+      })
+    }),
+    audio: streamOf({
+      method: methods[textOf(session.audio_decision) ?? ""],
+      file: audioName({ codec: session.source_audio_codec, channels: session.source_audio_channels }),
+      sent: audioName({ codec: session.target_audio_codec, channels: session.target_audio_channels })
+    })
+  })
 }
 
 export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playing> =>
@@ -90,7 +135,9 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       positionMs: position,
       runtimeMs: runtime,
       ...(viewer === undefined ? {} : { viewer }),
-      ...(of === undefined ? {} : { of })
+      ...(of === undefined ? {} : { of }),
+      ...streamsPlayed(session),
+      ...(session.has_playback_control === false ? { controls: ["stop" as const] } : {})
     }
   })
 
@@ -98,7 +145,8 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
 export const playingRead: Read<ReadonlyArray<Playing>> = {
   service: "silo",
   path: query("/api/v2/admin/sessions", [["limit", String(pageSize)]]),
-  schema: readAs(Sessions, PlayingNow, playingFrom)
+  schema: readAs(Sessions, PlayingNow, playingFrom),
+  keptMs: movingAnswerKeptMs
 }
 
 /** The Silo session a playback subject belongs to (`playback:silo:<session>:<item>`). */

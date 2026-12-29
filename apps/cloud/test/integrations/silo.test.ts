@@ -93,7 +93,8 @@ describe("Silo sessions", () => {
         runtimeMs: 3_600_000,
         // Whom it plays for, by profile, and the series its episode is of, with the id its own is made of.
         viewer: "Mathieu",
-        of: { kind: "series", id: "series-tvdb-371980", ids: [["tvdb", "371980"]] }
+        of: { kind: "series", id: "series-tvdb-371980", ids: [["tvdb", "371980"]] },
+        audio: { file: "5.1" }
       },
       {
         key: infuse,
@@ -104,10 +105,32 @@ describe("Silo sessions", () => {
         positionMs: 4_980_000,
         runtimeMs: 9_960_000,
         viewer: "Julie",
-        of: { kind: "movie", id: "movie-tmdb-693134", ids: [["tmdb", "693134"]] }
+        of: { kind: "movie", id: "movie-tmdb-693134", ids: [["tmdb", "693134"]] },
+        audio: { file: "5.1" }
       }
     ])
     expect(siloServer.playingRead.path).toBe("/api/v2/admin/sessions?limit=200")
+  })
+
+  it("says its streams; without playback control, its player takes Stop alone", () => {
+    const [playing] = playingFrom({
+      items: [{
+        ...sessions.items[0]!,
+        has_playback_control: false,
+        video_decision: "transcode",
+        audio_decision: "remux",
+        source_video_codec: "hevc",
+        source_video_resolution: "2160p",
+        source_audio_codec: "eac3",
+        target_video_codec: "h264",
+        target_resolution: "1080p"
+      }]
+    })
+    expect(playing).toMatchObject({
+      video: { file: "4K · HEVC", sent: "1080p · H.264", method: "transcode" },
+      audio: { file: "E-AC-3 5.1", method: "directStream" },
+      controls: ["stop"]
+    })
   })
 
   it("nothing plays: an empty page; an answer that isn't Silo's is none", () => {

@@ -86,6 +86,8 @@ export type Subject =
     /** The title it is of, once the server said by which ids. */
     readonly of?: PlayedTitle
     readonly runtimeMs?: number
+    /** The buttons its player takes; absent when its server doesn't say: all of them. */
+    readonly controls?: ReadonlyArray<"playPause" | "stop">
   }
   | {
     readonly kind: "request"

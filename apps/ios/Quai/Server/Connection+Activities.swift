@@ -20,29 +20,45 @@ extension Connection {
     nonisolated static func healthIsOwed(isPaired: Bool, version: String?) -> Bool { isPaired && version == nil }
 
     private func readActivities() async throws {
-        let read = try await pendingPlayback.apply(to: reading { try await $0.listActivities().ok.body.json })
+        let read = try await reading { try await $0.listActivities().ok.body.json }
         let shown = await Self.shown(read, known: flowSubjects) { try? await self.listFlows() }
+        // What plays is on its own list, by its own read: its Live Activities, chosen by a flow, stay on the Lock Screen.
+        let playing = readsPlaybacks
+            ? try await reading { try await $0.listPlaybacks().ok.body.json }
+            : RunningPlayback.ofFlows(shown.activities, subjects: shown.subjects)
         flowSubjects = shown.subjects
-        activities = shown.activities
+        activities = shown.activities.filter { !$0.isPlayback(subjects: shown.subjects) }
+        playbacks = pendingPlayback.apply(to: playing)
         lastError = nil
         hasAnswered = true
     }
 
-    /// A Live Activity button pressed in the app: it shows at once, then the server confirms. Refused, the
-    /// activity shows as it is again.
-    func perform(_ action: ActivityAction, on activity: RunningActivity) async throws {
+    /// Temporary (docs/temporary-code.md): whether this Quai Home lists what plays; one from before says only what its flows follow.
+    var readsPlaybacks: Bool { WhatsNew.home(health?.version, has: WhatsNew.playbacksHome) }
+
+    /// A playback's button pressed in the app: it shows at once, then the server confirms. Refused, the
+    /// playback shows as it is again.
+    func perform(_ action: ActivityAction, on playback: RunningPlayback) async throws {
         if action == .playPause {
-            pendingPlayback.toggle(activity)
-            activities = pendingPlayback.apply(to: activities)
+            pendingPlayback.toggle(playback)
+            playbacks = pendingPlayback.apply(to: playbacks)
         }
         do {
-            try await RemoteControl.perform(key: activity.attributes.key, action: action) { try await self.requiredClient() }
+            try await press(action, on: playback)
         } catch {
-            pendingPlayback.forget(activity)
+            pendingPlayback.forget(playback)
             await refresh()
             throw error
         }
         await refresh()
+    }
+
+    private func press(_ action: ActivityAction, on playback: RunningPlayback) async throws {
+        guard readsPlaybacks else {
+            return try await RemoteControl.perform(key: playback.key, action: action) { try await self.requiredClient() }
+        }
+        guard let pressed = Components.Schemas.PlaybackAction(rawValue: action.rawValue) else { return }
+        _ = try await requiredClient().pressPlayback(body: .json(.init(key: playback.key, action: pressed))).noContent
     }
 
     /// Remove (GLOSSARY): a title on its way off this iPhone. It leaves the screen at once, then the

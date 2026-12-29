@@ -1,0 +1,100 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "Metadata": [
+      {
+        "duration": 9960000,
+        "ratingKey": "101",
+        "title": "Dune: Part Two",
+        "type": "movie",
+        "viewOffset": 4980000,
+        "User": { "title": "julie" },
+        "Player": { "machineIdentifier": "a1b2c3d4e5f6-tv", "platform": "tvOS", "product": "Plex for Apple TV", "state": "playing", "title": "TV Salon" },
+        "Session": { "id": "k3x9q2mfp7w1zr8tyv5n", "bandwidth": 48000, "location": "lan" },
+        "Media": [
+          { "id": "9000", "videoResolution": "1080", "videoCodec": "h264", "audioCodec": "aac", "audioChannels": 2 },
+          {
+            "id": "9001",
+            "selected": true,
+            "width": 3840,
+            "height": 1600,
+            "videoResolution": "4k",
+            "videoCodec": "hevc",
+            "audioCodec": "eac3",
+            "audioChannels": 6,
+            "Part": [
+              {
+                "decision": "directplay",
+                "selected": true,
+                "Stream": [
+                  { "streamType": 1, "codec": "hevc", "bitDepth": 10, "colorTrc": "smpte2084", "DOVIPresent": true },
+                  { "streamType": 2, "codec": "eac3", "channels": 6, "selected": true }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "duration": 9960000,
+        "ratingKey": "101",
+        "title": "Dune: Part Two",
+        "type": "movie",
+        "viewOffset": 0,
+        "Player": { "machineIdentifier": "9f8e7d6c5b4a-chrome", "platform": "Chrome", "product": "Plex Web", "state": "playing", "title": "Chrome" },
+        "Session": { "id": "b7n4c1x8z2m5q9w3e6r0", "bandwidth": 4000, "location": "wan" },
+        "Media": [
+          {
+            "id": "9001",
+            "selected": true,
+            "width": 1720,
+            "height": 720,
+            "videoResolution": "720p",
+            "videoCodec": "h264",
+            "audioCodec": "aac",
+            "audioChannels": 2,
+            "Part": [
+              {
+                "decision": "transcode",
+                "selected": true,
+                "Stream": [
+                  { "streamType": 1, "codec": "h264", "decision": "transcode" },
+                  { "streamType": 2, "codec": "aac", "channels": 2, "decision": "transcode", "selected": true }
+                ]
+              }
+            ]
+          }
+        ],
+        "TranscodeSession": {
+          "videoDecision": "transcode",
+          "audioDecision": "transcode",
+          "sourceVideoCodec": "hevc",
+          "sourceAudioCodec": "eac3",
+          "videoCodec": "h264",
+          "audioCodec": "aac",
+          "audioChannels": 2
+        }
+      },
+      {
+        "duration": 3600000,
+        "ratingKey": "233",
+        "title": "Who Is Alive?",
+        "type": "episode",
+        "viewOffset": 1200000,
+        "Player": { "machineIdentifier": "c0c1c2-infuse", "platform": "tvOS", "product": "Other app", "state": "playing", "title": "Chambre" },
+        "Session": { "id": "token=abc123", "bandwidth": 9000, "location": "lan" },
+        "Media": [
+          {
+            "id": "9100",
+            "videoResolution": "1080",
+            "videoCodec": "h264",
+            "audioCodec": "ac3",
+            "audioChannels": 6,
+            "Part": [{ "decision": "transcode" }]
+          }
+        ],
+        "TranscodeSession": { "videoDecision": "copy", "audioDecision": "copy" }
+      }
+    ]
+  }
+}

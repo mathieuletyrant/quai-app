@@ -21,14 +21,14 @@ struct FlowSubjectsTests {
         let subjects = await Connection.subjects(for: read, known: [:]) { all }
         #expect(subjects["requests"] == .request)
         // Its subject known, a request isn't live: it has its own tile on the Home.
-        #expect(LiveNow(Today(read, subjects: subjects)).isEmpty)
+        #expect(LiveNow([], Today(read, subjects: subjects)).isEmpty)
     }
 
     @Test func activitiesComeWithTheirFlowsSubjects() async throws {
         let all = try flows(requestsFlow)
         let shown = try await Connection.shown(activities(requestActivity), known: [:]) { all }
         #expect(shown.activities.allSatisfy { shown.subjects[$0.attributes.flowId] != nil })
-        #expect(LiveNow(Today(shown.activities, subjects: shown.subjects)).isEmpty)
+        #expect(LiveNow([], Today(shown.activities, subjects: shown.subjects)).isEmpty)
     }
 
     @Test func readsTheFlowsOnlyWhenAnActivitysFlowIsNew() async throws {

@@ -174,6 +174,37 @@ describe("Jellyfin sessions", () => {
     expect("viewer" in trailer! || "of" in trailer!).toBe(false)
   })
 
+  it("says its app, its streams and whether its player takes commands", () => {
+    const tracks = [
+      { Type: "Video", Index: 0, Codec: "hevc", Width: 3840, Height: 2160, VideoRangeType: "DOVIWithHDR10" },
+      { Type: "Audio", Index: 1, Codec: "truehd", Channels: 8, IsDefault: true },
+      { Type: "Audio", Index: 2, Codec: "eac3", Channels: 6 }
+    ]
+    const session = (over: object, playState: object) => ({
+      ...sessions[0]!,
+      Client: "Jellyfin Web",
+      ...over,
+      NowPlayingItem: { ...sessions[0]!.NowPlayingItem!, MediaStreams: tracks },
+      PlayState: { PositionTicks: 0, ...playState }
+    })
+    const transcoding = { IsVideoDirect: false, IsAudioDirect: true, VideoCodec: "h264", Width: 1280, Height: 720 }
+    const [direct, converted] = playingFrom([
+      session({}, { PlayMethod: "DirectPlay", AudioStreamIndex: 2 }),
+      session({ SupportsRemoteControl: false, TranscodingInfo: transcoding }, { PlayMethod: "Transcode" })
+    ])
+    expect(direct).toMatchObject({
+      app: "Jellyfin Web",
+      video: { file: "4K · HEVC · Dolby Vision", method: "directPlay" },
+      audio: { file: "E-AC-3 5.1", method: "directPlay" }
+    })
+    expect(direct).not.toHaveProperty("controls")
+    expect(converted).toMatchObject({
+      video: { file: "4K · HEVC · Dolby Vision", sent: "720p · H.264", method: "transcode" },
+      audio: { file: "TrueHD 7.1", method: "directStream" },
+      controls: []
+    })
+  })
+
   it("a playback's subject carries its player, its viewer, its title once known and its runtime", () => {
     const [now] = playingFrom([{ ...sessions[0]!, UserName: "Guest" }])
     const title = { kind: "series" as const, tvdbId: 371980 }

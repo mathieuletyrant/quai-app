@@ -1040,24 +1040,31 @@ struct AppScreenshots {
         guard everyScreen else { return }
 
         // A playback as Live now shows it (nothing plays in the preview): a movie of the library by its
-        // poster, how far in it is of how long, its player and its viewer; then paused, one the library hasn't.
+        // poster, how far in it is of how long, its player and its viewer, its streams; then paused, one the library hasn't.
         await connection.loadLibrary()
         let movie = try #require(connection.library?.items.first { $0.kind == .movie && $0.posterUrl != nil && $0.tmdbId != nil }, "No movie with a poster in the preview")
-        func playing(_ title: String, tmdbId: Int, paused: Bool) throws -> RunningActivity {
+        func playing(_ title: String, tmdbId: Int, paused: Bool, more: String) throws -> RunningPlayback {
             let at = paused ? #""positionSeconds":2541"# : #""startsAt":\#(Date.now.timeIntervalSince1970 - 2541)"#
-            let json = """
-            {"attributes":{"key":"playback|\(tmdbId)","flowId":"playback","title":"\(title)","color":"#B57EDC","icon":"play.fill",\
-            "steps":[{"id":"playing","label":"Playing","icon":"play.fill","actions":["playback.playPause","playback.stop"]}]},\
-            "content":{"step":0,"tone":"active","paused":\(paused)},\
-            "playback":{"player":"Living Room TV","viewer":"Guest","runtimeSeconds":7938,\(at),"title":{"kind":"movie","tmdbId":\(tmdbId)}}}
-            """
-            return try JSONDecoder().decode(RunningActivity.self, from: Data(json.utf8))
+            return try .test(
+                title, key: "playback:\(tmdbId)", paused: paused,
+                playback: #"{"player":"Living Room","viewer":"Guest","runtimeSeconds":7938,\#(at),"title":{"kind":"movie","tmdbId":\#(tmdbId)}}"#,
+                more: more
+            )
         }
+        let direct = #"""
+        "app":"Plex for Apple TV","video":{"file":"4K · HEVC · Dolby Vision","method":"directPlay"},\#
+        "audio":{"file":"E-AC-3 5.1","method":"directPlay"},"actions":["playback.playPause","playback.stop"]
+        """#
+        // Transcoded, on a player that can't be controlled.
+        let transcoded = #"""
+        "app":"Plex Web","video":{"file":"4K · HEVC · Dolby Vision","sent":"720p · H.264","method":"transcode"},\#
+        "audio":{"file":"TrueHD 7.1","sent":"AAC 2.0","method":"transcode"},"actions":[]
+        """#
         let cards = try Self.show(
             ScrollView {
                 VStack(spacing: Metrics.tileSpacing) {
-                    try? PlayingCard(activity: playing(movie.title, tmdbId: movie.tmdbId ?? 0, paused: false))
-                    try? PlayingCard(activity: playing("A title the library hasn't", tmdbId: -1, paused: true))
+                    try? PlayingCard(playback: playing(movie.title, tmdbId: movie.tmdbId ?? 0, paused: false, more: direct))
+                    try? PlayingCard(playback: playing("A title the library hasn't", tmdbId: -1, paused: true, more: transcoded))
                 }
                 .padding(Metrics.gutter)
             }

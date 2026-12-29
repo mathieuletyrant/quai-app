@@ -1,0 +1,25 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "Server": [
+      {
+        "name": "TV Salon",
+        "host": "192.168.1.20",
+        "address": "192.168.1.20",
+        "port": 32500,
+        "machineIdentifier": "a1b2c3d4e5f6-tv",
+        "version": "8.45",
+        "protocol": "plex",
+        "product": "Plex for Apple TV",
+        "deviceClass": "stb",
+        "protocolVersion": "1",
+        "protocolCapabilities": "timeline,playback,navigation,playqueues"
+      },
+      {
+        "name": "Cadre photo",
+        "machineIdentifier": "0a0b0c-mirror",
+        "protocolCapabilities": "mirror"
+      }
+    ]
+  }
+}

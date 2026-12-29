@@ -8148,6 +8148,158 @@
           }
         }
       }
+    },
+    "/api/playbacks": {
+      "get": {
+        "tags": [
+          "playbacks"
+        ],
+        "operationId": "listPlaybacks",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunningPlayback"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/playbacks/actions": {
+      "post": {
+        "tags": [
+          "playbacks"
+        ],
+        "operationId": "pressPlayback",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidAction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidActionEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PressPlayback"
+              }
+            }
+          },
+          "required": true
+        }
+      }
     }
   },
   "components": {
@@ -8247,6 +8399,167 @@
         ],
         "additionalProperties": false
       },
+      "InvalidActionEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "InvalidAction"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "PressPlayback": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/components/schemas/PlaybackAction"
+          }
+        },
+        "required": [
+          "key",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "PlaybackAction": {
+        "type": "string",
+        "enum": [
+          "playback.playPause",
+          "playback.stop"
+        ]
+      },
+      "RunningPlayback": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "playback": {
+            "$ref": "#/components/schemas/Playback"
+          },
+          "app": {
+            "type": "string"
+          },
+          "video": {
+            "$ref": "#/components/schemas/PlaybackStream"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/PlaybackStream"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaybackAction"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "paused",
+          "playback",
+          "actions"
+        ],
+        "additionalProperties": false
+      },
+      "PlaybackStream": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PlayMethod"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlayMethod": {
+        "type": "string",
+        "enum": [
+          "directPlay",
+          "directStream",
+          "transcode"
+        ]
+      },
+      "Playback": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "viewer": {
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/PlayedTitle"
+          },
+          "runtimeSeconds": {
+            "type": "number"
+          },
+          "startsAt": {
+            "type": "number"
+          },
+          "positionSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "player"
+        ],
+        "additionalProperties": false
+      },
+      "PlayedTitle": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tvdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "TitleKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series"
+        ]
+      },
       "SeerrListPage": {
         "type": "object",
         "properties": {
@@ -8331,13 +8644,6 @@
           "requested",
           "partial",
           "available"
-        ]
-      },
-      "TitleKind": {
-        "type": "string",
-        "enum": [
-          "movie",
-          "series"
         ]
       },
       "SeerrLists": {
@@ -13020,55 +13326,6 @@
         ],
         "additionalProperties": false
       },
-      "Playback": {
-        "type": "object",
-        "properties": {
-          "player": {
-            "type": "string"
-          },
-          "viewer": {
-            "type": "string"
-          },
-          "title": {
-            "$ref": "#/components/schemas/PlayedTitle"
-          },
-          "runtimeSeconds": {
-            "type": "number"
-          },
-          "startsAt": {
-            "type": "number"
-          },
-          "positionSeconds": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "player"
-        ],
-        "additionalProperties": false
-      },
-      "PlayedTitle": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/TitleKind"
-          },
-          "tmdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "tvdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "additionalProperties": false
-      },
       "ActivityContent": {
         "type": "object",
         "properties": {
@@ -13189,25 +13446,6 @@
         },
         "required": [
           "key"
-        ],
-        "additionalProperties": false
-      },
-      "InvalidActionEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "InvalidAction"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "_tag",
-          "message"
         ],
         "additionalProperties": false
       },
@@ -13766,6 +14004,9 @@
     },
     {
       "name": "seerrLists"
+    },
+    {
+      "name": "playbacks"
     }
   ]
 }

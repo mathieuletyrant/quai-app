@@ -5,6 +5,7 @@ import { FixesGroup } from "./Fixes.ts"
 import { ConsoleJournalGroup, JournalGroup } from "./Journal.ts"
 import { LibraryGroup } from "./Library.ts"
 import { MachineGroup } from "./Machine.ts"
+import { PlaybacksGroup } from "./Playbacks.ts"
 import { ReportGroup } from "./Report.ts"
 import { RequestsGroup } from "./Requests.ts"
 import { SeerrListsGroup } from "./SeerrLists.ts"
@@ -27,6 +28,7 @@ export * from "./Journal.ts"
 export * from "./Language.ts"
 export * from "./Library.ts"
 export * from "./Machine.ts"
+export * from "./Playbacks.ts"
 export * from "./Releases.ts"
 export * from "./Report.ts"
 export * from "./Requests.ts"
@@ -50,6 +52,6 @@ export class QuaiApi
     .add(RequestsGroup)
     .add(UpcomingGroup).add(ConsoleGroup).add(PushGroup).add(ConnectionGroup).add(FlowsGroup).add(ConsoleJournalGroup)
     .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup).add(TrackersGroup).add(TransfersGroup).add(MachineGroup)
-    .add(ReportGroup).add(SpottedGroup).add(SeerrListsGroup)
+    .add(ReportGroup).add(SpottedGroup).add(SeerrListsGroup).add(PlaybacksGroup)
 {}
 export * from "./HomeConsole.ts"

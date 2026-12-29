@@ -15,6 +15,7 @@ import { FlowsHandlers } from "@quai/domain/http/FlowsHandlers.ts"
 import { AppJournalHandlers, JournalHandlers } from "@quai/domain/http/JournalHandlers.ts"
 import { LibraryHandlers } from "@quai/domain/http/LibraryHandlers.ts"
 import { MachineHandlers } from "@quai/domain/http/MachineHandlers.ts"
+import { PlaybacksHandlers } from "@quai/domain/http/PlaybacksHandlers.ts"
 import { PushHandlers } from "@quai/domain/http/PushHandlers.ts"
 import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
 import { SeerrListsHandlers } from "@quai/domain/http/SeerrListsHandlers.ts"
@@ -26,10 +27,12 @@ import { TrackersHandlers } from "@quai/domain/http/TrackersHandlers.ts"
 import { TransfersHandlers } from "@quai/domain/http/TransfersHandlers.ts"
 import { UpcomingHandlers } from "@quai/domain/http/UpcomingHandlers.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
+import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { Seerr } from "@quai/domain/integrations/seerr.ts"
 import { DeleteTitle } from "@quai/domain/library/DeleteTitle.ts"
 import { Library } from "@quai/domain/library/Library.ts"
 import { TitleSubtitles } from "@quai/domain/library/TitleSubtitles.ts"
+import { Playbacks } from "@quai/domain/playbacks/Playbacks.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Requests } from "@quai/domain/requests/Requests.ts"
@@ -75,6 +78,7 @@ export const testAppWith = <E>(
     TrackersHandlers,
     TransfersHandlers,
     MachineHandlers,
+    PlaybacksHandlers,
     ReportHandlers,
     SpottedHandlers,
     SeerrListsHandlers
@@ -97,7 +101,17 @@ export const testAppWith = <E>(
         AlertActions.layer,
         Services.layer,
         Spotted.layer,
-        Transfers.layer
+        Transfers.layer,
+        // What a press makes Quai Home read again has its own test (flows/actions.test.ts).
+        Playbacks.layer.pipe(
+          Layer.provide(Layer.succeed(Hub, {
+            apply: () => Effect.void,
+            beat: Effect.void,
+            sync: Effect.void,
+            handle: () => Effect.void,
+            refresh: () => Effect.void
+          }))
+        )
       )
     ),
     // Without its loop: a test works the list out by reading it, or with `check`.
