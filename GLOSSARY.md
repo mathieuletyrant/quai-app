@@ -660,13 +660,13 @@ its *Title info*'s. Everywhere else TMDB's average, from Seerr.
 _Avoid_: score, note
 
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
-card: where it stands; what it is about (its row in the *Library* doesn't carry it); a movie's file (its quality, its video, the audio and subtitle languages read
+card: where it stands; what it is about (its row in the *Library* doesn't carry it); a movie's file (its name, its quality, its video, the audio and subtitle languages read
 off it); a series' next episode and its seasons, each with what it has on disk and its episodes (each
-on disk, with its file's quality, size and languages, or missing, not monitored or to air; a season
+on disk, with its file's name, quality, size and languages, or missing, not monitored or to air; a season
 Sonarr doesn't monitor with nothing on disk says *Not monitored*, in Sonarr's word); and the
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
 those inside its files. What it misses is looked for there, by *Search now* or an *interactive
-search*. *Delete* is offered there, for the title and for each season that can go alone; *Monitor*,
+search*, which can also replace a file it has. *Delete* is offered there, for the title and for each season that can go alone; *Monitor*,
 as a switch for the title itself, for each season and for each episode; *Edit*, as rows among its facts. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
@@ -788,6 +788,11 @@ the movie not monitored: Radarr does nothing else), and by a *no source* fix. A 
 grabbed; so does any release while what it is for already downloads. *Best first*, as Radarr or Sonarr
 ranks them with the rejected last, or sorted by score, quality, seeders, size or age. A *pack left out*
 isn't listed, only counted.
+Run too for a movie or an episode that has its file, monitored or not, from that file on the *Title page*
+(never for a whole season): the release picked **replaces** the file once Radarr or Sonarr imports it, so
+every one asks before it is grabbed, and nothing is grabbed over a file unasked. One Radarr or Sonarr then
+won't import is an *import blocked* fix. For an episode whose file holds others, only the releases that bring
+them all are listed.
 _Avoid_: search releases, manual search
 
 **Pack left out** (`packsLeftOut`). A release an *interactive search* found that brings an episode

@@ -81,7 +81,15 @@ import {
 import { downloadedSince, downloadedTitles, lastArrivedFirst } from "./Downloaded.ts"
 import { editChoices, type Edited, editedText, editPlan, type Offered, seriesTypeOf } from "./EditTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
-import { episodesToSearch, movieDetail, movieSearchable, movieWanted, seasonName, seriesDetail } from "./TitleDetail.ts"
+import {
+  episodesOfItsFile,
+  episodesToSearch,
+  movieDetail,
+  movieSearchable,
+  movieWanted,
+  seasonName,
+  seriesDetail
+} from "./TitleDetail.ts"
 import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleReads.ts"
 
 /**
@@ -137,11 +145,14 @@ export class Library extends Context.Service<Library, {
    */
   readonly search: (libraryId: LibraryId.LibraryId) => Effect.Effect<void, TitleError | NothingToSearch>
   /**
-   * An interactive search (GLOSSARY) for what a movie, a season or an episode misses: the releases
-   * the indexers have. A whole series isn't found.
+   * An interactive search (GLOSSARY) for what a movie, a season or an episode misses, or with `replacing` to
+   * replace the file a movie or an episode has: the releases the indexers have. A whole series isn't found.
    */
-  readonly releases: (libraryId: LibraryId.LibraryId) => Effect.Effect<Releases, TitleError | NothingToSearch>
-  /** Grabs the release picked there, while what it is for still misses its file. */
+  readonly releases: (
+    libraryId: LibraryId.LibraryId,
+    options: { readonly replacing: boolean }
+  ) => Effect.Effect<Releases, TitleError | NothingToSearch>
+  /** Grabs the release picked there, while what it is for still misses its file, or to replace it when asked. */
   readonly grab: (
     libraryId: LibraryId.LibraryId,
     release: GrabRelease
@@ -372,18 +383,60 @@ export class Library extends Context.Service<Library, {
       const failed = (message: string) => new LibraryFailed({ message })
 
       /**
-       * What an interactive search for this id looks for: a movie not monitored too, left so once its
-       * release is grabbed. A whole series isn't found: the app asks season by season.
+       * The file a movie or an episode has, for an interactive search to replace, monitored or not; none
+       * without one, nor for a season: each of its files is replaced on its own.
        */
-      const wantedBy = (libraryId: LibraryId.LibraryId) =>
+      const replacedBy = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
+          const parsed = LibraryId.parse(libraryId)
+          if (parsed?.kind === "movie") {
+            const movie = yield* movieOf(parsed.id)
+            return movie.hasFile !== true ? undefined : {
+              service: "radarr" as const,
+              title: movie.title,
+              wanted: { kind: "movie" as const, movieId: movie.id }
+            }
+          }
+          if (parsed?.season === undefined || parsed.episode === undefined) return undefined
+          const [series, episodes] = yield* Effect.all([seriesOf(parsed.id), required(episodesRead(parsed.id))], {
+            concurrency: "unbounded"
+          })
+          const episode = episodes.find((one) =>
+            one.seasonNumber === parsed.season && one.episodeNumber === parsed.episode
+          )
+          if (episode?.hasFile !== true) return undefined
+          const missing = episodesToSearch(series, episodes, { season: parsed.season }, yield* nowSeconds)
+          return {
+            service: "sonarr" as const,
+            title: episodeLabel(series.title, [episode]),
+            wanted: {
+              kind: "series" as const,
+              seriesId: series.id,
+              seasonNumber: parsed.season,
+              episodeIds: [episode.id],
+              missingIds: missing.map((one) => one.id),
+              replacedIds: episodesOfItsFile(episode, episodes).map((one) => one.id)
+            }
+          }
+        })
+
+      /**
+       * What an interactive search for this id looks for: a movie not monitored too, left so once its
+       * release is grabbed; with `replacing`, what has its file too. A whole series isn't found: the app asks
+       * season by season.
+       */
+      const wantedBy = (libraryId: LibraryId.LibraryId, replacing: boolean) =>
+        Effect.gen(function*() {
+          const replaced = replacing ? yield* replacedBy(libraryId) : undefined
+          if (replaced !== undefined) return { ...replaced, replaces: true }
           const missed = yield* missedBy(libraryId, movieWanted)
           if (missed.kind === "movie") {
             const { movie, service } = missed
             return {
               service,
               title: movie.title,
-              wanted: { kind: "movie" as const, movieId: movie.id }
+              wanted: { kind: "movie" as const, movieId: movie.id },
+              replaces: false
             }
           }
           const { episodes, missing, season, series, service } = missed
@@ -399,19 +452,27 @@ export class Library extends Context.Service<Library, {
               seasonNumber: season,
               episodeIds: missing.map((episode) => episode.id),
               missingIds: missingInSeason.map((episode) => episode.id)
-            }
+            },
+            replaces: false
           }
         })
 
       const searcher = { reads, failed }
 
-      const releases = (libraryId: LibraryId.LibraryId) =>
-        Effect.flatMap(wantedBy(libraryId), ({ wanted }) => searchReleases(searcher, wanted))
+      const releases = (libraryId: LibraryId.LibraryId, { replacing }: { readonly replacing: boolean }) =>
+        Effect.gen(function*() {
+          const { replaces, wanted } = yield* wantedBy(libraryId, replacing)
+          const found = yield* searchReleases(searcher, wanted)
+          return replaces ? { ...found, replaces } : found
+        })
 
-      /** Grabs the release picked, and nothing else: a movie not monitored stays so (Add, Monitor off). */
+      /**
+       * Grabs the release picked, and nothing else: a movie not monitored stays so (Add, Monitor off). A file
+       * that arrived since the search is never replaced unasked.
+       */
       const grab = (libraryId: LibraryId.LibraryId, release: GrabRelease) =>
         Effect.gen(function*() {
-          const { service, title, wanted } = yield* wantedBy(libraryId)
+          const { service, title, wanted } = yield* wantedBy(libraryId, release.replace === true)
           yield* journal.outcome(
             {
               level: "info",

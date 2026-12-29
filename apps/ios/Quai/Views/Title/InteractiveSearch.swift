@@ -6,8 +6,15 @@ typealias Releases = Components.Schemas.Releases
 extension Components.Schemas.Release: Identifiable {
     var id: String { guid }
 
-    /// What names it to Radarr or Sonarr.
-    var grab: Components.Schemas.GrabRelease { .init(guid: guid, indexerId: indexerId) }
+    /// What names it to Radarr or Sonarr, and whether it may replace the file on disk.
+    func grab(replacing: Bool) -> Components.Schemas.GrabRelease {
+        .init(guid: guid, indexerId: indexerId, replace: replacing ? true : nil)
+    }
+}
+
+extension String {
+    /// A file's or a release's name, free to go to the next line after each of its dots.
+    var breakingAfterDots: String { replacingOccurrences(of: ".", with: ".\u{200B}") }
 }
 
 extension Releases {
@@ -27,14 +34,15 @@ extension Releases {
         return "\(count) · \(sort.label)"
     }
 
-    /// What to confirm before grabbing a release: that the service rejected it, that something is
-    /// already downloading, or both at once. Nil: grabbed at once.
+    /// What to confirm before grabbing a release: that it replaces a file, that something is already
+    /// downloading, that the service rejected it, or several at once. Nil: grabbed at once.
     func question(grabbing release: Release, from service: String) -> String? {
         let why = release.rejections.joined(separator: " · ")
         let rejected = why.isEmpty ? String(localized: "\(service) rejected it") : String(localized: "\(service) rejected it: \(why)")
         let rejection = release.rejected ? rejected : nil
         let doubled = downloading == true ? String(localized: "\(service) is already downloading one.") : nil
-        let reasons = [doubled, rejection].compactMap(\.self)
+        let replacement = replaces == true ? String(localized: "It replaces the file on disk.") : nil
+        let reasons = [replacement, doubled, rejection].compactMap(\.self)
         return reasons.isEmpty ? nil : reasons.joined(separator: "\n")
     }
 }
@@ -48,7 +56,7 @@ extension Release {
     }
 
     /// Its name, which a line may break after a dot: it has no space, and would break inside a word.
-    var brokenTitle: String { title.replacingOccurrences(of: ".", with: ".\u{200B}") }
+    var brokenTitle: String { title.breakingAfterDots }
 
     /// One figure of its row: its symbol and its value, and what VoiceOver says.
     struct Figure: Equatable {
@@ -144,7 +152,7 @@ final class InteractiveSearch: Identifiable {
     /// "Radarr"
     let serviceName: String
     private let search: () async throws -> Releases
-    private let grab: (Release) async throws -> Void
+    private let grab: (Components.Schemas.GrabRelease) async throws -> Void
     private var started = false
 
     private(set) var releases: Releases?
@@ -157,7 +165,8 @@ final class InteractiveSearch: Identifiable {
 
     init(
         id: String, title: String, serviceName: String,
-        search: @escaping () async throws -> Releases, grab: @escaping (Release) async throws -> Void
+        search: @escaping () async throws -> Releases,
+        grab: @escaping (Components.Schemas.GrabRelease) async throws -> Void
     ) {
         self.id = id
         self.title = title
@@ -191,9 +200,10 @@ final class InteractiveSearch: Identifiable {
 
     func grab(_ release: Release, done: @escaping () -> Void) {
         grabbing = release.guid
+        let picked = release.grab(replacing: releases?.replaces == true)
         Task {
             do {
-                try await Felt.result(await grab(release))
+                try await Felt.result(await grab(picked))
                 done()
             } catch {
                 fail(String(localized: "Couldn't grab it"), error)
@@ -243,7 +253,7 @@ extension View {
     }
 }
 
-/// The releases the indexers have for what a title misses: sort them, grab one.
+/// The releases the indexers have for a title: sort them, grab one.
 private struct ReleasesPage: View {
     @Bindable var interactive: InteractiveSearch
     let grabbed: () -> Void

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
-import { fileLanguages } from "@quai/domain/integrations/arr.ts"
+import { appReads, appReadsHeader, DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
+import { fileLanguages, mediaFile } from "@quai/domain/integrations/arr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -30,7 +30,7 @@ const answering = (overrides: Readonly<Record<string, Recording>> = {}) => recor
 const today = Date.parse("2026-12-09T12:00:00Z")
 
 /** Connects a fake home, pairs an iPhone, and returns its signed-in library client. */
-const phoneOn = (options: FakeHomeOptions) =>
+const phoneOn = ({ reads = appReads.titleFiles, ...options }: FakeHomeOptions & { readonly reads?: string }) =>
   Effect.gen(function*() {
     yield* TestClock.setTime(today)
     const home = yield* makeFakeHome(options)
@@ -42,8 +42,13 @@ const phoneOn = (options: FakeHomeOptions) =>
       payload: { name: "iPhone", apnsEnvironment: "development", code: qr.code }
     })
     const api = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
-      Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-        next(HttpClientRequest.bearerToken(request, token))))
+      Effect.provide(
+        HttpApiMiddleware.layerClient(
+          DeviceAuth,
+          ({ request, next }) =>
+            next(HttpClientRequest.setHeader(HttpClientRequest.bearerToken(request, token), appReadsHeader, reads))
+        )
+      )
     )
     return { home, api: api.library }
   })
@@ -68,13 +73,14 @@ describe("a file's languages", () => {
 })
 
 describe("GET /api/library/:id", () => {
-  it.effect("a movie on disk: its file's quality, codec, audio and subtitles", () =>
+  it.effect("a movie on disk: its file's name, quality, codec, audio and subtitles", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
       expect(yield* api.title({ params: { id: "movie:12" } })).toEqual({
         id: "movie:12",
         overview: expect.stringContaining("Paul Atreides"),
         file: {
+          name: "Dune.Part.Two.2024.MULTi.2160p.WEB.H265-GRP.mkv",
           quality: "WEBDL-2160p",
           videoCodec: "x265",
           audioLanguages: ["fr", "en"],
@@ -83,10 +89,28 @@ describe("GET /api/library/:id", () => {
         },
         searchable: false,
         monitored: true,
-        interactiveSearch: false
+        interactiveSearch: false,
+        replaceable: true
       })
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before the files' names is answered without them: it would refuse the whole page", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: answering(), reads: appReads.restart })
+      const movie = yield* api.title({ params: { id: "movie:12" } })
+      expect(movie.file).toMatchObject({ quality: "WEBDL-2160p" })
+      const series = yield* api.title({ params: { id: "series:3" } })
+      expect(series.seasons![0]!.episodes![0]!.file).toMatchObject({ quality: "WEBDL-1080p" })
+      expect(JSON.stringify([movie, series])).not.toMatch(/\.mkv|replaceable/)
+    }).pipe(Effect.provide(TestApp)))
+
+  it("a file's name is its path's last part, Windows' too; none without a path", () => {
+    expect(mediaFile({ id: 1, path: "D:\\Movies\\Runner (2026)\\Runner.2026.mkv" }).name).toBe("Runner.2026.mkv")
+    expect(mediaFile({ id: 1, path: "/movies/Runner.mkv" }).name).toBe("Runner.mkv")
+    expect(mediaFile({ id: 1 })).not.toHaveProperty("name")
+    expect(mediaFile({ id: 1, path: "" })).not.toHaveProperty("name")
+  })
 
   it.effect("a title is read alone, never the whole library", () =>
     Effect.gen(function*() {
@@ -122,7 +146,8 @@ describe("GET /api/library/:id", () => {
         overview: "A young runner chases one last race across the desert.",
         searchable: true,
         monitored: true,
-        interactiveSearch: true
+        interactiveSearch: true,
+        replaceable: false
       })
       expect(home.calls.some((call) => call.path.startsWith("/api/v3/moviefile"))).toBe(false)
       // Not out yet as Radarr sees it: no Search now, its releases to pick all the same.
@@ -140,7 +165,8 @@ describe("GET /api/library/:id", () => {
         overview: "A young runner chases one last race across the desert.",
         searchable: false,
         monitored: false,
-        interactiveSearch: true
+        interactiveSearch: true,
+        replaceable: false
       })
       // Not out yet: to pick all the same. On disk: nothing to pick, monitored or not.
       expect((yield* api.title({ params: { id: "movie:51" } })).interactiveSearch).toBe(true)
@@ -193,7 +219,12 @@ describe("GET /api/library/:id", () => {
           airsAt: Date.parse("2025-01-17T08:00:00Z") / 1000,
           onDisk: true,
           monitored: true,
-          file: expect.objectContaining({ quality: "WEBRip-1080p", audioLanguages: ["en"], subtitleLanguages: ["fr"] }),
+          file: expect.objectContaining({
+            name: "Severance.S02E01.VOSTFR.1080p.WEB.x265-GRP.mkv",
+            quality: "WEBRip-1080p",
+            audioLanguages: ["en"],
+            subtitleLanguages: ["fr"]
+          }),
           id: "series:3:s2:e1"
         },
         {

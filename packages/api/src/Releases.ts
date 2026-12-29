@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 
-/** One release an indexer offers for what a title misses. */
+/** One release an indexer offers for a title. */
 export const Release = Schema.Struct({
   guid: Schema.String,
   indexerId: Schema.Int,
@@ -39,12 +39,16 @@ export const Releases = Schema.Struct({
    * Whether something searched for is already in Radarr's or Sonarr's queue: the app asks before
    * grabbing another. Absent when the queue didn't answer, or from a Quai Home older than it.
    */
-  downloading: Schema.optionalKey(Schema.Boolean)
+  downloading: Schema.optionalKey(Schema.Boolean),
+  /** What was searched for has its file: the release picked replaces it, so the app asks first. */
+  replaces: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "Releases" })
 export type Releases = typeof Releases.Type
 
 export const GrabRelease = Schema.Struct({
   guid: Schema.String,
-  indexerId: Schema.Int
+  indexerId: Schema.Int,
+  /** The file on disk may be replaced, as the app asked. Without it, nothing is grabbed over a file. */
+  replace: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "GrabRelease" })
 export type GrabRelease = typeof GrabRelease.Type

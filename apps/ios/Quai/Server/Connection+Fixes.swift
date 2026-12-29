@@ -98,7 +98,7 @@ extension Connection {
         InteractiveSearch(id: fix.id, title: fix.title, serviceName: fix.serviceName, search: {
             try await self.requiredClient().searchReleases(path: .init(id: fix.id)).ok.body.json
         }, grab: { release in
-            _ = try await self.requiredClient().grabRelease(path: .init(id: fix.id), body: .json(release.grab)).noContent
+            _ = try await self.requiredClient().grabRelease(path: .init(id: fix.id), body: .json(release)).noContent
             await self.didFix(fix)
         })
     }

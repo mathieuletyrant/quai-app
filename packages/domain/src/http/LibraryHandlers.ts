@@ -4,6 +4,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { DeleteTitle } from "../library/DeleteTitle.ts"
 import { Library } from "../library/Library.ts"
 import { TitleSubtitles } from "../library/TitleSubtitles.ts"
+import { AppReads, readableTitle } from "./AppReads.ts"
 
 export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handlers) =>
   Effect.gen(function*() {
@@ -19,12 +20,17 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
           return query.unless === answer.version ? undefined : answer
         }))
       .handle("downloaded", () => library.downloaded)
-      .handle("title", ({ params }) => library.title(params.id))
+      .handle("title", ({ params }) =>
+        Effect.gen(function*() {
+          return readableTitle(yield* AppReads, yield* library.title(params.id))
+        }))
       .handle("torrents", ({ params }) => library.torrents(params.id))
       .handle("subtitles", ({ params }) => subtitles.read(params.id))
       .handle("searchSubtitles", ({ params }) => subtitles.search(params.id))
       .handle("search", ({ params }) => library.search(params.id))
-      .handle("releases", ({ params }) => library.releases(params.id))
+      .handle("releases", ({ params }) =>
+        // An app from before can't say that a grab replaces a file: it is offered none that would.
+        Effect.flatMap(AppReads, (reads) => library.releases(params.id, { replacing: reads.titleFiles })))
       .handle("grab", ({ params, payload }) => library.grab(params.id, payload))
       .handle("addChoices", ({ query }) => library.choices(query))
       .handle("add", ({ payload }) => Effect.flatMap(CurrentDevice, (device) => library.add(device, payload)))

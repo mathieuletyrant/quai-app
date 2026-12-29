@@ -16,7 +16,9 @@ import {
   isUsenetClient,
   isVpnAlertKind,
   isVpnService,
-  type Machine
+  type Machine,
+  type MediaFile,
+  type TitleDetail
 } from "@quai/api"
 import { Context } from "effect"
 
@@ -48,6 +50,8 @@ export interface AppReads {
   readonly machineTemperature: boolean
   /** A service's container, on its state: Restart. */
   readonly restart: boolean
+  /** The files of a title's page: their names, and that an interactive search can replace them. */
+  readonly titleFiles: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -64,7 +68,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     spotarr: true,
     usenetClients: true,
     machineTemperature: true,
-    restart: true
+    restart: true,
+    titleFiles: true
   })
 })
 
@@ -84,7 +89,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     spotarr: named.includes(appReads.spotarr),
     usenetClients: named.includes(appReads.usenetClients),
     machineTemperature: named.includes(appReads.machineTemperature),
-    restart: named.includes(appReads.restart)
+    restart: named.includes(appReads.restart),
+    titleFiles: named.includes(appReads.titleFiles)
   }
 }
 
@@ -181,5 +187,28 @@ export const readableMachine = (reads: AppReads, machine: Machine): Machine => {
   return {
     ...(machine.now === undefined ? {} : { now: without(machine.now) }),
     hours: machine.hours.map(without)
+  }
+}
+
+/**
+ * Temporary (docs/temporary-code.md): a title's page as the app can read it. An app from before its files'
+ * names refuses the whole page for a field it doesn't know.
+ */
+export const readableTitle = (reads: AppReads, { replaceable, ...title }: TitleDetail): TitleDetail => {
+  if (reads.titleFiles) return { ...title, ...(replaceable === undefined ? {} : { replaceable }) }
+  const nameless = ({ name: _, ...file }: MediaFile): MediaFile => file
+  return {
+    ...title,
+    ...(title.file === undefined ? {} : { file: nameless(title.file) }),
+    ...(title.seasons === undefined ? {} : {
+      seasons: title.seasons.map((season) => ({
+        ...season,
+        ...(season.episodes === undefined ? {} : {
+          episodes: season.episodes.map((episode) =>
+            episode.file === undefined ? episode : { ...episode, file: nameless(episode.file) }
+          )
+        })
+      }))
+    })
   }
 }

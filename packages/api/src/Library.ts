@@ -102,6 +102,8 @@ export type Library = typeof Library.Type
  * "en") when the language has one, else as the file names them.
  */
 export const MediaFile = Schema.Struct({
+  /** Its name, without its folders. Only to an app that reads it (`appReads.titleFiles`). */
+  name: Schema.optionalKey(Schema.String),
   /** "Bluray-1080p". */
   quality: Schema.optionalKey(Schema.String),
   /** "x265", "h264". */
@@ -240,6 +242,11 @@ export const TitleDetail = Schema.Struct({
    * grab leaves it as it is). Absent from a Quai Home older than it.
    */
   interactiveSearch: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Whether it has a file an interactive search can replace: the movie's, or an episode's. Only to an app
+   * that reads it (`appReads.titleFiles`); absent from a Quai Home older than it.
+   */
+  replaceable: Schema.optionalKey(Schema.Boolean),
   /**
    * What Edit offers for it: the Title page's Quality profile, Folder, Series type and Tags. Absent when
    * Radarr or Sonarr didn't list its profiles and folders, and from a Quai Home older than it.
@@ -572,8 +579,9 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "searchTitle")
       .middleware(DeviceAuth),
-    // An interactive search for what a movie, a season or an episode (`series:<id>:s<n>:e<n>`) misses:
-    // the releases the indexers have, to pick one. It can take close to a minute. A whole series isn't found.
+    // An interactive search for what a movie, a season or an episode (`series:<id>:s<n>:e<n>`) misses,
+    // or to replace the file a movie or an episode has: the releases the indexers have, to pick one. It can take
+    // close to a minute. A whole series isn't found.
     HttpApiEndpoint.get("releases", "/library/:id/releases", {
       params: id,
       success: Releases,
@@ -581,7 +589,7 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "searchTitleReleases")
       .middleware(DeviceAuth),
-    // Grabs the release picked, while what it is for still misses its file.
+    // Grabs the release picked, while what it is for still misses its file, or to replace it when asked (`replace`).
     HttpApiEndpoint.post("grab", "/library/:id/grab", {
       params: id,
       payload: GrabRelease,

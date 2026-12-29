@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One episode of an unfolded season: its number, its name, then its file (quality, size, the languages
+/// One episode of an unfolded season: its number, its name, then its file (quality, size, its name, the languages
 /// it is heard and read in, the subtitles it misses), or why it has none, with Search now and an interactive
-/// search for one missing.
+/// search for one missing, or the latter alone to replace its file.
 struct SeasonEpisodeRow: View {
     let episode: SeasonEpisode
     /// Its season's, with Bazarr's; nil when they weren't read.
@@ -21,6 +21,7 @@ struct SeasonEpisodeRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 facts
+                replaceButton
                 monitorBookmark
             }
             if let search, !grabbed {
@@ -31,7 +32,7 @@ struct SeasonEpisodeRow: View {
                 .accessibilityLabel("Search now, episode \(episode.episode)")
                 .padding(.leading, 36)
             }
-            if let interactiveSearch, !grabbed {
+            if let interactiveSearch, !grabbed, !episode.onDisk {
                 SearchAction(
                     title: String(localized: "Interactive search"), systemImage: "list.bullet",
                     identifier: "interactive-search-\(episode.code)", search: interactiveSearch
@@ -62,7 +63,14 @@ struct SeasonEpisodeRow: View {
                 if let file = episode.file {
                     Text([file.quality, Format.bytes(file.sizeBytes)].compactMap(\.self).joined(separator: " · "))
                         .foregroundStyle(Palette.secondaryText)
+                    if let name = file.name {
+                        Text(name.breakingAfterDots)
+                            .foregroundStyle(Palette.tertiaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(name)
+                    }
                     languages(file)
+                    if grabbed { Text("Grabbed").foregroundStyle(Palette.ok) }
                 } else if grabbed, status == .missing {
                     Text("Grabbed").foregroundStyle(Palette.ok)
                 } else {
@@ -78,6 +86,21 @@ struct SeasonEpisodeRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// The interactive search that replaces its file: its symbol alone, a whole season on disk has one on each row.
+    @ViewBuilder private var replaceButton: some View {
+        if let interactiveSearch, !grabbed, episode.onDisk {
+            Button(action: interactiveSearch) {
+                Image(systemName: "list.bullet")
+                    .foregroundStyle(Palette.accent)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Interactive search, episode \(episode.episode)")
+            .accessibilityIdentifier("interactive-search-\(episode.code)")
+        }
     }
 
     /// Its Monitor switch, Sonarr's bookmark: filled when Sonarr monitors the episode.

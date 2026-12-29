@@ -7,8 +7,8 @@ import * as LibraryId from "./LibraryId.ts"
 /**
  * What a title's page shows beyond its library row, worked out from Radarr's or Sonarr's answers:
  * a movie's file, a series' seasons with what each misses, and whether Search now and an interactive
- * search have something to look for. They never look for a file already on disk: upgrades are Radarr's and Sonarr's
- * own decision, with their profiles.
+ * search have something to look for. Search now never looks for a file already on disk: upgrades are Radarr's and
+ * Sonarr's own decision, with their profiles. An interactive search can replace one, by the release picked.
  */
 
 /**
@@ -34,7 +34,8 @@ export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): 
     searchable: movieSearchable(movie),
     monitored: movie.monitored !== false,
     // Not monitored too: the release picked is grabbed, the movie left as it is. Not out too.
-    interactiveSearch: movieWanted(movie)
+    interactiveSearch: movieWanted(movie),
+    replaceable: movie.hasFile === true
   }
 }
 
@@ -180,7 +181,8 @@ export const seriesDetail = (
     searchable,
     monitored: series.monitored !== false,
     nextSeasons: series.monitorNewItems === "all",
-    interactiveSearch: searchable
+    interactiveSearch: searchable,
+    replaceable: episodes.some((episode) => episode.hasFile === true)
   }
 }
 
@@ -200,3 +202,12 @@ export const episodesToSearch = (
       (of.season === undefined || episode.seasonNumber === of.season) &&
       (of.episode === undefined || episode.episodeNumber === of.episode)
     )
+
+/** The episodes one file holds, this one among them: replacing the file takes it from each. */
+export const episodesOfItsFile = (
+  episode: SonarrEpisode,
+  episodes: ReadonlyArray<SonarrEpisode>
+): ReadonlyArray<SonarrEpisode> => {
+  const fileId = episode.episodeFileId ?? 0
+  return fileId === 0 ? [episode] : episodes.filter((other) => other.episodeFileId === fileId)
+}

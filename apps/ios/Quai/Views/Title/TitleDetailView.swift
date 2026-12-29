@@ -156,7 +156,9 @@ struct TitleDetailView: View {
             }
             if let file = detail?.file {
                 MediaFileSection(
-                    file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
+                    file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles,
+                    interactiveSearch: detail?.replaceable == true ? { openInteractiveSearch(item.id) } : nil,
+                    grabbed: grabbed.has(item.id)
                 )
             }
             if let seasons = detail?.seasons, !seasons.isEmpty {
@@ -164,6 +166,7 @@ struct TitleDetailView: View {
                     seasons: seasons, next: detail?.next, searching: searching, searched: searched,
                     search: searchNow, grabbed: grabbed,
                     interactiveSearch: detail?.interactiveSearch == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
+                    replace: detail?.replaceable == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
                     monitor: monitorSeason,
                     monitoring: hasMonitorSwitch ? SeasonsMonitoring(
                         series: detail?.monitored == true, switching: switching, set: setMonitored

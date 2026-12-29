@@ -38,9 +38,21 @@ struct InteractiveSearchTests {
         #expect(busy.question(grabbing: busy.items[0], from: "Sonarr") == "Sonarr is already downloading one.")
         #expect(busy.question(grabbing: busy.items[1], from: "Sonarr")
             == "Sonarr is already downloading one.\nSonarr rejected it: Not wanted in profile · Too small")
+        // For a title that has its file: every release asks, a rejected one with why.
+        let replacing = try releases(#","downloading":false,"replaces":true"#)
+        #expect(replacing.question(grabbing: replacing.items[0], from: "Radarr") == "It replaces the file on disk.")
+        #expect(replacing.question(grabbing: replacing.items[2], from: "Radarr") == "It replaces the file on disk.\nRadarr rejected it")
         // The queue didn't answer, or an older Quai Home: only the rejection asks.
         let unknown = try releases()
         #expect(unknown.question(grabbing: unknown.items[0], from: "Radarr") == nil)
+    }
+
+    /// Only what was asked about may replace a file: one that arrived since the search stays.
+    @Test func aGrabReplacesAFileOnlyWhenItSaysSo() throws {
+        let release = try releases().items[0]
+        #expect(release.grab(replacing: true).replace == true)
+        #expect(release.grab(replacing: false).replace == nil)
+        #expect(release.grab(replacing: true).guid == "one")
     }
 
     /// A series that misses S01E02, S02E01 and S02E02; S02E03 is to air.

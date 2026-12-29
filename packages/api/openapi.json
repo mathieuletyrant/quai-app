@@ -11262,6 +11262,9 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "replace": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11285,6 +11288,9 @@
             "maximum": 9007199254740991
           },
           "downloading": {
+            "type": "boolean"
+          },
+          "replaces": {
             "type": "boolean"
           }
         },
@@ -12827,6 +12833,9 @@
           "interactiveSearch": {
             "type": "boolean"
           },
+          "replaceable": {
+            "type": "boolean"
+          },
           "edit": {
             "$ref": "#/components/schemas/EditChoices"
           }
@@ -13033,6 +13042,9 @@
       "MediaFile": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string"
+          },
           "quality": {
             "type": "string"
           },

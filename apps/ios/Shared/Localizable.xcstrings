@@ -2604,6 +2604,16 @@
         }
       }
     },
+    "A movie or an episode already on disk has Interactive search too, and its page says its file's name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un film ou un épisode déjà sur le disque a aussi Recherche interactive, et sa page donne le nom de son fichier."
+          }
+        }
+      }
+    },
     "A Seerr user" : {
       "localizations" : {
         "fr" : {
@@ -4310,6 +4320,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contrôler une activité Quai"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier"
           }
         }
       }
@@ -6126,6 +6146,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il répond"
+          }
+        }
+      }
+    },
+    "It replaces the file on disk." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle remplace le fichier sur le disque."
           }
         }
       }
@@ -8989,6 +9019,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargements silencieux"
+          }
+        }
+      }
+    },
+    "Replace a file" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer un fichier"
           }
         }
       }

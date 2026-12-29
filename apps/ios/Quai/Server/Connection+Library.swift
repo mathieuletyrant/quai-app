@@ -67,12 +67,13 @@ extension Connection {
         _ = try await requiredClient().searchTitle(path: .init(id: id)).noContent
     }
 
-    /// An interactive search for what a title's page offers it for: the movie, a season or an episode, by its library id.
+    /// An interactive search for what a title's page offers it for: the movie, a season or an episode, by its library id,
+    /// for what it misses or to replace its file.
     func interactiveSearch(_ id: String, title: String, in item: LibraryItem) -> InteractiveSearch {
         InteractiveSearch(id: id, title: title, serviceName: item.serviceName, search: {
             try await self.requiredClient().searchTitleReleases(path: .init(id: id)).ok.body.json
         }, grab: { release in
-            _ = try await self.requiredClient().grabTitleRelease(path: .init(id: id), body: .json(release.grab)).noContent
+            _ = try await self.requiredClient().grabTitleRelease(path: .init(id: id), body: .json(release)).noContent
             // Its No source is gone from the list.
             self.rereadLists()
         })

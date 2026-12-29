@@ -12,6 +12,8 @@ struct SeasonsSection: View {
     let grabbed: Grabbed
     /// Opens an interactive search for a season or an episode, by its id and its code; nil from a Quai Home without them.
     let interactiveSearch: ((_ id: String, _ code: String) -> Void)?
+    /// Opens the one that replaces an episode's file; nil from a Quai Home that can't.
+    let replace: ((_ id: String, _ code: String) -> Void)?
     /// The Monitor button of a Quai Home older than the switches, for a season Sonarr doesn't monitor, by its id:
     /// it runs and has run as a Search now does.
     let monitor: (String) -> Void
@@ -183,8 +185,13 @@ struct SeasonsSection: View {
         }
     }
 
-    /// An episode's own interactive search: one its season lists as missing, when its Quai Home names episodes.
+    /// An episode's own interactive search: to replace its file, or for one its season lists as missing, when its
+    /// Quai Home names episodes.
     private func interactiveSearch(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
+        if episode.onDisk {
+            guard let replace, let id = episode.id else { return nil }
+            return { replace(id, episode.code) }
+        }
         guard let interactiveSearch, let id = season.searchableId(of: episode) else { return nil }
         return { interactiveSearch(id, episode.code) }
     }

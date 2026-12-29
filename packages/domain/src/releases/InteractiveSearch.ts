@@ -13,12 +13,12 @@ import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { serviceName } from "../library/TitleReads.ts"
 
 /**
- * An interactive search (GLOSSARY): the releases the indexers have for what a title misses, and
- * grabbing the one picked. The To fix list and a title's page both run it here, each with its own
- * way to say what is wanted and what went wrong.
+ * An interactive search (GLOSSARY): the releases the indexers have for what a title misses, or
+ * to replace the file it has, and grabbing the one picked. The To fix list and a title's page both
+ * run it here, each with its own way to say what is wanted and what went wrong.
  */
 
-/** What is searched for: a movie, or episodes of one season, all without their file. */
+/** What is searched for: a movie, or episodes of one season. */
 export type Wanted =
   | { readonly kind: "movie"; readonly movieId: number }
   | {
@@ -28,6 +28,8 @@ export type Wanted =
     readonly episodeIds: ReadonlyArray<number>
     /** Every episode a release may bring, when it is more than those searched for: the season's missing ones. */
     readonly missingIds?: ReadonlyArray<number>
+    /** The episodes of the file it replaces: one a release doesn't bring would be left without its file. */
+    readonly replacedIds?: ReadonlyArray<number>
   }
 
 /** How the searcher reaches the home, and says what went wrong. */
@@ -53,9 +55,10 @@ const isFor = (wanted: Wanted, { episodeId, movieId }: QueueRecord) =>
     : typeof episodeId === "number" && wanted.episodeIds.includes(episodeId)
 
 /**
- * Which releases to offer, so that grabbing never replaces a file: for episodes, only those bringing
- * one searched for and nothing but missing ones. `packsLeftOut` counts the others that bring one; a
- * release of other episodes, or that Sonarr matched to none, is neither.
+ * Which releases to offer, so that grabbing never replaces a file but the one asked for: for episodes, only
+ * those bringing one searched for, every episode of the file replaced, and nothing else but missing ones.
+ * `packsLeftOut` counts those that bring more; a release of other episodes, that Sonarr matched to none, or
+ * of only a part of the file replaced, is neither.
  */
 export const offered = (
   wanted: Wanted,
@@ -63,10 +66,14 @@ export const offered = (
 ): { readonly items: ReadonlyArray<ReleaseRecord>; readonly packsLeftOut: number } => {
   if (wanted.kind === "movie") return { items: records, packsLeftOut: 0 }
   const searched = new Set(wanted.episodeIds)
-  const missing = new Set([...wanted.episodeIds, ...wanted.missingIds ?? []])
+  const replaced = wanted.replacedIds ?? []
+  const allowed = new Set([...wanted.episodeIds, ...wanted.missingIds ?? [], ...replaced])
   const brings = (record: ReleaseRecord) => (record.mappedEpisodeInfo ?? []).map((info) => info.id)
-  const bringing = records.filter((record) => brings(record).some((id) => id !== undefined && searched.has(id)))
-  const items = bringing.filter((record) => brings(record).every((id) => id !== undefined && missing.has(id)))
+  const bringing = records.filter((record) => {
+    const ids = brings(record)
+    return ids.some((id) => id !== undefined && searched.has(id)) && replaced.every((id) => ids.includes(id))
+  })
+  const items = bringing.filter((record) => brings(record).every((id) => id !== undefined && allowed.has(id)))
   return { items, packsLeftOut: bringing.length - items.length }
 }
 
@@ -100,6 +107,6 @@ export const searchReleases = <E>(
 export const grabRelease = <E>(
   { failed, reads }: Searcher<E>,
   wanted: Wanted,
-  release: GrabRelease
+  { guid, indexerId }: GrabRelease
 ): Effect.Effect<void, HomeOffline | E> =>
-  Effect.asVoid(reads.write(libraryServiceOf(wanted.kind).grab(release), failed))
+  Effect.asVoid(reads.write(libraryServiceOf(wanted.kind).grab({ guid, indexerId }), failed))

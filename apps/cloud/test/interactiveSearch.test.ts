@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { offered } from "@quai/domain/releases/InteractiveSearch.ts"
 import { Effect } from "effect"
@@ -49,7 +49,7 @@ const routes: Readonly<Record<string, Recording>> = {
 }
 
 /** An iPhone paired with a fake home, and its clients. */
-const phone = (overrides: Readonly<Record<string, Recording>> = {}) =>
+const phone = (overrides: Readonly<Record<string, Recording>> = {}, reads: string = appReads.titleFiles) =>
   Effect.gen(function*() {
     yield* TestClock.setTime(today)
     const home = yield* makeFakeHome({ answer: recordedHome(routes, overrides) })
@@ -61,8 +61,13 @@ const phone = (overrides: Readonly<Record<string, Recording>> = {}) =>
       payload: { name: "iPhone", apnsEnvironment: "development", code: qr.code }
     })
     const { fixes, library } = yield* HttpApiTest.groups(QuaiApi, ["library", "fixes"]).pipe(
-      Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-        next(HttpClientRequest.bearerToken(request, token))))
+      Effect.provide(
+        HttpApiMiddleware.layerClient(
+          DeviceAuth,
+          ({ request, next }) =>
+            next(HttpClientRequest.setHeader(HttpClientRequest.bearerToken(request, token), appReadsHeader, reads))
+        )
+      )
     )
     return { home, library, fixes }
   })
@@ -210,12 +215,42 @@ describe("GET /api/library/:id/releases", () => {
           number === 9 ? { airDateUtc: "2027-01-31T02:00:00Z" } : number === 10 ? { monitored: false } : {}
         )
       })
-      // On disk; an episode on disk, to air, not monitored; a season missing nothing.
-      for (const id of ["movie:12", "series:3:s2:e1", "series:3:s2:e9", "series:3:s2:e10", "series:3:s2"]) {
+      // An episode to air, not monitored; a season missing nothing.
+      for (const id of ["series:3:s2:e9", "series:3:s2:e10", "series:3:s2"]) {
         expect([id, (yield* Effect.flip(library.releases({ params: { id } })))._tag]).toEqual([id, "NothingToSearch"])
       }
       for (const id of ["movie:999", "series:999:s1", "nothing"]) {
         expect([id, (yield* Effect.flip(library.releases({ params: { id } })))._tag]).toEqual([id, "NotFound"])
+      }
+      expect(searched(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("on disk: the releases that would replace the file, said so", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      expect(yield* library.releases({ params: { id: "movie:12" } })).toMatchObject({ replaces: true })
+      // The whole season's pack holds seven other files: left out, as ever.
+      expect(yield* library.releases({ params: { id: "series:3:s2:e1" } })).toMatchObject({
+        items: [],
+        packsLeftOut: 1,
+        replaces: true
+      })
+      expect(searched(home)).toEqual(["/api/v3/release?movieId=12", "/api/v3/release?episodeId=301"])
+      // One that misses its file replaces nothing.
+      expect(yield* library.releases({ params: { id: "movie:48" } })).not.toHaveProperty("replaces")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("on disk and not monitored: its releases to replace it all the same", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({ "radarr GET /api/v3/movie": notMonitored })
+      expect((yield* library.releases({ params: { id: "movie:12" } })).replaces).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("on disk, an app from before replacing: refused, it couldn't ask first", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone({}, appReads.restart)
+      for (const id of ["movie:12", "series:3:s2:e1"]) {
+        expect([id, (yield* Effect.flip(library.releases({ params: { id } })))._tag]).toEqual([id, "NothingToSearch"])
       }
       expect(searched(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
@@ -317,6 +352,26 @@ describe("POST /api/library/:id/grab", () => {
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("over a file: only when asked to replace it, and Radarr or Sonarr isn't told of it", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      for (const id of ["movie:12", "series:3:s2:e1"]) {
+        expect((yield* Effect.flip(library.grab({ params: { id }, payload: picked })))._tag).toBe("NothingToSearch")
+      }
+      expect(writes(home)).toEqual([])
+      yield* library.grab({ params: { id: "movie:12" }, payload: { ...picked, replace: true } })
+      yield* library.grab({ params: { id: "series:3:s2:e1" }, payload: { ...picked, replace: true } })
+      expect(writes(home)).toEqual([
+        { service: "radarr", path: "/api/v3/release", body: picked },
+        { service: "sonarr", path: "/api/v3/release", body: picked }
+      ])
+      // A whole season is never replaced at once.
+      const season = yield* Effect.flip(
+        library.grab({ params: { id: "series:3:s1" }, payload: { ...picked, replace: true } })
+      )
+      expect(season._tag).toBe("NothingToSearch")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("refused by Radarr: why, in its words", () =>
     Effect.gen(function*() {
       const { library } = yield* phone({
@@ -372,5 +427,13 @@ describe("the releases offered", () => {
       packsLeftOut: 2
     })
     expect(offered({ ...wanted, missingIds: [309, 310] }, [bringing(309, 310)]).packsLeftOut).toBe(0)
+  })
+  it("replacing a file of two episodes: only one that brings both, else the other would lose its file", () => {
+    const replacing = { ...wanted, missingIds: [310], replacedIds: [308, 309] }
+    const both = [bringing(308, 309), bringing(308, 309, 310)]
+    expect(offered(replacing, [bringing(309), bringing(309, 310), ...both, bringing(307, 308, 309)])).toEqual({
+      items: both,
+      packsLeftOut: 1
+    })
   })
 })

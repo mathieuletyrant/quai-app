@@ -522,7 +522,10 @@ export const deletedFilesRead = <S extends "radarr" | "sonarr">(
 export const mediaFile = (file: ArrFile): MediaFile => {
   const quality = qualityName(file.quality)
   const videoCodec = file.mediaInfo?.videoCodec?.trim()
+  // Radarr or Sonarr on Windows too.
+  const name = file.path?.split(/[\\/]/).pop()
   return {
+    ...(name === undefined || name === "" ? {} : { name }),
     ...(quality === undefined ? {} : { quality }),
     ...(videoCodec === undefined || videoCodec === "" ? {} : { videoCodec }),
     audioLanguages: fileLanguages(file.mediaInfo?.audioLanguages),
