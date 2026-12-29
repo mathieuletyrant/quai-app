@@ -788,7 +788,7 @@ the movie not monitored: Radarr does nothing else), and by a *no source* fix. A 
 grabbed; so does any release while what it is for already downloads. *Best first*, as Radarr or Sonarr
 ranks them with the rejected last, or sorted by score, quality, seeders, size or age. A *pack left out*
 isn't listed, only counted.
-Run too for a movie or an episode that has its file, monitored or not, from that file on the *Title page*
+Run too for a movie or an episode that has its file, monitored or not, from the same place
 (never for a whole season): the release picked **replaces** the file once Radarr or Sonarr imports it, so
 every one asks before it is grabbed, and nothing is grabbed over a file unasked. One Radarr or Sonarr then
 won't import is an *import blocked* fix. For an episode whose file holds others, only the releases that bring

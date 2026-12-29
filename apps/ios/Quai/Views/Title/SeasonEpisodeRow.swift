@@ -21,7 +21,6 @@ struct SeasonEpisodeRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 facts
-                replaceButton
                 monitorBookmark
             }
             if let search, !grabbed {
@@ -32,7 +31,7 @@ struct SeasonEpisodeRow: View {
                 .accessibilityLabel("Search now, episode \(episode.episode)")
                 .padding(.leading, 36)
             }
-            if let interactiveSearch, !grabbed, !episode.onDisk {
+            if let interactiveSearch, !grabbed {
                 SearchAction(
                     title: String(localized: "Interactive search"), systemImage: "list.bullet",
                     identifier: "interactive-search-\(episode.code)", search: interactiveSearch
@@ -86,21 +85,6 @@ struct SeasonEpisodeRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    /// The interactive search that replaces its file: its symbol alone, a whole season on disk has one on each row.
-    @ViewBuilder private var replaceButton: some View {
-        if let interactiveSearch, !grabbed, episode.onDisk {
-            Button(action: interactiveSearch) {
-                Image(systemName: "list.bullet")
-                    .foregroundStyle(Palette.accent)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Interactive search, episode \(episode.episode)")
-            .accessibilityIdentifier("interactive-search-\(episode.code)")
-        }
     }
 
     /// Its Monitor switch, Sonarr's bookmark: filled when Sonarr monitors the episode.

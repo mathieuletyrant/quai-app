@@ -1,17 +1,12 @@
 import SwiftUI
 
-/// A movie's file: its name, its quality, its video and its size, with an interactive search to replace it; then its
-/// audio and its subtitles.
+/// A movie's file: its name, its quality, its video and its size, then its audio and its subtitles.
 struct MediaFileSection: View {
     let file: Components.Schemas.MediaFile
     /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
     let subtitles: SubtitlesOnDisk?
     let subtitlesSearch: SubtitlesSearch
     let searchSubtitles: (String) -> Void
-    /// Opens the interactive search that replaces it; nil from a Quai Home that can't.
-    var interactiveSearch: (() -> Void)?
-    /// A release was grabbed for it since the page was opened.
-    var grabbed = false
 
     var body: some View {
         DetailHeading(title: String(localized: "File"))
@@ -20,15 +15,6 @@ struct MediaFileSection: View {
             if let quality = file.quality { ListRow(title: String(localized: "Quality"), value: quality) }
             if let codec = file.videoCodec { ListRow(title: String(localized: "Video"), value: codec) }
             ListRow(title: String(localized: "Size"), value: Format.bytes(file.sizeBytes))
-            if grabbed {
-                ListRow(title: String(localized: "Grabbed"), systemImage: "checkmark", iconColor: Palette.ok)
-            } else if let interactiveSearch {
-                Button(action: interactiveSearch) {
-                    ListRow(title: String(localized: "Interactive search"), systemImage: "list.bullet", chevron: true)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("interactive-search")
-            }
         }
         DetailHeading(title: String(localized: "Audio & subtitles"))
         Card {

@@ -156,9 +156,7 @@ struct TitleDetailView: View {
             }
             if let file = detail?.file {
                 MediaFileSection(
-                    file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles,
-                    interactiveSearch: detail?.replaceable == true ? { openInteractiveSearch(item.id) } : nil,
-                    grabbed: grabbed.has(item.id)
+                    file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
             }
             if let seasons = detail?.seasons, !seasons.isEmpty {
@@ -406,9 +404,11 @@ struct TitleDetailView: View {
         }
     }
 
-    /// A monitored movie Radarr doesn't see out yet: it won't search it, the indexers may have it all the same.
+    /// A movie on disk, whose file the release picked replaces; or a monitored one Radarr doesn't see out yet: it
+    /// won't search it, the indexers may have it all the same.
     private func picksOnly(_ detail: TitleDetail) -> Bool {
-        item.kind == .movie && detail.interactiveSearch == true && item.status != .notMonitored
+        guard item.kind == .movie else { return false }
+        return detail.replaceable == true || (detail.interactiveSearch == true && item.status != .notMonitored)
     }
 
     private var grabbedTile: some View {

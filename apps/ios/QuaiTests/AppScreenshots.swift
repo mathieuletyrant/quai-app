@@ -680,7 +680,7 @@ struct AppScreenshots {
         let fileSection = try Self.show(
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    MediaFileSection(file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: SubtitlesSearch(), searchSubtitles: { _ in }, interactiveSearch: {})
+                    MediaFileSection(file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: SubtitlesSearch(), searchSubtitles: { _ in })
                 }
                 .padding()
             }
