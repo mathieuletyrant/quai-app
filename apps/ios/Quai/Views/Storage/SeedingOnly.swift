@@ -43,10 +43,10 @@ extension [SeedingOnlyTitle] {
     /// What comes back when they all go.
     var sizeBytes: Double { reduce(0) { $0 + $1.sizeBytes } }
 
-    /// Their posters, each once: a series' seasons share theirs.
-    var posterUrls: [String] {
+    /// Those with a poster, each poster once: a series' seasons share theirs.
+    var eachPosterOnce: [SeedingOnlyTitle] {
         var seen: Set<String> = []
-        return compactMap(\.posterUrl).filter { seen.insert($0).inserted }
+        return filter { title in title.posterUrl.map { seen.insert($0).inserted } ?? false }
     }
 
     /// The titles ticked after Select all: every one, or none when they all were. One ticked but gone from the

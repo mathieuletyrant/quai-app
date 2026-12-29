@@ -1915,7 +1915,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld sur %2$lld sélectionnés"
+            "value" : "Sélection : %1$lld sur %2$lld"
           }
         }
       }

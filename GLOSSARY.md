@@ -848,7 +848,7 @@ _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 **Seed time** (`seedingSeconds`). How long a torrent has seeded, as its download client counts it
 (qBittorrent's `seeding_time`, Transmission's `secondsSeeding`, Deluge's `seeding_time`): its pauses left out, not since it finished.
 rTorrent counts none: the time since the torrent finished is taken, as Cleanuparr takes it. *Free up space* shows each torrent's
-and, under a title's size, the shortest of its torrents': the one a tracker may still count on
+and, beside a title's size, the shortest of its torrents': the one a tracker may still count on
 (often a cross-seed added since), not the original's.
 _Avoid_: seeding time, age, uptime
 

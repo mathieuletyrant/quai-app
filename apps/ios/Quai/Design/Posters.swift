@@ -87,3 +87,45 @@ struct PosterThumbnail<Fallback: View>: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Up to three posters, the first in front, the others tilted behind it.
+struct PosterFan: View {
+    struct Card: Identifiable {
+        let id: String
+        let title: String
+        let posterUrl: String?
+    }
+
+    let cards: [Card]
+    /// The front poster's width, and how far the others show on its sides.
+    var width: CGFloat = 48
+    var spread: CGFloat = 22
+
+    private struct Layer: Identifiable {
+        let card: Card
+        let angle: Double
+        let offset: CGFloat
+        var id: String { card.id }
+    }
+
+    /// Back to front: the first card is drawn last, so it sits in front.
+    private var layers: [Layer] {
+        let placements: [(angle: Double, offset: CGFloat)] = [(0, 0), (8, spread), (-8, -spread)]
+        return zip(cards, placements).map { Layer(card: $0.0, angle: $0.1.angle, offset: $0.1.offset) }.reversed()
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(layers) { layer in
+                // Only the front poster falls back to its title: behind, it would peek out cut.
+                Poster(url: PosterSize.small.url(layer.card.posterUrl), title: layer.angle == 0 ? layer.card.title : "", cornerRadius: 8)
+                    .frame(width: width)
+                    .shadow(color: Palette.shadow.opacity(0.45), radius: 6, y: 3)
+                    .rotationEffect(.degrees(layer.angle))
+                    .offset(x: layer.offset, y: layer.angle == 0 ? 0 : 4)
+            }
+        }
+        // The poster, and what the tilted ones stand out by.
+        .frame(height: width * 1.5 + 4)
+    }
+}

@@ -127,8 +127,20 @@ struct FreeUpSpaceTests {
         #expect(titles.allPickedOrNone(after: ["a", "b", "gone"]) == ["a", "b", "c"])
         #expect(titles.sizeBytes == 51)
         #expect([SeedingOnlyTitle]().sizeBytes == 0)
-        // Two seasons, one poster.
-        #expect(titles.posterUrls == ["https://image.tmdb.org/t/p/original/andor.jpg"])
+        #expect([SeedingOnlyTitle]().allPickedOrNone(after: ["gone"]) == [])
+    }
+
+    @Test func thePostersAreShownOnceEachInTheListsOrder() throws {
+        let titles = try list(#"""
+        {"items":[
+          {"id":"a","title":"Andor · Season 1","posterUrl":"https://example.org/andor.jpg","sizeBytes":3,"why":"notInLibrary","torrents":[]},
+          {"id":"b","title":"Up (2009)","sizeBytes":2,"why":"notInLibrary","torrents":[]},
+          {"id":"c","title":"Andor · Season 2","posterUrl":"https://example.org/andor.jpg","sizeBytes":1,"why":"notInLibrary","torrents":[]},
+          {"id":"d","title":"About Time (2013)","posterUrl":"https://example.org/about.jpg","sizeBytes":1,"why":"notInLibrary","torrents":[]}
+        ],"sizeBytes":7,"unavailable":[]}
+        """#).items
+        #expect(titles.eachPosterOnce.map(\.id) == ["a", "d"])
+        #expect([SeedingOnlyTitle]().eachPosterOnce.isEmpty)
     }
 
     @Test func theSheetSaysWhenQuaiHomeLastChecked() throws {
