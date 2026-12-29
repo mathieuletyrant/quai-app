@@ -5,7 +5,7 @@
 <title>Quai App Store screenshots</title>
 <!--
   The App Store screenshots, one <section class="shot"> each, 1320 × 2868 (iPhone 6.9"), and
-  <section class="shot duo">, 2853 × 2007 (iPhone Duo open, its inner display).
+  <section class="shot duo">, 2853 × 2007 (iPhone Duo open, its inner display); then the product page's header.
   On the color the app gives its subject (Shared/Palette.swift, its light values, white over them).
   Each says in one plain sentence what its screen does: no slogan.
   The screens are the ios job's own (branch ios-screenshots, runs/<run>/01-home-store.png…), kept in
@@ -37,6 +37,12 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
 .duo h1 { top: 70px; height: 170px; font-size: 104px; }
 .duo .phone { top: 290px; border-radius: 100px; }
 .duo .screen { width: 2310px; height: 1625px; border-radius: 78px; }
+
+/* The product page's header (3840 × 1646): on an iPhone the store shows its middle, 2545 wide, with the clock and its
+   buttons over the top 500. Apple's safe area: 1646 × 661 from (1097, 493). */
+.header { width: 3840px; height: 1646px; }
+.header h1 { top: 500px; height: 130px; font-size: 100px; white-space: nowrap; }
+.header .phone { top: 690px; left: calc(1920px + var(--at) * 620px); transform: translateX(-50%) scale(.52); transform-origin: top center; }
 
 /* The Lock Screen */
 .lock { background: #1E3A5F; }
@@ -74,8 +80,7 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
 
 <section class="shot" id="01-home" style="--page: #1F4FBF;">
   <h1>Your media server on your iPhone</h1>
-  <!-- Captured in the evening: the Home says Tonight. -->
-  <div class="phone"><div class="screen"><img src="screens/home.png" alt=""><div class="points" data-time="19:41"></div></div></div>
+  <div class="phone"><div class="screen"><img src="screens/home.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
 <section class="shot" id="02-live" style="--page: #C97700;">
@@ -175,6 +180,18 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
 <section class="shot duo" id="duo-05-delete" style="--page: #C2500A;">
   <h1>Delete a movie and its torrents</h1>
   <div class="phone"><div class="screen"><img src="screens/duo-delete.png" alt=""></div></div>
+</section>
+
+<!-- The product page's header -->
+<section class="shot header" id="header" style="--page: #1F4FBF;">
+  <h1>Your media server on your iPhone</h1>
+  <div class="phone" style="--at: -3;"><div class="screen"><img src="screens/to-fix.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: -2;"><div class="screen"><img src="screens/services.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: -1;"><div class="screen"><img src="screens/library.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 0;"><div class="screen"><img src="screens/home.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 1;"><div class="screen"><img src="screens/search.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 2;"><div class="screen"><img src="screens/upcoming.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 3;"><div class="screen"><img src="screens/widgets.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
 <script>
