@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.58.0](https://github.com/mathieuletyrant/quai-app/compare/v3.57.0...v3.58.0) (2026-12-29)
+
+
+### ✨ Features
+
+* replace a file on disk by an interactive search, and say its name ([#591](https://github.com/mathieuletyrant/quai-app/issues/591)) ([5481bc5](https://github.com/mathieuletyrant/quai-app/commit/5481bc5382cccff1e48f2ac5d3ae342305988a62))
+* the app shows every playback, how it is sent and the buttons its player takes ([#587](https://github.com/mathieuletyrant/quai-app/issues/587)) ([ddc8f6d](https://github.com/mathieuletyrant/quai-app/commit/ddc8f6d6f1ba8e1ed46b943ef0f5a61c81675cb2))
+* the Library's All, Movies and Series say how many titles each shows ([#588](https://github.com/mathieuletyrant/quai-app/issues/588)) ([17845f7](https://github.com/mathieuletyrant/quai-app/commit/17845f79470f80786511199b4e466ad95bec3223))
+
+
+### 🐛 Fixes
+
+* **ios:** the small Machine tile's temperature in the processor's color ([#589](https://github.com/mathieuletyrant/quai-app/issues/589)) ([f4967b1](https://github.com/mathieuletyrant/quai-app/commit/f4967b1dea5acb0ff2bd611cc75c027a3120d0ec))
+
 ## [3.57.0](https://github.com/mathieuletyrant/quai-app/compare/v3.56.1...v3.57.0) (2026-12-29)
 
 
