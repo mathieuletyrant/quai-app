@@ -5,12 +5,12 @@
 <title>Quai App Store screenshots</title>
 <!--
   The App Store screenshots, one <section class="shot"> each, 1320 × 2868 (iPhone 6.9"), and
-  <section class="shot duo">, 2853 × 2007 (iPhone Duo open, its inner display). In English, or in French with #fr.
+  <section class="shot duo">, 2853 × 2007 (iPhone Duo open, its inner display).
   On the color the app gives its subject (Shared/Palette.swift, its light values, white over them).
   Each says in one plain sentence what its screen does: no slogan.
-  The screens are the ios job's own (branch ios-screenshots, runs/<run>/01-home.png and fr-01-home.png…), kept in
-  screens/en and screens/fr; the Lock Screen is drawn here after QuaiLiveActivity.swift; iPhone Duo's come from its simulator.
-  node apps/ios/AppStore/render.mjs   →  apps/ios/AppStore/out/en/6.9/01-….png
+  The screens are the ios job's own (branch ios-screenshots, runs/<run>/01-home-store.png…), kept in
+  screens/; the Lock Screen is drawn here after QuaiLiveActivity.swift; iPhone Duo's come from its simulator.
+  node apps/ios/AppStore/render.mjs   →  apps/ios/AppStore/out/6.9/01-….png
 -->
 <style>
 @font-face { font-family: Inter; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
@@ -73,21 +73,21 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
 </template>
 
 <section class="shot" id="01-home" style="--page: #1F4FBF;">
-  <h1 data-fr="Votre serveur multimédia sur votre iPhone">Your media server on your iPhone</h1>
+  <h1>Your media server on your iPhone</h1>
   <!-- Captured in the evening: the Home says Tonight. -->
-  <div class="phone"><div class="screen"><img data-screen="home" alt=""><div class="points" data-time="19:41"></div></div></div>
+  <div class="phone"><div class="screen"><img src="screens/home.png" alt=""><div class="points" data-time="19:41"></div></div></div>
 </section>
 
 <section class="shot" id="02-live" style="--page: #C97700;">
-  <h1 data-fr="Vos téléchargements sur l’écran verrouillé">Follow your downloads on the Lock Screen</h1>
+  <h1>Follow your downloads on the Lock Screen</h1>
   <div class="phone"><div class="screen lock"><div class="points" data-time="">
-    <div class="date" data-fr="mardi 29 décembre">Tuesday, December 29</div>
+    <div class="date">Tuesday, December 29</div>
     <div class="time">9:41</div>
     <div class="stack">
       <div class="activity" style="--tint: var(--playback); --at: 34%;">
         <div class="top">
           <span class="glyph"><svg width="17" height="17" viewBox="0 0 24 24" fill="#B57EDC"><path d="M6 3l15 9-15 9z"/></svg></span>
-          <div><b>Sintel</b><small data-fr="Lecture · TV du salon">Playing · Living room TV</small></div>
+          <div><b>Sintel</b><small>Playing · Living room TV</small></div>
           <span class="value">09:52</span>
         </div>
         <div class="bar"></div>
@@ -99,7 +99,7 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
       <div class="activity" style="--tint: var(--purple);">
         <div class="top">
           <span class="glyph"><svg width="21" height="21" viewBox="0 0 24 24" fill="#8B8CF8"><circle cx="9" cy="8.5" r="4.3"/><path d="M1 21c.4-4.600 3.600-7 8-7s7.600 2.400 8 7z"/><path d="M17.500 6.200a2.500 2.500 0 1 1 3.400 2.300c-.7.300-1 .8-1 1.600" fill="none" stroke="#8B8CF8" stroke-width="1.900" stroke-linecap="round"/><circle cx="19.900" cy="13" r="1.200"/></svg></span>
-          <div><b>Sprite Fright</b><small data-fr="À approuver · Alex · Film">To approve · Alex · Movie</small></div>
+          <div><b>Sprite Fright</b><small>To approve · Alex · Movie</small></div>
         </div>
         <div class="buttons">
           <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8B8CF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5.500 6L20 5"/></svg></span>
@@ -109,11 +109,11 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
       <div class="activity" style="--tint: var(--yellow); --at: 42%;">
         <div class="top">
           <span class="glyph"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#FFC230" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v17M5 13l7 7 7-7"/></svg></span>
-          <div><b>Big Buck Bunny</b><small data-fr="Téléchargement · ≈ 11 min · 8,4 Mo/s">Downloading · ≈ 11 min · 8.4 MB/s</small></div>
-          <span class="value" data-fr="42 %">42%</span>
+          <div><b>Big Buck Bunny</b><small>Downloading · ≈ 11 min · 8.4 MB/s</small></div>
+          <span class="value">42%</span>
         </div>
         <div class="bar"></div>
-        <div class="steps"><span class="done" data-fr="Recherche">Searching</span><span class="done now" data-fr="Téléchargement">Downloading</span><span data-fr="Import">Importing</span><span data-fr="Prêt à regarder">Ready to watch</span></div>
+        <div class="steps"><span class="done">Searching</span><span class="done now">Downloading</span><span>Importing</span><span>Ready to watch</span></div>
       </div>
     </div>
     <div class="corner" style="left: 46px;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l-1 6h-4zM10 8h4v13h-4z"/></svg></div>
@@ -123,36 +123,35 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
 </section>
 
 <section class="shot" id="03-library" style="--page: #C73B74;">
-  <h1 data-fr="Parcourez vos films et&nbsp;vos séries">Browse your movies and&nbsp;series</h1>
-  <div class="phone"><div class="screen"><img data-screen="library" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <h1>Browse your movies and&nbsp;series</h1>
+  <div class="phone"><div class="screen"><img src="screens/library.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
 <section class="shot" id="04-search" style="--page: #8A45BC;">
-  <h1 data-fr="Cherchez un titre et&nbsp;ajoutez-le">Search for a title and&nbsp;add&nbsp;it</h1>
-  <div class="phone"><div class="screen"><img data-screen="search" alt=""><div class="points" data-time="9:41"></div></div>
+  <h1>Find something to&nbsp;watch and&nbsp;add&nbsp;it</h1>
+  <div class="phone"><div class="screen"><img src="screens/search.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
 <section class="shot" id="05-widgets" style="--page: #5251D6;">
-  <h1 data-fr="Approuvez les demandes depuis un widget">Approve requests from a&nbsp;widget</h1>
-  <div class="phone"><div class="screen"><img data-screen="widgets" alt=""><div class="points" data-time="9:41"></div></div>
+  <h1>Approve requests from a&nbsp;widget</h1>
+  <div class="phone"><div class="screen"><img src="screens/widgets.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
 <section class="shot" id="06-upcoming" style="--page: #0A72B0;">
-  <h1 data-fr="Voyez ce qui sort cette semaine">See what comes out this&nbsp;week</h1>
-  <div class="phone"><div class="screen"><img data-screen="upcoming" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <h1>See what comes out this&nbsp;week</h1>
+  <div class="phone"><div class="screen"><img src="screens/upcoming.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
 <section class="shot" id="07-to-fix" style="--page: #C2500A;">
-  <h1 data-fr="Gardez un titre avant qu’il soit supprimé">Keep a title before it’s&nbsp;deleted</h1>
-  <div class="phone"><div class="screen"><img data-screen="to-fix" alt=""><div class="points" data-time="9:41"></div></div>
+  <h1>Keep a title before it’s&nbsp;deleted</h1>
+  <div class="phone"><div class="screen"><img src="screens/to-fix.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
 <section class="shot" id="08-services" style="--page: #1F4E96;">
-  <h1 data-fr="Vérifiez que vos services répondent">Check that your services are&nbsp;running</h1>
-  <div class="phone"><div class="screen"><img data-screen="services" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <h1>Check that your services are&nbsp;running</h1>
+  <div class="phone"><div class="screen"><img src="screens/services.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<!-- iPhone Duo: English only, App Store Connect shows them for French too. -->
 <section class="shot duo" id="duo-01-home" style="--page: #1F4FBF;">
   <h1>Your media server on your iPhone</h1>
   <div class="phone"><div class="screen"><img src="screens/duo-home.png" alt=""></div></div>
@@ -179,10 +178,6 @@ body { background: #333; font-family: Inter, -apple-system, system-ui, sans-seri
 </section>
 
 <script>
-  const language = location.hash === "#fr" ? "fr" : "en"
-  document.documentElement.lang = language
-  if (language === "fr") for (const text of document.querySelectorAll("[data-fr]")) text.innerHTML = text.dataset.fr
-  for (const image of document.querySelectorAll("[data-screen]")) image.src = `screens/${language}/${image.dataset.screen}.png`
   for (const points of document.querySelectorAll("[data-time]")) {
     points.prepend(document.getElementById("status").content.cloneNode(true))
     points.querySelector(".status span").textContent = points.dataset.time

@@ -270,7 +270,7 @@ struct AppScreenshots {
     /// The Home as a home arranges it, Services and Trackers side by side first: the site's
     /// (apps/site/public/screens, 858 wide, with the Library, a series' page, Delete, Upcoming and Services).
     /// The App Store's (apps/ios/AppStore/screens) are main screens: 01-home-store, 01-home-to-fix, 01-home-upcoming,
-    /// 01-home-services, 02-library, 07-search and 10-widgets-medium-dark, in English and in French.
+    /// 01-home-services, 02-library, 07-search-lists and 10-widgets-medium-dark.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeArranged() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
@@ -1036,6 +1036,16 @@ struct AppScreenshots {
         )
         try await Self.settle(5)
         Self.screenshot(asked, "07-search-preview-requested")
+    }
+
+    /// The Search tab before a search: the Seerr lists (GLOSSARY) as rows of posters.
+    @Test func searchSeerrLists() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .search), connection)
+        try await Self.until("the Seerr lists") { connection.seerrLists?.items.isEmpty == false }
+        // Their posters load after them.
+        try await Self.settle(5)
+        Self.screenshot(window, "07-search-lists")
     }
 
     @Test func liveSheet() async throws {
