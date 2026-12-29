@@ -70,6 +70,9 @@ struct SeerrListQuery: Equatable {
     /// A filter beyond the kind is on: shown as a chip, a tap away from off.
     var hasChips: Bool { asked.genre != nil || asked.rating != .any || notInLibrary }
 
+    /// Some of the titles only, a kind's included; not when they are only in another order.
+    var isFiltered: Bool { hasChips || kind != .all }
+
     /// The titles kept among those read, each where it stands by `state`.
     func apply(_ titles: [SearchResult], state: (SearchResult) -> TitleState) -> [SearchResult] {
         kind.apply(titles).filter { title in

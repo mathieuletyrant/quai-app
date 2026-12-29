@@ -37,10 +37,12 @@ extension Connection {
         return try await reading { try await $0.getSeerrListPage(path: .init(id: id), query: query).ok.body.json }
     }
 
-    /// The genres a Seerr list is filtered by; nil from a Quai Home that doesn't filter, or that didn't answer.
+    /// The genres a Seerr list is filtered by; nil, to ask again, from a Quai Home that doesn't filter or
+    /// didn't answer, or while Seerr names none.
     func seerrGenres() async -> SeerrGenres? {
-        guard narrowsSeerrLists else { return nil }
-        return try? await reading { try await $0.listSeerrGenres().ok.body.json }
+        if health == nil { await loadHealth() }
+        guard narrowsSeerrLists, let genres = try? await reading({ try await $0.listSeerrGenres().ok.body.json }) else { return nil }
+        return genres.movie.isEmpty && genres.series.isEmpty ? nil : genres
     }
 
     /// The Seerr lists of this iPhone's Search tab: shown, every one, until it chose.

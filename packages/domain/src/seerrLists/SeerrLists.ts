@@ -11,9 +11,8 @@ import { HttpApiError } from "effect/http-api"
 import { dayOf } from "../home/Day.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
-import { genresPath, SeerrGenres } from "../integrations/seerr.ts"
+import { genresRead } from "../integrations/seerr.ts"
 import {
-  hasMore,
   isNarrowed,
   lastPage,
   type ListedRow,
@@ -23,6 +22,7 @@ import {
   narrowed,
   narrowedTitles,
   type Narrowing,
+  pageCount,
   pageSize,
   placed,
   SeerrListTitles,
@@ -42,6 +42,11 @@ export const seerrListKeptMs = 3600_000
 interface ReadPage {
   readonly titles: ReadonlyArray<ListedTitle>
   readonly more: boolean
+}
+
+/** One read, with how many pages its list has. */
+interface CountedPage extends ReadPage {
+  readonly pages: number
 }
 
 /** What was last read at a path, and when (epoch milliseconds). */
@@ -137,23 +142,29 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         Effect.map(
           hourly(
             { service: "seerr", path: row.path(page), schema: SeerrListTitles, tolerated: true },
-            (titles): ReadPage => ({ titles: listedTitles(titles), more: hasMore(titles, page) }),
+            (titles): CountedPage => {
+              const pages = pageCount(titles)
+              return { titles: listedTitles(titles), more: page < pages, pages }
+            },
             ask
           ),
           ({ answered, value }) => ({ answered, page: value })
         )
 
-      /** Every title a row lists, up to its limit: a page Seerr doesn't answer ends it. */
+      /**
+       * Every title a row lists, up to its limit; none when Seerr didn't answer one of its pages: sorted
+       * or filtered without it, titles would be missing unsaid. The pages that came are kept for the next ask.
+       */
       const everyTitle = (row: Pick<ListedRow, "path">) =>
         Effect.gen(function*() {
-          const titles: Array<ListedTitle> = []
-          for (let page = 1; page <= lastPage; page++) {
-            const read = (yield* pageOf(row, page)).page
-            if (Option.isNone(read)) return page === 1 ? Option.none() : Option.some(titles)
-            titles.push(...read.value.titles)
-            if (!read.value.more) break
-          }
-          return Option.some(titles)
+          const first = (yield* pageOf(row, 1)).page
+          if (Option.isNone(first)) return Option.none<ReadonlyArray<ListedTitle>>()
+          const others = yield* Effect.forEach(
+            Array.from({ length: Math.max(0, first.value.pages - 1) }, (_, index) => index + 2),
+            (page) => Effect.map(pageOf(row, page), (read) => read.page),
+            { concurrency: 4 }
+          )
+          return Option.map(Option.all([first, ...others]), (pages) => pages.flatMap((page) => page.titles))
         })
 
       /** A page of a row in the order, and with the filters, an iPhone asked: Seerr's work, then Quai's on what it lists. */
@@ -172,7 +183,7 @@ export class SeerrLists extends Context.Service<SeerrLists, {
       const genresOf = (kind: TitleKind) =>
         Effect.map(
           hourly(
-            { service: "seerr", path: genresPath(kind), schema: SeerrGenres, tolerated: true },
+            genresRead(kind),
             (genres) => genres
           ),
           ({ value }) => Option.getOrElse(value, () => [])

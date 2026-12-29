@@ -181,8 +181,8 @@ export const pageSize = 20
 /** The last page read of a list. */
 export const lastPage = listLimit / pageSize
 
-/** Whether a page has one after it: TMDB has more, and the list isn't at its limit. */
-export const hasMore = (titles: SeerrListTitles, page: number) => page < lastPage && page < (titles.totalPages ?? 1)
+/** How many pages a list has, as any of them says: TMDB's, up to the list's limit. */
+export const pageCount = (titles: SeerrListTitles) => Math.min(lastPage, titles.totalPages ?? 1)
 
 /** The votes a title's rating counts from: else one that two people gave 10 is the best of all. */
 const ratedVotes = 100
@@ -271,10 +271,15 @@ const byReleaseDate = (today: string) => (left: ListedTitle, right: ListedTitle)
   return first > today && second > today ? first.localeCompare(second) : second.localeCompare(first)
 }
 
+/** The leading articles a title sorts without, as the app's `SortTitle` has them: "The Bear" is at B. */
+const article = /^(?:the |an? |les? |la |l['’]|une? )(?=.)/i
+
+const byTitle = new Intl.Collator("en", { numeric: true, sensitivity: "base" })
+
 const orders = (today: string): Readonly<Record<SeerrListSort, (left: ListedTitle, right: ListedTitle) => number>> => ({
   rating: (left, right) => (right.rating ?? 0) - (left.rating ?? 0),
   releaseDate: byReleaseDate(today),
-  title: (left, right) => left.title.title.localeCompare(right.title.title, undefined, { sensitivity: "base" })
+  title: (left, right) => byTitle.compare(left.title.title.replace(article, ""), right.title.title.replace(article, ""))
 })
 
 /** The titles a list has once narrowed, among those Seerr listed; two that tie stay in Seerr's order. */

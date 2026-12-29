@@ -125,8 +125,9 @@ struct SeerrListView: View {
                 MessageTile.failure(String(localized: "Seerr didn't answer"), String(localized: "Try again in a moment."))
             } else if nothingPasses {
                 MessageTile(
-                    title: String(localized: "Nothing for these filters"),
-                    message: String(localized: "No title passes these filters."),
+                    title: query.isFiltered ? String(localized: "Nothing for these filters") : String(localized: "Nothing to sort"),
+                    // By rating or by date, a title needs votes: a small list may have none with enough.
+                    message: query.isFiltered ? String(localized: "No title passes these filters.") : String(localized: "No title has enough votes."),
                     systemImage: "line.3.horizontal.decrease",
                     color: Palette.library
                 )
@@ -147,6 +148,8 @@ struct SeerrListView: View {
             if !connection.isRead(\.seerrLists) { await connection.loadSeerrLists() }
             // To open a title that's already there on its library page.
             if !connection.isRead(\.library) { await connection.loadLibrary() }
+        }
+        .task {
             if genres == nil { genres = await connection.seerrGenres() }
         }
         .titleRequests(requests)
@@ -164,9 +167,7 @@ struct SeerrListView: View {
             }
             Menu {
                 if !SeerrListOrder.isToCome(id) {
-                    Picker("Rating", selection: asking(\.asked.rating)) {
-                        ForEach(IdeaRating.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
+                    IdeaRatingPicker(rating: asking(\.asked.rating))
                 }
                 Toggle("Not in library", isOn: asking(\.notInLibrary))
                 if !offeredGenres.isEmpty {
@@ -184,19 +185,14 @@ struct SeerrListView: View {
 
     /// The filters on, each a tap away from off.
     private var activeFilters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if let genre = query.asked.genre {
-                    FilterChip(title: genre.name) { asking(\.asked.genre).wrappedValue = nil }
-                        .accessibilityLabel("\(genre.name) only. Show any genre")
-                }
-                if query.asked.rating != .any {
-                    FilterChip(title: query.asked.rating.short) { asking(\.asked.rating).wrappedValue = .any }
-                        .accessibilityLabel("Rated \(query.asked.rating.title) only. Show any rating")
-                }
-                if query.notInLibrary {
-                    FilterChip(title: String(localized: "Not in library")) { asking(\.notInLibrary).wrappedValue = false }
-                }
+        FilterChips {
+            if let genre = query.asked.genre {
+                FilterChip(title: genre.name) { asking(\.asked.genre).wrappedValue = nil }
+                    .accessibilityLabel("\(genre.name) only. Show any genre")
+            }
+            IdeaRatingChip(rating: asking(\.asked.rating))
+            if query.notInLibrary {
+                FilterChip(title: String(localized: "Not in library")) { asking(\.notInLibrary).wrappedValue = false }
             }
         }
     }
@@ -227,18 +223,27 @@ struct SeerrListView: View {
     }
 
     private func readNext() async {
-        guard footShown else { return }
-        do {
-            let page = try await connection.seerrListPage(of: id, page: pages.next, asked: query.asked)
-            guard !Task.isCancelled else { return }
-            kindsRead.formUnion(page.titles.map(\.titleKind))
-            pages.took(page)
-        } catch {
-            // A page that couldn't be read is asked again the next time the foot comes on screen: the
-            // list isn't cut short for a call that failed. With no title above it, the screen says why.
-            guard !Task.isCancelled, titles.isEmpty else { return }
-            footShown = false
-            failure = error.message(replacing: failure)
+        while footShown, !Task.isCancelled {
+            let (asked, number) = (query.asked, pages.next)
+            do {
+                let page = try await connection.seerrListPage(of: id, page: number, asked: asked)
+                // Asked another way meanwhile: this page is of the list from before.
+                guard !Task.isCancelled, asked == query.asked, number == pages.next else { return }
+                kindsRead.formUnion(page.titles.map(\.titleKind))
+                pages.took(page)
+                return
+            } catch {
+                guard !Task.isCancelled, asked == query.asked else { return }
+                // With no title above it, the screen says why.
+                if shown.isEmpty {
+                    footShown = false
+                    failure = error.message(replacing: failure)
+                    return
+                }
+                // Else the page is asked again while the foot stays on screen: the list isn't cut short for a
+                // call that failed.
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
     }
 }

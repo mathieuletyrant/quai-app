@@ -7407,6 +7407,16 @@
         }
       }
     },
+    "No title has enough votes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun titre n'a assez de votes."
+          }
+        }
+      }
+    },
     "No torrent" : {
       "localizations" : {
         "fr" : {
@@ -7829,6 +7839,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien pour ces filtres"
+          }
+        }
+      }
+    },
+    "Nothing to sort" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à trier"
           }
         }
       }

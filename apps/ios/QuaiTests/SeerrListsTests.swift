@@ -178,6 +178,9 @@ struct SeerrListsTests {
         query.asked.order = .rating
         #expect(query.asked.isNarrowed)
         #expect(!query.hasChips)
+        #expect(!query.isFiltered)
+        query.kind = .series
+        #expect(query.isFiltered)
         query.asked = .init(rating: .eight)
         #expect(query.asked.isNarrowed)
         #expect(query.hasChips)

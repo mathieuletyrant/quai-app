@@ -142,18 +142,6 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-for-you")
     }
 
-    /// A Seerr list, the best rated first, with a filter on.
-    @Test(.enabled(if: everyScreen, "not a main screen")) func seerrList() async throws {
-        let connection = try await Self.pairedConnection()
-        var query = SeerrListQuery()
-        query.asked = .init(order: .rating, rating: .seven)
-        let list = SeerrListView(id: "popularMovies", name: "Popular movies", query: query)
-        let window = try Self.show(NavigationStack { list }.tint(.quaiAccent), connection)
-        try await Self.until("the lists") { connection.seerrLists != nil }
-        try await Self.settle()
-        Self.screenshot(window, "07-search-list")
-    }
-
     /// Spotted: what the demo home's Spotarr found, then a Share's page.
     @Test(.enabled(if: everyScreen, "not a main screen")) func spotted() async throws {
         let connection = try await Self.pairedConnection()
@@ -975,6 +963,22 @@ struct AppScreenshots {
         try await Self.until("the editor's switch") { Self.hasSwitch(in: editor) }
         try await Self.settle()
         Self.screenshot(editor, "05-settings-flow-editor")
+    }
+
+    /// The Search tab before a search: Seerr's lists. Then one of them opened, the best rated first, with a filter on.
+    @Test func seerrLists() async throws {
+        let connection = try await Self.pairedConnection()
+        let search = try Self.show(SearchView(link: .constant(nil)).tint(.quaiAccent).preferredColorScheme(.dark), connection)
+        try await Self.until("the lists") { connection.seerrLists != nil }
+        try await Self.settle()
+        Self.screenshot(search, "07-search-lists")
+
+        var query = SeerrListQuery()
+        query.asked = .init(order: .rating, rating: .seven)
+        let list = SeerrListView(id: "popularMovies", name: "Popular movies", query: query)
+        let opened = try Self.show(NavigationStack { list }.tint(.quaiAccent).preferredColorScheme(.dark), connection)
+        try await Self.settle()
+        Self.screenshot(opened, "07-search-list")
     }
 
     /// The search with "sintel" typed: Seerr's results, each with where it stands.

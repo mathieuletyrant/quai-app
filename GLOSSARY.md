@@ -755,7 +755,7 @@ kept in the iPhone's preferences (`seerrListsOnSearch`; shown, every one, until 
 A list's screen sorts and filters its titles from its header, and so does a studio's or a network's: by rating (from 100
 votes), release date or title in place of Seerr's order; one genre, the titles rated 7 or 8 and more, those not in
 library. Seerr does it over TMDB's whole catalogue, so 100 other titles may come; in *Trending* and an admin's search,
-which Seerr only lists, and for A to Z, Quai Home does it over the 100 titles listed. Nothing of it is kept: a list opens
+which Seerr only lists, for A to Z and for the upcoming ones by date, Quai Home does it over the 100 titles listed. Nothing of it is kept: a list opens
 in Seerr's order.
 Nothing is done to a title there but opening it. Any iPhone sees them, with a requester or not. Only in a home
 with Seerr.

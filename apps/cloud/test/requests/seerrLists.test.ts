@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type SearchResult } from "@quai/api"
 import {
-  hasMore,
   lastPage,
   type ListedRow,
   listedRows,
@@ -10,6 +9,7 @@ import {
   narrowed,
   narrowedTitles,
   type Narrowing,
+  pageCount,
   placed,
   type SeerrSlider,
   SliderType
@@ -148,13 +148,11 @@ describe("Seerr lists, from Seerr's rows", () => {
 
   it(`a list ends at ${listLimit} titles, or where TMDB's does`, () => {
     expect(lastPage).toBe(5)
-    expect(hasMore({ totalPages: 500, results: [] }, 1)).toBe(true)
-    expect(hasMore({ totalPages: 500, results: [] }, 4)).toBe(true)
-    expect(hasMore({ totalPages: 500, results: [] }, 5)).toBe(false)
-    expect(hasMore({ totalPages: 2, results: [] }, 2)).toBe(false)
-    expect(hasMore({ totalPages: 1, results: [] }, 1)).toBe(false)
-    expect(hasMore({ results: [] }, 1)).toBe(false)
-    expect(hasMore({ totalPages: null, results: [] }, 1)).toBe(false)
+    expect(pageCount({ totalPages: 500, results: [] })).toBe(5)
+    expect(pageCount({ totalPages: 2, results: [] })).toBe(2)
+    expect(pageCount({ results: [] })).toBe(1)
+    expect(pageCount({ totalPages: null, results: [] })).toBe(1)
+    expect(pageCount({ totalPages: 0, results: [] })).toBe(0)
   })
 
   describe("sorted and filtered", () => {
@@ -260,6 +258,15 @@ describe("Seerr lists, from Seerr's rows", () => {
 
     it("A to Z", () => {
       expect(names({ sort: "title" })).toEqual(["Barely rated", "Best", "Later", "Out", "Sooner", "Undated"])
+      // As the Library: without the leading article, a number as a number.
+      const titles = ["Toy 10", "The Bear", "Élite", "L'Avare", "Toy 2", "A", "Zorro"].map((title, id) => ({
+        id,
+        mediaType: "movie",
+        title
+      }))
+      expect(
+        narrowedTitles(listedTitles({ results: titles }), { sort: "title" }, today).map(({ title }) => title.title)
+      ).toEqual(["A", "L'Avare", "The Bear", "Élite", "Toy 2", "Toy 10", "Zorro"])
     })
 
     it("a genre's titles alone, each once", () => {
@@ -658,6 +665,22 @@ describe("Seerr lists routes", () => {
           unavailable: true
         })
       }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent on one page of Trending: no answer rather than one with titles missing unsaid", () =>
+    Effect.gen(function*() {
+      const answers = { down: true }
+      const { api, home } = yield* setUp({
+        services,
+        answer: (call) => answers.down && call.path.includes("trending?page=3") ? { status: 500 } : seerr()(call)
+      })
+      const best = () => api.page({ params: { id: "trending" }, query: { page: "1", sort: "rating" } })
+      expect(yield* best()).toEqual({ titles: [], more: false, unavailable: true })
+      answers.down = false
+      const again = home.calls.length
+      expect((yield* best()).titles).toHaveLength(9)
+      // The pages that came are kept: the missing one alone is asked.
+      expect(listReads(home.calls.slice(again))).toEqual(["/api/v1/discover/trending?page=3"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the genres to filter by, each kind's, kept an hour; none Seerr doesn't name, none without Seerr", () =>
