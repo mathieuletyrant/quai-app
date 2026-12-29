@@ -230,23 +230,16 @@ struct SelectAllBar: View {
                 }
                 .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Palette.accent)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 40)
-                .background(Palette.tile, in: Capsule())
-                .contentShape(Capsule())
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 6)
-        // Pinned, the titles pass under it: across the sheet, its edges faded into the poster's colors.
-        .background {
-            let clear = Palette.background.opacity(0)
-            LinearGradient(
-                stops: [.init(color: clear, location: 0), .init(color: Palette.background, location: 0.2), .init(color: Palette.background, location: 0.8), .init(color: clear, location: 1)],
-                startPoint: .top, endPoint: .bottom
-            )
-            .padding(.horizontal, -Metrics.gutter)
-        }
+        .padding(.leading, 16)
+        .padding(.vertical, 4)
+        // Opaque: pinned, the titles pass under it.
+        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
     }
 }
 
