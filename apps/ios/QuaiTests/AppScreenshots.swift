@@ -980,6 +980,22 @@ struct AppScreenshots {
         Self.screenshot(editor, "05-settings-flow-editor")
     }
 
+    /// The Search tab before a search: Seerr's lists, which the tabs read when it opens. Then one of them opened, the best rated first, with a filter on.
+    @Test func seerrLists() async throws {
+        let connection = try await Self.pairedConnection()
+        let search = try Self.show(RootView(pendingLink: .constant(nil), tab: .search), connection)
+        try await Self.until("the lists") { connection.seerrLists != nil }
+        try await Self.settle()
+        Self.screenshot(search, "07-search-lists")
+
+        var query = SeerrListQuery()
+        query.asked = .init(order: .rating, rating: .seven)
+        let list = SeerrListView(id: "popularMovies", name: "Popular movies", query: query)
+        let opened = try Self.show(NavigationStack { list }.tint(.quaiAccent).preferredColorScheme(.dark), connection)
+        try await Self.settle()
+        Self.screenshot(opened, "07-search-list")
+    }
+
     /// The search with "sintel" typed: Seerr's results, each with where it stands.
     @Test func search() async throws {
         let connection = try await Self.pairedConnection()

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The rating For you's ideas have at least (TMDB's, out of 10).
+/// The rating For you's ideas, or a Seerr list's titles, have at least (TMDB's, out of 10).
 enum IdeaRating: Double, CaseIterable {
     case any = 0, seven = 7, eight = 8
 
@@ -11,6 +11,29 @@ enum IdeaRating: Double, CaseIterable {
 
     /// An idea nobody rated passes only when any rating does.
     func includes(_ idea: Suggestion) -> Bool { self == .any || (idea.title.rating ?? 0) >= rawValue }
+}
+
+/// The rating to choose, in a list's filter menu.
+struct IdeaRatingPicker: View {
+    @Binding var rating: IdeaRating
+
+    var body: some View {
+        Picker("Rating", selection: $rating) {
+            ForEach(IdeaRating.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+    }
+}
+
+/// The rating chosen, on its chip: none for any.
+struct IdeaRatingChip: View {
+    @Binding var rating: IdeaRating
+
+    var body: some View {
+        if rating != .any {
+            FilterChip(title: rating.short) { rating = .any }
+                .accessibilityLabel("Rated \(rating.title) only. Show any rating")
+        }
+    }
 }
 
 /// For you's filters (GLOSSARY: For you): the ideas it lists. A kind, a genre, a rating, and
@@ -166,9 +189,7 @@ struct ForYouView: View {
                         }
                     }
                 }
-                Picker("Rating", selection: $filters.rating) {
-                    ForEach(IdeaRating.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
+                IdeaRatingPicker(rating: $filters.rating)
                 if someWatched {
                     Toggle("From what you watched", systemImage: "eye", isOn: $filters.watchedOnly)
                 }
@@ -182,20 +203,15 @@ struct ForYouView: View {
 
     /// The filters on, each a tap away from off.
     private var activeFilters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if let genre = filters.genre {
-                    FilterChip(title: genre) { filters.genre = nil }
-                        .accessibilityLabel("\(genre) only. Show any genre")
-                }
-                if filters.rating != .any {
-                    FilterChip(title: filters.rating.short) { filters.rating = .any }
-                        .accessibilityLabel("Rated \(filters.rating.title) only. Show any rating")
-                }
-                if filters.watchedOnly {
-                    FilterChip(title: String(localized: "Watched")) { filters.watchedOnly = false }
-                        .accessibilityLabel("From what you watched only. Show every idea")
-                }
+        FilterChips {
+            if let genre = filters.genre {
+                FilterChip(title: genre) { filters.genre = nil }
+                    .accessibilityLabel("\(genre) only. Show any genre")
+            }
+            IdeaRatingChip(rating: $filters.rating)
+            if filters.watchedOnly {
+                FilterChip(title: String(localized: "Watched")) { filters.watchedOnly = false }
+                    .accessibilityLabel("From what you watched only. Show every idea")
             }
         }
     }

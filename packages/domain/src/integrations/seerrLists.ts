@@ -1,7 +1,7 @@
-import { say, type SearchResult, type TitleKind, type TitleState } from "@quai/api"
+import { say, type SearchResult, type SeerrListSort, type TitleKind, type TitleState } from "@quai/api"
 import { Schema } from "effect"
 import type { Read } from "../home/HomeReads.ts"
-import { requestedWhileWaiting, SeerrSearchResult } from "./seerr.ts"
+import { requestedWhileWaiting, searchResults, type SeerrResult, SeerrSearchResult } from "./seerr.ts"
 
 /**
  * Seerr lists (GLOSSARY): the rows of titles of Seerr's own home page. `GET /api/v1/settings/discover`
@@ -60,35 +60,51 @@ export const SeerrListTitles = Schema.Struct({
 })
 export type SeerrListTitles = typeof SeerrListTitles.Type
 
-/** A Seerr list before its titles are read: what names it, and where Seerr lists its titles. */
-export interface ListedRow {
-  readonly id: string
-  readonly name: string
+type Parameters = Readonly<Record<string, string>>
+
+/** Where Seerr lists a row's titles. */
+interface Source {
   /** The path of one of its pages, from 1. */
   readonly path: (page: number) => string
+  /**
+   * The same titles, asked of TMDB's whole catalogue of a kind: Seerr sorts and filters them there.
+   * None for Trending and a search, which it only lists: those are sorted and filtered here.
+   */
+  readonly catalogue?: { readonly kind: TitleKind; readonly parameters: Parameters }
 }
 
-export const moviesPath = "/api/v1/discover/movies"
-export const seriesPath = "/api/v1/discover/tv"
+/** A Seerr list before its titles are read: what names it, and where Seerr lists its titles. */
+export interface ListedRow extends Source {
+  readonly id: string
+  readonly name: string
+}
+
+const cataloguePath = { movie: "/api/v1/discover/movies", series: "/api/v1/discover/tv" } as const
 
 /** A path with its query: the row's own parameters, then the page. */
-const paged = (path: string, parameters: Readonly<Record<string, string>> = {}) => (page: number) =>
+const paged = (path: string, parameters: Parameters = {}) => (page: number) =>
   `${path}?${new URLSearchParams({ ...parameters, page: String(page) }).toString()}`
+
+/** The titles of a kind's catalogue that `parameters` keep. */
+const discovered = (kind: TitleKind, parameters: Parameters = {}): Source => ({
+  path: paged(cataloguePath[kind], parameters),
+  catalogue: { kind, parameters }
+})
 
 /** The five fixed rows: their id, and where their titles are, `today` (YYYY-MM-DD) dating what is to come. */
 const fixedRows = (today: string): Readonly<Record<number, ListedRow>> => ({
   [SliderType.trending]: { id: "trending", name: say("seerrLists.trending"), path: paged("/api/v1/discover/trending") },
-  [SliderType.popularMovies]: { id: "popularMovies", name: say("seerrLists.popularMovies"), path: paged(moviesPath) },
+  [SliderType.popularMovies]: { id: "popularMovies", name: say("seerrLists.popularMovies"), ...discovered("movie") },
   [SliderType.upcomingMovies]: {
     id: "upcomingMovies",
     name: say("seerrLists.upcomingMovies"),
-    path: paged(moviesPath, { primaryReleaseDateGte: today })
+    ...discovered("movie", { primaryReleaseDateGte: today })
   },
-  [SliderType.popularSeries]: { id: "popularSeries", name: say("seerrLists.popularSeries"), path: paged(seriesPath) },
+  [SliderType.popularSeries]: { id: "popularSeries", name: say("seerrLists.popularSeries"), ...discovered("series") },
   [SliderType.upcomingSeries]: {
     id: "upcomingSeries",
     name: say("seerrLists.upcomingSeries"),
-    path: paged(seriesPath, { firstAirDateGte: today })
+    ...discovered("series", { firstAirDateGte: today })
   }
 })
 
@@ -96,36 +112,41 @@ const fixedRows = (today: string): Readonly<Record<number, ListedRow>> => ({
 const numbers = (data: string) => /^\d+(,\d+)*$/.test(data)
 
 /** A row of streaming services is made of "FR,8": the region, then the service's number. */
-const streamedOn = (path: string) => (data: string): ListedRow["path"] | undefined => {
+const streamedOn = (kind: TitleKind) => (data: string): Source | undefined => {
   const made = /^([A-Za-z]{2}),(\d+)$/.exec(data)
-  return made === null ? undefined : paged(path, { watchRegion: made[1]!, watchProviders: made[2]! })
+  return made === null ? undefined : discovered(kind, { watchRegion: made[1]!, watchProviders: made[2]! })
 }
 
 /** A row filtered by numbers TMDB gives (keywords, genres), under `parameter`. */
-const filteredBy = (path: string, parameter: string) => (data: string) =>
-  numbers(data) ? paged(path, { [parameter]: data }) : undefined
+const filteredBy = (kind: TitleKind, parameter: string) => (data: string): Source | undefined =>
+  numbers(data) ? discovered(kind, { [parameter]: data }) : undefined
 
-/** A row of one studio's or one network's titles: its number is in the path, so nothing but digits. */
-export const madeBy = (path: string) => (data: string) => /^\d+$/.test(data) ? paged(`${path}/${data}`) : undefined
+/** A studio's movies, or a network's series: its number is in the path, so nothing but digits. */
+export const madeBy = (by: "studio" | "network") => (data: string): Source | undefined => {
+  const kind = by === "studio" ? "movie" : "series"
+  return /^\d+$/.test(data)
+    ? { path: paged(`${cataloguePath[kind]}/${by}/${data}`), catalogue: { kind, parameters: { [by]: data } } }
+    : undefined
+}
 
 /** Where each type of row an admin makes lists its titles, from what the row is made of. */
-const customPaths: Readonly<Record<number, (data: string) => ListedRow["path"] | undefined>> = {
-  [SliderType.movieKeyword]: filteredBy(moviesPath, "keywords"),
-  [SliderType.seriesKeyword]: filteredBy(seriesPath, "keywords"),
-  [SliderType.movieGenre]: filteredBy(moviesPath, "genre"),
-  [SliderType.seriesGenre]: filteredBy(seriesPath, "genre"),
-  [SliderType.studio]: madeBy(`${moviesPath}/studio`),
-  [SliderType.network]: madeBy(`${seriesPath}/network`),
-  [SliderType.search]: (data) => paged("/api/v1/search", { query: data }),
-  [SliderType.movieStreaming]: streamedOn(moviesPath),
-  [SliderType.seriesStreaming]: streamedOn(seriesPath)
+const customSources: Readonly<Record<number, (data: string) => Source | undefined>> = {
+  [SliderType.movieKeyword]: filteredBy("movie", "keywords"),
+  [SliderType.seriesKeyword]: filteredBy("series", "keywords"),
+  [SliderType.movieGenre]: filteredBy("movie", "genre"),
+  [SliderType.seriesGenre]: filteredBy("series", "genre"),
+  [SliderType.studio]: madeBy("studio"),
+  [SliderType.network]: madeBy("network"),
+  [SliderType.search]: (data) => ({ path: paged("/api/v1/search", { query: data }) }),
+  [SliderType.movieStreaming]: streamedOn("movie"),
+  [SliderType.seriesStreaming]: streamedOn("series")
 }
 
 /**
  * Where a row its admin made lists its titles, from its type and what it is made of; none for a
  * type that lists no title, one Quai doesn't know, or one whose `data` isn't what its type takes.
  */
-const customPath = (type: number, data: string): ListedRow["path"] | undefined => customPaths[type]?.(data)
+const customSource = (type: number, data: string): Source | undefined => customSources[type]?.(data)
 
 /** The id of a row its admin made: Seerr's number for it. */
 export const customId = (sliderId: number) => `custom-${sliderId}`
@@ -147,8 +168,8 @@ export const listedRows = (sliders: ReadonlyArray<SeerrSlider>, today: string): 
       const name = slider.title?.trim() ?? ""
       const data = slider.data?.trim() ?? ""
       if (name === "" || data === "") return []
-      const path = customPath(slider.type, data)
-      return path === undefined ? [] : [{ id: customId(slider.id), name, path }]
+      const source = customSource(slider.type, data)
+      return source === undefined ? [] : [{ id: customId(slider.id), name, ...source }]
     })
     // A fixed row listed twice (Seerr never does) is one list.
     .filter((row, index, rows) => rows.findIndex((other) => other.id === row.id) === index)
@@ -160,8 +181,121 @@ export const pageSize = 20
 /** The last page read of a list. */
 export const lastPage = listLimit / pageSize
 
-/** Whether a page has one after it: TMDB has more, and the list isn't at its limit. */
-export const hasMore = (titles: SeerrListTitles, page: number) => page < lastPage && page < (titles.totalPages ?? 1)
+/** How many pages a list has, as any of them says: TMDB's, up to the list's limit. */
+export const pageCount = (titles: SeerrListTitles) => Math.min(lastPage, titles.totalPages ?? 1)
+
+/** The votes a title's rating counts from: else one that two people gave 10 is the best of all. */
+const ratedVotes = 100
+
+/** A title a page lists, with what it is sorted and filtered by. */
+export interface ListedTitle {
+  readonly title: SeerrResult
+  readonly genreIds: ReadonlyArray<number>
+  /** Out of 10; none while too few voted for it to say something. */
+  readonly rating: number | undefined
+  /** YYYY-MM-DD; none while TMDB has no date for it. */
+  readonly releaseDate: string | undefined
+}
+
+/** The titles of a page, in Seerr's order. */
+export const listedTitles = (page: SeerrListTitles): ReadonlyArray<ListedTitle> =>
+  page.results.flatMap((result) =>
+    searchResults({ results: [result] }).map((title) => ({
+      title,
+      genreIds: result.genreIds ?? [],
+      rating: (result.voteCount ?? 0) >= ratedVotes ? title.rating : undefined,
+      releaseDate: (title.kind === "movie" ? result.releaseDate : result.firstAirDate) || undefined
+    }))
+  )
+
+/** How an iPhone asks a list's titles: in another order than Seerr's, or some of them only. */
+export interface Narrowing {
+  readonly sort?: SeerrListSort | undefined
+  readonly genre?: number | undefined
+  /** Out of 10. */
+  readonly rating?: number | undefined
+}
+
+export const isNarrowed = (narrowing: Narrowing) => Object.values(narrowing).some((value) => value !== undefined)
+
+/** The votes a title needs to be listed by release date: else what nobody saw fills the list. */
+const releasedVotes = "10"
+
+const dateParameter = { movie: "primaryReleaseDate", series: "firstAirDate" } as const
+const dateOrder = { movie: "primary_release_date", series: "first_air_date" } as const
+
+/** What Seerr is asked for the titles rated so or better, or the best rated first. */
+const ratingParameters = ({ rating, sort }: Narrowing): Parameters => ({
+  ...(rating === undefined ? {} : { voteAverageGte: String(rating) }),
+  ...(sort === "rating" ? { sortBy: "vote_average.desc" } : {}),
+  ...(rating === undefined && sort !== "rating" ? {} : { voteCountGte: String(ratedVotes) })
+})
+
+/**
+ * A row's titles in an order, or some of them: where Seerr lists them so, and what is left to do here on
+ * the titles it lists (`rest`). Seerr does it all on TMDB's whole catalogue, but for Trending and a
+ * search, and for two orders, put on the titles it lists: what is to come by date (alone, it starts with
+ * what nobody waits for), and A to Z (the whole catalogue's is no list anyone reads).
+ */
+export const narrowed = (row: ListedRow, narrowing: Narrowing, today: string): {
+  readonly path: ListedRow["path"]
+  readonly rest: Narrowing
+} => {
+  if (row.catalogue === undefined || !isNarrowed(narrowing)) return { path: row.path, rest: narrowing }
+  const { kind, parameters } = row.catalogue
+  const toCome = `${dateParameter[kind]}Gte` in parameters
+  const byDate = narrowing.sort === "releaseDate"
+  // A genre's own list keeps its genre: TMDB lists the titles that have both.
+  const genres = [parameters.genre, narrowing.genre].filter((genre) => genre !== undefined).join(",")
+  const path = paged(cataloguePath[kind], {
+    ...(byDate && !toCome
+      ? {
+        [`${dateParameter[kind]}Lte`]: today,
+        sortBy: `${dateOrder[kind]}.desc`,
+        voteCountGte: releasedVotes
+      }
+      : {}),
+    ...parameters,
+    ...(genres === "" ? {} : { genre: genres }),
+    ...ratingParameters(narrowing)
+  })
+  return { path, rest: (byDate && toCome) || narrowing.sort === "title" ? { sort: narrowing.sort } : {} }
+}
+
+/** The latest first when it is out, the soonest first when it is to come; a title without a date last. */
+const byReleaseDate = (today: string) => (left: ListedTitle, right: ListedTitle) => {
+  const [first, second] = [left.releaseDate, right.releaseDate]
+  if (first === undefined || second === undefined) {
+    return Number(first === undefined) - Number(second === undefined)
+  }
+  return first > today && second > today ? first.localeCompare(second) : second.localeCompare(first)
+}
+
+/** The leading articles a title sorts without, as the app's `SortTitle` has them: "The Bear" is at B. */
+const article = /^(?:the |an? |les? |la |l['’]|une? )(?=.)/i
+
+const byTitle = new Intl.Collator("en", { numeric: true, sensitivity: "base" })
+
+const orders = (today: string): Readonly<Record<SeerrListSort, (left: ListedTitle, right: ListedTitle) => number>> => ({
+  rating: (left, right) => (right.rating ?? 0) - (left.rating ?? 0),
+  releaseDate: byReleaseDate(today),
+  title: (left, right) => byTitle.compare(left.title.title.replace(article, ""), right.title.title.replace(article, ""))
+})
+
+/** The titles a list has once narrowed, among those Seerr listed; two that tie stay in Seerr's order. */
+export const narrowedTitles = (
+  titles: ReadonlyArray<ListedTitle>,
+  { genre, rating, sort }: Narrowing,
+  today: string
+): ReadonlyArray<ListedTitle> => {
+  const kept = titles.filter(({ genreIds, rating: rated, title }, index) =>
+    (genre === undefined || genreIds.includes(genre)) &&
+    (rating === undefined || (rated ?? 0) >= rating) &&
+    // TMDB may list a title on two pages.
+    titles.findIndex((other) => other.title.kind === title.kind && other.title.tmdbId === title.tmdbId) === index
+  )
+  return sort === undefined ? kept : kept.toSorted(orders(today)[sort])
+}
 
 /**
  * Where a title Seerr lists stands, for the app: in the library by Quai's own library (Radarr and

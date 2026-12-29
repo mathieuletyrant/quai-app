@@ -168,20 +168,18 @@ struct SpottedView: View {
 
     /// The filters on, each a tap away from off.
     private var activeFilters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if show != .everything {
-                    FilterChip(title: show.label) { show = .everything }
-                        .accessibilityLabel("\(show.label) only. Show everything")
-                }
-                if let activeGenre {
-                    FilterChip(title: activeGenre) { genre = nil }
-                        .accessibilityLabel("\(activeGenre) only. Show any genre")
-                }
-                if let activeSource {
-                    FilterChip(title: activeSource) { source = nil }
-                        .accessibilityLabel("\(activeSource) only. Show any source")
-                }
+        FilterChips {
+            if show != .everything {
+                FilterChip(title: show.label) { show = .everything }
+                    .accessibilityLabel("\(show.label) only. Show everything")
+            }
+            if let activeGenre {
+                FilterChip(title: activeGenre) { genre = nil }
+                    .accessibilityLabel("\(activeGenre) only. Show any genre")
+            }
+            if let activeSource {
+                FilterChip(title: activeSource) { source = nil }
+                    .accessibilityLabel("\(activeSource) only. Show any source")
             }
         }
     }

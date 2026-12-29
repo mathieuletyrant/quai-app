@@ -21,9 +21,28 @@ extension Connection {
     /// One of the home's Seerr lists, by its id; nil once Seerr no longer has it.
     func seerrList(_ id: String) -> SeerrList? { seerrLists?.items.first { $0.id == id } }
 
-    /// A Seerr list's next titles: its page `page`, from 2; a studio's or a network's, from 1.
-    func seerrListPage(of id: String, page: Int) async throws -> Components.Schemas.SeerrListPage {
-        try await reading { try await $0.getSeerrListPage(path: .init(id: id), query: .init(page: String(page))).ok.body.json }
+    /// Whether this Quai Home sorts and filters a Seerr list. Temporary (docs/temporary-code.md): one from
+    /// before answers in Seerr's order whatever is asked.
+    var narrowsSeerrLists: Bool { WhatsNew.home(health?.version, has: WhatsNew.narrowedSeerrListsHome) }
+
+    /// A Seerr list's next titles: its page `page`, from 2; a studio's or a network's, or any list's sorted
+    /// or filtered, from 1.
+    func seerrListPage(of id: String, page: Int, asked: SeerrListQuery.Asked = .init()) async throws -> Components.Schemas.SeerrListPage {
+        let query = Operations.GetSeerrListPage.Input.Query(
+            page: String(page),
+            sort: asked.order.asked,
+            genre: asked.genre.map { String($0.id) },
+            rating: asked.rating == .any ? nil : String(Int(asked.rating.rawValue))
+        )
+        return try await reading { try await $0.getSeerrListPage(path: .init(id: id), query: query).ok.body.json }
+    }
+
+    /// The genres a Seerr list is filtered by; nil, to ask again, from a Quai Home that doesn't filter or
+    /// didn't answer, or while Seerr names none.
+    func seerrGenres() async -> SeerrGenres? {
+        if health == nil { await loadHealth() }
+        guard narrowsSeerrLists, let genres = try? await reading({ try await $0.listSeerrGenres().ok.body.json }) else { return nil }
+        return genres.movie.isEmpty && genres.series.isEmpty ? nil : genres
     }
 
     /// The Seerr lists of this iPhone's Search tab: shown, every one, until it chose.

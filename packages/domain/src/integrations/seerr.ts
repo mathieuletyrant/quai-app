@@ -473,6 +473,10 @@ export const SeerrRecommendations = Schema.Struct({ results: Schema.Array(SeerrS
 export const genresPath = (kind: TitleKind) => `/api/v1/genres/${segment(kind)}`
 export const SeerrGenres = Schema.Array(Schema.Struct({ id: Schema.Number, name: Schema.String }))
 
+/** A kind's genres, read: tolerated, as a title or a list does without. */
+export const genresRead = (kind: TitleKind) =>
+  ({ service: "seerr", path: genresPath(kind), schema: SeerrGenres, tolerated: true }) as const
+
 /** A kind's genres, each TMDB number to its name: movies and series don't share them all. */
 export type GenreNames = ReadonlyMap<number, string>
 
@@ -877,7 +881,7 @@ export class Seerr extends Context.Service<Seerr, {
           ),
         genres: (kind) =>
           Effect.map(
-            reads.read({ service: "seerr", path: genresPath(kind), schema: SeerrGenres, tolerated: true }),
+            reads.read(genresRead(kind)),
             (found): GenreNames => new Map(Option.getOrElse(found, () => []).map((genre) => [genre.id, genre.name]))
           ),
         person: (id) =>

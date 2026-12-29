@@ -65,6 +65,17 @@ struct FilterChip: View {
     }
 }
 
+/// The filters on, side by side, scrolling sideways when they don't fit.
+struct FilterChips<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) { content }
+        }
+    }
+}
+
 /// Menus side by side on one glass capsule, each a symbol alone (`MenuIcon`): the Library's sort and
 /// filter, For you's filters on its header. The same button wherever a list is sorted or filtered.
 struct MenuCapsule<Content: View>: View {

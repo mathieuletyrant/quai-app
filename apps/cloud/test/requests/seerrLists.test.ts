@@ -1,10 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type SearchResult } from "@quai/api"
 import {
-  hasMore,
   lastPage,
+  type ListedRow,
   listedRows,
+  listedTitles,
   listLimit,
+  narrowed,
+  narrowedTitles,
+  type Narrowing,
+  pageCount,
   placed,
   type SeerrSlider,
   SliderType
@@ -143,13 +148,132 @@ describe("Seerr lists, from Seerr's rows", () => {
 
   it(`a list ends at ${listLimit} titles, or where TMDB's does`, () => {
     expect(lastPage).toBe(5)
-    expect(hasMore({ totalPages: 500, results: [] }, 1)).toBe(true)
-    expect(hasMore({ totalPages: 500, results: [] }, 4)).toBe(true)
-    expect(hasMore({ totalPages: 500, results: [] }, 5)).toBe(false)
-    expect(hasMore({ totalPages: 2, results: [] }, 2)).toBe(false)
-    expect(hasMore({ totalPages: 1, results: [] }, 1)).toBe(false)
-    expect(hasMore({ results: [] }, 1)).toBe(false)
-    expect(hasMore({ totalPages: null, results: [] }, 1)).toBe(false)
+    expect(pageCount({ totalPages: 500, results: [] })).toBe(5)
+    expect(pageCount({ totalPages: 2, results: [] })).toBe(2)
+    expect(pageCount({ results: [] })).toBe(1)
+    expect(pageCount({ totalPages: null, results: [] })).toBe(1)
+    expect(pageCount({ totalPages: 0, results: [] })).toBe(0)
+  })
+
+  describe("sorted and filtered", () => {
+    const today = "2026-12-09"
+    const rows = listedRows([
+      { id: 1, type: SliderType.trending },
+      { id: 2, type: SliderType.popularMovies },
+      { id: 3, type: SliderType.upcomingSeries },
+      { id: 4, type: SliderType.movieGenre, title: "Horror", data: "27" },
+      { id: 5, type: SliderType.search, title: "Ghibli", data: "ghibli" },
+      { id: 6, type: SliderType.seriesStreaming, title: "On Netflix", data: "FR,8" }
+    ], today)
+    const [trending, popular, upcoming, horror, search, streamed] = rows as [
+      ListedRow,
+      ListedRow,
+      ListedRow,
+      ListedRow,
+      ListedRow,
+      ListedRow
+    ]
+
+    it("in Seerr's order when nothing is asked, or only what isn't", () => {
+      for (const row of rows) {
+        expect(narrowed(row, {}, today).path(1)).toBe(row.path(1))
+        expect(narrowed(row, { sort: undefined, genre: undefined }, today).path(1)).toBe(row.path(1))
+      }
+    })
+
+    it("asked of Seerr with what the row already keeps", () => {
+      // A genre's own list, filtered by another: the titles that have both.
+      expect(narrowed(horror, { genre: 35 }, today).path(1)).toBe("/api/v1/discover/movies?genre=27%2C35&page=1")
+      expect(narrowed(streamed, { rating: 7 }, today).path(2)).toBe(
+        "/api/v1/discover/tv?watchRegion=FR&watchProviders=8&voteAverageGte=7&voteCountGte=100&page=2"
+      )
+      // By date, what isn't out yet stays out; with a rating too, its votes are the ones asked.
+      expect(narrowed(popular, { sort: "releaseDate", rating: 8 }, today).path(1)).toBe(
+        "/api/v1/discover/movies?primaryReleaseDateLte=2026-12-09&sortBy=primary_release_date.desc&voteCountGte=100&voteAverageGte=8&page=1"
+      )
+      expect(narrowed(popular, { sort: "releaseDate" }, today).rest).toEqual({})
+    })
+
+    it("left to Quai: what Seerr only lists, and the dates of what is to come", () => {
+      const asked = { sort: "rating", genre: 18 } as const
+      for (const row of [trending, search]) {
+        expect(narrowed(row, asked, today).path(1)).toBe(row.path(1))
+        expect(narrowed(row, asked, today).rest).toEqual(asked)
+      }
+      const soonest = narrowed(upcoming, { sort: "releaseDate", genre: 18 }, today)
+      expect(soonest.path(1)).toBe("/api/v1/discover/tv?firstAirDateGte=2026-12-09&genre=18&page=1")
+      expect(soonest.rest).toEqual({ sort: "releaseDate" })
+      // A to Z among the titles the list has, not the catalogue's.
+      const byTitle = narrowed(popular, { sort: "title", rating: 7 }, today)
+      expect(byTitle.path(1)).toBe("/api/v1/discover/movies?voteAverageGte=7&voteCountGte=100&page=1")
+      expect(byTitle.rest).toEqual({ sort: "title" })
+    })
+
+    const listed = listedTitles({
+      results: [
+        {
+          id: 1,
+          mediaType: "movie",
+          title: "Out",
+          releaseDate: "2026-01-02",
+          voteAverage: 7,
+          voteCount: 500,
+          genreIds: [18]
+        },
+        { id: 2, mediaType: "tv", name: "Undated", firstAirDate: "", genreIds: null },
+        { id: 3, mediaType: "movie", title: "Later", releaseDate: "2027-05-01", genreIds: [27] },
+        { id: 1, mediaType: "tv", name: "Barely rated", firstAirDate: "2026-06-01", voteAverage: 10, voteCount: 99 },
+        { id: 4, mediaType: "tv", name: "Sooner", firstAirDate: "2027-01-01" },
+        {
+          id: 5,
+          mediaType: "movie",
+          title: "Best",
+          releaseDate: "2020-01-01",
+          voteAverage: 8,
+          voteCount: 100,
+          genreIds: [18, 27]
+        },
+        {
+          id: 5,
+          mediaType: "movie",
+          title: "Best",
+          releaseDate: "2020-01-01",
+          voteAverage: 8,
+          voteCount: 100,
+          genreIds: [18, 27]
+        }
+      ]
+    })
+    const names = (narrowing: Narrowing) => narrowedTitles(listed, narrowing, today).map(({ title }) => title.title)
+
+    it("the best rated first, from enough votes; the others after, in Seerr's order", () => {
+      expect(names({ sort: "rating" })).toEqual(["Best", "Out", "Undated", "Later", "Barely rated", "Sooner"])
+      expect(names({ rating: 7 })).toEqual(["Out", "Best"])
+      expect(names({ rating: 9 })).toEqual([])
+    })
+
+    it("by release date: what is to come from the soonest, then what is out from the latest, undated last", () => {
+      expect(names({ sort: "releaseDate" })).toEqual(["Sooner", "Later", "Barely rated", "Out", "Best", "Undated"])
+    })
+
+    it("A to Z", () => {
+      expect(names({ sort: "title" })).toEqual(["Barely rated", "Best", "Later", "Out", "Sooner", "Undated"])
+      // As the Library: without the leading article, a number as a number.
+      const titles = ["Toy 10", "The Bear", "Élite", "L'Avare", "Toy 2", "A", "Zorro"].map((title, id) => ({
+        id,
+        mediaType: "movie",
+        title
+      }))
+      expect(
+        narrowedTitles(listedTitles({ results: titles }), { sort: "title" }, today).map(({ title }) => title.title)
+      ).toEqual(["A", "L'Avare", "The Bear", "Élite", "Toy 2", "Toy 10", "Zorro"])
+    })
+
+    it("a genre's titles alone, each once", () => {
+      expect(names({ genre: 27 })).toEqual(["Later", "Best"])
+      expect(names({ genre: 1 })).toEqual([])
+      expect(narrowedTitles([], { sort: "rating" }, today)).toEqual([])
+    })
   })
 
   it("where a title stands: the library's word first, then a request waiting, else Seerr's", () => {
@@ -469,6 +593,116 @@ describe("Seerr lists routes", () => {
         answer: (call) => call.path.includes("page=2") ? { status: 500 } : seerr()(call)
       })
       expect(yield* api.page({ params: { id: "trending" }, query: { page: "2" } })).toEqual({ titles: [], more: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("sorted and filtered in Seerr, over the whole catalogue, from the first page, a list's too", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: seerr() })
+      const first = yield* api.page({
+        params: { id: "popularMovies" },
+        query: { page: "1", sort: "rating", genre: 27, rating: 8 }
+      })
+      expect(first.titles.length).toBeGreaterThan(0)
+      expect(first).not.toHaveProperty("unavailable")
+      expect(home.calls.map((call) => call.path)).toContain(
+        "/api/v1/discover/movies?genre=27&voteAverageGte=8&sortBy=vote_average.desc&voteCountGte=100&page=1"
+      )
+      // A network's too: Seerr's own page of it takes neither.
+      yield* api.page({ params: { id: "network-213" }, query: { page: "2", sort: "releaseDate" } })
+      expect(home.calls.map((call) => call.path)).toContain(
+        "/api/v1/discover/tv?firstAirDateLte=2026-12-09&sortBy=first_air_date.desc&voteCountGte=10&network=213&page=2"
+      )
+      for (const [id, page] of [["popularMovies", "6"], ["popularMovies", "0"], ["upcomingMovies", "1"]] as const) {
+        const refused = yield* Effect.flip(api.page({ params: { id }, query: { page, sort: "rating" } }))
+        expect(refused._tag).toBe("NotFound")
+      }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Trending, which Seerr only lists: sorted and filtered by Quai, over all its titles", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: seerr() })
+      const best = yield* api.page({ params: { id: "trending" }, query: { page: "1", sort: "rating" } })
+      // Its five pages are read, a title listed on several counted once; one nobody rated comes last.
+      expect(listReads(home.calls).filter((path) => path.includes("trending"))).toHaveLength(5)
+      expect(best.titles.map((title) => [title.title, title.state])).toEqual([
+        ["Severance", "available"],
+        ["The Bear", "available"],
+        ["Dune: Part Two", "available"],
+        ["Silo", "requestable"],
+        ["Oppenheimer", "requestable"],
+        ["Arrival", "requestable"],
+        ["Sicario", "requested"],
+        ["Paddington in Peru", "requested"],
+        ["Dune: Part Three", "requestable"]
+      ])
+      expect(best.more).toBe(false)
+      const good = yield* api.page({ params: { id: "trending" }, query: { page: "1", rating: 8, sort: "releaseDate" } })
+      expect(good.titles.map((title) => title.title)).toEqual([
+        "Dune: Part Two",
+        "Oppenheimer",
+        "Silo",
+        "The Bear",
+        "Severance"
+      ])
+      // Nothing passes, and that is the answer; the pages were kept.
+      expect(yield* api.page({ params: { id: "trending" }, query: { page: "1", genre: 37 } })).toEqual({
+        titles: [],
+        more: false
+      })
+      expect(listReads(home.calls).filter((path) => path.includes("trending"))).toHaveLength(5)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent on a list sorted or filtered: it says so, as none might have passed", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: (call) => /\/api\/v1\/discover\//.test(call.path) ? { status: 500 } : seerr()(call)
+      })
+      for (const id of ["trending", "popularMovies", "studio-3"]) {
+        expect(yield* api.page({ params: { id }, query: { page: "1", rating: 7 } })).toEqual({
+          titles: [],
+          more: false,
+          unavailable: true
+        })
+      }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent on one page of Trending: no answer rather than one with titles missing unsaid", () =>
+    Effect.gen(function*() {
+      const answers = { down: true }
+      const { api, home } = yield* setUp({
+        services,
+        answer: (call) => answers.down && call.path.includes("trending?page=3") ? { status: 500 } : seerr()(call)
+      })
+      const best = () => api.page({ params: { id: "trending" }, query: { page: "1", sort: "rating" } })
+      expect(yield* best()).toEqual({ titles: [], more: false, unavailable: true })
+      answers.down = false
+      const again = home.calls.length
+      expect((yield* best()).titles).toHaveLength(9)
+      // The pages that came are kept: the missing one alone is asked.
+      expect(listReads(home.calls.slice(again))).toEqual(["/api/v1/discover/trending?page=3"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the genres to filter by, each kind's, kept an hour; none Seerr doesn't name, none without Seerr", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({
+        services,
+        answer: seerr({
+          "seerr GET /api/v1/genres/movie": "seerr/genres-movie.json",
+          "seerr GET /api/v1/genres/tv": { status: 500 }
+        })
+      })
+      const genres = yield* api.genres()
+      expect(genres.movie).toContainEqual({ id: 18, name: "Drama" })
+      expect(genres.series).toEqual([])
+      yield* api.genres()
+      expect(home.calls.filter((call) => call.path === "/api/v1/genres/movie")).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home without Seerr has no genre", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({ services: ["radarr", "sonarr"], answer: seerr() })
+      expect(yield* api.genres()).toEqual({ movie: [], series: [] })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("what is to come is read anew on another day, within the hour too", () =>

@@ -8,6 +8,7 @@ import {
 import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
 
 const torrentsWatchId = watchIdOf("qbittorrent")
+import type { SeerrListTitles } from "@quai/domain/integrations/seerrLists.ts"
 import { machineBetween, withMeasured } from "@quai/domain/services/Machine.ts"
 import { shownHours } from "@quai/domain/services/TransferReadings.ts"
 import { hourMs } from "@quai/domain/storage/DiskReadings.ts"
@@ -71,7 +72,27 @@ const lookedUp = (service: keyof typeof searchFixtures, path?: string): Recordin
 const seerrListed = (popular: string, upcoming: string): Recording => (call) => {
   const query = new URL(call.path, "http://home").searchParams
   const dated = query.has("primaryReleaseDateGte") || query.has("firstAirDateGte")
-  return { json: fixture(dated ? upcoming : popular) }
+  const page = fixture(dated ? upcoming : popular) as SeerrListTitles
+  return { json: { ...page, results: discovered(page.results, query) } }
+}
+
+/** What TMDB does for Seerr of the titles it lists: one genre's, those rated so or better, in the order asked. */
+const discovered = (titles: SeerrListTitles["results"], query: URLSearchParams) => {
+  const genre = query.get("genre")
+  const kept = titles.filter((title) =>
+    (genre === null || title.genreIds?.includes(Number(genre)) === true) &&
+    (title.voteAverage ?? 0) >= Number(query.get("voteAverageGte") ?? 0)
+  )
+  const date = (title: (typeof titles)[number]) => title.releaseDate ?? title.firstAirDate ?? ""
+  switch (query.get("sortBy")) {
+    case "vote_average.desc":
+      return kept.toSorted((left, right) => (right.voteAverage ?? 0) - (left.voteAverage ?? 0))
+    case "primary_release_date.desc":
+    case "first_air_date.desc":
+      return kept.toSorted((left, right) => date(right).localeCompare(date(left)))
+    default:
+      return kept
+  }
 }
 
 /** Radarr's lookup of one movie by its TMDB id (adding it): the search's movie, a 404 for any other. */

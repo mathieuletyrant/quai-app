@@ -158,6 +158,78 @@ struct SeerrListsTests {
         #expect(!list.cameEmpty)
     }
 
+    @Test func aListSortedOrFilteredIsAskedOfQuaiHomeAndTheRestKeptHere() throws {
+        var query = SeerrListQuery()
+        #expect(!query.asked.isNarrowed)
+        #expect(!query.hasChips)
+        // The titles not in the library, and a kind: kept among those read, nothing asked again.
+        query.notInLibrary = true
+        query.kind = .movies
+        #expect(!query.asked.isNarrowed)
+        #expect(query.hasChips)
+        let titles = try list("trending", [title(1, "available"), title(2, "requested"), title(3, "partial", kind: "series"), title(4), title(5, kind: "series")]).titles
+        #expect(query.apply(titles) { $0.state }.map(\.tmdbId) == [2, 4])
+        query.kind = .all
+        #expect(query.apply(titles) { $0.state }.map(\.tmdbId) == [2, 4, 5])
+        // Added since it was read: out at once.
+        #expect(query.apply(titles) { _ in .available }.isEmpty)
+        // An order is asked, and no chip shows it.
+        query = SeerrListQuery()
+        query.asked.order = .rating
+        #expect(query.asked.isNarrowed)
+        #expect(!query.hasChips)
+        #expect(!query.isFiltered)
+        query.kind = .series
+        #expect(query.isFiltered)
+        query.asked = .init(rating: .eight)
+        #expect(query.asked.isNarrowed)
+        #expect(query.hasChips)
+    }
+
+    @Test func theOrdersAListOffers() {
+        #expect(SeerrListOrder.offered(for: "network-213") == [.seerr, .rating, .releaseDate, .title])
+        // Nobody rated what isn't out.
+        #expect(SeerrListOrder.offered(for: "upcomingMovies") == [.seerr, .releaseDate, .title])
+        #expect(SeerrListOrder.allCases.map(\.asked) == [nil, .rating, .releaseDate, .title])
+        #expect(SeerrListOrder.seerr.label(for: "popularMovies") != SeerrListOrder.seerr.label(for: "trending"))
+        #expect(SeerrListOrder.seerr.label(for: "custom-13") == SeerrListOrder.seerr.label(for: "trending"))
+        #expect(SeerrListOrder.releaseDate.label(for: "upcomingSeries") != SeerrListOrder.releaseDate.label(for: "trending"))
+    }
+
+    @Test func aListsGenresAreThoseOfItsKindsByNameEachOnce() throws {
+        let genres = try JSONDecoder().decode(SeerrGenres.self, from: Data(#"{"movie":[{"id":28,"name":"Action"},{"id":27,"name":"Horror"},{"id":18,"name":"Drama"}],"series":[{"id":18,"name":"Drama"},{"id":10762,"name":"Kids"}]}"#.utf8))
+        var query = SeerrListQuery()
+        #expect(query.genres(of: genres, for: [.movie, .series]).map(\.name) == ["Action", "Drama", "Horror", "Kids"])
+        #expect(query.genres(of: genres, for: [.series]).map(\.name) == ["Drama", "Kids"])
+        // Not named, or no title read yet: none to choose.
+        #expect(query.genres(of: nil, for: [.movie]).isEmpty)
+        #expect(query.genres(of: genres, for: []).isEmpty)
+        // Another kind keeps a genre it has, and lets go of the other's.
+        query.asked.genre = genres.movie[2]
+        let series = query.choosing(.series, of: genres, for: [.movie, .series])
+        #expect(series.kind == .series)
+        #expect(series.asked.genre?.name == "Drama")
+        #expect(series.genres(of: genres, for: [.movie, .series]).map(\.name) == ["Drama", "Kids"])
+        query.asked.genre = genres.movie[1]
+        #expect(query.choosing(.series, of: genres, for: [.movie, .series]).asked.genre == nil)
+        #expect(query.choosing(.movies, of: genres, for: [.movie, .series]).asked.genre?.name == "Horror")
+    }
+
+    @Test func aListFilteredWithNoTitleIsNotSeerrBeingSilent() throws {
+        var none = SeerrListPages(from: 1)
+        try none.took(page([], more: false))
+        #expect(!none.unavailable)
+        var silent = SeerrListPages(from: 1)
+        try silent.took(JSONDecoder().decode(Components.Schemas.SeerrListPage.self, from: Data(#"{"titles":[],"more":false,"unavailable":true}"#.utf8)))
+        #expect(silent.unavailable)
+        #expect(!silent.hasMore(after: nil))
+    }
+
+    @Test func aQuaiHomeFromBeforeSortsAndFiltersNoList() {
+        #expect(!WhatsNew.home("3.58.0", has: WhatsNew.narrowedSeerrListsHome))
+        #expect(WhatsNew.home(WhatsNew.narrowedSeerrListsHome, has: WhatsNew.narrowedSeerrListsHome))
+    }
+
     @Test func aQuaiHomeFromBeforeTheSeerrListsIsNotAskedForThem() {
         #expect(!WhatsNew.home("3.54.0", has: WhatsNew.seerrListsHome))
         #expect(WhatsNew.home(WhatsNew.seerrListsHome, has: WhatsNew.seerrListsHome))

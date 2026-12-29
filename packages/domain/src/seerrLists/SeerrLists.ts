@@ -1,15 +1,29 @@
-import type { HomeOffline, SeerrList, SeerrListPage, SeerrLists as Lists } from "@quai/api"
+import type {
+  HomeOffline,
+  SeerrGenres as Genres,
+  SeerrList,
+  SeerrListPage,
+  SeerrLists as Lists,
+  TitleKind
+} from "@quai/api"
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { dayOf } from "../home/Day.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
-import { searchResults, type SeerrResult } from "../integrations/seerr.ts"
+import { genresRead } from "../integrations/seerr.ts"
 import {
-  hasMore,
+  isNarrowed,
   lastPage,
   type ListedRow,
   listedRows,
+  type ListedTitle,
+  listedTitles,
+  narrowed,
+  narrowedTitles,
+  type Narrowing,
+  pageCount,
+  pageSize,
   placed,
   SeerrListTitles,
   slidersRead
@@ -26,8 +40,13 @@ export const seerrListKeptMs = 3600_000
 
 /** A page of a list as Seerr gave it, before the library and the requests place its titles. */
 interface ReadPage {
-  readonly titles: ReadonlyArray<SeerrResult>
+  readonly titles: ReadonlyArray<ListedTitle>
   readonly more: boolean
+}
+
+/** One read, with how many pages its list has. */
+interface CountedPage extends ReadPage {
+  readonly pages: number
 }
 
 /** What was last read at a path, and when (epoch milliseconds). */
@@ -36,7 +55,7 @@ interface Kept<A> {
   readonly at: number
 }
 
-/** How many answers are kept: every list's five pages for a Seerr with many rows, no more. */
+/** How many answers are kept: every list's five pages for a Seerr with many rows, and some sorted or filtered. */
 const keptLimit = 500
 
 /**
@@ -48,11 +67,18 @@ const keptLimit = 500
 export class SeerrLists extends Context.Service<SeerrLists, {
   /** `pull`: Seerr read anew. */
   readonly list: (asked?: { readonly pull?: boolean }) => Effect.Effect<Lists, HomeOffline>
+  /** The genres to filter by; none in a home without Seerr. */
+  readonly genres: Effect.Effect<Genres, HomeOffline>
   /**
    * A list's page after the first (2 to 5), or a studio's or a network's (1 to 5: none comes with the
-   * lists); NotFound for another page, one Seerr no longer has, or no Seerr.
+   * lists); narrowed, sorted or filtered, from 1 for a list too. NotFound for another page, one Seerr no
+   * longer has, or no Seerr.
    */
-  readonly page: (id: string, page: string) => Effect.Effect<SeerrListPage, HomeOffline | HttpApiError.NotFound>
+  readonly page: (
+    id: string,
+    page: string,
+    narrowing?: Narrowing
+  ) => Effect.Effect<SeerrListPage, HomeOffline | HttpApiError.NotFound>
 }>()("quai/SeerrLists") {
   static readonly layer = Layer.effect(
     SeerrLists,
@@ -81,10 +107,13 @@ export class SeerrLists extends Context.Service<SeerrLists, {
           if (Option.isNone(answer)) {
             return { value: Option.map(Option.fromNullishOr(before), (last) => last.value), answered: false }
           }
-          if (kept.size >= keptLimit) {
-            kept.clear()
-          }
           const value = keep(answer.value)
+          // Last in, so the first is the one read the longest ago.
+          kept.delete(read.path)
+          for (const oldest of kept.keys()) {
+            if (kept.size < keptLimit) break
+            kept.delete(oldest)
+          }
           kept.set(read.path, { value, at: now })
           return { value: Option.some(value), answered: true }
         })
@@ -98,21 +127,66 @@ export class SeerrLists extends Context.Service<SeerrLists, {
       const rows = Effect.gen(function*() {
         const today = dayOf(yield* Clock.currentTimeMillis, yield* time.zone)
         const { answered, value } = yield* hourly(slidersRead, (sliders) => sliders)
-        return { rows: Option.map(value, (sliders) => ({ sliders, lists: listedRows(sliders, today) })), answered }
+        return {
+          rows: Option.map(value, (sliders) => ({ sliders, lists: listedRows(sliders, today) })),
+          answered,
+          today
+        }
       })
 
       /**
        * A page of a row; the titles are tolerated: TMDB failing a list says nothing of Seerr's health.
        * `ask` false: Seerr didn't list its rows a moment ago, so it is asked nothing more.
        */
-      const pageOf = (row: ListedRow, page: number, ask = true) =>
+      const pageOf = (row: Pick<ListedRow, "path">, page: number, ask = true) =>
         Effect.map(
           hourly(
             { service: "seerr", path: row.path(page), schema: SeerrListTitles, tolerated: true },
-            (titles): ReadPage => ({ titles: searchResults(titles), more: hasMore(titles, page) }),
+            (titles): CountedPage => {
+              const pages = pageCount(titles)
+              return { titles: listedTitles(titles), more: page < pages, pages }
+            },
             ask
           ),
           ({ answered, value }) => ({ answered, page: value })
+        )
+
+      /**
+       * Every title a row lists, up to its limit; none when Seerr didn't answer one of its pages: sorted
+       * or filtered without it, titles would be missing unsaid. The pages that came are kept for the next ask.
+       */
+      const everyTitle = (row: Pick<ListedRow, "path">) =>
+        Effect.gen(function*() {
+          const first = (yield* pageOf(row, 1)).page
+          if (Option.isNone(first)) return Option.none<ReadonlyArray<ListedTitle>>()
+          const others = yield* Effect.forEach(
+            Array.from({ length: Math.max(0, first.value.pages - 1) }, (_, index) => index + 2),
+            (page) => Effect.map(pageOf(row, page), (read) => read.page),
+            { concurrency: 4 }
+          )
+          return Option.map(Option.all([first, ...others]), (pages) => pages.flatMap((page) => page.titles))
+        })
+
+      /** A page of a row in the order, and with the filters, an iPhone asked: Seerr's work, then Quai's on what it lists. */
+      const narrowedPage = (row: ListedRow, page: number, narrowing: Narrowing, today: string) =>
+        Effect.gen(function*() {
+          const { path, rest } = narrowed(row, narrowing, today)
+          if (!isNarrowed(rest)) return (yield* pageOf({ path }, page)).page
+          const end = page * pageSize
+          return Option.map(yield* everyTitle({ path }), (every): ReadPage => {
+            const titles = narrowedTitles(every, rest, today)
+            return { titles: titles.slice(end - pageSize, end), more: titles.length > end }
+          })
+        })
+
+      /** A kind's genres to filter by, in Seerr's order; none while Seerr doesn't name them. */
+      const genresOf = (kind: TitleKind) =>
+        Effect.map(
+          hourly(
+            genresRead(kind),
+            (genres) => genres
+          ),
+          ({ value }) => Option.getOrElse(value, () => [])
         )
 
       /** Places a page's titles: the library's and the requests waiting, as they are now. */
@@ -120,7 +194,10 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         const [{ held }, asked] = yield* Effect.all([heldInLibrary(reads), requests.requested], {
           concurrency: "unbounded"
         })
-        return (page: ReadPage) => ({ titles: page.titles.map((title) => placed(title, held, asked)), more: page.more })
+        return (page: ReadPage) => ({
+          titles: page.titles.map(({ title }) => placed(title, held, asked)),
+          more: page.more
+        })
       })
 
       return {
@@ -152,21 +229,29 @@ export class SeerrLists extends Context.Service<SeerrLists, {
             return { items, ...shownLogos(sliders), status: silent ? "unavailable" : "ok" }
           }),
 
-        page: (id, raw) =>
+        genres: Effect.gen(function*() {
+          if (!(yield* reaches)) return { movie: [], series: [] }
+          return yield* Effect.all({ movie: genresOf("movie"), series: genresOf("series") }, { concurrency: 2 })
+        }),
+
+        page: (id, raw, narrowing = {}) =>
           Effect.gen(function*() {
             const page = Number(raw)
             if (!/^\d+$/.test(raw) || page < 1 || page > lastPage || !(yield* reaches)) {
               return yield* Effect.fail(new HttpApiError.NotFound())
             }
-            const { lists, sliders } = Option.getOrElse((yield* rows).rows, () => ({ lists: [], sliders: [] }))
-            // A list's first page came with it.
-            const list = page === 1 ? undefined : lists.find((row) => row.id === id)
+            const read = yield* rows
+            const { lists, sliders } = Option.getOrElse(read.rows, () => ({ lists: [], sliders: [] }))
+            // A list's first page came with it, in Seerr's order.
+            const list = page === 1 && !isNarrowed(narrowing) ? undefined : lists.find((row) => row.id === id)
             const titles = list ?? logoTitles(sliders, id)
             if (titles === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
-            const read = (yield* pageOf(titles, page)).page
+            const listed = yield* narrowedPage(titles, page, narrowing, read.today)
             // Seerr silent on a page never read: the list ends where it is.
-            if (Option.isNone(read)) return { titles: [], more: false }
-            return (yield* placing)(read.value)
+            if (Option.isNone(listed)) {
+              return { titles: [], more: false, ...(isNarrowed(narrowing) ? { unavailable: true } : {}) }
+            }
+            return (yield* placing)(listed.value)
           })
       }
     })
