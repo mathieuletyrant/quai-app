@@ -211,8 +211,13 @@ describe("the demo home", () => {
       const { library, servicesTile } = yield* HttpApiTest.groups(QuaiApi, ["library", "servicesTile"]).pipe(
         Effect.provide(iPhoneAuth(token, {
           privateKey: key.privateKey,
-          // As the app of today: it reads a service's container.
-          change: (signed) => HttpClientRequest.setHeader(signed, appReadsHeader, appReads.restart)
+          // As the app of today: it reads a service's container, and its files' names.
+          change: (signed) =>
+            HttpClientRequest.setHeader(
+              signed,
+              appReadsHeader,
+              `${appReads.restart},${appReads.titleFiles}`
+            )
         }))
       )
       // Restart: Radarr restarts for a few seconds, then it is back.
@@ -236,7 +241,11 @@ describe("the demo home", () => {
       expect(items.length).toBeGreaterThan(0)
       const pages = yield* Effect.forEach(items, (item) => library.title({ params: { id: item.id } }))
       const byId = new Map(pages.map((page) => [page.id, page]))
-      expect(byId.get("movie:57")?.file).toMatchObject({ quality: "Bluray-1080p", audioLanguages: ["fr", "en"] })
+      expect(byId.get("movie:57")?.file).toMatchObject({
+        name: "Sintel.2010.MULTi.1080p.BluRay.x264-DEMO.mkv",
+        quality: "Bluray-1080p",
+        audioLanguages: ["fr", "en"]
+      })
       // Harbor Lights misses its season 2's last two episodes; Northbound is whole.
       expect(
         byId.get("series:3")?.seasons?.map((
