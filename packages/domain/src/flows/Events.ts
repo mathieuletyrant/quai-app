@@ -63,14 +63,14 @@ export const narrowsLookup = (current: MediaLookup | null, incoming: MediaLookup
     incoming.episodes.every((episode) => known.has(episodeKey(episode)))
 }
 
-/**
- * What one activity follows. `key` is unique per subject: `movie:tmdb:1`, `playback:<session>:<item>`
- * (Plex's: `playback:plex:<session>:<item>`, Silo's: `playback:silo:<session>:<item>`), `request:12`.
- */
 /** Whether a playback's player takes a button: any, when its media server doesn't say which. */
 export const takesButton = (controls: ReadonlyArray<PlaybackAction> | undefined, action: ActionType) =>
   controls === undefined || controls.some((taken) => taken === action)
 
+/**
+ * What one activity follows. `key` is unique per subject: `movie:tmdb:1`, `playback:<session>:<item>`
+ * (Plex's: `playback:plex:<session>:<item>`, Silo's: `playback:silo:<session>:<item>`), `request:12`.
+ */
 export type Subject =
   | {
     readonly kind: "media"

@@ -137,6 +137,9 @@ describe("Plex sessions", () => {
     expect(of({ size: 0 })).toEqual(Option.some([]))
     // Some, under a name Quai doesn't know: not "none".
     expect(of({ size: 2, Client: [] })).toEqual(Option.none())
+    // Nothing said at all: not "none" either.
+    expect(of({})).toEqual(Option.none())
+    expect(clientsRead.keptMs).toBe(plexServer.playingRead.keptMs)
   })
 
   it("nothing plays: Plex leaves the list out, which is none, not an answer Quai can't read", () => {

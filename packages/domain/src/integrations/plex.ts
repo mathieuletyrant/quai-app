@@ -219,7 +219,7 @@ export const Clients = Schema.Struct({
     size: Schema.optional(Schema.Number),
     Server: Schema.optional(Schema.Array(Client))
   })
-}).check(Schema.makeFilter(({ MediaContainer: { Server, size } }) => Server !== undefined || (size ?? 0) === 0))
+}).check(Schema.makeFilter(({ MediaContainer: { Server, size } }) => Server !== undefined || size === 0))
 
 /** The players Plex passes a command to, by their machine identifiers. */
 export const controllableOf = (clients: typeof Clients.Type): ReadonlyArray<string> =>
@@ -234,7 +234,9 @@ export const clientsRead: Read<ReadonlyArray<string>> = {
   service: "plex",
   path: "/clients",
   schema: readAs(Clients, Players, controllableOf),
-  tolerated: true
+  tolerated: true,
+  // As the sessions they go with: an app opened a moment ago advertises itself since.
+  keptMs: movingAnswerKeptMs
 }
 
 const Files = container(Schema.Struct({ ratingKey: Id, Media: Schema.optional(Schema.Unknown) }))
