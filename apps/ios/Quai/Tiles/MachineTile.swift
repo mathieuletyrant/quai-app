@@ -280,12 +280,18 @@ struct MachineTile: View {
     /// Without a ring, the small tile is about the first of the others.
     private var headline: MachineMeasure? { ringed.isEmpty ? measures.first : nil }
 
+    /// The small tile's temperature, beside its rings: in the processor's color, which is the header's symbol's and
+    /// dot's too. Its own color is for where its name is written.
+    var headerFigure: TileHeaderFigure? {
+        guard measures.contains(.temperature), headline == nil else { return nil }
+        return TileHeaderFigure(text: reading.temperatureLine, color: MachineMeasure.cpu.color)
+    }
+
     private var smallBody: some View {
         SquareTile {
             TileHeader(
                 title: String(localized: "Machine"), systemImage: Self.symbol, color: Palette.machine, follows: follows,
-                figure: measures.contains(.temperature) && headline == nil
-                    ? TileHeaderFigure(text: reading.temperatureLine, color: MachineMeasure.temperature.color) : nil
+                figure: headerFigure
             )
             Spacer(minLength: 4)
             if let headline {

@@ -240,7 +240,7 @@ struct TileHeader: View {
 }
 
 /// A figure in a tile's header, in its color.
-struct TileHeaderFigure {
+struct TileHeaderFigure: Equatable {
     let text: String
     let color: Color
 }

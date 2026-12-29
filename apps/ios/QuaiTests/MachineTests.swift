@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Quai
 
@@ -51,6 +52,16 @@ struct MachineTests {
         #expect(MachineTile.rows(reading.measures) == [[.cpu, .memory], [.temperature, .network]])
         #expect(MachineTile.rows([.cpu, .memory, .network]) == [[.cpu, .memory], [.network]])
         #expect(MachineTile.rows([]).isEmpty)
+    }
+
+    @MainActor @Test func theSmallTilesTemperatureIsInTheProcessorsColorBesideItsRings() throws {
+        let reading = try #require(MachineReading(machine(temperature: 60)))
+        func figure(_ measures: [MachineMeasure]) -> TileHeaderFigure? { MachineTile(reading: reading, measures: measures, small: true).headerFigure }
+        #expect(figure(reading.measures) == TileHeaderFigure(text: Format.degrees(60), color: Palette.machine))
+        #expect(figure([.memory, .temperature])?.color == Palette.machine)
+        // Taken off, or alone: the tile is about it, in large.
+        #expect(figure([.cpu, .memory]) == nil)
+        #expect(figure([.temperature]) == nil)
     }
 
     @Test func theTemperaturesCurveGoesFromTwentyToAHundredDegrees() throws {
