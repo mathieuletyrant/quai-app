@@ -5780,16 +5780,6 @@
         }
       }
     },
-    "Gone from Radarr and Sonarr, kept only to seed." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disparus de Radarr et Sonarr, gardés seulement pour le seed."
-          }
-        }
-      }
-    },
     "Grab" : {
       "localizations" : {
         "fr" : {
@@ -9406,16 +9396,6 @@
         }
       }
     },
-    "Removed, their ratio and bonus points stop." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une fois retirés, leur ratio et leurs points bonus s'arrêtent."
-          }
-        }
-      }
-    },
     "Reported" : {
       "localizations" : {
         "fr" : {
@@ -9842,16 +9822,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nettoyage des seeds"
-          }
-        }
-      }
-    },
-    "Seed time: each title's least-seeded torrent." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durée de seed : le torrent le moins longtemps en seed de chaque titre."
           }
         }
       }

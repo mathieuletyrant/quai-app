@@ -357,8 +357,8 @@ struct SeedTimeLabel: View {
     }
 }
 
-/// Free up space's top, over the first poster's colors: what comes back, in large, beside the posters, how much
-/// of it is ticked, what the list is, and what its clock and a removal mean.
+/// Free up space's top, over the first poster's colors: what comes back, in large, beside the posters, and how much
+/// of it is ticked.
 struct FreeUpSpaceSummary: View {
     let list: Components.Schemas.SeedingOnly
     let chosenBytes: Double
@@ -392,29 +392,9 @@ struct FreeUpSpaceSummary: View {
             ProgressBar(value: list.sizeBytes > 0 ? chosenBytes / list.sizeBytes : 0, color: Palette.accent, height: 8)
                 // Select all's bar says how many are ticked, and Remove their size.
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Gone from Radarr and Sonarr, kept only to seed.")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                hint("clock", String(localized: "Seed time: each title's least-seeded torrent."))
-                hint("chart.line.uptrend.xyaxis", String(localized: "Removed, their ratio and bonus points stop."))
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-
-    private func hint(_ systemImage: String, _ text: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.system(.caption, weight: .semibold))
-                .foregroundStyle(Palette.storage)
-                .frame(width: 16)
-            Text(text)
-                .font(QuaiFont.caption)
-                .foregroundStyle(Palette.primaryText.opacity(0.8))
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
 
