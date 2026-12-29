@@ -120,7 +120,7 @@ forwarded port, so nothing shows that anything goes through it, WireGuard being 
 its address up once each time its tunnel starts: a lookup that failed leaves a working VPN without
 one, which its forwarded port then shows is up), where it comes out (its address, and its city and country when Gluetun
 found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
-provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), on Gluetun's row of the Services screen, which unfolds to the last two (`VpnState`;
+provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), on Gluetun's tile at the top of the Services screen, which unfolds to the address and the port (`VpnState`;
 an app from before it reads `ServiceState.details`, under Gluetun).
 On the Home, up it is a line of the Services tile, with where it comes out. Down, that line says so
 and the *VPN tile* comes before every other tile, in Gluetun's word and since when: it opens the

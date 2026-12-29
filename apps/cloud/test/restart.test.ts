@@ -70,6 +70,11 @@ const containerOf = (overview: ServicesOverview, service: string) =>
 
 const restarts = (home: FakeHome) => home.received.filter((use) => use._tag === "ContainerRestart")
 
+const linesOf = (kind: string) =>
+  Effect.gen(function*() {
+    return (yield* (yield* Journal).since(undefined)).entries.filter((entry) => entry.kind === kind)
+  })
+
 describe("still restarting", () => {
   const asked = { since: 1000, done: true }
 
@@ -208,24 +213,58 @@ describe("POST /api/services/:service/restart", () => {
       expect(yield* Effect.flip(api.restart({ params: { service: "radarr" } }))).toMatchObject({ _tag: "HomeOffline" })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("asked twice at once, Docker restarts it once", () =>
+  it.effect("asked twice at once, Docker restarts it once, and each is told once it is done, with its journal line", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ containers: ["radarr"], restartContainer: () => ({ afterMs: 8000 }) })
       const first = yield* Effect.forkChild(api.restart({ params: { service: "radarr" } }))
       yield* TestClock.adjust(1000)
-      yield* api.restart({ params: { service: "radarr" } })
-      yield* TestClock.adjust(8000)
+      const second = yield* Effect.forkChild(api.restart({ params: { service: "radarr" } }))
+      yield* TestClock.adjust(1000)
+      expect(second.pollUnsafe()).toBeUndefined()
+      yield* TestClock.adjust(6000)
       yield* Fiber.join(first)
+      yield* Fiber.join(second)
       expect(restarts(home)).toHaveLength(1)
+      expect(yield* linesOf("service.restart")).toHaveLength(2)
+      // Done: asked again, Docker restarts it again.
+      const later = yield* Effect.forkChild(api.restart({ params: { service: "radarr" } }))
+      yield* TestClock.adjust(8000)
+      yield* Fiber.join(later)
+      expect(restarts(home)).toHaveLength(2)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("given up while Docker works (the iPhone stopped waiting): the row isn't restarting", () =>
+  it.effect("asked twice at once and refused by Docker: both hear why", () =>
     Effect.gen(function*() {
-      const { api } = yield* phoneOn({ containers: ["radarr"], restartContainer: () => ({ afterMs: 60_000 }) })
+      const { api } = yield* phoneOn({
+        containers: ["radarr"],
+        restartContainer: () => ({ afterMs: 2000, refused: "container is paused" })
+      })
+      const ask = Effect.forkChild(Effect.flip(api.restart({ params: { service: "radarr" } })))
+      const first = yield* ask
+      yield* TestClock.adjust(1000)
+      const second = yield* ask
+      yield* TestClock.adjust(1000)
+      expect(yield* Fiber.join(first)).toMatchObject({ _tag: "CantRestart" })
+      expect(yield* Fiber.join(second)).toMatchObject({ _tag: "CantRestart" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("given up while Docker works (the iPhone stopped waiting): still restarting, and its journal line comes", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        containers: ["radarr"],
+        restartContainer: () => ({ afterMs: 30_000 })
+      })
+      const since = yield* Clock.currentTimeMillis
       const going = yield* Effect.forkChild(api.restart({ params: { service: "radarr" } }))
       yield* TestClock.adjust(1000)
       yield* Fiber.interrupt(going)
-      expect(containerOf(yield* api.overview({ query: { read: "now" } }), "radarr")).toEqual({})
+      const now = Effect.map(api.overview({ query: { read: "now" } }), (overview) => containerOf(overview, "radarr"))
+      expect(yield* now).toEqual({ restartingSince: since })
+      expect(yield* linesOf("service.restart")).toHaveLength(0)
+      yield* TestClock.adjust(29_000)
+      expect(yield* now).toEqual({})
+      expect(yield* linesOf("service.restart")).toHaveLength(1)
+      expect(restarts(home)).toHaveLength(1)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an app from before Restart reads no container: one would fail its whole answer", () =>

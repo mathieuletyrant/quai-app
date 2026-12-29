@@ -1144,6 +1144,46 @@
         }
       }
     },
+    "%lld answer" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld answers"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld answer"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld répond"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld répondent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld clients" : {
       "localizations" : {
         "en" : {
@@ -3408,6 +3448,16 @@
         }
       }
     },
+    "answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "répondent"
+          }
+        }
+      }
+    },
     "Answer a request" : {
       "localizations" : {
         "fr" : {
@@ -4880,6 +4930,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disney, A24, Netflix, HBO : touchez un logo dans l'onglet Recherche pour voir ses titres, et ceux que vous avez."
+          }
+        }
+      }
+    },
+    "doesn't answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne répond pas"
+          }
+        }
+      }
+    },
+    "don't answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne répondent pas"
           }
         }
       }
@@ -6432,6 +6502,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agrandir %@ en très grande"
+          }
+        }
+      }
+    },
+    "Media servers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveurs multimédias"
           }
         }
       }
@@ -8859,6 +8939,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redémarrer"
+          }
+        }
+      }
+    },
+    "Restart %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer %@"
           }
         }
       }

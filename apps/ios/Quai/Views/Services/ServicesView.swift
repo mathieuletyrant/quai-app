@@ -31,38 +31,53 @@ extension Components.Schemas.ServiceState: Identifiable {
         return now.timeIntervalSince1970 * 1000 - since < 120_000
     }
 
-    /// What its row says under its name, and whether in the alert red: that it restarts, since when it doesn't
-    /// answer, or Gluetun's VPN. Nothing for a service that answers and has no more to say.
-    func rowLine(vpn: Components.Schemas.VpnState?, restarting: Bool) -> (text: String, alert: Bool)? {
+    /// What its row says under its name, and whether in the alert red: that it restarts, or since when it doesn't
+    /// answer. Nothing for a service that answers.
+    func rowLine(restarting: Bool) -> (text: String, alert: Bool)? {
         if restarting { return (String(localized: "Restarting…"), false) }
-        if !answers { return (stateLine, true) }
-        guard service == .gluetun, let vpn else { return nil }
-        return (vpn.stateLine, !vpn.up)
+        return answers ? nil : (stateLine, true)
     }
 }
 
-/// The Services screen's groups, in its order, as the console's Services page has them: what fills the library,
-/// what downloads, what plays, the VPN.
-enum ServiceGroups {
-    static let all: [[String]] = [
-        ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"],
-        ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd", "nzbget"],
-        ["jellyfin", "plex", "silo"],
-        ["gluetun"],
-    ]
+/// A group of the Services screen: the services that do the same, under its title.
+struct ServiceGroup: Identifiable {
+    let title: String
+    let services: [String]
+    var items: [ServiceState] = []
+    var id: String { title }
+
+    /// In the screen's order, as the console's Services page has them: what fills the library, what downloads,
+    /// what plays, the VPN.
+    static var all: [ServiceGroup] {
+        [
+            .init(title: String(localized: "Library"), services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"]),
+            .init(title: String(localized: "Downloads"), services: ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd", "nzbget"]),
+            .init(title: String(localized: "Media servers"), services: ["jellyfin", "plex", "silo"]),
+            .init(title: "VPN", services: ["gluetun"]),
+        ]
+    }
 }
 
 extension Components.Schemas.ServicesOverview {
     var notAnswering: [ServiceState] { items.filter { !$0.answers } }
 
-    /// The Services screen's list: the services that don't answer first, then the others by group
-    /// (`ServiceGroups`). One that restarts keeps its place among those, answering or not: its row doesn't move twice.
-    var groups: [[ServiceState]] {
-        let down = items.filter { !$0.answers && !$0.isRestarting }
-        let others = items.filter { $0.answers || $0.isRestarting }
-        let known = Set(ServiceGroups.all.joined())
-        let grouped = ServiceGroups.all.map { group in others.filter { group.contains($0.id) } }
-        return ([down] + grouped + [others.filter { !known.contains($0.id) }]).filter { !$0.isEmpty }
+    /// The VPN the screen's summary shows: Gluetun answers, and said it.
+    var summedUpVpn: Components.Schemas.VpnState? {
+        items.contains { $0.service == .gluetun && $0.answers } ? vpn : nil
+    }
+
+    /// The Services screen's list, by group. A service that doesn't answer comes first in its group, and its group
+    /// before the others; one that restarts keeps its place. Gluetun is in the summary, when that shows its VPN.
+    var groups: [ServiceGroup] {
+        let listed = items.filter { summedUpVpn == nil || $0.service != .gluetun }
+        func isDown(_ item: ServiceState) -> Bool { !item.answers && !item.isRestarting }
+        let filled = ServiceGroup.all.compactMap { group -> ServiceGroup? in
+            var group = group
+            let own = group.services.flatMap { service in listed.filter { $0.id == service } }
+            group.items = own.filter(isDown) + own.filter { !isDown($0) }
+            return own.isEmpty ? nil : group
+        }
+        return filled.filter { $0.items.contains(where: isDown) } + filled.filter { !$0.items.contains(where: isDown) }
     }
 
     /// "All 7 answer", "6 of 7 answer".
@@ -100,9 +115,9 @@ extension Asking {
     }
 }
 
-/// The Services screen, behind the tile: a list, the services that don't answer first, then the others by what
-/// they do. A row: the service's state, its site in a tap (at its address at home when it answers
-/// there, else from outside), and its menu, where Restart is.
+/// The Services screen, behind the tile: how many services answer and the home's VPN (`ServicesSummary`), then every
+/// service by what it does. A row: its site in a tap (at its address at home when it answers there, else from
+/// outside), and its menu, where Restart is; not answering, since when, and Restart itself.
 struct ServicesView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
@@ -114,17 +129,17 @@ struct ServicesView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: String(localized: "Services"), subtitle: connection.services?.headline)
+            ScreenHeader(title: String(localized: "Services"), subtitle: connection.services.flatMap { $0.summedUpVpn == nil ? $0.headline : nil })
         } content: {
             // Never empty: its notes are its services.
             ReadStates(\.services, failing: String(localized: "Can't load the services"), isEmpty: false) {
                 if let services = connection.services {
-                    ForEach(services.groups, id: \.first?.id) { group in
-                        GroupedSection {
-                            ForEach(group) { item in
+                    if let vpn = services.summedUpVpn { ServicesSummary(services: services, vpn: vpn) }
+                    ForEach(services.groups) { group in
+                        GroupedSection(header: group.title) {
+                            ForEach(group.items) { item in
                                 ServiceRow(
                                     item: item,
-                                    vpn: services.vpn,
                                     opening: siteOpening.isOpening(item.id),
                                     restarting: item.isRestarting || asking.isWaiting(for: item.id),
                                     open: open,
@@ -160,62 +175,43 @@ struct ServicesView: View {
     }
 }
 
-/// One service on the Services screen: its symbol with a dot for its state, its name, what it has to say under
-/// it, and its menu (Open, Restart), a long press away too. A tap opens its site; Gluetun's row
-/// unfolds to its VPN's address and the port forwarded, and, its VPN down, opens the Alerts, where Restart the VPN is.
+/// One service on the Services screen: its symbol, its name, and its menu (Open, Restart), a long press away too.
+/// A tap opens its site. Not answering, since when in the alert red, and Restart in the menu's place.
 private struct ServiceRow: View {
     let item: ServiceState
-    /// The home's VPN, which Gluetun's row says.
-    let vpn: Components.Schemas.VpnState?
     let opening: Bool
     /// Docker restarts it, or it doesn't answer again yet.
     let restarting: Bool
     let open: (ServiceState) -> Void
     let restart: () -> Void
     @State private var confirmingRestart = false
-    @State private var unfolded = false
 
-    private var ownVpn: Components.Schemas.VpnState? { item.service == .gluetun ? vpn : nil }
-    private var line: (text: String, alert: Bool)? { item.rowLine(vpn: vpn, restarting: restarting) }
     private var hasActions: Bool { item.hasSite || item.canRestart }
-    /// What unfolds: where the VPN comes out, while it is up and Gluetun said it.
-    private var unfolds: Bool { ownVpn?.up == true && (ownVpn?.address != nil || ownVpn?.port != nil) }
-
-    private var dot: Color {
-        if restarting { return Palette.tertiaryText }
-        return item.answers && ownVpn?.up != false ? Palette.ok : Palette.alert
-    }
+    private var offersRestart: Bool { !item.answers && !restarting && item.canRestart }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                main
-                if hasActions { menu }
-            }
-            // The row alone lifts under a long press, with the tile's own colour behind it.
-            .background(Palette.tile)
-            .contentShape(.contextMenuPreview, Rectangle())
-            .contextMenu { actions }
-            .confirmsRestart(of: item.name, isPresented: $confirmingRestart, restart: restart)
-            if unfolded, unfolds, let ownVpn {
-                if let address = ownVpn.address { detail(String(localized: "Address"), address) }
-                if let port = ownVpn.port { detail(String(localized: "Forwarded port"), port) }
+        HStack(spacing: 0) {
+            main
+            if offersRestart {
+                Button("Restart") { confirmingRestart = true }
+                    .buttonStyle(FixButtonStyle(prominent: false))
+                    .fixedSize()
+                    .padding(.trailing, 14)
+                    .accessibilityLabel("Restart \(item.name)")
+            } else if hasActions {
+                menu
             }
         }
+        // The row alone lifts under a long press, with the tile's own colour behind it.
+        .background(Palette.tile)
+        .contentShape(.contextMenuPreview, Rectangle())
+        .contextMenu { actions }
+        .confirmsRestart(of: item.name, isPresented: $confirmingRestart, restart: restart)
     }
 
     /// The row but its menu: what a tap is for.
     @ViewBuilder private var main: some View {
-        if unfolds {
-            Button { withAnimation(.snappy) { unfolded.toggle() } } label: { label }
-                .buttonStyle(TileButtonStyle(isPart: true))
-                .accessibilityHint("Shows its address and the port forwarded")
-                .accessibilityAddTraits(unfolded ? .isSelected : [])
-        } else if let ownVpn, !ownVpn.up, item.answers {
-            NavigationLink { AlertsView() } label: { label }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens the alerts, where the VPN restarts")
-        } else if item.hasSite {
+        if item.hasSite {
             Button { open(item) } label: { label }
                 .buttonStyle(TileButtonStyle(isPart: true))
                 .disabled(opening)
@@ -228,16 +224,19 @@ private struct ServiceRow: View {
 
     private var label: some View {
         HStack(spacing: 12) {
-            ServiceSymbol(service: item.id, dot: dot)
+            SymbolSquare(systemImage: ServiceLook.symbol(item.id), color: ServiceLook.color(item.id), size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                    .font(QuaiFont.body)
+                    .font(QuaiFont.body.weight(.semibold))
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(1)
-                if let line {
-                    Text(line.text)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(line.alert ? Palette.alert : Palette.secondaryText)
+                if let line = item.rowLine(restarting: restarting) {
+                    HStack(spacing: 6) {
+                        if line.alert { Circle().fill(Palette.alert).frame(width: 7, height: 7) }
+                        Text(line.text)
+                    }
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(line.alert ? Palette.alert : Palette.secondaryText)
                 }
             }
             Spacer(minLength: 8)
@@ -269,33 +268,5 @@ private struct ServiceRow: View {
             Button { confirmingRestart = true } label: { Label("Restart", systemImage: "arrow.clockwise") }
                 .disabled(restarting)
         }
-    }
-
-    private func detail(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Palette.separator).frame(height: 1)
-            ListRow(title: title, value: value).textSelection(.enabled)
-        }
-    }
-}
-
-/// A service's symbol in its colour, with a dot for its state at its corner.
-private struct ServiceSymbol: View {
-    let service: String
-    let dot: Color
-
-    var body: some View {
-        Image(systemName: ServiceLook.symbol(service))
-            .font(.system(.subheadline, weight: .semibold))
-            .foregroundStyle(ServiceLook.color(service))
-            .frame(width: 34, height: 34)
-            .background(ServiceLook.color(service).opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(alignment: .bottomTrailing) {
-                Circle().fill(dot)
-                    .frame(width: 10, height: 10)
-                    .overlay(Circle().strokeBorder(Palette.tile, lineWidth: 2))
-                    .offset(x: 3, y: 3)
-            }
-            .accessibilityHidden(true)
     }
 }

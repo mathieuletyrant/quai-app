@@ -1,5 +1,5 @@
 import { CantRestart, type HomeProtocol, journalSourceNames, say, type ServiceContainer } from "@quai/api"
-import { Clock, Context, Effect, Exit, Layer } from "effect"
+import { Clock, Context, Effect, Exit, Fiber, Layer } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeLink } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -53,12 +53,37 @@ export class Restart extends Context.Service<Restart, {
       const link = yield* HomeLink
       const reads = yield* HomeReads
       const journal = yield* Journal
+      const scope = yield* Effect.scope
       const asked = new Map<HomeService, Asked>()
+      /** The restarts Docker works on now. */
+      const going = new Map<HomeService, Fiber.Fiber<void, CantRestart>>()
 
       const found = Effect.map(
         Effect.orElseSucceed(link.containers, (): ReadonlyArray<HomeService> => []),
         (services) => services.filter(restartable)
       )
+
+      const start = (service: HomeService, since: number) =>
+        Effect.gen(function*() {
+          asked.set(service, { since, done: false })
+          const restart = link.restartContainer(service).pipe(
+            Effect.mapError((error) =>
+              new CantRestart({ message: say("restart.dockerSaid", { message: error.message }) })
+            ),
+            // What it answered before is of the container that is gone.
+            Effect.andThen(reads.forget(service)),
+            Effect.onExit((exit) =>
+              Effect.sync(() => {
+                going.delete(service)
+                if (Exit.isSuccess(exit)) asked.set(service, { since, done: true })
+                else asked.delete(service)
+              })
+            )
+          )
+          const running = yield* Effect.forkIn(restart, scope)
+          going.set(service, running)
+          return running
+        })
 
       return {
         containers: (answers) =>
@@ -75,32 +100,19 @@ export class Restart extends Context.Service<Restart, {
           Effect.gen(function*() {
             yield* signing(device, () => new CantRestart({ message: say("restart.pairAgain") }))
             if (!(yield* found).includes(service)) return yield* new HttpApiError.NotFound()
-            // Asked twice at once (two iPhones, the row and the alert): Docker restarts it once.
-            if (asked.get(service)?.done === false) return
-            const since = yield* Clock.currentTimeMillis
-            asked.set(service, { since, done: false })
-            yield* journal.outcome(
+            // Asked twice at once (two iPhones, the row and the alert): Docker restarts it once, and each hears how it went.
+            const restart = going.get(service) ?? (yield* start(service, yield* Clock.currentTimeMillis))
+            const noted = journal.outcome(
               {
                 level: "info",
                 source: service,
                 kind: "service.restart",
                 text: say("restart.restarted", { service: journalSourceNames[service] })
               },
-              Effect.mapError(
-                link.restartContainer(service),
-                (error) => new CantRestart({ message: say("restart.dockerSaid", { message: error.message }) })
-              )
-            ).pipe(
-              // Refused, or given up (the iPhone stopped waiting): the row isn't restarting.
-              Effect.onExit((exit) =>
-                Effect.sync(() => {
-                  if (Exit.isSuccess(exit)) asked.set(service, { since, done: true })
-                  else asked.delete(service)
-                })
-              )
+              Fiber.join(restart)
             )
-            // What it answered before is of the container that is gone.
-            yield* reads.forget(service)
+            // On its own: an iPhone that stops waiting doesn't stop Docker, nor the journal's line.
+            yield* Fiber.join(yield* Effect.forkIn(noted, scope))
           })
       }
     })

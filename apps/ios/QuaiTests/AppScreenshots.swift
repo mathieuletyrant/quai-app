@@ -580,7 +580,8 @@ struct AppScreenshots {
         Self.screenshot(picked, "01-home-tracker-page-picked")
     }
 
-    /// The Services screen behind the tile: a row for each service, with its state and its menu.
+    /// The Services screen behind the tile: what answers and the VPN, then every service by what it does; and with one down, its
+    /// row's Restart.
     @Test func services() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(
@@ -590,6 +591,14 @@ struct AppScreenshots {
         try await Self.until("the services") { connection.services != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-services")
+        // Shown as if Radarr had stopped answering: the preview's all answer.
+        var services = try #require(connection.services)
+        let radarr = try #require(services.items.firstIndex { $0.service == .radarr })
+        services.items[radarr].answers = false
+        services.items[radarr].notAnsweringSince = 1_797_000_000_000
+        connection.services = services
+        try await Self.settle()
+        Self.screenshot(window, "01-home-services-down")
     }
 
     /// The Alerts screen behind the Home's alerts count: each alert going on, Test again where it applies.
