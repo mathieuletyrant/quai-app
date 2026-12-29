@@ -101,7 +101,7 @@ extension Asking {
 }
 
 /// The Services screen, behind the tile: a list, the services that don't answer first, then the others by what
-/// they do. A row: the service's state, its version, its site in a tap (at its address at home when it answers
+/// they do. A row: the service's state, its site in a tap (at its address at home when it answers
 /// there, else from outside), and its menu, where Restart is.
 struct ServicesView: View {
     @Environment(Connection.self) private var connection
@@ -161,7 +161,7 @@ struct ServicesView: View {
 }
 
 /// One service on the Services screen: its symbol with a dot for its state, its name, what it has to say under
-/// it, its version, and its menu (Open, Restart), a long press away too. A tap opens its site; Gluetun's row
+/// it, and its menu (Open, Restart), a long press away too. A tap opens its site; Gluetun's row
 /// unfolds to its VPN's address and the port forwarded, and, its VPN down, opens the Alerts, where Restart the VPN is.
 private struct ServiceRow: View {
     let item: ServiceState
@@ -241,11 +241,7 @@ private struct ServiceRow: View {
                 }
             }
             Spacer(minLength: 8)
-            if opening || restarting {
-                ProgressView().controlSize(.small)
-            } else if let version = item.shownVersion {
-                ServiceVersion(version: version, font: QuaiFont.caption, arrow: .system(.caption2, weight: .semibold), ink: Palette.secondaryText)
-            }
+            if opening || restarting { ProgressView().controlSize(.small) }
         }
         .padding(.leading, 14)
         .padding(.trailing, hasActions ? 0 : 14)

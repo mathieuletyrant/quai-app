@@ -152,7 +152,11 @@ struct ServiceTile: View {
                 .layoutPriority(1)
             Spacer(minLength: 4)
             if let version = item.shownVersion {
-                ServiceVersion(version: version, font: TileFont.caption, arrow: TileFont.trend, ink: TileInk.faint)
+                HStack(spacing: 2) {
+                    if version.isNew { Image(systemName: "arrow.up").font(TileFont.trend) }
+                    Text(version.text).font(TileFont.caption).lineLimit(1)
+                }
+                .foregroundStyle(version.isNew ? Palette.ok : TileInk.faint)
             }
         }
     }

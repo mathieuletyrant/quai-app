@@ -580,7 +580,7 @@ struct AppScreenshots {
         Self.screenshot(picked, "01-home-tracker-page-picked")
     }
 
-    /// The Services screen behind the tile: a row for each service, with its state, its version and its menu.
+    /// The Services screen behind the tile: a row for each service, with its state and its menu.
     @Test func services() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(
