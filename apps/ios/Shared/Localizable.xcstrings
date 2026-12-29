@@ -4084,6 +4084,16 @@
         }
       }
     },
+    "Choose what a tile shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez ce qu'une tuile affiche"
+          }
+        }
+      }
+    },
     "Cinema" : {
       "localizations" : {
         "fr" : {
@@ -4514,6 +4524,16 @@
         }
       }
     },
+    "CPU %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        }
+      }
+    },
     "Create" : {
       "localizations" : {
         "fr" : {
@@ -4890,6 +4910,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hors service"
+          }
+        }
+      }
+    },
+    "down %@, up %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "réception %@, envoi %@"
           }
         }
       }
@@ -6356,6 +6386,16 @@
         }
       }
     },
+    "Long-press the Machine or the Trackers tile and uncheck what you can do without. Machine has the temperature now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appui long sur la tuile Machine ou Trackers, puis décochez ce dont vous n'avez pas besoin. Machine affiche maintenant la température."
+          }
+        }
+      }
+    },
     "Look" : {
       "localizations" : {
         "fr" : {
@@ -6396,22 +6436,12 @@
         }
       }
     },
-    "Machine, CPU %@, memory %@ of %@" : {
+    "Machine, %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Machine, CPU %@, mémoire %@ sur %@"
-          }
-        }
-      }
-    },
-    "Machine, CPU %@, memory %@ of %@, down %@, up %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Machine, CPU %@, mémoire %@ sur %@, réception %@, envoi %@"
+            "value" : "Machine, %@"
           }
         }
       }
@@ -6432,6 +6462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mémoire"
+          }
+        }
+      }
+    },
+    "memory %@ of %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mémoire %@ sur %@"
           }
         }
       }
@@ -10476,6 +10516,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À annoncer"
+          }
+        }
+      }
+    },
+    "Temperature" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Température"
+          }
+        }
+      }
+    },
+    "temperature %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "température %@"
           }
         }
       }

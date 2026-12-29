@@ -79,7 +79,8 @@ enum TrackersRow: Identifiable {
     var id: String {
         switch self {
         case let .ratio(tracker): "tracker-\(tracker.id)"
-        case let .other(indexer): "indexer-\(indexer.id)"
+        // As its `TrackerEntry`: one name for the tile's two views.
+        case let .other(indexer): "indexer-\(Int(indexer.id))"
         }
     }
 

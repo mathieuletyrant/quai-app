@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, QuaiApi } from "@quai/api"
 import { HomeDocuments, HomeError, type MachineCounters } from "@quai/domain/home/HomeLink.ts"
 import { Machine, machineBetween, withMeasured } from "@quai/domain/services/Machine.ts"
 import { shownHours } from "@quai/domain/services/TransferReadings.ts"
@@ -32,6 +32,16 @@ describe("the machine between two reads", () => {
     expect(between(counted(0, 0, 100), counted(1000, 10, 200, eth0(20, 20))).network).toBeUndefined()
     const wlan0 = { interface: "wlan0", receivedBytes: 900_000, sentBytes: 900_000 }
     expect(between(with0, counted(1000, 10, 200, wlan0)).network).toBeUndefined()
+  })
+
+  it("the temperature is the last read's, and absent once the machine says none", () => {
+    const at = (time: number, temperature?: number) => {
+      const { at, counters } = counted(time, time / 10, time)
+      return { at, counters: { ...counters, ...(temperature === undefined ? {} : { temperature }) } }
+    }
+    expect(Option.getOrThrow(machineBetween(at(0, 50), at(1000, 60))).temperature).toBe(60)
+    expect(Option.getOrThrow(machineBetween(at(0), at(1000, 60))).temperature).toBe(60)
+    expect(Option.getOrThrow(machineBetween(at(0, 50), at(1000)))).not.toHaveProperty("temperature")
   })
 
   it("an interface that counts from zero again: what it counts now", () => {
@@ -79,6 +89,14 @@ describe("an hour's average", () => {
     expect(withMeasured(given, hourMs + minutes(10), minutes(5), now(0.2))[0]?.network).toEqual({ down: 100, up: 10 })
   })
 
+  it("the temperature's average, which stays while no sensor answers", () => {
+    const first = withMeasured([], hourMs, minutes(1), { ...now(0.2), temperature: 40 })
+    const next = withMeasured(first, hourMs + minutes(4), minutes(3), { ...now(0.2), temperature: 60 })
+    expect(next[0]?.temperature).toBeCloseTo(55)
+    expect(withMeasured(next, hourMs + minutes(9), minutes(5), now(0.2))[0]?.temperature).toBeCloseTo(55)
+    expect(withMeasured([], hourMs, minutes(1), now(0.2))[0]).not.toHaveProperty("temperature")
+  })
+
   it("24 hours are kept, in order", () => {
     let hours: ReturnType<typeof withMeasured> = []
     for (let hour = 0; hour < 30; hour++) hours = withMeasured(hours, hour * hourMs, minutes(5), now(0.1))
@@ -88,7 +106,10 @@ describe("an hour's average", () => {
 
 describe("the Machine tile", () => {
   /** An iPhone of a home whose machine counts what `machine` says when asked. */
-  const phoneOn = (machine: (now: number) => MachineCounters | undefined) =>
+  const phoneOn = (
+    machine: (now: number) => MachineCounters | undefined,
+    reads: string = appReads.machineTemperature
+  ) =>
     Effect.gen(function*() {
       const asked = { times: 0 }
       const home = yield* makeFakeHome({
@@ -108,7 +129,8 @@ describe("the Machine tile", () => {
         Effect.provide(
           HttpApiMiddleware.layerClient(
             DeviceAuth,
-            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+            ({ request, next }) =>
+              next(HttpClientRequest.setHeader(HttpClientRequest.bearerToken(request, token), appReadsHeader, reads))
           )
         )
       )
@@ -176,6 +198,31 @@ describe("the Machine tile", () => {
       expect(hours[0]?.cpu).toBeCloseTo(0.4)
       expect(hours[0]?.network?.down).toBeCloseTo(3000)
       expect(hours[0]).not.toHaveProperty("measuredMs")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the temperature, now and over its hours", () =>
+    Effect.gen(function*() {
+      const busy = busyFor({ share: 0.5 })
+      const { read, record } = yield* phoneOn((at) => ({ ...busy(at), temperature: 60 }))
+      yield* record
+      yield* TestClock.adjust(minutes(5))
+      yield* record
+      const machine = yield* read
+      expect(machine.now?.temperature).toBe(60)
+      expect(machine.hours.map((hour) => hour.temperature)).toEqual([60])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before the temperature is answered without it: it would refuse the whole tile", () =>
+    Effect.gen(function*() {
+      const busy = busyFor({ share: 0.5 })
+      const { read, record } = yield* phoneOn((at) => ({ ...busy(at), temperature: 60 }), "spotarr")
+      yield* record
+      yield* TestClock.adjust(minutes(5))
+      yield* record
+      const machine = yield* read
+      expect(machine.now).toEqual({ cpu: 0.5, memory })
+      expect(machine.hours).toHaveLength(1)
+      expect(machine.hours[0]).not.toHaveProperty("temperature")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("more than an hour without a read is no hour's, and a day later the hours are gone", () =>

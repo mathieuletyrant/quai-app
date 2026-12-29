@@ -351,6 +351,11 @@ describe("preferences", () => {
       const extraLarge = { ...sized, order: [...sized.order, "seerr:custom-13"], extraLarge: ["seerr:custom-13"] }
       yield* phone.devices.savePreferences({ payload: { homeTiles: extraLarge } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(extraLarge)
+
+      // What it took off a tile, by names this Cloud needn't know.
+      const chosen = { ...sized, notShown: [{ tile: "machine", names: ["network", "aNewMeasure"] }] }
+      yield* phone.devices.savePreferences({ payload: { homeTiles: chosen } })
+      expect((yield* phone.devices.preferences()).homeTiles).toEqual(chosen)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("keeps the Seerr lists of its Search tab: shown or not, and the ones it unchecked", () =>

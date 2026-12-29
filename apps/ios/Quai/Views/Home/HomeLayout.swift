@@ -268,8 +268,8 @@ enum TileSize: String, CaseIterable, Identifiable {
 }
 
 /// The Home as this iPhone arranged it, on the Home itself (GLOSSARY: Home tiles, Board): its boards
-/// and their tiles in order, the ones it hid, the ones it shows small, half the width, and the tiles
-/// of posters it shows extra large.
+/// and their tiles in order, the ones it hid, the ones it shows small, half the width, the tiles
+/// of posters it shows extra large, and what it took off a tile.
 struct HomeLayout: Equatable {
     /// Its boards, left to right: each one's tiles top to bottom, hidden ones included where they
     /// were. Every kind is on one board, another view only once added, and every board has a tile
@@ -278,6 +278,8 @@ struct HomeLayout: Equatable {
     let hidden: Set<HomeTile>
     let small: Set<HomeTile>
     let extraLarge: Set<HomeTile>
+    /// What it took off a tile, by name (a measure, a tracker): only the tiles with something taken off.
+    let notShown: [HomeTile: Set<String>]
 
     /// Small before any choice: Added to library and Wanted, side by side as they always were.
     static let defaultSmall: Set<HomeTile> = [.addedToLibrary, .wanted]
@@ -290,9 +292,16 @@ struct HomeLayout: Equatable {
         let listed = (tiles?.boards ?? [tiles?.order ?? []]).map { $0.compactMap(HomeTile.init(rawValue:)) }
         let before = HomeLayout(
             boards: listed, hidden: named(tiles?.hidden), small: tiles?.small.map { named($0) } ?? Self.defaultSmall,
-            extraLarge: named(tiles?.extraLarge), kept: false
+            extraLarge: named(tiles?.extraLarge), notShown: Self.notShown(tiles?.notShown), kept: false
         )
         self = before.withSeerrListsInForYousPlace(listed: listed)
+    }
+
+    /// By tile, those the app doesn't know skipped.
+    private static func notShown(_ kept: [Components.Schemas.TileNotShown]?) -> [HomeTile: Set<String>] {
+        (kept ?? []).reduce(into: [:]) { tiles, left in
+            if let tile = HomeTile(rawValue: left.tile) { tiles[tile, default: []].formUnion(left.names) }
+        }
     }
 
     /// One board, in this order.
@@ -300,22 +309,33 @@ struct HomeLayout: Equatable {
         self.init(boards: [order], hidden: hidden, small: small, extraLarge: extraLarge)
     }
 
-    init(boards: [[HomeTile]], hidden: Set<HomeTile>, small: Set<HomeTile>, extraLarge: Set<HomeTile> = []) {
-        self.init(boards: boards, hidden: hidden, small: small, extraLarge: extraLarge, kept: true)
+    init(
+        boards: [[HomeTile]], hidden: Set<HomeTile>, small: Set<HomeTile>, extraLarge: Set<HomeTile> = [], notShown: [HomeTile: Set<String>] = [:]
+    ) {
+        self.init(boards: boards, hidden: hidden, small: small, extraLarge: extraLarge, notShown: notShown, kept: true)
     }
 
     /// `kept` false: the boards as they are listed, before the kinds none of them lists are added.
-    private init(boards: [[HomeTile]], hidden: Set<HomeTile>, small: Set<HomeTile>, extraLarge: Set<HomeTile>, kept: Bool) {
+    private init(
+        boards: [[HomeTile]], hidden: Set<HomeTile>, small: Set<HomeTile>, extraLarge: Set<HomeTile>, notShown: [HomeTile: Set<String>], kept: Bool
+    ) {
         self.boards = kept ? Self.kept(boards, hidden: hidden) : boards
         self.hidden = hidden
         self.small = small
         // Never both: small wins, as an app from before reads it.
         self.extraLarge = extraLarge.subtracting(small).filter(\.hasExtraLarge)
+        self.notShown = notShown.filter { !$0.value.isEmpty }
     }
 
     /// As it is, but for what is given.
-    private func with(boards: [[HomeTile]]? = nil, hidden: Set<HomeTile>? = nil, small: Set<HomeTile>? = nil, extraLarge: Set<HomeTile>? = nil) -> HomeLayout {
-        HomeLayout(boards: boards ?? self.boards, hidden: hidden ?? self.hidden, small: small ?? self.small, extraLarge: extraLarge ?? self.extraLarge)
+    private func with(
+        boards: [[HomeTile]]? = nil, hidden: Set<HomeTile>? = nil, small: Set<HomeTile>? = nil, extraLarge: Set<HomeTile>? = nil,
+        notShown: [HomeTile: Set<String>]? = nil
+    ) -> HomeLayout {
+        HomeLayout(
+            boards: boards ?? self.boards, hidden: hidden ?? self.hidden, small: small ?? self.small,
+            extraLarge: extraLarge ?? self.extraLarge, notShown: notShown ?? self.notShown
+        )
     }
 
     /// Temporary (docs/temporary-code.md): a Home arranged before the Seerr lists had For you as a
@@ -328,7 +348,7 @@ struct HomeLayout: Equatable {
         let swapped = { (tiles: Set<HomeTile>) in tiles.contains(.forYou) ? tiles.subtracting([.forYou]).union([.seerrLists]) : tiles }
         return HomeLayout(
             boards: listed.map { $0.map { $0 == .forYou ? .seerrLists : $0 } },
-            hidden: swapped(hidden), small: swapped(small), extraLarge: extraLarge
+            hidden: swapped(hidden), small: swapped(small), extraLarge: extraLarge, notShown: notShown
         )
     }
 
@@ -437,7 +457,10 @@ struct HomeLayout: Equatable {
     /// Off the Home: a kind hidden where it is, another view gone from its board.
     func hiding(_ tile: HomeTile) -> HomeLayout {
         guard tile.isOtherView else { return with(hidden: hidden.union([tile])) }
-        return with(boards: boards.map { $0.filter { $0 != tile } }, small: small.subtracting([tile]), extraLarge: extraLarge.subtracting([tile]))
+        return with(
+            boards: boards.map { $0.filter { $0 != tile } }, small: small.subtracting([tile]), extraLarge: extraLarge.subtracting([tile]),
+            notShown: notShown.filter { $0.key != tile }
+        )
     }
 
     /// With a tile the gallery adds, at the end of `board`; the board just past the last one (the new
@@ -460,7 +483,16 @@ struct HomeLayout: Equatable {
         adding(tile, toBoard: board).sizing(tile, size)
     }
 
-    /// With `tile` shown as `other`, another view of its kind: `other` takes its place and its size,
+    /// With `name` off a tile, or back on it, among the `names` of all it can show now. The last one shown stays, and so
+    /// does what was taken off and isn't in the home now: it may be back.
+    func toggling(_ name: String, among names: [String], on tile: HomeTile) -> HomeLayout {
+        let off = notShown[tile] ?? []
+        let shown = Set(names.chosen(without: off, by: \.self)).symmetricDifference([name])
+        guard names.contains(name), !shown.isEmpty else { return self }
+        return with(notShown: notShown.merging([tile: off.subtracting(names).union(Set(names).subtracting(shown))]) { $1 })
+    }
+
+    /// With `tile` shown as `other`, another view of its kind: `other` takes its place, its size and what it shows,
     /// and `tile` leaves the Home.
     func replacing(_ tile: HomeTile, with other: HomeTile) -> HomeLayout {
         guard tile != other, isOn(tile), let board = board(of: tile) else { return self }
@@ -469,7 +501,8 @@ struct HomeLayout: Equatable {
         moved[board].insert(other, at: place)
         // Its size, when the other has it: else large.
         let size = other.sizes.contains(size(of: tile)) ? size(of: tile) : .large
-        return with(boards: moved, hidden: hidden.subtracting([other])).sizing(other, size).hiding(tile)
+        let choices = notShown.merging([other: notShown[tile] ?? []]) { $1 }
+        return with(boards: moved, hidden: hidden.subtracting([other]), notShown: choices).sizing(other, size).hiding(tile)
     }
 
     /// With the views an iPhone chose before each was a tile of its own: its Upcoming tile shown as a
@@ -532,7 +565,7 @@ struct HomeLayout: Equatable {
     }
 
     /// As the preferences keep it: every tile in order, the hidden, the small and the extra large
-    /// ones by name (none extra large: unsaid), and its boards once it has a second one.
+    /// ones by name (none extra large: unsaid), its boards once it has a second one, and what it took off its tiles.
     var preferences: Components.Schemas.HomeTiles {
         // In the app's order, then the Seerr lists' tiles in the Home's.
         let named = { (tiles: Set<HomeTile>) in
@@ -543,7 +576,10 @@ struct HomeLayout: Equatable {
             hidden: named(hidden),
             small: named(small),
             extraLarge: extraLarge.isEmpty ? nil : named(extraLarge),
-            boards: boards.count > 1 ? boards.map { $0.map(\.rawValue) } : nil
+            boards: boards.count > 1 ? boards.map { $0.map(\.rawValue) } : nil,
+            notShown: notShown.isEmpty ? nil : order.compactMap { tile in
+                notShown[tile].map { Components.Schemas.TileNotShown(tile: tile.rawValue, names: $0.sorted()) }
+            }
         )
     }
 }

@@ -146,6 +146,13 @@ export const ShownActivities = Schema.Struct({
   keys: Schema.Array(Schema.String)
 }).annotate({ identifier: "ShownActivities" })
 
+/** What one of the Home's tiles doesn't show, by name. */
+export const TileNotShown = Schema.Struct({
+  tile: Schema.String,
+  names: Schema.Array(Schema.String)
+}).annotate({ identifier: "TileNotShown" })
+export type TileNotShown = typeof TileNotShown.Type
+
 /**
  * The Home tab's tiles as this iPhone set them (GLOSSARY: Home tiles), by name: `toFix`, `requests`,
  * `upcoming`, `alerts`, `recentlyAdded` (Added to library), `wanted`, `downloaded`, `forYou`, `spotted`, `storage`, `services`, `transfers`, `trackers`, `machine`. Names, not a closed list: an app that
@@ -163,7 +170,12 @@ export const HomeTiles = Schema.Struct({
    * Its boards (GLOSSARY: Board), left to right: each one's tiles, top to bottom. Absent: one board,
    * `order`. With it, `order` is still every tile, board after board, for an app from before boards.
    */
-  boards: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String)))
+  boards: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
+  /**
+   * What an iPhone took off the tiles it chose the content of (*Show*): one of the machine's measures
+   * (`temperature`), a tracker by its id. A tile not listed shows all it has, and so what comes later.
+   */
+  notShown: Schema.optionalKey(Schema.Array(TileNotShown))
 }).annotate({ identifier: "HomeTiles" })
 export type HomeTiles = typeof HomeTiles.Type
 

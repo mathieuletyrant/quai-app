@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// What arranging the Home does (GLOSSARY: Home tiles, Board, Tile gallery): start or end editing,
-/// open the gallery, a tile added from it, given another size, removed, shown as another view of its kind, moved
-/// to where another one is, or moved to another board (one past the last makes it).
+/// open the gallery, a tile added from it, given another size, removed, shown as another view of its kind,
+/// showing one thing more or less, moved to where another one is, or moved to another board (one past the
+/// last makes it).
 enum HomeEdit {
     case start, done, reset, gallery
     case size(HomeTile, TileSize)
@@ -10,8 +11,24 @@ enum HomeEdit {
     /// From the gallery, at the size it drew it.
     case add(HomeTile, TileSize)
     case showAs(HomeTile, HomeTile)
+    /// One of the things a tile can show, off it or back on it, among all of them by name.
+    case toggle(HomeTile, String, among: [String])
     case move(HomeTile, to: HomeTile)
     case moveToBoard(HomeTile, Int)
+}
+
+extension HomeLayout {
+    /// After a change to one of its tiles where it is; as it was for the ones that need the Home itself.
+    func edited(_ change: HomeEdit) -> HomeLayout {
+        switch change {
+        case let .size(tile, size): sizing(tile, size)
+        case let .hide(tile): hiding(tile)
+        case let .showAs(tile, view): replacing(tile, with: view)
+        case let .toggle(tile, name, names): toggling(name, among: names, on: tile)
+        case let .move(tile, target): moving(tile, to: target)
+        case .start, .done, .reset, .gallery, .add, .moveToBoard: self
+        }
+    }
 }
 
 /// A board a tile can move to, in its menu: one of the Home's others, or a new one.
@@ -33,7 +50,7 @@ extension String {
 }
 
 /// One tile on the Home. Long-pressed, its menu has what it looks like first (its size and its view,
-/// the one it has checked), then where it is (moved to another board, removed), then the Home's own
+/// the one it has checked, then what it shows), then where it is (moved to another board, removed), then the Home's own
 /// (edited, the gallery opened). While the
 /// Home is edited, it wobbles, can't be opened, is removed with −, resizes with its corner arrows, and
 /// is dragged onto another tile to take its place.
@@ -50,6 +67,9 @@ struct HomeTileCell<Content: View>: View {
     var views: [HomeTile] = []
     /// What a view is called in its menu.
     var viewName: (HomeTile) -> String = { $0.viewName ?? $0.title }
+    /// What it can show, in its menu, and what it does; none when it has no choice.
+    var choices: [TileChoice] = []
+    var shownChoices: Set<String> = []
     /// The boards it can move to, in its menu.
     var boardMoves: [BoardMove] = []
     @ViewBuilder var content: Content
@@ -79,7 +99,7 @@ struct HomeTileCell<Content: View>: View {
         }
     }
 
-    /// What the tile looks like: its size, then its view, each a choice with the one it has checked.
+    /// What the tile looks like: its size, then its view, each a choice with the one it has checked; then what it shows.
     @ViewBuilder private var looks: some View {
         if sizes.count > 1 {
             Picker("Size", selection: Binding(get: { size }, set: { if $0 != size { edit(.size(tile, $0)) } })) {
@@ -93,6 +113,7 @@ struct HomeTileCell<Content: View>: View {
             }
             .pickerStyle(.inline)
         }
+        TileChoicesMenu(choices: choices, shown: shownChoices) { edit(.toggle(tile, $0, among: choices.map(\.id))) }
     }
 
     /// Where the tile is: moved to another board (one line, whatever their number), or removed.

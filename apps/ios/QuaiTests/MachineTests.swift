@@ -4,12 +4,17 @@ import Testing
 
 /// The Machine tile (GLOSSARY: Machine): what it says of the machine now, and how it draws its day.
 struct MachineTests {
-    private func machine(cpu: Double = 0.23, used: Double = 5_100_000_000, network: Components.Schemas.MachineNetwork? = nil) -> Components.Schemas.Machine {
-        .init(now: .init(cpu: cpu, memory: .init(usedBytes: used, totalBytes: 8_000_000_000), network: network), hours: [])
+    private func machine(temperature: Double? = nil, network: Components.Schemas.MachineNetwork? = nil) -> Components.Schemas.Machine {
+        .init(
+            now: .init(cpu: 0.23, memory: .init(usedBytes: 5_100_000_000, totalBytes: 8_000_000_000), temperature: temperature, network: network),
+            hours: []
+        )
     }
 
-    private func hour(_ hour: Double, cpu: Double = 0.2, network: Components.Schemas.MachineNetwork? = nil) -> Components.Schemas.MachineHour {
-        .init(at: hour * 3_600_000, cpu: cpu, memory: 0.5, network: network)
+    private func hour(
+        _ hour: Double, cpu: Double = 0.2, temperature: Double? = nil, network: Components.Schemas.MachineNetwork? = nil
+    ) -> Components.Schemas.MachineHour {
+        .init(at: hour * 3_600_000, cpu: cpu, memory: 0.5, temperature: temperature, network: network)
     }
 
     @Test func itSaysTheProcessorAndTheMemoryUsedOfAll() throws {
@@ -19,13 +24,38 @@ struct MachineTests {
         #expect(reading.totalLine == "/ \(Format.bytes(8_000_000_000))")
         #expect(abs(reading.memory - 0.6375) < 0.0001)
         #expect(reading.network == nil)
-        #expect(reading.spoken == "Machine, CPU \(reading.cpuLine), memory \(reading.usedLine) of \(Format.bytes(8_000_000_000))")
+        #expect(reading.measures == [.cpu, .memory])
+        #expect(reading.spoken(reading.measures) == "Machine, CPU \(reading.cpuLine), memory \(reading.usedLine) of \(Format.bytes(8_000_000_000))")
     }
 
     @Test func givenTheNetworkItSaysItsSpeedsToo() throws {
         let reading = try #require(MachineReading(machine(network: .init(down: 5_200_000, up: 1_100_000))))
         #expect(reading.network == MachineSpeeds(down: 5_200_000, up: 1_100_000))
-        #expect(reading.spoken.hasSuffix(", down \(Format.speed(5_200_000)), up \(Format.speed(1_100_000))"))
+        #expect(reading.measures == [.cpu, .memory, .network])
+        #expect(reading.spoken(reading.measures).hasSuffix(", down \(Format.speed(5_200_000)), up \(Format.speed(1_100_000))"))
+    }
+
+    @Test func aMachineThatSaysItsTemperatureHasItToo() throws {
+        let reading = try #require(MachineReading(machine(temperature: 60.4)))
+        #expect(reading.measures == [.cpu, .memory, .temperature])
+        #expect(reading.temperatureLine == Format.degrees(60.4))
+        #expect(reading.temperatureLine.hasPrefix("60"))
+        #expect(reading.temperatureLine.hasSuffix("C"))
+        #expect(reading.spoken(reading.measures).hasSuffix(", temperature \(Format.degrees(60.4))"))
+    }
+
+    @Test func itSaysOnlyTheMeasuresItShowsTwoOnALine() throws {
+        let reading = try #require(MachineReading(machine(temperature: 60, network: .init(down: 0, up: 0))))
+        #expect(reading.measures == MachineMeasure.allCases)
+        #expect(reading.spoken([.temperature]) == "Machine, temperature \(Format.degrees(60))")
+        #expect(MachineTile.rows(reading.measures) == [[.cpu, .memory], [.temperature, .network]])
+        #expect(MachineTile.rows([.cpu, .memory, .network]) == [[.cpu, .memory], [.network]])
+        #expect(MachineTile.rows([]).isEmpty)
+    }
+
+    @Test func theTemperaturesCurveGoesFromTwentyToAHundredDegrees() throws {
+        let day = try #require(MachineDay([hour(1), hour(2, temperature: 20), hour(3, temperature: 60), hour(4, temperature: 100)]))
+        #expect(day.temperature.suffix(4) == [nil, 0, 0.5, 1])
     }
 
     @Test func aMachineQuaiHomeCantReadHasNoTile() {

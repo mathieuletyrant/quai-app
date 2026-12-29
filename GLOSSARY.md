@@ -331,6 +331,12 @@ has the services' state to show. To fix, Requests and Alerts aren't tiles: they 
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets; variant (a view)
 
+**Show** (`HomeTiles.notShown`, `TileChoice`). In a **Home tile**'s long press, what it shows, each thing checked while
+it does: the measures of the **Machine**, the trackers of Trackers. All of them until an iPhone unchecks one; what it
+unchecked is what is kept, so a new tracker shows by itself. The last one checked stays: a tile with nothing is
+removed. Another view of the tile keeps them. With a Quai Home from 3.57.0. In French: *Afficher*.
+_Avoid_: filter, customize, columns
+
 **Service tile** (`ServiceTile`, `services:radarr`). One service on the Home, a view of the Services tile: a
 small tile in the service's color with its version (the later one it can be updated to, in green with an arrow),
 one figure and two lines more, from what the service says of itself (`ServiceFigure`: Radarr's movies, wanted
@@ -402,14 +408,16 @@ was kept.
 _Avoid_: traffic, volume, transfer history
 
 **Machine** (`Machine`, `MachineTile`). The machine Quai Home runs on, and its Home tile: how much of its processor
-(*CPU*, every core's together) and of its *Memory* is in use now, and what it takes and sends on its *Network*, down
-and up. Quai Home reads it by itself, from its kernel's counters (`MachineCounters`): no service is asked. In use
-leaves out the time spent waiting for a disk, and the memory the disk's cache gives back when asked. The network is the
+(*CPU*, every core's together) and of its *Memory* is in use now, its *Temperature*, and what it takes and sends on
+its *Network*, down and up. Quai Home reads it by itself, from its kernel's counters (`MachineCounters`): no service is asked. In use
+leaves out the time spent waiting for a disk, and the memory the disk's cache gives back when asked. The temperature is the processor's hottest sensor, always in degrees
+Celsius; a machine that says none (a virtual one) has none. The network is the
 one of the interface the machine goes out by, everything on it (the home's own network too), and is there only once
-the machine's counters are mounted in Quai Home (`QUAI_MACHINE_NET_DIR`). Small, two rings and the two speeds; large,
-each over its last 24 hours, from the **Machine readings**. On no Home until added from the **Tile gallery**, which
+the machine's counters are mounted in Quai Home (`QUAI_MACHINE_NET_DIR`). Small, two rings, the temperature at the top and
+the two speeds; large, each over its last 24 hours, from the **Machine readings**. An iPhone chooses which of these
+measures it shows (**Show**). On no Home until added from the **Tile gallery**, which
 offers it with a Quai Home from 3.56.0 that can read its machine. Followed (**Follow**); it opens nothing.
-In French: *Machine*, *CPU*, *Mémoire*, *Réseau*.
+In French: *Machine*, *CPU*, *Mémoire*, *Température*, *Réseau*.
 _Avoid_: server (Quai's, or a media server), host, system, NAS; bandwidth
 
 **Machine readings** (`MachineHour`, `machine/readings`). What the **Machine** did, hour by hour, each hour its

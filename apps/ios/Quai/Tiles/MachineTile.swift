@@ -1,11 +1,38 @@
 import SwiftUI
 
+/// One of the Machine tile's measures, in its order, by the name the iPhone's preferences keep for one it took off.
+enum MachineMeasure: String, CaseIterable, Identifiable {
+    case cpu, memory, temperature, network
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .cpu: "CPU"
+        case .memory: String(localized: "Memory")
+        case .temperature: String(localized: "Temperature")
+        case .network: String(localized: "Network")
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .cpu: Palette.machine
+        case .memory: Palette.releases
+        case .temperature: Palette.library
+        case .network: Palette.ok
+        }
+    }
+}
+
 /// What the Machine tile shows (GLOSSARY: Machine): the machine Quai Home runs on, now.
 struct MachineReading: Equatable {
     /// The share of the processor in use, 0 to 1.
     let cpu: Double
     let usedBytes: Double
     let totalBytes: Double
+    /// The processor's, in degrees Celsius; nil on a machine that says none.
+    let temperature: Double?
     /// Bytes per second; nil in a home that doesn't give Quai Home its machine's network.
     let network: MachineSpeeds?
 
@@ -15,7 +42,19 @@ struct MachineReading: Equatable {
         cpu = now.cpu
         usedBytes = now.memory.usedBytes
         totalBytes = now.memory.totalBytes
+        temperature = now.temperature
         network = now.network.map { MachineSpeeds(down: $0.down, up: $0.up) }
+    }
+
+    /// What this machine says, in the tile's order.
+    var measures: [MachineMeasure] {
+        MachineMeasure.allCases.filter { measure in
+            switch measure {
+            case .cpu, .memory: true
+            case .temperature: temperature != nil
+            case .network: network != nil
+            }
+        }
     }
 
     /// The share of the memory in use, 0 to 1.
@@ -24,13 +63,21 @@ struct MachineReading: Equatable {
     var cpuLine: String { Format.percent(cpu) }
     var usedLine: String { Format.bytes(usedBytes) }
     var totalLine: String { "/ \(Format.bytes(totalBytes))" }
+    var temperatureLine: String { temperature.map(Format.degrees) ?? "" }
 
-    /// "Machine, CPU 23%, memory 5.1 GB of 8 GB, down 5.2 MB/s, up 1.1 MB/s"
-    var spoken: String {
-        guard let network else {
-            return String(localized: "Machine, CPU \(cpuLine), memory \(usedLine) of \(Format.bytes(totalBytes))")
+    /// "Machine, CPU 23%, memory 5.1 GB of 8 GB, temperature 60°C, down 5.2 MB/s, up 1.1 MB/s": the measures shown alone.
+    func spoken(_ measures: [MachineMeasure]) -> String {
+        let parts = measures.compactMap(said).joined(separator: ", ")
+        return String(localized: "Machine, \(parts)")
+    }
+
+    private func said(_ measure: MachineMeasure) -> String? {
+        switch measure {
+        case .cpu: String(localized: "CPU \(cpuLine)")
+        case .memory: String(localized: "memory \(usedLine) of \(Format.bytes(totalBytes))")
+        case .temperature: temperature.map { String(localized: "temperature \(Format.degrees($0))") }
+        case .network: network.map { String(localized: "down \(Format.speed($0.down)), up \(Format.speed($0.up))") }
         }
-        return String(localized: "Machine, CPU \(cpuLine), memory \(usedLine) of \(Format.bytes(totalBytes)), down \(Format.speed(network.down)), up \(Format.speed(network.up))")
     }
 }
 
@@ -62,6 +109,8 @@ struct MachineSpeeds: Equatable {
 struct MachineDay: Equatable {
     let cpu: [Double?]
     let memory: [Double?]
+    /// From a cool processor's 20 °C at the foot to 100 °C, where one slows down, at the top.
+    let temperature: [Double?]
     /// Shares of the busiest of the two over the day: one scale, so one can be read against the other.
     let down: [Double?]
     let up: [Double?]
@@ -76,6 +125,7 @@ struct MachineDay: Equatable {
         let hours = (0..<Self.hours).reversed().map { byHour[$0] }
         cpu = hours.map { $0?.cpu }
         memory = hours.map { $0?.memory }
+        temperature = hours.map { hour in hour?.temperature.map { ($0 - 20) / 80 } }
         let busiest = hours.compactMap { $0?.network }.map { max($0.down, $0.up) }.max() ?? 0
         let share = { (speed: Double?) in speed.map { busiest > 0 ? $0 / busiest : 0 } }
         down = hours.map { share($0?.network?.down) }
@@ -166,19 +216,20 @@ struct MachineCurve: View {
     }
 }
 
-/// The small Machine tile's two rings: the processor outside, the memory inside.
+/// The small Machine tile's rings: the processor outside, the memory inside; one alone, outside.
 private struct MachineRings: View {
     let reading: MachineReading
+    let measures: [MachineMeasure]
     let size: CGFloat
     private let width: CGFloat = 7
 
     var body: some View {
         TileDrawing { drawn in
             ZStack {
-                ring(reading.cpu * drawn, color: Palette.machine)
-                    .padding(width / 2)
-                ring(reading.memory * drawn, color: Palette.releases)
-                    .padding(width * 1.5 + 2.5)
+                ForEach(measures) { measure in
+                    ring((measure == .cpu ? reading.cpu : reading.memory) * drawn, color: measure.color)
+                        .padding(measure == measures.first ? width / 2 : width * 1.5 + 2.5)
+                }
             }
         }
         .frame(width: size, height: size)
@@ -196,11 +247,13 @@ private struct MachineRings: View {
 }
 
 /// The Home's Machine tile: the machine Quai Home runs on, followed (GLOSSARY: Follow) while the Home
-/// is shown, which its dot says. Large, its processor and its memory side by side, each over its last 24
-/// hours, and its network under them; small, two rings and the two speeds. No network in a home that
-/// doesn't give it to Quai Home. It opens nothing.
+/// is shown, which its dot says. Large, each measure over its last 24 hours, two on a line; small, a ring for the
+/// processor and one for the memory, the temperature in the header and the two speeds at the foot. Only the
+/// measures its machine says and this iPhone kept (its menu's Show). It opens nothing.
 struct MachineTile: View {
     let reading: MachineReading
+    /// The ones it shows, in their order.
+    let measures: [MachineMeasure]
     /// The last read answered: the dot beats.
     var follows = true
     var small = false
@@ -214,22 +267,64 @@ struct MachineTile: View {
             if small { smallBody } else { largeBody }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(reading.spoken)
+        .accessibilityLabel(reading.spoken(measures))
     }
+
+    /// Two on a line, the last one alone when they are odd.
+    nonisolated static func rows(_ measures: [MachineMeasure]) -> [[MachineMeasure]] {
+        stride(from: 0, to: measures.count, by: 2).map { Array(measures[$0..<min($0 + 2, measures.count)]) }
+    }
+
+    /// Those drawn as rings on the small tile.
+    private var ringed: [MachineMeasure] { measures.filter { $0 == .cpu || $0 == .memory } }
+    /// Without a ring, the small tile is about the first of the others.
+    private var headline: MachineMeasure? { ringed.isEmpty ? measures.first : nil }
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: String(localized: "Machine"), systemImage: Self.symbol, color: Palette.machine, follows: follows)
+            TileHeader(
+                title: String(localized: "Machine"), systemImage: Self.symbol, color: Palette.machine, follows: follows,
+                figure: measures.contains(.temperature) && headline == nil
+                    ? TileHeaderFigure(text: reading.temperatureLine, color: MachineMeasure.temperature.color) : nil
+            )
             Spacer(minLength: 4)
-            HStack(spacing: 10) {
-                MachineRings(reading: reading, size: reading.network == nil ? 78 : 70)
-                VStack(alignment: .leading, spacing: 5) {
-                    figure("CPU", reading.cpuLine, color: Palette.machine)
-                    figure(String(localized: "Memory"), reading.usedLine, color: Palette.releases)
-                }
+            if let headline {
+                headlinePart(headline)
+            } else {
+                rings
             }
             Spacer(minLength: 4)
-            if let network = reading.network { speeds(network.short) }
+            if measures.contains(.network), headline != .network, let network = reading.network { speeds(network.short) }
+        }
+    }
+
+    private var rings: some View {
+        HStack(spacing: 10) {
+            MachineRings(reading: reading, measures: ringed, size: measures.contains(.network) ? 70 : 78)
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(ringed) { measure in
+                    figure(measure.name, measure == .cpu ? reading.cpuLine : reading.usedLine, color: measure.color)
+                }
+            }
+        }
+    }
+
+    /// The small tile about one measure alone: its value in large, over its day.
+    private func headlinePart(_ measure: MachineMeasure) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TileCaption(text: measure.name)
+            if measure == .network, let network = reading.network {
+                value("↓ \(Format.speed(network.down))")
+                value("↑ \(Format.speed(network.up))")
+            } else {
+                Text(reading.temperatureLine)
+                    .font(TileFont.value)
+                    .monospacedDigit()
+                    .foregroundStyle(measure.color)
+                    .rolls(with: reading.temperatureLine)
+                    .lineLimit(1)
+            }
+            if let day { curve(of: measure, over: day, height: 34) }
         }
     }
 
@@ -281,54 +376,55 @@ struct MachineTile: View {
                 title: String(localized: "Machine"), systemImage: Self.symbol, color: Palette.machine,
                 detail: day == nil ? nil : TransfersDay.periodLabel, follows: follows
             )
-            HStack(alignment: .top, spacing: 16) {
-                part("CPU", color: Palette.machine) { value(reading.cpuLine) } curve: {
-                    if let day { curve(height: 50) { MachineCurve(shares: day.cpu, color: Palette.machine) } }
-                }
-                part(String(localized: "Memory"), color: Palette.releases) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        value(reading.usedLine)
-                        TileCaption(text: reading.totalLine)
-                    }
-                } curve: {
-                    if let day { curve(height: 50) { MachineCurve(shares: day.memory, color: Palette.releases) } }
-                }
-            }
-            if let network = reading.network { networkPart(network) }
-        }
-    }
-
-    private func networkPart(_ network: MachineSpeeds) -> some View {
-        part(String(localized: "Network"), color: Palette.ok) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                value("↓ \(Format.speed(network.down))")
-                value("↑ \(Format.speed(network.up))")
-            }
-        } curve: {
-            if let day {
-                curve(height: 40) {
-                    ZStack {
-                        MachineCurve(shares: day.down, color: Palette.ok)
-                        MachineCurve(shares: day.up, color: TileInk.muted, filled: false)
-                    }
+            ForEach(Self.rows(measures), id: \.self) { row in
+                HStack(alignment: .top, spacing: 16) {
+                    ForEach(row) { part($0, alone: row.count == 1) }
                 }
             }
         }
     }
 
     /// One of the large tile's parts: its name after a dot in its color, its value, its day.
-    private func part(
-        _ name: String, color: Color, @ViewBuilder value: () -> some View, @ViewBuilder curve: () -> some View
-    ) -> some View {
+    private func part(_ measure: MachineMeasure, alone: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
-                Circle().fill(color).frame(width: 7, height: 7)
-                TileCaption(text: name)
+                Circle().fill(measure.color).frame(width: 7, height: 7)
+                TileCaption(text: measure.name)
             }
-            value()
-            curve()
+            valueLine(of: measure, alone: alone)
+            if let day { curve(of: measure, over: day, height: 50) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func valueLine(of measure: MachineMeasure, alone: Bool) -> some View {
+        switch measure {
+        case .cpu: value(reading.cpuLine)
+        case .memory:
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                value(reading.usedLine)
+                TileCaption(text: reading.totalLine)
+            }
+        case .temperature: value(reading.temperatureLine)
+        case .network: if let network = reading.network { networkLine(network, alone: alone) }
+        }
+    }
+
+    /// The two speeds, each in its own unit where the line is theirs alone, else in one.
+    @ViewBuilder private func networkLine(_ network: MachineSpeeds, alone: Bool) -> some View {
+        if alone {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                value("↓ \(Format.speed(network.down))")
+                value("↑ \(Format.speed(network.up))")
+            }
+        } else {
+            let short = network.short
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                value("↓ \(short.down)")
+                value("↑ \(short.up)")
+                TileCaption(text: short.unit)
+            }
+        }
     }
 
     private func value(_ text: String) -> some View {
@@ -341,14 +437,26 @@ struct MachineTile: View {
             .minimumScaleFactor(0.7)
     }
 
-    /// A curve on its foot line, drawn from the left the first time it is seen.
-    private func curve(height: CGFloat, @ViewBuilder _ curve: () -> some View) -> some View {
-        let shown = curve()
-        return TileDrawing { drawn in
-            shown.mask(alignment: .leading) { Rectangle().scaleEffect(x: drawn, anchor: .leading) }
+    /// A measure's day, on its foot line, drawn from the left the first time it is seen.
+    private func curve(of measure: MachineMeasure, over day: MachineDay, height: CGFloat) -> some View {
+        TileDrawing { drawn in
+            curves(of: measure, over: day).mask(alignment: .leading) { Rectangle().scaleEffect(x: drawn, anchor: .leading) }
         }
         .frame(height: height)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.separator).frame(height: 1) }
         .padding(.top, 5)
+    }
+
+    @ViewBuilder private func curves(of measure: MachineMeasure, over day: MachineDay) -> some View {
+        switch measure {
+        case .cpu: MachineCurve(shares: day.cpu, color: measure.color)
+        case .memory: MachineCurve(shares: day.memory, color: measure.color)
+        case .temperature: MachineCurve(shares: day.temperature, color: measure.color)
+        case .network:
+            ZStack {
+                MachineCurve(shares: day.down, color: measure.color)
+                MachineCurve(shares: day.up, color: TileInk.muted, filled: false)
+            }
+        }
     }
 }

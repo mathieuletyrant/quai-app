@@ -364,7 +364,7 @@ struct AppScreenshots {
         Self.screenshot(window, "06-service-tiles-large-home")
     }
 
-    /// The Machine tile (GLOSSARY), small beside Transfers, then large.
+    /// The Machine tile (GLOSSARY), small beside Transfers, then large, with all its measures.
     @Test func homeMachine() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
@@ -380,6 +380,7 @@ struct AppScreenshots {
             try await Self.settle()
             Self.screenshot(window, "01-home-machine-\(name)")
         }
+        #expect(connection.machine?.now?.temperature != nil)
         // A read left halfway, as when the Home is left, isn't one that failed.
         connection.machineAnswered = true
         let left = Task { await connection.loadMachine() }

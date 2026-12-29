@@ -20,6 +20,7 @@ const StoredHour = Schema.Struct({
   measuredMs: Schema.Finite,
   cpu: Schema.Finite,
   memory: Schema.Finite,
+  temperature: Schema.optionalKey(Schema.Finite),
   network: Schema.optionalKey(MachineNetwork)
 })
 type StoredHour = typeof StoredHour.Type
@@ -56,9 +57,11 @@ export const machineBetween = (before: Counted, after: Counted): Option.Option<M
   if (after.at <= before.at || total <= 0) return Option.none()
   const busy = after.counters.cpu.busy - before.counters.cpu.busy
   const network = networkBetween(before, after)
+  const { temperature } = after.counters
   return Option.some({
     cpu: Math.min(Math.max(busy / total, 0), 1),
     memory: after.counters.memory,
+    ...(temperature === undefined ? {} : { temperature }),
     ...(network === undefined ? {} : { network })
   })
 }
@@ -86,11 +89,15 @@ export const withMeasured = (
     down: mean(kept?.network?.down, now.network.down),
     up: mean(kept?.network?.up, now.network.up)
   }
+  const temperature = now.temperature === undefined
+    ? kept?.temperature
+    : mean(kept?.temperature, now.temperature)
   const averaged: StoredHour = {
     at: hour,
     measuredMs: (kept?.measuredMs ?? 0) + measuredMs,
     cpu: mean(kept?.cpu, now.cpu),
     memory: mean(kept?.memory, now.memory.usedBytes / now.memory.totalBytes),
+    ...(temperature === undefined ? {} : { temperature }),
     ...(network === undefined ? {} : { network })
   }
   return [...lastDayOf(hours, at).filter((known) => known.at !== hour), averaged]

@@ -89,6 +89,8 @@ export interface MachineCounters {
   /** The processor's time since the machine started, every core's together, in the kernel's own unit. */
   readonly cpu: { readonly busy: number; readonly total: number }
   readonly memory: { readonly usedBytes: number; readonly totalBytes: number }
+  /** The processor's now, in degrees Celsius; absent on a machine that says none. */
+  readonly temperature?: number
   /** Of the interface the machine goes out by; absent while Quai Home isn't given them. */
   readonly network?: { readonly interface: string; readonly receivedBytes: number; readonly sentBytes: number }
 }

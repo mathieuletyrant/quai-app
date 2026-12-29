@@ -706,13 +706,14 @@ const climbing = (seconds: number, perSecond: number, swing: number, minutes: nu
   return perSecond * (seconds - (swing / turn) * Math.cos(turn * seconds))
 }
 
-/** The counters of the preview's machine at `now`: 8 GB of memory, busier and quieter over the day. */
+/** The counters of the preview's machine at `now`: 8 GB of memory, busier and hotter, then quieter, over the day. */
 export const previewMachine = (now: number): MachineCounters => {
   const seconds = now / 1000
   const wave = (minutes: number) => Math.sin((2 * Math.PI * seconds) / (minutes * 60))
   return {
     cpu: { total: seconds, busy: climbing(seconds, 0.13, 0.7, 640) + climbing(seconds, 0.1, 0.8, 7) },
     memory: { usedBytes: 5_100_000_000 + 700_000_000 * wave(900) + 60_000_000 * wave(5), totalBytes: 8_000_000_000 },
+    temperature: 58 + 9 * wave(640) + 2 * wave(7),
     network: {
       interface: "eth0",
       receivedBytes: climbing(seconds, 3_400_000, 0.9, 600) + climbing(seconds, 1_800_000, 0.7, 4),

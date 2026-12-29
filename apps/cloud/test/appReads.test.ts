@@ -42,7 +42,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -55,7 +56,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -68,7 +70,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -81,7 +84,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -94,7 +98,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -107,7 +112,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
   })
 
@@ -214,7 +220,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -227,7 +234,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -361,7 +369,8 @@ describe("what the app says it reads", () => {
       downloaded: false,
       flowFollows: false,
       spotarr: false,
-      usenetClients: false
+      usenetClients: false,
+      machineTemperature: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)

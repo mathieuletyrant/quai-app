@@ -14,6 +14,8 @@ export const MachineNow = Schema.Struct({
   /** The share of its processor in use, every core's together: 0 to 1. */
   cpu: Schema.Finite,
   memory: Schema.Struct({ usedBytes: Schema.Finite, totalBytes: Schema.Finite }),
+  /** The processor's, in degrees Celsius. Absent on a machine that says none (a virtual one). */
+  temperature: Schema.optionalKey(Schema.Finite),
   /** Absent while Quai Home isn't given the machine's network counters. */
   network: Schema.optionalKey(MachineNetwork)
 }).annotate({ identifier: "MachineNow" })
@@ -27,6 +29,8 @@ export const MachineHour = Schema.Struct({
   cpu: Schema.Finite,
   /** The share of the memory in use: 0 to 1. */
   memory: Schema.Finite,
+  /** The processor's, in degrees Celsius. */
+  temperature: Schema.optionalKey(Schema.Finite),
   network: Schema.optionalKey(MachineNetwork)
 }).annotate({ identifier: "MachineHour" })
 export type MachineHour = typeof MachineHour.Type

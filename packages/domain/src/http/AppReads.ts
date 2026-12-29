@@ -15,7 +15,8 @@ import {
   isSubtitlesService,
   isUsenetClient,
   isVpnAlertKind,
-  isVpnService
+  isVpnService,
+  type Machine
 } from "@quai/api"
 import { Context } from "effect"
 
@@ -43,6 +44,8 @@ export interface AppReads {
   readonly spotarr: boolean
   /** The Usenet download clients, SABnzbd and NZBGet, added after rTorrent. */
   readonly usenetClients: boolean
+  /** The machine's temperature, now and in its hours. */
+  readonly machineTemperature: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -57,7 +60,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     downloaded: true,
     flowFollows: true,
     spotarr: true,
-    usenetClients: true
+    usenetClients: true,
+    machineTemperature: true
   })
 })
 
@@ -75,7 +79,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     downloaded: named.includes(appReads.downloaded),
     flowFollows: named.includes(appReads.flowFollows),
     spotarr: named.includes(appReads.spotarr),
-    usenetClients: named.includes(appReads.usenetClients)
+    usenetClients: named.includes(appReads.usenetClients),
+    machineTemperature: named.includes(appReads.machineTemperature)
   }
 }
 
@@ -159,5 +164,18 @@ export const readableFlow = <F extends Pick<Flow, "steps">>(reads: AppReads, flo
     steps: hasImported
       ? flow.steps.filter((step) => !isDownloadedEvent(step.on))
       : flow.steps.map((step) => isDownloadedEvent(step.on) ? { ...step, on: "media.imported" as const } : step)
+  }
+}
+
+/**
+ * Temporary (docs/temporary-code.md): the machine as the app can read it. An app from before its
+ * temperature refuses the whole answer for a field it doesn't know, and its tile would go.
+ */
+export const readableMachine = (reads: AppReads, machine: Machine): Machine => {
+  if (reads.machineTemperature) return machine
+  const without = <A extends { readonly temperature?: number }>({ temperature: _, ...read }: A) => read
+  return {
+    ...(machine.now === undefined ? {} : { now: without(machine.now) }),
+    hours: machine.hours.map(without)
   }
 }

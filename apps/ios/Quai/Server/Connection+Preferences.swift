@@ -6,6 +6,9 @@ extension Connection {
     /// Whether this Quai Home keeps an iPhone's boards: one from before would drop a second board at the next read.
     var keepsBoards: Bool { WhatsNew.home(health?.version, has: WhatsNew.boardsHome) }
 
+    /// Temporary (docs/temporary-code.md): whether this Quai Home keeps what an iPhone took off a tile.
+    var keepsTileChoices: Bool { WhatsNew.home(health?.version, has: WhatsNew.tileChoicesHome) }
+
     func preferences() async throws -> Components.Schemas.DevicePreferences {
         try await reading { try await $0.getPreferences().ok.body.json }
     }

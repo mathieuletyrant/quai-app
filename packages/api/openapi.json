@@ -8771,6 +8771,9 @@
           "memory": {
             "type": "number"
           },
+          "temperature": {
+            "type": "number"
+          },
           "network": {
             "$ref": "#/components/schemas/MachineNetwork"
           }
@@ -8819,6 +8822,9 @@
               "totalBytes"
             ],
             "additionalProperties": false
+          },
+          "temperature": {
+            "type": "number"
           },
           "network": {
             "$ref": "#/components/schemas/MachineNetwork"
@@ -13212,11 +13218,36 @@
                 "type": "string"
               }
             }
+          },
+          "notShown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TileNotShown"
+            }
           }
         },
         "required": [
           "order",
           "hidden"
+        ],
+        "additionalProperties": false
+      },
+      "TileNotShown": {
+        "type": "object",
+        "properties": {
+          "tile": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tile",
+          "names"
         ],
         "additionalProperties": false
       },

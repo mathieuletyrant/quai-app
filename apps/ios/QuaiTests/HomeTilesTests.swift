@@ -310,6 +310,53 @@ struct HomeTilesTests {
         #expect(added.hiding(.machine) == standard)
     }
 
+    @Test func whatIsTakenOffATileIsKeptByNameAndTheLastOneShownStays() {
+        let names = ["cpu", "memory", "network"]
+        let machine = HomeLayout.standard.adding(.machine, toBoard: 0)
+        #expect(machine.preferences.notShown == nil)
+        let two = machine.toggling("network", among: names, on: .machine)
+        #expect(two.notShown == [.machine: ["network"]])
+        #expect(two.preferences.notShown == [.init(tile: "machine", names: ["network"])])
+        #expect(HomeLayout(two.preferences) == two)
+        #expect(two.toggling("network", among: names, on: .machine) == machine)
+        let one = two.toggling("cpu", among: names, on: .machine)
+        #expect(one.toggling("memory", among: names, on: .machine) == one)
+        // A name it can't show now: nothing to take off.
+        #expect(machine.toggling("temperature", among: names, on: .machine) == machine)
+        // Removed from the Home, it comes back with all it has.
+        #expect(two.hiding(.machine).notShown.isEmpty)
+    }
+
+    @Test func whatComesLaterIsShownAndWhatIsGoneForNowStaysOff() {
+        let off: Set = ["tracker-a", "tracker-gone"]
+        #expect(["tracker-a", "tracker-b", "tracker-new"].chosen(without: off, by: \.self) == ["tracker-b", "tracker-new"])
+        // All it kept is gone from the home: all the others, never an empty tile.
+        #expect(["tracker-a"].chosen(without: off, by: \.self) == ["tracker-a"])
+        #expect([String]().chosen(without: off, by: \.self).isEmpty)
+        let kept = HomeLayout.standard.toggling("tracker-gone", among: ["tracker-gone", "tracker-b"], on: .trackers)
+        let next = kept.toggling("tracker-a", among: ["tracker-a", "tracker-b"], on: .trackers)
+        #expect(next.notShown == [.trackers: ["tracker-gone", "tracker-a"]])
+    }
+
+    @Test func anotherViewOfATileKeepsWhatWasTakenOffIt() {
+        let kept = HomeLayout.standard.toggling("tracker-a", among: ["tracker-a", "tracker-b"], on: .trackers)
+        #expect(kept.replacing(.trackers, with: .trackersRatio).notShown[.trackersRatio] == ["tracker-a"])
+        #expect(kept.sizing(.trackers, .small).moving(.trackers, toBoard: 1).notShown == kept.notShown)
+    }
+
+    @Test func aChangeToATileInItsPlaceIsTheLayoutsOwn() {
+        let standard = HomeLayout.standard
+        #expect(standard.edited(.toggle(.trackers, "a", among: ["a", "b"])) == standard.toggling("a", among: ["a", "b"], on: .trackers))
+        #expect(standard.edited(.hide(.trackers)) == standard.hiding(.trackers))
+        #expect(standard.edited(.gallery) == standard)
+    }
+
+    @Test func onlyAQuaiHomeThatKeepsTheChoicesOffersThem() {
+        #expect(WhatsNew.home("3.57.0", has: WhatsNew.tileChoicesHome))
+        #expect(!WhatsNew.home("3.56.1", has: WhatsNew.tileChoicesHome))
+        #expect(!WhatsNew.home(nil, has: WhatsNew.tileChoicesHome))
+    }
+
     @Test func aViewThatNeedsTheWholeWidthIsNeverSmall() {
         let standard = HomeLayout.standard
         #expect(HomeTile.storageTrend.isLargeOnly)

@@ -190,6 +190,8 @@ struct TileHeader: View {
     var bouncesOn: [String] = []
     /// A followed tile (GLOSSARY: Follow): its dot at the end, beating while its reads answer.
     var follows: Bool?
+    /// A figure of its own at the end of the line, before the dot: the small Machine tile's temperature.
+    var figure: TileHeaderFigure?
 
     var body: some View {
         if stacked, let detail {
@@ -215,7 +217,16 @@ struct TileHeader: View {
                     .lineLimit(1)
             }
             if opens || follows != nil {
-                Spacer(minLength: 8)
+                Spacer(minLength: figure == nil ? 8 : 0)
+            }
+            if let figure {
+                Text(figure.text)
+                    .font(TileFont.captionEmphasized)
+                    .monospacedDigit()
+                    .foregroundStyle(figure.color)
+                    .rolls(with: figure.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             // A followed tile that opens: its dot, then the chevron, together at the end.
             if let follows {
@@ -226,6 +237,12 @@ struct TileHeader: View {
             }
         }
     }
+}
+
+/// A figure in a tile's header, in its color.
+struct TileHeaderFigure {
+    let text: String
+    let color: Color
 }
 
 /// The dot at the end of a followed tile's header (GLOSSARY: Follow): what the tile shows is read

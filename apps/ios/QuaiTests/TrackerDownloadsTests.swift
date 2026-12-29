@@ -181,6 +181,20 @@ struct TrackerDownloadsTests {
         #expect(!ratioOnly.tileShowsDownloads(.downloads))
     }
 
+    @Test func theTileShowsTheTrackersKeptByOneNameInItsTwoViews() throws {
+        let answer = try trackers(#"""
+        {"period":"30d","trackers":[{"tracker":"a","name":"Aurora","readings":[],"downloads":[]},{"tracker":"b","name":"Beam","readings":[],"downloads":[]}],
+        "otherIndexers":[{"id":4,"name":"Projector","downloads":[]}]}
+        """#)
+        #expect(answer.tileChoices(.ratio).map(\.id) == ["tracker-a", "tracker-b", "indexer-4"])
+        // An indexer that gave nothing has no line among the downloads.
+        #expect(answer.tileChoices(.downloads).map(\.name) == ["Aurora", "Beam"])
+        #expect(answer.onTile(.ratio, without: ["tracker-a"]).rows.map(\.name) == ["Beam", "Projector"])
+        #expect(answer.onTile(.downloads, without: ["tracker-a"]).entries.map(\.name) == ["Beam"])
+        #expect(answer.onTile(.ratio, without: []) == answer)
+        #expect(answer.onTile(.downloads, without: ["tracker-a", "tracker-b"]).entries.count == 2)
+    }
+
     @Test func thePeriodSaysTheLastDays() {
         #expect(StoragePeriod.week.lastTitle == "Last 7 days")
         #expect(StoragePeriod.month.lastTitle == "Last 30 days")

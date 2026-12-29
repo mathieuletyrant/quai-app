@@ -581,9 +581,12 @@ struct HomeView: View {
 
     private func cell(_ tile: HomeTile) -> some View {
         let size = layout.size(of: tile)
+        let choices = choices(of: tile)
         return HomeTileCell(
             tile: tile, name: name(tile), size: size, sizes: tile.sizes.filter(keeps), editing: editing, edit: edit,
-            views: menuViews(of: tile), viewName: name, boardMoves: boardMoves(tile)
+            views: menuViews(of: tile), viewName: name,
+            choices: choices, shownChoices: Set(choices.map(\.id).chosen(without: notShown(on: tile), by: \.self)),
+            boardMoves: boardMoves(tile)
         ) {
             content(tile, size: size)
                 .matchedTransitionSource(id: tile, in: zoom) {
@@ -591,6 +594,21 @@ struct HomeView: View {
                 }
         }
     }
+
+    /// What a tile's menu offers to show or not: the machine's measures, the trackers. None with a Quai Home that wouldn't keep it.
+    private func choices(of tile: HomeTile) -> [TileChoice] {
+        guard connection.keepsTileChoices else { return [] }
+        return switch tile.kind {
+        case .machine: connection.machine.flatMap(MachineReading.init)?.measures.map { TileChoice(id: $0.rawValue, name: $0.name) } ?? []
+        case .trackers: connection.trackersTile?.tileChoices(trackersShownAs(tile)) ?? []
+        default: []
+        }
+    }
+
+    /// What this iPhone took off a tile, by name.
+    private func notShown(on tile: HomeTile) -> Set<String> { layout.notShown[tile] ?? [] }
+
+    private func trackersShownAs(_ tile: HomeTile) -> TrackersShownAs { tile == .trackersRatio ? .ratio : .downloads }
 
     /// What a tile is called: its Seerr list's name, its view's, or its kind's.
     private func name(_ tile: HomeTile) -> String {
@@ -823,8 +841,11 @@ struct HomeView: View {
 
     @ViewBuilder private func machineTile(small: Bool) -> some View {
         if let machine = connection.machine, let reading = MachineReading(machine) {
-            MachineTile(reading: reading, follows: connection.machineAnswered, small: small, day: MachineDay(machine.hours))
-                .accessibilityIdentifier("machine-tile")
+            MachineTile(
+                reading: reading, measures: reading.measures.chosen(without: notShown(on: .machine), by: \.rawValue),
+                follows: connection.machineAnswered, small: small, day: MachineDay(machine.hours)
+            )
+            .accessibilityIdentifier("machine-tile")
         }
     }
 
@@ -893,8 +914,9 @@ struct HomeView: View {
 
     @ViewBuilder private func trackersTile(_ tile: HomeTile, small: Bool) -> some View {
         if let trackers = connection.trackersTile {
+            let shownAs = trackersShownAs(tile)
             opening(tile) { TrackersView() } label: {
-                TrackersTile(trackers: trackers, small: small, shownAs: tile == .trackersRatio ? .ratio : .downloads)
+                TrackersTile(trackers: trackers.onTile(shownAs, without: notShown(on: tile)), small: small, shownAs: shownAs)
             }
             .accessibilityIdentifier("trackers-tile")
         }
@@ -906,12 +928,9 @@ struct HomeView: View {
         case .start: editing = true
         case .done: editing = false
         case .reset: save(.standard)
-        case let .size(tile, size): save(layout.sizing(tile, size))
-        case let .hide(tile): save(layout.hiding(tile))
         case .gallery: showsGallery = true
         case let .add(tile, size): save(layout.adding(tile, size: size, toBoard: boardOnScreen ?? 0))
-        case let .showAs(tile, view): save(layout.replacing(tile, with: view))
-        case let .move(tile, target): save(layout.moving(tile, to: target))
+        case .size, .hide, .showAs, .toggle, .move: save(layout.edited(change))
         case let .moveToBoard(tile, board):
             followed = tile
             save(layout.moving(tile, toBoard: board))

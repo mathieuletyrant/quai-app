@@ -88,6 +88,12 @@ enum Format {
         return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: .gmt))
     }
 
+    /// A temperature read in degrees Celsius, in them everywhere, as a processor's is given: "60°C".
+    static func degrees(_ celsius: Double) -> String {
+        Measurement(value: celsius, unit: UnitTemperature.celsius)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+    }
+
     static func percent(_ value: Double) -> String {
         // What isn't done never rounds up to all of it.
         (value < 1 ? min(value, 0.99) : value).formatted(.percent.precision(.fractionLength(0)))
