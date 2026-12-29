@@ -111,6 +111,26 @@ struct FreeUpSpaceTests {
         #expect(seeding.items[1].posterUrl == nil)
     }
 
+    @Test func selectAllTicksEveryTitleThenNone() throws {
+        let titles = try list(#"""
+        {"items":[
+          {"id":"a","title":"Andor · Season 1","posterUrl":"https://image.tmdb.org/t/p/original/andor.jpg","sizeBytes":30,"why":"notInLibrary","torrents":[]},
+          {"id":"b","title":"Andor · Season 2","posterUrl":"https://image.tmdb.org/t/p/original/andor.jpg","sizeBytes":20,"why":"notInLibrary","torrents":[]},
+          {"id":"c","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[]}
+        ],"sizeBytes":51,"unavailable":[]}
+        """#).items
+        #expect(titles.allPickedOrNone(after: []) == ["a", "b", "c"])
+        #expect(titles.allPickedOrNone(after: ["b"]) == ["a", "b", "c"])
+        #expect(titles.allPickedOrNone(after: ["a", "b", "c"]) == [])
+        // One ticked, then gone at a refresh: it neither holds "all" back nor stands for another.
+        #expect(titles.allPickedOrNone(after: ["a", "b", "c", "gone"]) == [])
+        #expect(titles.allPickedOrNone(after: ["a", "b", "gone"]) == ["a", "b", "c"])
+        #expect(titles.sizeBytes == 51)
+        #expect([SeedingOnlyTitle]().sizeBytes == 0)
+        // Two seasons, one poster.
+        #expect(titles.posterUrls == ["https://image.tmdb.org/t/p/original/andor.jpg"])
+    }
+
     @Test func theSheetSaysWhenQuaiHomeLastChecked() throws {
         let checked = try list(#"{"items":[],"sizeBytes":0,"unavailable":[],"checkedAt":1765180800000}"#)
         let checkedAt = Date(timeIntervalSince1970: 1_765_180_800)

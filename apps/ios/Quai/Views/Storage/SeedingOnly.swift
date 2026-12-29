@@ -40,6 +40,22 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
 }
 
 extension [SeedingOnlyTitle] {
+    /// What comes back when they all go.
+    var sizeBytes: Double { reduce(0) { $0 + $1.sizeBytes } }
+
+    /// Their posters, each once: a series' seasons share theirs.
+    var posterUrls: [String] {
+        var seen: Set<String> = []
+        return compactMap(\.posterUrl).filter { seen.insert($0).inserted }
+    }
+
+    /// The titles ticked after Select all: every one, or none when they all were. One ticked but gone from the
+    /// list since doesn't count.
+    func allPickedOrNone(after picked: Set<String>) -> Set<String> {
+        let ids = Set(map(\.id))
+        return ids.isSubset(of: picked) ? [] : ids
+    }
+
     /// The names of every torrent that goes with these titles, one a line; past `limit`, how many more.
     func goingNames(limit: Int = 8) -> String {
         let names = flatMap { $0.torrents.map(\.name) }

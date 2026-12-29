@@ -136,16 +136,29 @@ extension FixCard {
 /// A card's capsule button: 40 pt, the accent for the main action, raised for the others.
 struct FixButtonStyle: ButtonStyle {
     var prominent = true
+    /// Prominent, in the color of a loss: what it removes doesn't come back.
+    var destructive = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .modifier(FixButtonLabel(prominent: prominent))
+            .modifier(FixButtonLabel(prominent: prominent, destructive: destructive))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
 struct FixButtonLabel: ViewModifier {
     var prominent: Bool
+    var destructive = false
+
+    private var ink: Color {
+        guard prominent else { return Palette.primaryText }
+        return destructive ? Palette.inkOnBright : Palette.onAccent
+    }
+
+    private var fill: Color {
+        guard prominent else { return Palette.raised }
+        return destructive ? Palette.alert : Palette.accent
+    }
 
     func body(content: Content) -> some View {
         content
@@ -154,8 +167,8 @@ struct FixButtonLabel: ViewModifier {
             .minimumScaleFactor(0.8)
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: 40)
-            .foregroundStyle(prominent ? Palette.onAccent : Palette.primaryText)
-            .background(prominent ? Palette.accent : Palette.raised, in: Capsule())
+            .foregroundStyle(ink)
+            .background(fill, in: Capsule())
             .contentShape(Capsule())
     }
 }

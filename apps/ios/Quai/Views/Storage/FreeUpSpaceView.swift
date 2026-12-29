@@ -37,21 +37,25 @@ struct FreeUpSpaceRow: View {
 }
 
 /// Free up space (GLOSSARY): the titles no longer in Radarr or Sonarr whose torrents only seed,
-/// largest first. Tick some, then Remove: their torrents leave the download client with their files, and
+/// largest first. Tick some, or all at once, then Remove: their torrents leave the download client with their files, and
 /// the space comes back. Opened from Storage and from a Disk low alert.
 struct FreeUpSpaceSheet: View {
     @Environment(Connection.self) private var connection
-    @State private var picked: Set<String> = []
+    @State private var picked: Set<String>
     @State private var confirming = false
     @State private var refreshing = false
     @State private var asking = Asking()
     @State private var freed: Components.Schemas.SpaceFreed?
 
+    /// `picked`: the titles ticked at first (the screenshots); none otherwise.
+    init(picked: Set<String> = []) {
+        _picked = State(initialValue: picked)
+    }
+
     private var removing: Bool { asking.isWaiting }
     private var list: Components.Schemas.SeedingOnly? { connection.seedingOnly }
     private var items: [SeedingOnlyTitle] { list?.items ?? [] }
     private var chosen: [SeedingOnlyTitle] { items.filter { picked.contains($0.id) } }
-    private var chosenBytes: Double { chosen.reduce(0) { $0 + $1.sizeBytes } }
 
     var body: some View {
         // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
@@ -78,7 +82,7 @@ struct FreeUpSpaceSheet: View {
                     MessageTile.failure(String(localized: "Can't read the torrents"), error)
                 }
                 if let list, !list.items.isEmpty {
-                    FreeUpSpaceSummary(list: list)
+                    FreeUpSpaceSummary(list: list, chosenBytes: chosen.sizeBytes)
                 }
                 if let note = list?.note {
                     ScreenNote(note)
@@ -92,12 +96,7 @@ struct FreeUpSpaceSheet: View {
                             color: Palette.ok
                         )
                     } else if !list.items.isEmpty {
-                        GroupedSection {
-                            ForEach(items) { item in
-                                SeedingOnlyRow(item: item, picked: picked.contains(item.id)) { toggle(item) }
-                                    .disabled(removing)
-                            }
-                        }
+                        titles
                     }
                 } else if connection.failure(of: \.seedingOnly) == nil {
                     ScreenLoading()
@@ -106,7 +105,7 @@ struct FreeUpSpaceSheet: View {
             .padding(Metrics.gutter)
         }
         .scrollIndicators(.hidden)
-        .background(Palette.background.ignoresSafeArea())
+        .posterBackdrop(PosterSize.small.url(items.posterUrls.first))
         .safeAreaInset(edge: .bottom) {
             if !items.isEmpty {
                 removeButton
@@ -120,6 +119,23 @@ struct FreeUpSpaceSheet: View {
             ToolbarItem(placement: .topBarLeading) { refreshButton }
         }
         .task { await refresh() }
+    }
+
+    /// The titles, only those on screen made, under Select all: it stays in reach down the list.
+    private var titles: some View {
+        LazyVStack(spacing: 8, pinnedViews: .sectionHeaders) {
+            Section {
+                ForEach(items) { item in
+                    SeedingOnlyRow(item: item, picked: picked.contains(item.id)) { toggle(item) }
+                        .disabled(removing)
+                }
+            } header: {
+                SelectAllBar(picked: chosen.count, of: items.count) {
+                    withAnimation(.snappy) { picked = items.allPickedOrNone(after: picked) }
+                }
+                .disabled(removing)
+            }
+        }
     }
 
     /// Asks Quai Home to read the torrents again, not to answer from its last check.
@@ -139,19 +155,21 @@ struct FreeUpSpaceSheet: View {
         refreshing = false
     }
 
-    private var removeLabel: String {
-        chosen.isEmpty ? String(localized: "Select what to remove") : String(localized: "Remove \(chosen.count) · \(Format.bytes(chosenBytes)) back")
-    }
-
     /// Confirmed in a dialog hung on the button: on iOS 26 it is a popover pointing at it.
     private var removeButton: some View {
         Button { confirming = true } label: {
             HStack(spacing: 6) {
                 if removing { ProgressView().controlSize(.small) }
-                Text(removeLabel)
+                if chosen.isEmpty {
+                    Text("Select what to remove")
+                } else {
+                    Text("Remove \(chosen.count) titles")
+                    Spacer(minLength: 8)
+                    Text(Format.bytes(chosen.sizeBytes)).monospacedDigit()
+                }
             }
         }
-        .buttonStyle(FixButtonStyle(prominent: !chosen.isEmpty))
+        .buttonStyle(FixButtonStyle(prominent: !chosen.isEmpty, destructive: true))
         .disabled(chosen.isEmpty || removing)
         .confirmationDialog(
             chosen.count == 1 ? String(localized: "Remove this title's torrents?") : String(localized: "Remove these \(chosen.count) titles' torrents?"),
@@ -161,12 +179,14 @@ struct FreeUpSpaceSheet: View {
             Button("Remove", role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("They leave \(connection.downloadClientName) with their files: \(Format.bytes(chosenBytes)) back. Their trackers' ratio and bonus points stop growing.\n\n\(chosen.goingNames())")
+            Text("They leave \(connection.downloadClientName) with their files: \(Format.bytes(chosen.sizeBytes)) back. Their trackers' ratio and bonus points stop growing.\n\n\(chosen.goingNames())")
         }
     }
 
     private func toggle(_ item: SeedingOnlyTitle) {
-        if picked.contains(item.id) { picked.remove(item.id) } else { picked.insert(item.id) }
+        withAnimation(.snappy) {
+            if picked.contains(item.id) { picked.remove(item.id) } else { picked.insert(item.id) }
+        }
     }
 
     private func remove() {
@@ -178,13 +198,66 @@ struct FreeUpSpaceSheet: View {
     }
 }
 
-/// A title Free up space can remove: its tick picks it. A tap on the rest unfolds it, as an activity
+/// Over the titles: how many are ticked, and the button that ticks them all, or none once all are.
+struct SelectAllBar: View {
+    let picked: Int
+    let count: Int
+    let toggle: () -> Void
+
+    init(picked: Int, of count: Int, toggle: @escaping () -> Void) {
+        self.picked = picked
+        self.count = count
+        self.toggle = toggle
+    }
+
+    private var symbol: String {
+        if picked == 0 { return "circle" }
+        return picked == count ? "checkmark.circle.fill" : "minus.circle.fill"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(picked == 0 ? String(localized: "\(count) titles") : String(localized: "\(picked) of \(count) selected"))
+                .font(QuaiFont.headline)
+                .monospacedDigit()
+                .foregroundStyle(Palette.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button(action: toggle) {
+                HStack(spacing: 6) {
+                    Image(systemName: symbol)
+                    Text(picked == count ? String(localized: "Deselect all") : String(localized: "Select all"))
+                }
+                .scaledFont(14, weight: .semibold)
+                .foregroundStyle(Palette.accent)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 40)
+                .background(Palette.accent.opacity(0.14), in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 6)
+        // Pinned, the titles pass under it: across the sheet, its edges faded into the poster's colors.
+        .background {
+            Palette.background
+                .mask(LinearGradient(
+                    stops: [.init(color: .clear, location: 0), .init(color: Palette.background, location: 0.2), .init(color: Palette.background, location: 0.8), .init(color: .clear, location: 1)],
+                    startPoint: .top, endPoint: .bottom
+                ))
+                .padding(.horizontal, -Metrics.gutter)
+        }
+    }
+}
+
+/// A title Free up space can remove, on its own tile: a tap picks it. Its chevron unfolds it, as an activity
 /// does, to show each torrent (one, or with its cross-seeds): where it seeds, its ratio and seed time.
 struct SeedingOnlyRow: View {
     let item: SeedingOnlyTitle
     let picked: Bool
     let pick: () -> Void
     @State private var unfolded: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// `unfolded`: its torrents shown at first (the screenshots); folded otherwise.
     init(item: SeedingOnlyTitle, picked: Bool, unfolded: Bool = false, pick: @escaping () -> Void) {
@@ -194,77 +267,75 @@ struct SeedingOnlyRow: View {
         _unfolded = State(initialValue: unfolded)
     }
 
-    /// The box of its torrents starts under its poster: past the tick and the gap.
-    private let indent: CGFloat = 34
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Button(action: pick) {
-                    Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22))
-                        .foregroundStyle(picked ? Palette.accent : Palette.tertiaryText)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item.title)
-                .accessibilityAddTraits(picked ? [.isSelected] : [])
+            HStack(spacing: 0) {
+                Button(action: pick) { summary }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(picked ? [.isSelected] : [])
                 Button {
                     withAnimation(.snappy) { unfolded.toggle() }
                 } label: {
-                    summary
+                    Image(systemName: "chevron.down")
+                        .font(.system(.caption, weight: .semibold))
+                        .foregroundStyle(Palette.tertiaryText)
+                        .rotationEffect(.degrees(unfolded ? 180 : 0))
+                        .frame(width: 44, height: 60)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint(unfolded ? "Hides its torrents" : "Shows its torrents")
+                .accessibilityLabel(unfolded ? "Hides its torrents" : "Shows its torrents")
             }
             if unfolded {
                 SeedingTorrents(torrents: item.torrents)
-                    .padding(.leading, indent)
+                    .padding(.trailing, 10)
                     .transition(.opacity)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 10)
         .padding(.vertical, 10)
+        .background(picked ? Palette.accent.opacity(0.12) : .clear, in: shape)
+        .background(Palette.tile, in: shape)
+        .overlay(shape.strokeBorder(picked ? Palette.accent.opacity(0.55) : Palette.separator, lineWidth: picked ? 1.5 : 1))
     }
 
-    /// Its poster, then its name and size over how many torrents hold it.
+    /// Its poster, then its name over how many torrents hold it and its seed time; its size and its tick at the end.
     private var summary: some View {
         HStack(spacing: 12) {
-            SeedingPoster(item: item)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(item.title)
-                        .font(QuaiFont.bodyEmphasized)
-                        .foregroundStyle(Palette.primaryText)
-                        .oneLineUnlessLarge()
-                    Spacer(minLength: 8)
-                    Text(Format.bytes(item.sizeBytes))
-                        .font(QuaiFont.subheadline.monospacedDigit())
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Palette.storage)
-                    Image(systemName: "chevron.down")
-                        .font(.system(.caption2, weight: .semibold))
-                        .foregroundStyle(Palette.tertiaryText)
-                        .rotationEffect(.degrees(unfolded ? 180 : 0))
-                        .accessibilityHidden(true)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(item.detail())
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                        .lineLimit(2)
-                    if let seedTime = item.seedTime {
-                        Spacer(minLength: 8)
-                        SeedTimeLabel(seconds: seedTime)
-                            // Under the size: past the chevron's width and gap.
-                            .padding(.trailing, 19)
-                    }
-                }
+            SeedingPoster(item: item, width: 46)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .font(QuaiFont.bodyEmphasized)
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(2)
+                Text(item.detail())
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineLimit(2)
+                if let seedTime = item.seedTime { SeedTimeLabel(seconds: seedTime) }
+                // No room beside the name for a large text.
+                if textSize.isAccessibilitySize { size }
             }
+            Spacer(minLength: 0)
+            if !textSize.isAccessibilitySize { size }
+            Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 24))
+                .foregroundStyle(picked ? Palette.accent : Palette.tertiaryText)
+                .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var size: some View {
+        Text(Format.bytes(item.sizeBytes))
+            .font(QuaiFont.subheadline.monospacedDigit())
+            .fontWeight(.semibold)
+            .foregroundStyle(Palette.storage)
+            .fixedSize()
     }
 }
 
@@ -301,37 +372,42 @@ struct SeedTimeLabel: View {
     }
 }
 
-/// Free up space's top, on Storage's tint: what comes back, in large, what the list is, and what its
-/// clock and a removal mean.
+/// Free up space's top, over the first poster's colors: what comes back, in large, beside the posters, how much
+/// of it is ticked, what the list is, and what its clock and a removal mean.
 struct FreeUpSpaceSummary: View {
     let list: Components.Schemas.SeedingOnly
+    let chosenBytes: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(Format.bytes(list.sizeBytes))
-                        .scaledFont(24, weight: .bold, relativeTo: .title2)
+                        .scaledFont(44, weight: .bold, relativeTo: .largeTitle)
                         .monospacedDigit()
-                        .tracking(-0.3)
-                        .foregroundStyle(Palette.storage)
+                        .tracking(-1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .foregroundStyle(Palette.primaryText)
                     Text("to win back · \(list.titlesText)")
-                        .font(QuaiFont.subheadline)
+                        .font(QuaiFont.body)
                         .foregroundStyle(Palette.primaryText)
                 }
+                Spacer(minLength: 0)
+                PosterFan(urls: Array(list.items.posterUrls.prefix(3)))
+            }
+            ProgressBar(value: list.sizeBytes > 0 ? chosenBytes / list.sizeBytes : 0, color: Palette.accent, height: 8)
+                // Select all's bar says how many are ticked, and Remove their size.
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Gone from Radarr and Sonarr, kept only to seed.")
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
-            }
-            VStack(alignment: .leading, spacing: 6) {
                 hint("clock", String(localized: "Seed time: each title's least-seeded torrent."))
                 hint("chart.line.uptrend.xyaxis", String(localized: "Removed, their ratio and bonus points stop."))
             }
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.storage.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.storage.opacity(0.2), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 
@@ -346,6 +422,25 @@ struct FreeUpSpaceSummary: View {
                 .foregroundStyle(Palette.primaryText.opacity(0.8))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// Up to three posters held as a hand of cards, the first in front.
+private struct PosterFan: View {
+    let urls: [String]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(urls.enumerated().reversed()), id: \.element) { index, url in
+                PosterThumbnail(url: PosterSize.small.url(url), width: 52) { Palette.poster }
+                    .frame(width: 52, height: 78)
+                    .rotationEffect(.degrees([0, -12, 12][index]))
+                    .offset(x: [0, -22, 22][index], y: index == 0 ? 0 : 4)
+                    .shadow(color: Palette.shadow.opacity(0.3), radius: 6, y: 3)
+            }
+        }
+        .padding(.horizontal, urls.count > 1 ? 28 : 0)
+        .accessibilityHidden(true)
     }
 }
 

@@ -1910,6 +1910,16 @@
         }
       }
     },
+    "%lld of %lld selected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld sélectionnés"
+          }
+        }
+      }
+    },
     "%lld of %lld strikes" : {
       "localizations" : {
         "fr" : {
@@ -4820,6 +4830,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimé, mais pas partout"
+          }
+        }
+      }
+    },
+    "Deselect all" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout désélectionner"
           }
         }
       }
@@ -9276,12 +9296,42 @@
         }
       }
     },
-    "Remove %lld · %@ back" : {
+    "Remove %lld titles" : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld title"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld titles"
+                }
+              }
+            }
+          }
+        },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer %lld · %@ récupérés"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Retirer %lld titre"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Retirer %lld titres"
+                }
+              }
+            }
           }
         }
       }
@@ -9512,6 +9562,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les listes Seerr"
+          }
+        }
+      }
+    },
+    "Select all" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout sélectionner"
           }
         }
       }
