@@ -185,6 +185,23 @@ describe("what plays, in the app", () => {
       ))
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("Jellyfin: an episode's series is asked as an administrator, who has the titles just added", () =>
+    Effect.gen(function*() {
+      const admin = "userId=5f2b9c1e8a7d4f3b9e6c0a1d2b3c4e5f"
+      const episode = { Id: "e1", Name: "Hello", Type: "Episode", SeriesId: "ser1", SeriesName: "Severance" }
+      const { playbacks } = yield* phoneOf({
+        services: ["jellyfin"],
+        answer: recordedHome({
+          "jellyfin GET /Sessions": { json: [{ Id: "s1", DeviceName: "TV", NowPlayingItem: episode }] },
+          "jellyfin GET /Users": "jellyfin/users.json",
+          "jellyfin GET /Items": (call) => ({
+            json: { Items: call.path.includes(admin) ? [{ Id: "ser1", ProviderIds: { Tvdb: "371980" } }] : [] }
+          })
+        })
+      })
+      expect((yield* playbacks.list())[0]?.playback.title).toEqual({ kind: "series", tvdbId: 371980 })
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("several servers: those of each that answers; nothing playing asks nothing more", () =>
     Effect.gen(function*() {
       const { home, playbacks } = yield* phoneOf({
