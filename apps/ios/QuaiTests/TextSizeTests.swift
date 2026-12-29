@@ -56,7 +56,8 @@ struct TextSizeTests {
         let long = row(.init(file: "4K · HEVC · Dolby Vision", method: .directPlay))
         #expect(height(long, at: .large) == height(short, at: .large))
         #expect(height(long, at: .accessibility2) > height(short, at: .accessibility2))
-        #expect(height(row(.init(file: "4K · HEVC · Dolby Vision", sent: "720p · H.264", method: .transcode)), at: .large) > height(short, at: .large))
+        let converted = row(.init(file: "4K · HEVC · Dolby Vision", sent: "720p · H.264", method: .transcode))
+        #expect(height(converted, at: .large, width: 280) > height(short, at: .large, width: 280))
     }
 
     @Test func aCardsButtonsStackOnlyAtTheAccessibilitySizes() {
