@@ -22,15 +22,15 @@ extension Connection {
     private func readActivities() async throws {
         let read = try await reading { try await $0.listActivities().ok.body.json }
         let shown = await Self.shown(read, known: flowSubjects) { try? await self.listFlows() }
-        // What plays is on its own list, by its own read: its Live Activities, chosen by a flow, stay on the Lock Screen.
+        flowSubjects = shown.subjects
+        activities = shown.activities.filter { !$0.isPlayback(subjects: shown.subjects) }
+        hasAnswered = true
+        // What plays is on its own list, by its own read, after: a media server slow to answer holds no download back.
         let playing = readsPlaybacks
             ? try await reading { try await $0.listPlaybacks().ok.body.json }
             : RunningPlayback.ofFlows(shown.activities, subjects: shown.subjects)
-        flowSubjects = shown.subjects
-        activities = shown.activities.filter { !$0.isPlayback(subjects: shown.subjects) }
         playbacks = pendingPlayback.apply(to: playing)
         lastError = nil
-        hasAnswered = true
     }
 
     /// Temporary (docs/temporary-code.md): whether this Quai Home lists what plays; one from before says only what its flows follow.
@@ -54,7 +54,7 @@ extension Connection {
     }
 
     private func press(_ action: ActivityAction, on playback: RunningPlayback) async throws {
-        guard readsPlaybacks else {
+        if playback.isOfFlow {
             return try await RemoteControl.perform(key: playback.key, action: action) { try await self.requiredClient() }
         }
         guard let pressed = Components.Schemas.PlaybackAction(rawValue: action.rawValue) else { return }

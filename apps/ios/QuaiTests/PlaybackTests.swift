@@ -71,6 +71,9 @@ struct PlaybackCardTests {
         #expect(try LiveItem.playing(.test(playback: #"{"player":"Living Room TV","viewer":"marc"}"#)).subtitle == "Living Room TV · marc")
         // Its media server names no viewer: none is shown.
         #expect(try LiveItem.playing(.test()).subtitle == "Living Room TV")
+        // Paused: its button says it, or the line does when its player takes none.
+        #expect(try LiveItem.playing(.test(paused: true)).subtitle == "Living Room TV")
+        #expect(try LiveItem.playing(.test(paused: true, more: #""actions":["playback.stop"]"#)).subtitle == "Paused · Living Room TV")
     }
 
     @Test func theCardSaysItsAppBesideItsPlayer() throws {
@@ -88,9 +91,9 @@ struct PlaybackCardTests {
         let playback = try RunningPlayback.test(more: #"""
         "video":{"file":"4K · HEVC","sent":"720p · H.264","method":"transcode"},"audio":{"file":"E-AC-3 5.1","method":"directPlay"},"actions":[]
         """#)
-        #expect(playback.video?.formats == "4K\u{A0}·\u{A0}HEVC →\u{A0}720p\u{A0}·\u{A0}H.264")
+        #expect(playback.video?.formats == "4K · HEVC → 720p · H.264")
         #expect(playback.video?.method?.label == "Transcoding")
-        #expect(playback.audio?.formats == "E-AC-3\u{A0}5.1")
+        #expect(playback.audio?.formats == "E-AC-3 5.1")
         #expect(playback.audio?.method?.label == "Direct play")
         // How it is sent alone.
         #expect(Components.Schemas.PlaybackStream(method: .directStream).formats == nil)
@@ -109,13 +112,20 @@ struct PlaybackCardTests {
         #expect(paused.progress == 2541.0 / 7938.0)
         // Past its end, or before its start: kept within the title.
         let over = try PlaybackPosition(.test(playback: #"{"player":"TV","runtimeSeconds":100,"startsAt":1}"#), at: now)
-        #expect(over.progress == 1 && over.left == 0)
+        #expect(over.progress == 1 && over.elapsed == over.length)
         #expect(Format.clock(3725) == "1:02:05")
         #expect(Format.clock(65) == "1:05")
     }
 
-    @Test func withoutItsLengthNoTimeline() throws {
-        let none = try PlaybackPosition(.test(playback: #"{"player":"TV","startsAt":1000}"#), at: Date(timeIntervalSince1970: 1250))
+    @Test func withoutItsLengthHowFarInItIsAndNoBar() throws {
+        let now = Date(timeIntervalSince1970: 1250)
+        let live = try PlaybackPosition(.test(playback: #"{"player":"TV","startsAt":1000}"#), at: now)
+        #expect(live.progress == nil)
+        #expect(live.times(paused: false)?.at == "4:10")
+        #expect(live.times(paused: false)?.length == nil)
+        // Where it is isn't known either.
+        let none = try PlaybackPosition(.test(playback: #"{"player":"TV"}"#), at: now)
+        #expect(none.progress == nil)
         #expect(none.times(paused: false) == nil)
         #expect(none.times(paused: true)?.at == "Paused")
         #expect(none.times(paused: true)?.length == nil)

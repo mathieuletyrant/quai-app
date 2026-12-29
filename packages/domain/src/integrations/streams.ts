@@ -26,13 +26,14 @@ export const isOn = (value: unknown): boolean => value === true || value === 1 |
 
 /** The sizes people know, each from the width or the height it takes: a wide film has a 4K width and fewer lines. */
 const sizes = [
+  { name: "8K", width: 7000, height: 4000 },
   { name: "4K", width: 3200, height: 2000 },
   { name: "1440p", width: 2400, height: 1400 },
   { name: "1080p", width: 1800, height: 1000 },
   { name: "720p", width: 1200, height: 700 }
 ] as const
 
-/** "4K", "1080p": from its pixels, else from the size its server names ("4k", "1080", "2160p", "sd"). */
+/** "4K", "1080p": from its pixels, else from the size its server names ("4k", "1080", "2160p", "1920x1080", "sd"). */
 export const resolutionName = (
   { height, named, width }: { readonly width?: unknown; readonly height?: unknown; readonly named?: unknown }
 ): string | undefined => {
@@ -42,8 +43,9 @@ export const resolutionName = (
   if (high > 0) return `${high}p`
   const name = String(named ?? "").toLowerCase()
   if (name === "") return undefined
-  if (name === "4k" || name === "2160" || name === "2160p") return "4K"
-  return /^\d+$/.test(name) ? `${name}p` : /^\d+p$/.test(name) ? name : name.toUpperCase()
+  const pixels = /^(?:(\d+)x)?(\d+)p?$/.exec(name)
+  if (pixels !== null) return resolutionName({ width: pixels[1], height: pixels[2] })
+  return /^\d+i$/.test(name) ? name : name.toUpperCase()
 }
 
 const codecNames: Readonly<Record<string, string>> = {

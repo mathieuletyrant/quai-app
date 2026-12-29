@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import type { PlaybackAction } from "@quai/api"
 import type { Activity, Push } from "@quai/domain/flows/Engine.ts"
 import { deliveryFor, notifiesReady } from "@quai/domain/flows/Targeting.ts"
 import { download, playback } from "./helpers.ts"
@@ -100,7 +101,7 @@ describe("what an iPhone gets of its own flow", () => {
   })
 
   it("playback: only the buttons its player takes; every one while its server doesn't say", () => {
-    const buttons = (controls?: ReadonlyArray<"playPause" | "stop">) => {
+    const buttons = (controls?: ReadonlyArray<PlaybackAction>) => {
       const running = activity({
         flowId: "playback",
         playback: { player: "TV", ...(controls === undefined ? {} : { controls }) }
@@ -109,7 +110,7 @@ describe("what an iPhone gets of its own flow", () => {
       return delivery._tag === "Start" ? delivery.attributes.steps[0]?.actions : undefined
     }
     expect(buttons()).toEqual(["playback.playPause", "playback.stop"])
-    expect(buttons(["stop"])).toEqual(["playback.stop"])
+    expect(buttons(["playback.stop"])).toEqual(["playback.stop"])
     expect(buttons([])).toBeUndefined()
   })
 

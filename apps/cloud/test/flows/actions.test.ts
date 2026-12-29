@@ -94,6 +94,17 @@ describe("Live Activity buttons", () => {
       expect((yield* Effect.flip(runner.run(anyIphone, "nope", "playback.stop")))._tag).toBe("NotFound")
     }).pipe(Effect.provide(layer)))
 
+  it.effect("a playback's button its player doesn't take is refused, though its step has it: nothing is asked", () =>
+    Effect.gen(function*() {
+      ran.length = 0
+      yield* (yield* Activities).handle({ type: "playback.started", subject: { ...tv, controls: ["playback.stop"] } })
+      const refused = yield* Effect.flip(
+        (yield* ActionRunner).run(anyIphone, "playback|playback:s1:i1", "playback.playPause")
+      )
+      expect(refused).toMatchObject({ _tag: "InvalidAction", message: "This activity doesn't offer that button now." })
+      expect(ran).toEqual([])
+    }).pipe(Effect.provide(layer)))
+
   it.effect("a button of a flow's test playing is the test's: no service is asked, none read again", () =>
     Effect.gen(function*() {
       ran.length = 0

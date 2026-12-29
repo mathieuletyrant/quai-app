@@ -20,8 +20,12 @@ describe("a playback's streams, in words", () => {
   })
 
   it("from its server's own name without its pixels; none for neither", () => {
-    expect(["4k", "2160p", "1080", "720p", "sd", ""].map((named) => resolutionName({ named })))
-      .toEqual(["4K", "4K", "1080p", "720p", "SD", undefined])
+    expect(
+      ["4k", "2160p", "4320p", "1080", "1080i", "1920x1080", "720p", "480", "sd", ""].map((named) =>
+        resolutionName({ named })
+      )
+    )
+      .toEqual(["4K", "4K", "8K", "1080p", "1080i", "1080p", "720p", "480p", "SD", undefined])
     expect(resolutionName({ width: 0, height: null })).toBeUndefined()
   })
 

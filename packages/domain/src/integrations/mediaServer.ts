@@ -3,10 +3,10 @@ import {
   InvalidAction,
   journalSourceNames,
   type MediaServerService,
+  PlaybackAction,
   PlaybackStream,
   type PlayedTitle,
-  say,
-  type TitleKind
+  say
 } from "@quai/api"
 import type { HomeOffline } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
@@ -30,46 +30,13 @@ import {
 import { makePlayedTitles } from "./playedTitles.ts"
 
 /** Something playing on a player, as Quai follows it. */
-export interface Playing {
-  /** Its playback subject: `playback:<session>:<item>`, unique among the home's media servers. */
-  readonly key: string
-  readonly title: string
-  /** The player's name (GLOSSARY), as its media server gives it. */
-  readonly player: string
-  readonly paused: boolean
-  /** Milliseconds left and played, when the server knows the runtime. */
-  readonly remainingMs: number | null
-  readonly positionMs: number
-  readonly runtimeMs: number | null
-  /** What the server's remote control addresses, when it isn't in the key (Plex: its player). */
-  readonly remote?: Readonly<Record<string, string>>
-  /** The viewer (GLOSSARY), when the server names one. */
-  readonly viewer?: string
-  /** The title played, when the server says which. */
-  readonly of?: PlayingOf
-  /** The app it plays in, when the server names one. */
-  readonly app?: string
-  /** What is played and how it is sent, as far as the server says. */
-  readonly video?: PlaybackStream
-  readonly audio?: PlaybackStream
-  /** The buttons its player takes; absent when the server doesn't say: all of them. */
-  readonly controls?: ReadonlyArray<PlaybackCommand>
-  /** The file it plays, by the server's own ids, when its session says too little of it (Plex, transcoding). */
-  readonly file?: { readonly item: string; readonly media?: string }
-}
+export type Playing = (typeof PlayingNow.Type)[number]
 
 /**
  * The title a playback is of, by the server's own id of it: a movie's own, an episode's series'.
  * With the ids the session itself names it by, when it does.
  */
-export interface PlayingOf {
-  readonly kind: TitleKind
-  readonly id: string
-  readonly ids?: ReadonlyArray<readonly [provider: string, id: string]>
-}
-
-/** The buttons of a playback: what a media server's remote control is asked. */
-export type PlaybackCommand = "playPause" | "stop"
+export type PlayingOf = NonNullable<Playing["of"]>
 
 /** A title a media server has, with every id it knows it by: provider (lower-cased) and id. */
 export interface ServerTitle {
@@ -94,24 +61,34 @@ export interface Watched {
 
 // Every server's answers are read into these, never written back (`readAs`).
 export const PlayingNow = Schema.Array(Schema.Struct({
+  /** Its playback subject: `playback:<session>:<item>`, unique among the home's media servers. */
   key: Schema.String,
   title: Schema.String,
+  /** The player's name (GLOSSARY), as its media server gives it. */
   player: Schema.String,
   paused: Schema.Boolean,
+  /** Milliseconds left and played, when the server knows the runtime. */
   remainingMs: Schema.NullOr(Schema.Number),
   positionMs: Schema.Number,
   runtimeMs: Schema.NullOr(Schema.Number),
+  /** What the server's remote control addresses, when it isn't in the key (Plex: its player). */
   remote: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  /** The viewer (GLOSSARY), when the server names one. */
   viewer: Schema.optionalKey(Schema.String),
+  /** The title played, when the server says which. */
   of: Schema.optionalKey(Schema.Struct({
     kind: Schema.Literals(["movie", "series"]),
     id: Schema.String,
     ids: Schema.optionalKey(Schema.Array(Schema.Tuple([Schema.String, Schema.String])))
   })),
+  /** The app it plays in, when the server names one. */
   app: Schema.optionalKey(Schema.String),
+  /** What is played and how it is sent, as far as the server says. */
   video: Schema.optionalKey(PlaybackStream),
   audio: Schema.optionalKey(PlaybackStream),
-  controls: Schema.optionalKey(Schema.Array(Schema.Literals(["playPause", "stop"]))),
+  /** The buttons its player takes; absent when the server doesn't say: all of them. */
+  controls: Schema.optionalKey(Schema.Array(PlaybackAction)),
+  /** The file it plays, by the server's own ids, when its session says too little of it (Plex, transcoding). */
   file: Schema.optionalKey(Schema.Struct({ item: Schema.String, media: Schema.optionalKey(Schema.String) }))
 }))
 export const Viewers = Schema.Array(Schema.String)
@@ -140,15 +117,27 @@ export interface LibraryCounts {
   readonly episodes: number
 }
 
+/** Adds to what plays what the server says elsewhere than in its sessions. */
+type Completes = (
+  playing: ReadonlyArray<Playing>,
+  reads: HomeReads["Service"]
+) => Effect.Effect<ReadonlyArray<Playing>, HomeOffline>
+
+/** What plays, completed by a server that has something to add; nothing playing asks it nothing. */
+export const completedBy = (
+  completes: Completes | undefined,
+  playing: ReadonlyArray<Playing>,
+  reads: HomeReads["Service"]
+) => completes === undefined || playing.length === 0 ? Effect.succeed(playing) : completes(playing, reads)
+
 export interface MediaServer {
   readonly service: MediaServerService
   /** What plays on it now. */
   readonly playingRead: Read<ReadonlyArray<Playing>>
-  /** What plays, with what its sessions leave out and the server says elsewhere; as it was when it doesn't answer. */
-  readonly completed?: (
-    playing: ReadonlyArray<Playing>,
-    reads: HomeReads["Service"]
-  ) => Effect.Effect<ReadonlyArray<Playing>, HomeOffline>
+  /** What plays, with the buttons each player takes, when the server says them elsewhere than in its sessions. */
+  readonly controlled?: Completes
+  /** What plays, with what its sessions leave out of the files; as it was when the server doesn't answer. */
+  readonly withFiles?: Completes
   /** Its version, as it says it, for a server whose answer Quai knows. */
   readonly versionRead?: Read<string>
   /** How many movies, series and episodes its library holds, for a server that counts them; None when it didn't answer. */
@@ -168,7 +157,7 @@ export interface MediaServer {
    * the server can't.
    */
   readonly control: (
-    command: PlaybackCommand,
+    action: PlaybackAction,
     subjectKey: string,
     playing: Playing | undefined,
     nowMs: number
@@ -309,22 +298,25 @@ const available = (activity: Activity): ReadonlyArray<FlowEvent> => [{
   }
 }]
 
-/** Presses a playback's button on its media server: `playing` as last read, when it still plays. */
+/**
+ * Presses a playback's button on its media server: `playing` as last read, when it still plays. What
+ * was kept of the server is forgotten: Plex's Play and Pause are GETs, which forget nothing by themselves.
+ */
 export const pressOn = (
   server: MediaServer,
   reads: HomeReads["Service"],
-  { command, playing, subjectKey }: {
-    readonly command: PlaybackCommand
+  { action, playing, subjectKey }: {
+    readonly action: PlaybackAction
     readonly subjectKey: string
     readonly playing: Playing | undefined
   }
 ): Effect.Effect<void, InvalidAction> =>
   Effect.flatMap(Clock.currentTimeMillis, (nowMs) => {
     const name = journalSourceNames[server.service]
-    const call = server.control(command, subjectKey, playing, nowMs)
+    const call = server.control(action, subjectKey, playing, nowMs)
     return typeof call === "string"
       ? Effect.fail(new InvalidAction({ message: say("mediaServer.saidBy", { name, call }) }))
-      : actionCall(reads, name, call)
+      : Effect.andThen(actionCall(reads, name, call), reads.forget(server.service))
   })
 
 /**
@@ -347,27 +339,22 @@ export const mediaServerIntegration = (server: MediaServer) =>
     let listedAs: string | null = null
     const titles = makePlayedTitles(server, reads)
 
-    const completed = (now: ReadonlyArray<Playing>) =>
-      server.completed === undefined || now.length === 0
-        ? Effect.succeed(now)
-        : server.completed(now, reads).pipe(Effect.catchTag("HomeOffline", () => Effect.succeed(now)))
-
-    const command = (pressed: PlaybackCommand): ActionHandler => (activity) => {
+    const press = (action: PlaybackAction): ActionHandler => (activity) => {
       if (!activity.subjectKey.startsWith("playback:")) {
         return Effect.fail(
           new InvalidAction({ message: say("mediaServer.notAPlayback") })
         )
       }
       return pressOn(server, reads, {
-        command: pressed,
+        action,
         subjectKey: activity.subjectKey,
         playing: playing.get(activity.subjectKey)
       })
     }
 
     const actions: Partial<Record<ActionType, ActionHandler>> = {
-      "playback.playPause": command("playPause"),
-      "playback.stop": command("stop")
+      "playback.playPause": press("playback.playPause"),
+      "playback.stop": press("playback.stop")
     }
 
     /** A title an activity awaits: available once the server lists it (a series, then its episodes). */
@@ -432,7 +419,9 @@ export const mediaServerIntegration = (server: MediaServer) =>
             if (snapshot.watch.id === ids.sessions) {
               const read = yield* readSnapshot(server.playingRead, snapshot)
               if (Option.isNone(read)) return []
-              const now = yield* completed(read.value)
+              const now = yield* completedBy(server.controlled, read.value, reads).pipe(
+                Effect.catchTag("HomeOffline", () => Effect.succeed(read.value))
+              )
               yield* titles.find(now, listedAs)
               const events = playbackEvents(playing, now, yield* Clock.currentTimeMillis, titles.of)
               playing = new Map(now.map((entry) => [entry.key, entry]))

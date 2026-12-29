@@ -137,7 +137,7 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       ...(viewer === undefined ? {} : { viewer }),
       ...(of === undefined ? {} : { of }),
       ...streamsPlayed(session),
-      ...(session.has_playback_control === false ? { controls: ["stop" as const] } : {})
+      ...(session.has_playback_control === false ? { controls: ["playback.stop" as const] } : {})
     }
   })
 
@@ -365,17 +365,17 @@ export const siloServer: MediaServer = {
     path: catalogItems([...ids].sort()),
     schema: readAs(Items, ServerTitles, titlesOf)
   }),
-  control: (command, subjectKey, playing, nowMs) => {
+  control: (action, subjectKey, playing, nowMs) => {
     const session = sessionOf(subjectKey)
     if (session === null) return say("silo.notItsPlayback")
-    if (command === "playPause" && playing === undefined) {
+    if (action === "playback.playPause" && playing === undefined) {
       return say("silo.noLongerPlays")
     }
-    const action = command === "stop" ? "stop" : playing?.paused === true ? "resume" : "pause"
+    const command = action === "playback.stop" ? "stop" : playing?.paused === true ? "resume" : "pause"
     return {
       service: "silo",
       method: "POST",
-      path: `/api/v2/admin/sessions/${encodeURIComponent(session)}/${action}`,
+      path: `/api/v2/admin/sessions/${encodeURIComponent(session)}/${command}`,
       body: commandIdentity(nowMs)
     }
   },

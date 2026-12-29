@@ -267,7 +267,8 @@ const streamsPlayed = (session: typeof Session.Type) => {
     return method === "Transcode" ? (direct === true ? "directStream" : "transcode") : undefined
   }
   return streamsOf({
-    video: streamOf({
+    // A song: its tracks are known, none a video.
+    video: tracks !== undefined && tracks.length > 0 && video === undefined ? undefined : streamOf({
       method: methodOf(sent?.IsVideoDirect),
       file: videoName({
         resolution: resolutionName({ width: video?.Width, height: video?.Height }),
@@ -434,13 +435,13 @@ export const jellyfinServer: MediaServer = {
     schema: readAs(ItemsResult, ServerTitles, titlesOf)
   }),
   // Jellyfin toggles by itself, and needs the session alone, which the subject names.
-  control: (command, subjectKey) => {
+  control: (action, subjectKey) => {
     // A playback whose key names another server (Plex) is none of Jellyfin's.
     const session = playbackServer(subjectKey) === "jellyfin" ? sessionOf(subjectKey) : null
     return session === null ? say("jellyfin.notItsPlayback") : {
       service: "jellyfin",
       method: "POST",
-      path: `/Sessions/${encodeURIComponent(session)}/Playing/${command === "stop" ? "Stop" : "PlayPause"}`
+      path: `/Sessions/${encodeURIComponent(session)}/Playing/${action === "playback.stop" ? "Stop" : "PlayPause"}`
     }
   },
   library: {

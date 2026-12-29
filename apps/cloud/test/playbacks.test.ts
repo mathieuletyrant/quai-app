@@ -1,11 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import { inLanguage, QuaiApi } from "@quai/api"
+import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { runningPlayback } from "@quai/domain/playbacks/Playbacks.ts"
-import { Effect } from "effect"
+import { Playbacks, runningPlayback } from "@quai/domain/playbacks/Playbacks.ts"
+import { Effect, Fiber, Layer } from "effect"
 import { HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type Call, type FakeHomeOptions, makeFakeHome, recordedHome } from "./fakeHome.ts"
+import { type Call, type FakeHomeOptions, makeFakeHome, recordedHome, settle } from "./fakeHome.ts"
+import { fixture } from "./fixtures.ts"
 import { iPhoneAuth } from "./iphoneAuth.ts"
 import { TestApp } from "./testApp.ts"
 
@@ -16,7 +18,12 @@ const nameless = "playback:plex:token=abc123:233"
 const plexHome = {
   "plex GET /status/sessions": "plex/sessions-streams.json",
   "plex GET /clients": "plex/clients.json",
-  "plex GET /library/metadata/101": "plex/files.json",
+  // The title's ids, or its file: one route, asked for either.
+  "plex GET /library/metadata/101": (call: Call) => ({
+    json: call.path.includes("includeGuids=1")
+      ? { MediaContainer: { Metadata: [{ ratingKey: "101", Guid: [{ id: "tmdb://693134" }] }] } }
+      : fixture("plex/files.json")
+  }),
   "plex GET /player/playback/pause": { status: 200 },
   "plex POST /status/sessions/terminate": { status: 200 }
 }
@@ -77,7 +84,13 @@ describe("what plays, in the app", () => {
       expect(shown[0]).toMatchObject({
         title: "Dune: Part Two",
         paused: false,
-        playback: { player: "TV Salon", viewer: "julie", runtimeSeconds: 9960, startsAt: 7200 - 4980 }
+        playback: {
+          player: "TV Salon",
+          viewer: "julie",
+          title: { kind: "movie", tmdbId: 693134 },
+          runtimeSeconds: 9960,
+          startsAt: 7200 - 4980
+        }
       })
     }).pipe(Effect.provide(TestApp)))
 
@@ -118,6 +131,10 @@ describe("what plays, in the app", () => {
   it.effect("a button its player doesn't take is refused, a playback that ended isn't found: nothing is sent", () =>
     Effect.gen(function*() {
       const { home, playbacks } = yield* phoneOf({ services: ["plex"], answer: recordedHome(plexHome) })
+      const notTaken = yield* Effect.flip(
+        playbacks.press({ payload: { key: chrome, action: "playback.playPause" } })
+      )
+      expect(notTaken).toMatchObject({ message: "This player doesn't take that button." })
       const refusal = (key: string, action: "playback.playPause" | "playback.stop") =>
         Effect.map(Effect.flip(playbacks.press({ payload: { key, action } })), (error) => error._tag)
       expect(yield* refusal(chrome, "playback.playPause")).toBe("InvalidAction")
@@ -126,6 +143,46 @@ describe("what plays, in the app", () => {
       // Jellyfin's, which this home hasn't.
       expect(yield* refusal("playback:s1:i1", "playback.stop")).toBe("NotFound")
       expect(pathsOf(home.calls).filter((path) => /player|terminate/.test(path!))).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Plex slow to say which players it commands: the playbacks come without waiting for it", () =>
+    Effect.gen(function*() {
+      const { playbacks } = yield* phoneOf({
+        services: ["plex"],
+        answer: recordedHome(plexHome, { "plex GET /clients": { silent: true } })
+      })
+      const asked = yield* Effect.forkChild(playbacks.list())
+      yield* settle
+      yield* TestClock.adjust("2 seconds")
+      const shown = yield* Fiber.join(asked)
+      expect(shown[1]?.actions).toEqual(["playback.playPause", "playback.stop"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("pressed, the server's watch is read again; refused by the server, it says why and nothing is read", () =>
+    Effect.gen(function*() {
+      const refreshed: Array<string> = []
+      yield* phoneOf({
+        services: ["plex"],
+        answer: recordedHome(plexHome, { "plex POST /status/sessions/terminate": { status: 403 } })
+      })
+      yield* Effect.gen(function*() {
+        const playbacks = yield* Playbacks
+        yield* playbacks.press(tv, "playback.playPause")
+        expect(refreshed).toEqual(["plex"])
+        const refused = yield* Effect.flip(playbacks.press(tv, "playback.stop"))
+        expect(refused._tag).toBe("InvalidAction")
+        expect(refreshed).toEqual(["plex"])
+      }).pipe(Effect.provide(
+        Playbacks.layer.pipe(Layer.provide(Layer.succeed(Hub, {
+          apply: () => Effect.void,
+          beat: Effect.void,
+          sync: Effect.void,
+          handle: () => Effect.void,
+          refresh: (service) => Effect.sync(() => void refreshed.push(service))
+          // Its own: the app's has the hub that reads nothing.
+        }))),
+        { local: true }
+      ))
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("several servers: those of each that answers; nothing playing asks nothing more", () =>

@@ -9,6 +9,9 @@ extension RunningPlayback {
         activities.filter { $0.isPlayback(subjects: subjects) && $0.content.tone != .done }.map(RunningPlayback.init)
     }
 
+    /// Whether it was read from an activity, `<flow>|<subject>`: its buttons go to that activity.
+    var isOfFlow: Bool { key.contains("|") }
+
     init(_ activity: RunningActivity) {
         let content = activity.content
         let paused = content.paused == true

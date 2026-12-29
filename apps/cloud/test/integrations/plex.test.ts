@@ -116,6 +116,20 @@ describe("Plex sessions", () => {
     expect("video" in playing! || "audio" in playing! || "file" in playing!).toBe(false)
   })
 
+  it("a song: its audio alone, sent as it is or converted", () => {
+    const [first] = sessions.MediaContainer.Metadata!
+    const song = (more: object) => {
+      const Media = [{ audioCodec: "flac", audioChannels: 2, Part: [{ Stream: [{ streamType: 2, codec: "flac" }] }] }]
+      const odd = { MediaContainer: { Metadata: [{ ...first!, type: "track", Media, ...more }] } }
+      return playingFrom(Schema.decodeUnknownSync(Sessions)(odd))[0]
+    }
+    expect(song({})).toMatchObject({ audio: { file: "FLAC 2.0", method: "directPlay" } })
+    expect(song({})).not.toHaveProperty("video")
+    const converted = song({ TranscodeSession: { audioDecision: "transcode", sourceAudioCodec: "flac" } })
+    expect(converted?.audio?.method).toBe("transcode")
+    expect(converted).not.toHaveProperty("video")
+  })
+
   it("the players Plex commands: those that take playback, or don't say; none is none, not unreadable", () => {
     const of = (container: object) => readBody(clientsRead, JSON.stringify({ MediaContainer: container }))
     expect(readBody(clientsRead, body("clients"))).toEqual(Option.some(["a1b2c3d4e5f6-tv"]))

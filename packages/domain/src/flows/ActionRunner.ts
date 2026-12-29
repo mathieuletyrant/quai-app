@@ -12,11 +12,12 @@ import { HttpApiError } from "effect/http-api"
 import { Hub } from "../integrations/Hub.ts"
 import { Integrations } from "../integrations/Integration.ts"
 import { playbackServer } from "../integrations/mediaServer.ts"
-import { sourceOf } from "../journal/describe.ts"
+import { pressedNote } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Activities } from "./Activities.ts"
 import { FlowStore } from "./FlowStore.ts"
 import { isOwnedBy, runningFlow } from "./Owned.ts"
+import { buttonsOf } from "./Targeting.ts"
 import { TestRunner } from "./TestRunner.ts"
 
 /**
@@ -50,15 +51,16 @@ export class ActionRunner extends Context.Service<ActionRunner, {
             if (activity === undefined || activity.endedAt !== null || !isOwnedBy(activity.flowId, deviceId)) {
               return yield* Effect.fail(new HttpApiError.NotFound())
             }
-            const flow = runningFlow(yield* flows.all, activity.flowId)
-            if (!(flow?.steps[activity.stepIndex]?.actions ?? []).includes(action)) {
+            const step = runningFlow(yield* flows.all, activity.flowId)?.steps[activity.stepIndex]
+            // A Live Activity keeps the buttons it started with: its player may take fewer since.
+            if (step === undefined || !buttonsOf(step, activity).includes(action)) {
               return yield* Effect.fail(
                 new InvalidAction({
                   message: say("actionRunner.buttonNotOffered")
                 })
               )
             }
-            const { label, service: named } = actionCatalog.find((entry) => entry.type === action)!
+            const { service: named } = actionCatalog.find((entry) => entry.type === action)!
             // A playback's buttons go to the media server it plays on, whichever the catalog names.
             const service = actionSubject(action) === "playback" ? playbackServer(activity.subjectKey) : named
             const handler = integrations.find((integration) => integration.service === service)?.actions[action]
@@ -69,15 +71,8 @@ export class ActionRunner extends Context.Service<ActionRunner, {
                 })
               )
             }
-            yield* journal.outcome({
-              level: "info",
-              source: sourceOf(service),
-              kind: `action.${action}`,
-              text: say("actionRunner.pressed", { label, title: activity.title }),
-              subject: activity.subjectKey,
-              title: activity.title,
-              flowId: activity.flowId
-            }, handler(activity))
+            const pressed = pressedNote(action, { service, subject: activity.subjectKey, title: activity.title })
+            yield* journal.outcome({ ...pressed, flowId: activity.flowId }, handler(activity))
             yield* hub.refresh(service)
           })
       }

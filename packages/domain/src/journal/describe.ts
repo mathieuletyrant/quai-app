@@ -1,4 +1,6 @@
 import {
+  actionCatalog,
+  type ActionType,
   inLanguage,
   type IntegrationSource,
   isDataEvent,
@@ -18,6 +20,19 @@ export const sourceOf = (service: From): JournalSource => service === "quai" ? "
 /** An entry's metadata, no key at all when there is none. */
 export const withMetadata = (metadata: ReadonlyArray<JournalMetadatum>): Pick<JournalNote, "metadata"> =>
   metadata.length === 0 ? {} : { metadata }
+
+/** The line of a button pressed, on a Live Activity or in the app. */
+export const pressedNote = (
+  action: ActionType,
+  { service, subject, title }: { readonly service: From; readonly subject: string; readonly title: string }
+): JournalNote => ({
+  level: "info",
+  source: sourceOf(service),
+  kind: `action.${action}`,
+  text: say("actionRunner.pressed", { label: actionCatalog.find((entry) => entry.type === action)!.label, title }),
+  subject,
+  title
+})
 
 /**
  * What an event from a service means, in one plain line; null for the data events (a download's

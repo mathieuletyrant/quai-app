@@ -117,8 +117,6 @@ struct TodayTests {
         ], subjects: ["download": .media, "playback": .playback])
         #expect(today.downloading.map(\.attributes.title) == ["Runner", "Dune"])
         #expect(today.requested.map(\.attributes.title) == ["Nero"])
-        #expect(today.ready.map(\.attributes.title) == ["Severance"])
-        #expect(!today.isEmpty)
     }
 
     @Test func theLiveBarShowsPlaybackFirstThenEverythingOnItsWay() throws {
@@ -152,8 +150,11 @@ struct TodayTests {
         let playing = try activity("playback", "The Bear")
         #expect(playing.isPlayback(subjects: subjects))
         #expect(try !activity("download", "Dune", progress: 0.2).isPlayback(subjects: subjects))
-        // Its flow not read yet.
+        // Its flow not read yet: an earlier Quai Home's doesn't say it, one's of now does.
         #expect(!playing.isPlayback(subjects: [:]))
+        var said = playing
+        said.playback = .init(player: "TV")
+        #expect(said.isPlayback(subjects: [:]))
         #expect(LiveNow([], Today([playing], subjects: subjects)).isEmpty)
     }
 
@@ -174,7 +175,7 @@ struct TodayTests {
     }
 
     @Test func anUnknownFlowIsMediaAndNothingIsEmpty() throws {
-        #expect(Today([], subjects: [:]).isEmpty)
+        #expect(LiveNow([], Today([], subjects: [:])).isEmpty)
         let today = try Today([activity("anime", "Frieren")], subjects: [:])
         #expect(today.requested.count == 1)
     }

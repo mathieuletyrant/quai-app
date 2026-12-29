@@ -23,6 +23,10 @@ struct OlderPlaybacksTests {
         #expect(playbacks.map(\.key) == ["playback|1"])
         #expect(playbacks.map(\.buttons) == [[.playPause, .stop]])
         #expect(RunningPlayback.ofFlows([], subjects: subjects).isEmpty)
+        #expect(WhatsNew.home("3.58.0", has: WhatsNew.playbacksHome) && !WhatsNew.home("3.57.2", has: WhatsNew.playbacksHome))
+        // A press goes to its activity, whatever is known since of the Quai Home; one Quai Home lists, to the playback.
+        #expect(playbacks.allSatisfy(\.isOfFlow))
+        #expect(try !RunningPlayback.test(key: "playback:plex:abc:101").isOfFlow)
     }
 
     @Test func whereItPlaysIsWhatItsStepShowsElseTheStep() throws {

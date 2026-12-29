@@ -18,6 +18,10 @@ struct LiveNow {
     var media: [RunningActivity] { items.compactMap(\.media) }
 }
 
+extension Connection {
+    var live: LiveNow { LiveNow(playbacks, Today(activities, subjects: flowSubjects)) }
+}
+
 extension RunningActivity {
     /// Whether Remove (GLOSSARY) is offered on it: a title on its way. Its flow must be known to follow
     /// media: one not read yet is shown as media, and may be a playback, which Quai Home refuses to remove.
@@ -25,9 +29,10 @@ extension RunningActivity {
         subjects[attributes.flowId] == .media && content.tone != .done
     }
 
-    /// Whether its flow follows playbacks: the app shows what plays by itself (`RunningPlayback`), whatever the flows follow.
+    /// Whether it follows a playback, as it says or as its flow does: the app shows what plays by itself
+    /// (`RunningPlayback`), whatever the flows follow.
     func isPlayback(subjects: [String: Components.Schemas.FlowSubject]) -> Bool {
-        subjects[attributes.flowId] == .playback
+        playback != nil || subjects[attributes.flowId] == .playback
     }
 }
 
@@ -53,58 +58,6 @@ extension RunningActivity {
         case ("movie", "tmdb"): return library?.items.first { $0.kind == .movie && $0.tmdbId == id }
         case ("series", "tvdb"): return library?.items.first { $0.kind == .series && $0.tvdbId == id }
         default: return nil
-        }
-    }
-}
-
-extension Components.Schemas.PlayedTitle {
-    /// The library's title a playback is of: a movie by its TMDB id, a series by its TVDB id, or its
-    /// TMDB one when the media server knows no other. Nil for one not in the library.
-    func match(in library: Components.Schemas.Library?) -> LibraryItem? {
-        library?.items.first { item in
-            guard item.kind == kind else { return false }
-            if kind == .series, let tvdbId, item.tvdbId == tvdbId { return true }
-            guard let tmdbId else { return false }
-            return item.tmdbId == tmdbId
-        }
-    }
-}
-
-extension RunningPlayback {
-    /// Where it plays and for whom, "Living Room TV · marc"; its player alone when its media server names no viewer.
-    var playerAndViewer: String {
-        ([playback.player] + (playback.viewer.map { [$0] } ?? [])).joined(separator: " · ")
-    }
-
-    /// Where it plays and in which app, "Living Room · Apple TV".
-    var playerAndApp: String {
-        ([playback.player] + (app.map { [$0] } ?? [])).joined(separator: " · ")
-    }
-
-    /// The poster of the title it is of, as the library has it; nil for one not in it.
-    func poster(in library: Components.Schemas.Library?) -> String? {
-        playback.title?.match(in: library)?.posterUrl
-    }
-
-    /// The buttons its player takes, in their order.
-    var buttons: [ActivityAction] { actions.compactMap { ActivityAction(rawValue: $0.rawValue) } }
-}
-
-extension Components.Schemas.PlaybackStream {
-    /// What the file holds and, converted, what its player is sent: "4K · HEVC → 720p · H.264". Nil when its server says neither.
-    /// Too long for its line, it breaks before the arrow alone.
-    var formats: String? {
-        let known = [file, sent].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{A0}") }
-        return known.isEmpty ? nil : known.joined(separator: " →\u{A0}")
-    }
-}
-
-extension Components.Schemas.PlayMethod {
-    var label: String {
-        switch self {
-        case .directPlay: String(localized: "Direct play")
-        case .directStream: String(localized: "Direct stream")
-        case .transcode: String(localized: "Transcoding")
         }
     }
 }
@@ -146,11 +99,12 @@ enum LiveItem: Identifiable {
         return activity
     }
 
-    /// The line under the title: "TV Salon · marc", "12.4 MB/s · ≈ 4 min".
+    /// The line under the title: "TV Salon · marc", with "Paused" when no Play/Pause button says it, "12.4 MB/s · ≈ 4 min".
     var subtitle: String {
         switch self {
         case let .playing(playback):
-            return playback.playerAndViewer
+            let paused = playback.paused && !playback.buttons.contains(.playPause)
+            return paused ? "\(String(localized: "Paused")) · \(playback.playerAndViewer)" : playback.playerAndViewer
         case let .media(activity):
             let content = activity.content
             if content.tone == .stalled, let detail = content.detail { return detail }
@@ -295,40 +249,6 @@ private struct PageDots: View {
     }
 }
 
-/// A playback's buttons (Play/Pause, Stop), those its player takes.
-struct PlaybackButtons: View {
-    @Environment(Connection.self) private var connection
-    let playback: RunningPlayback
-    var only: Set<ActivityAction>?
-    var size: CGFloat = 44
-    @State private var asking = Asking()
-
-    private var actions: [ActivityAction] {
-        playback.buttons.filter { only?.contains($0) ?? true }
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ForEach(actions, id: \.self) { action in
-                Button {
-                    asking.run(failing: String(localized: "Couldn't control \(playback.title)"), felt: false) {
-                        try await connection.perform(action, on: playback)
-                    }
-                } label: {
-                    Image(systemName: action.symbol(paused: playback.paused))
-                        .font(.system(size: size * 0.4, weight: .bold))
-                        .foregroundStyle(action == .playPause ? Palette.onAccent : Palette.primaryText)
-                        .frame(width: size, height: size)
-                        .background(action == .playPause ? Palette.playback : Palette.raised, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(action.label)
-            }
-        }
-        .failureAlert(asking)
-    }
-}
-
 /// What plays and the running activities as cards (Live now, the Activity tab). A title on its
 /// way opens its page, to look for another release when nothing comes; its long press removes it
 /// from this iPhone (GLOSSARY: Remove), for one nothing will ever end.
@@ -372,7 +292,7 @@ struct LiveSheet: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
 
-    private var live: LiveNow { LiveNow(connection.playbacks, Today(connection.activities, subjects: connection.flowSubjects)) }
+    private var live: LiveNow { connection.live }
 
     var body: some View {
         NavigationStack {
@@ -409,137 +329,5 @@ struct LiveSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(Palette.background)
-    }
-}
-
-/// What's playing: its poster, its title, where it plays and for whom, the buttons beside them, under
-/// them the timeline moving on its own, then what is played and how it is sent.
-struct PlayingCard: View {
-    @Environment(Connection.self) private var connection
-    let playback: RunningPlayback
-
-    var body: some View {
-        Tile {
-            HStack(spacing: 12) {
-                if let poster = playback.poster(in: connection.library) {
-                    Poster(url: PosterSize.small.url(poster), title: "", cornerRadius: 6)
-                        .frame(width: 44)
-                } else {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(Palette.playback)
-                        .frame(width: 44, height: 66)
-                        .background(Palette.playback.opacity(0.18), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(playback.title)
-                        .font(QuaiFont.headline)
-                        .foregroundStyle(Palette.primaryText)
-                        .lineLimit(2)
-                    // Each on its line: side by side, they break in the middle beside the buttons.
-                    Text(playback.playerAndApp).lineLimit(2)
-                    if let viewer = playback.playback.viewer {
-                        Text(viewer).lineLimit(1)
-                    }
-                }
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(Palette.secondaryText)
-                Spacer(minLength: 8)
-                PlaybackButtons(playback: playback, size: 40)
-            }
-            PlaybackProgress(playback: playback)
-            if playback.video != nil || playback.audio != nil {
-                Divider()
-                VStack(spacing: 6) {
-                    if let video = playback.video {
-                        PlaybackStreamRow(name: String(localized: "Video"), systemImage: "film", stream: video)
-                    }
-                    if let audio = playback.audio {
-                        PlaybackStreamRow(name: String(localized: "Audio"), systemImage: "waveform", stream: audio)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// A playback's video or its audio on a line: what it is, facing how it is sent. "Video" alone when its
-/// server doesn't say what it is.
-private struct PlaybackStreamRow: View {
-    let name: String
-    let systemImage: String
-    let stream: Components.Schemas.PlaybackStream
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: systemImage)
-                .frame(width: 18)
-                .accessibilityLabel(name)
-            Text(stream.formats ?? name)
-                .foregroundStyle(Palette.primaryText)
-            Spacer(minLength: 8)
-            if let method = stream.method {
-                Text(method.label).fixedSize()
-            }
-        }
-        .font(QuaiFont.caption)
-        .foregroundStyle(Palette.secondaryText)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Where playback is: the bar fills on its own while it plays; under it, how far in it is, and that
-/// it is paused, facing how long it is: "42:21" and "2:12:18".
-struct PlaybackProgress: View {
-    let playback: RunningPlayback
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let position = PlaybackPosition(playback, at: context.date)
-            VStack(spacing: 6) {
-                ProgressBar(value: position.progress, color: Palette.playback)
-                if let times = position.times(paused: playback.paused) {
-                    HStack {
-                        Text(times.at)
-                        Spacer()
-                        if let length = times.length { Text(length) }
-                    }
-                    .font(QuaiFont.caption.monospacedDigit())
-                    .foregroundStyle(Palette.secondaryText)
-                }
-            }
-        }
-    }
-}
-
-/// Where a playback is at a moment: from when it started or, paused, where it stopped. Without its
-/// length, how far in it is can't be drawn.
-struct PlaybackPosition: Equatable {
-    let progress: Double
-    let elapsed: TimeInterval?
-    let left: TimeInterval?
-
-    init(_ playing: RunningPlayback, at date: Date) {
-        let playback = playing.playback
-        let at = playback.positionSeconds ?? playback.startsAt.map { date.timeIntervalSince1970 - $0 }
-        guard let length = playback.runtimeSeconds, length > 0, let at else {
-            progress = 0
-            elapsed = nil
-            left = nil
-            return
-        }
-        let played = min(max(at, 0), length)
-        progress = played / length
-        elapsed = played
-        left = length - played
-    }
-
-    /// How far in it is and how long it is, "42:21" of "2:12:18"; "Paused · 42:21" when paused.
-    /// Without a timeline, "Paused" alone, or nothing.
-    func times(paused: Bool) -> (at: String, length: String?)? {
-        guard let elapsed, let left else { return paused ? (String(localized: "Paused"), nil) : nil }
-        let at = Format.clock(elapsed)
-        return (paused ? "\(String(localized: "Paused")) · \(at)" : at, Format.clock(elapsed + left))
     }
 }

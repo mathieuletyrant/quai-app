@@ -95,6 +95,7 @@
   "plainNotification.testTitle": "Les notifications de Quai fonctionnent",
   "plainNotification.testBody": "Les alertes et ce qui est parti arriveront sur cet iPhone.",
   "actionRunner.buttonNotOffered": "Cette activité ne propose pas ce bouton pour le moment.",
+  "playbacks.buttonNotTaken": "Ce lecteur ne prend pas ce bouton.",
   "actionRunner.serviceCannot": "{service} ne peut pas faire ça.",
   "actionRunner.pressed": "Bouton {label} pressé sur {title}",
   "flowStore.invalidId": "L'identifiant d'un flux se compose de lettres minuscules, de chiffres, de points, de tirets ou de tirets bas.",

@@ -1,4 +1,12 @@
-import { type Flow, type FlowStep, followsPlayer, followsViewer, isDataEvent, type PlayedTitle } from "@quai/api"
+import {
+  type Flow,
+  type FlowStep,
+  followsPlayer,
+  followsViewer,
+  isDataEvent,
+  type PlaybackAction,
+  type PlayedTitle
+} from "@quai/api"
 import {
   type FlowEvent,
   type MediaLookup,
@@ -59,7 +67,7 @@ export interface PlaybackOf {
   readonly title?: PlayedTitle
   readonly runtimeMs?: number
   /** The buttons its player takes; absent when its server doesn't say: all of them. */
-  readonly controls?: ReadonlyArray<"playPause" | "stop">
+  readonly controls?: ReadonlyArray<PlaybackAction>
 }
 
 /** A flow as the engine runs it: one iPhone's, by its owned id. */

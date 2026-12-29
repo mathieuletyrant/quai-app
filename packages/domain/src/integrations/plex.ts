@@ -1,4 +1,4 @@
-import { type PlayMethod, say } from "@quai/api"
+import { type PlaybackAction, type PlayMethod, say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { MediaLookup } from "../flows/Events.ts"
 import { type HomeReads, movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
@@ -8,7 +8,6 @@ import {
   EpisodesOnServer,
   episodeTitle,
   type MediaServer,
-  type PlaybackCommand,
   Players,
   type Playing,
   PlayingNow,
@@ -126,7 +125,7 @@ const methods: Readonly<Record<string, PlayMethod>> = {
 
 /**
  * What a session plays and how it is sent. Transcoding, its media is what the player is sent: of the
- * file it says the codecs alone, until `completed` reads it.
+ * file it says the codecs alone, until `withFiles` reads it. A song has no video.
  */
 const streamsPlayed = (item: typeof SessionItem.Type) => {
   const media = played(mediaPlayed(item.Media))
@@ -135,14 +134,17 @@ const streamsPlayed = (item: typeof SessionItem.Type) => {
   const part = played(media.Part)
   const methodOf = (type: 1 | 2, decision: unknown): PlayMethod =>
     methods[textOf(decision) ?? textOf(trackOf(media, type)?.decision) ?? textOf(part?.decision) ?? ""] ?? "directPlay"
+  const hasVideo = textOf(media.videoCodec) !== undefined || trackOf(media, 1) !== undefined
   const [video, audio] = [methodOf(1, session?.videoDecision), methodOf(2, session?.audioDecision)]
   return {
     ...streamsOf({
-      video: streamOf({
-        method: video,
-        file: video === "transcode" ? videoName({ codec: session?.sourceVideoCodec }) : videoOf(media),
-        sent: videoOf(media)
-      }),
+      video: hasVideo
+        ? streamOf({
+          method: video,
+          file: video === "transcode" ? videoName({ codec: session?.sourceVideoCodec }) : videoOf(media),
+          sent: videoOf(media)
+        })
+        : undefined,
       audio: streamOf({
         method: audio,
         file: audio === "transcode" ? audioName({ codec: session?.sourceAudioCodec }) : audioOf(media),
@@ -270,28 +272,34 @@ const withFile = (playing: Playing, files: typeof Files.Type): Playing => {
 const controlsOf = (
   playing: Playing,
   clients: Option.Option<ReadonlyArray<string>>
-): ReadonlyArray<PlaybackCommand> => {
+): ReadonlyArray<PlaybackAction> => {
   const player = playing.remote?.player
   const commanded = player !== undefined && (Option.isNone(clients) || clients.value.includes(player))
   return [
-    ...(commanded ? ["playPause" as const] : []),
-    ...(sessionOf(playing.key)?.startsWith("token=") === true ? [] : ["stop" as const])
+    ...(commanded ? ["playback.playPause" as const] : []),
+    ...(sessionOf(playing.key)?.startsWith("token=") === true ? [] : ["playback.stop" as const])
   ]
 }
 
-/** What plays, with the buttons each player takes and the file of what is transcoded. */
-const completed = (playing: ReadonlyArray<Playing>, reads: HomeReads["Service"]) =>
-  Effect.gen(function*() {
-    const items = playing.flatMap(({ file }) => file === undefined ? [] : [file.item])
-    const [clients, files] = yield* Effect.all([
-      reads.read(clientsRead),
-      items.length === 0 ? Effect.succeedNone : reads.read(filesRead(items))
-    ], { concurrency: "unbounded" })
-    return playing.map((entry) => ({
-      ...(Option.isSome(files) ? withFile(entry, files.value) : entry),
-      controls: controlsOf(entry, clients)
-    }))
-  })
+/**
+ * What plays, with the buttons each player takes. Plex slow to say which it commands hasn't said: the
+ * watcher that asks also follows every other service.
+ */
+const controlled = (playing: ReadonlyArray<Playing>, reads: HomeReads["Service"]) =>
+  Effect.map(
+    Effect.timeoutOption(reads.read(clientsRead), "2 seconds"),
+    (clients) => playing.map((entry) => ({ ...entry, controls: controlsOf(entry, Option.flatten(clients)) }))
+  )
+
+/** What plays, with the file of what is transcoded. */
+const withFiles = (playing: ReadonlyArray<Playing>, reads: HomeReads["Service"]) => {
+  const items = playing.flatMap(({ file }) => file === undefined ? [] : [file.item])
+  if (items.length === 0) return Effect.succeed(playing)
+  return Effect.map(
+    reads.read(filesRead(items)),
+    (files) => Option.isNone(files) ? playing : playing.map((entry) => withFile(entry, files.value))
+  )
+}
 
 /** The Plex session a playback subject belongs to (`playback:plex:<session>:<item>`). */
 export const sessionOf = (subjectKey: string): string | null => {
@@ -490,7 +498,8 @@ export const versionRead: Read<string> = {
 export const plexServer: MediaServer = {
   service: "plex",
   playingRead,
-  completed,
+  controlled,
+  withFiles,
   versionRead,
   counts: (reads) =>
     Effect.map(
@@ -506,10 +515,10 @@ export const plexServer: MediaServer = {
     path: query(`/library/metadata/${[...ids].sort().join(",")}`, { includeGuids: "1" }),
     schema: readAs(LibraryItems, ServerTitles, titlesOf)
   }),
-  control: (command, subjectKey, playing) => {
+  control: (action, subjectKey, playing) => {
     const session = sessionOf(subjectKey)
     if (session === null) return say("plex.notItsPlayback")
-    if (command === "stop") {
+    if (action === "playback.stop") {
       return {
         service: "plex",
         method: "POST",

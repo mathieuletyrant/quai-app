@@ -129,7 +129,7 @@ describe("Silo sessions", () => {
     expect(playing).toMatchObject({
       video: { file: "4K · HEVC", sent: "1080p · H.264", method: "transcode" },
       audio: { file: "E-AC-3 5.1", method: "directStream" },
-      controls: ["stop"]
+      controls: ["playback.stop"]
     })
   })
 

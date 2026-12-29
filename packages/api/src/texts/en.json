@@ -95,6 +95,7 @@
   "plainNotification.testTitle": "Quai notifications work",
   "plainNotification.testBody": "Alerts and what is gone will reach this iPhone.",
   "actionRunner.buttonNotOffered": "This activity doesn't offer that button now.",
+  "playbacks.buttonNotTaken": "This player doesn't take that button.",
   "actionRunner.serviceCannot": "{service} can't do that.",
   "actionRunner.pressed": "{label} pressed on {title}",
   "flowStore.invalidId": "A flow id is lowercase letters, digits, dots, dashes or underscores.",

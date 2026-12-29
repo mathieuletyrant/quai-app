@@ -203,6 +203,13 @@ describe("Jellyfin sessions", () => {
       audio: { file: "TrueHD 7.1", method: "directStream" },
       controls: []
     })
+    // A song: its tracks are known, none a video.
+    const [song] = playingFrom([{
+      ...session({}, { PlayMethod: "DirectPlay" }),
+      NowPlayingItem: { ...sessions[0]!.NowPlayingItem!, MediaStreams: [{ Type: "Audio", Codec: "flac", Channels: 2 }] }
+    }])
+    expect(song).toMatchObject({ audio: { file: "FLAC 2.0", method: "directPlay" } })
+    expect(song).not.toHaveProperty("video")
   })
 
   it("a playback's subject carries its player, its viewer, its title once known and its runtime", () => {
