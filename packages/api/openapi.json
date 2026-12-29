@@ -8059,6 +8059,69 @@
         }
       }
     },
+    "/api/seerr-genres": {
+      "get": {
+        "tags": [
+          "seerrLists"
+        ],
+        "operationId": "listSeerrGenres",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SeerrGenres",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeerrGenres"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seerr-lists/{id}": {
       "get": {
         "tags": [
@@ -8081,6 +8144,30 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SeerrListSort"
+            },
+            "required": false
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "rating",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "security": [
@@ -8571,6 +8658,9 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "unavailable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -8645,6 +8735,54 @@
           "partial",
           "available"
         ]
+      },
+      "SeerrListSort": {
+        "type": "string",
+        "enum": [
+          "rating",
+          "releaseDate",
+          "title"
+        ]
+      },
+      "SeerrGenres": {
+        "type": "object",
+        "properties": {
+          "movie": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeerrGenre"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeerrGenre"
+            }
+          }
+        },
+        "required": [
+          "movie",
+          "series"
+        ],
+        "additionalProperties": false
+      },
+      "SeerrGenre": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
       },
       "SeerrLists": {
         "type": "object",

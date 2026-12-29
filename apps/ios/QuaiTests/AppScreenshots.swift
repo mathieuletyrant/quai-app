@@ -142,6 +142,18 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-for-you")
     }
 
+    /// A Seerr list, the best rated first, with a filter on.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func seerrList() async throws {
+        let connection = try await Self.pairedConnection()
+        var query = SeerrListQuery()
+        query.asked = .init(order: .rating, rating: .seven)
+        let list = SeerrListView(id: "popularMovies", name: "Popular movies", query: query)
+        let window = try Self.show(NavigationStack { list }.tint(.quaiAccent), connection)
+        try await Self.until("the lists") { connection.seerrLists != nil }
+        try await Self.settle()
+        Self.screenshot(window, "07-search-list")
+    }
+
     /// Spotted: what the demo home's Spotarr found, then a Share's page.
     @Test(.enabled(if: everyScreen, "not a main screen")) func spotted() async throws {
         let connection = try await Self.pairedConnection()

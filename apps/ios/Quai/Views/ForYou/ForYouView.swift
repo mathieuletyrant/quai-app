@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The rating For you's ideas have at least (TMDB's, out of 10).
+/// The rating For you's ideas, or a Seerr list's titles, have at least (TMDB's, out of 10).
 enum IdeaRating: Double, CaseIterable {
     case any = 0, seven = 7, eight = 8
 
