@@ -45,8 +45,8 @@ struct SeerrListPages: Equatable {
     }
 }
 
-/// A Seerr list (GLOSSARY: Seerr list), opened from its Home tile or its row of the Search tab, or a studio's or a
-/// network's titles, opened from its logo there:
+/// A Seerr list (GLOSSARY: Seerr list), opened from its Home tile or its row of the Search tab, or a genre's, a studio's or a
+/// network's titles, opened from there:
 /// every title it lists with where it stands, the movies or the series alone when it has both, sorted and
 /// filtered from its header, and more of them as its foot is reached. A title opens its page.
 struct SeerrListView: View {
@@ -54,7 +54,7 @@ struct SeerrListView: View {
     let id: String
     /// Its name when it was opened: kept if Seerr drops the list meanwhile.
     let name: String
-    /// The first page to read: 1 for a studio or a network, whose titles don't come with the lists.
+    /// The first page to read: 1 for a genre, a studio or a network, whose titles don't come with the lists.
     let firstPage: Int
     @State private var query: SeerrListQuery
     /// The genres to filter by: none until Quai Home named them.
@@ -63,7 +63,7 @@ struct SeerrListView: View {
     @State private var kindsRead: Set<TitleKind> = []
     @State private var requests = TitleRequests()
     @State private var pages: SeerrListPages
-    /// Why a studio's or a network's first titles couldn't be read.
+    /// Why a genre's, a studio's or a network's first titles couldn't be read.
     @State private var failure: String?
     /// The foot of the list is on screen: its next page is read.
     @State private var footShown = false
@@ -170,7 +170,7 @@ struct SeerrListView: View {
                     IdeaRatingPicker(rating: asking(\.asked.rating))
                 }
                 Toggle("Not in library", isOn: asking(\.notInLibrary))
-                if !offeredGenres.isEmpty {
+                if !offeredGenres.isEmpty, !SeerrListOrder.isGenre(id) {
                     Picker("Genre", selection: asking(\.asked.genre)) {
                         Text("Any genre").tag(SeerrGenre?.none)
                         ForEach(offeredGenres, id: \.id) { Text($0.name).tag(SeerrGenre?.some($0)) }

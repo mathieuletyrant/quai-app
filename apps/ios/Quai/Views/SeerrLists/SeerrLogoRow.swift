@@ -32,29 +32,38 @@ extension SeerrLogo {
     }
 }
 
-/// The studios or the networks on the Search tab, before a search: their logos, scrolling sideways. A logo opens
-/// its titles.
+/// The studios or the networks on the Search tab, before a search. A logo opens its titles.
 struct SeerrLogoRow: View {
     let row: SeerrLogos
 
     var body: some View {
+        SeerrShelf(name: row.name) {
+            ForEach(row.logos) { logo in
+                NavigationLink {
+                    SeerrListView(id: logo.id, name: logo.name, firstPage: 1)
+                } label: {
+                    SeerrLogoTile(logo: logo)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// A row of the Search tab, before a search: its name over what scrolls sideways, genres or logos.
+struct SeerrShelf<Content: View>: View {
+    let name: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(row.name)
+            Text(name)
                 .font(QuaiFont.headline)
                 .foregroundStyle(Palette.primaryText)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 10) {
-                    ForEach(row.logos) { logo in
-                        NavigationLink {
-                            SeerrListView(id: logo.id, name: logo.name, firstPage: 1)
-                        } label: {
-                            SeerrLogoTile(logo: logo)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, Metrics.gutter)
+                LazyHStack(spacing: 10) { content }
+                    .padding(.horizontal, Metrics.gutter)
             }
             .scrollIndicators(.hidden)
             // Edge to edge, as the lists' posters.

@@ -17,6 +17,9 @@ enum SeerrListOrder: CaseIterable, Identifiable {
     /// Whether a list is one of Seerr's own of titles not out yet.
     static func isToCome(_ list: String) -> Bool { ["upcomingMovies", "upcomingSeries"].contains(list) }
 
+    /// Whether a list is a genre's titles: filtered by another one, few would be left to say what it is.
+    static func isGenre(_ list: String) -> Bool { list.hasPrefix("movieGenre-") || list.hasPrefix("seriesGenre-") }
+
     /// In the menu. Trending and the admin's lists have an order of Seerr's own; its others are by popularity.
     func label(for list: String) -> String {
         switch self {

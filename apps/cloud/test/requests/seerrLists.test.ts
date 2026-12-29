@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type SearchResult } from "@quai/api"
 import {
+  genreTitles,
   lastPage,
   type ListedRow,
   listedRows,
@@ -143,6 +144,18 @@ describe("Seerr lists, from Seerr's rows", () => {
     expect(shownLogos([])).toEqual({ studios: [], networks: [] })
     for (const id of ["studio-1", "studio-", "network-41077", "41077", "trending"]) {
       expect(logoTitles(on, id)).toBeUndefined()
+    }
+  })
+
+  it("a genre's titles, while its kind's genres are enabled in Seerr", () => {
+    const on = [{ id: 6, type: SliderType.movieGenres, enabled: true }, { id: 10, type: SliderType.seriesGenres }]
+    expect(genreTitles(on, "movieGenre-28")?.path(1)).toBe("/api/v1/discover/movies?genre=28&page=1")
+    expect(genreTitles(on, "seriesGenre-10765")?.path(2)).toBe("/api/v1/discover/tv?genre=10765&page=2")
+    const moviesOff = [{ ...on[0]!, enabled: false }, on[1]!]
+    expect(genreTitles(moviesOff, "movieGenre-28")).toBeUndefined()
+    expect(genreTitles(moviesOff, "seriesGenre-18")).toBeDefined()
+    for (const id of ["movieGenre-", "movieGenre-28,12", "movieGenre-28&page=2", "genre-28", "28", "trending"]) {
+      expect(genreTitles(on, id)).toBeUndefined()
     }
   })
 
@@ -699,10 +712,66 @@ describe("Seerr lists routes", () => {
       expect(home.calls.filter((call) => call.path === "/api/v1/genres/movie")).toHaveLength(1)
     }).pipe(Effect.provide(TestApp)))
 
+  const genreFixtures = {
+    "seerr GET /api/v1/genres/movie": "seerr/genres-movie.json",
+    "seerr GET /api/v1/genres/tv": "seerr/genres-movie.json"
+  }
+  const genreRows = (movie: boolean, series: boolean) => ({
+    json: [{ id: 6, type: SliderType.movieGenres, enabled: movie }, {
+      id: 10,
+      type: SliderType.seriesGenres,
+      enabled: series
+    }]
+  })
+
+  it.effect("the genres shown: a kind's only while they are enabled in Seerr, the other's not even read", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({
+        services,
+        answer: seerr({ ...genreFixtures, "seerr GET /api/v1/settings/discover": genreRows(true, false) })
+      })
+      const shown = yield* api.shownGenres()
+      expect(shown.movie).toContainEqual({ id: 18, name: "Drama" })
+      expect(shown.series).toEqual([])
+      yield* api.shownGenres()
+      expect(home.calls.map((call) => call.path).filter((path) => path.includes("/genres/"))).toEqual([
+        "/api/v1/genres/movie"
+      ])
+      // The ones to filter by are both kinds', whatever Seerr's page shows.
+      expect((yield* api.genres()).series.length).toBeGreaterThan(0)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no genre shown while Seerr never answered", () =>
+    Effect.gen(function*() {
+      const silent = yield* setUp({
+        services,
+        answer: seerr({ ...genreFixtures, "seerr GET /api/v1/settings/discover": { status: 500 } })
+      })
+      expect(yield* silent.api.shownGenres()).toEqual({ movie: [], series: [] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a genre's titles from the first page, sorted as a list's; none while its kind is disabled", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({
+        services,
+        answer: seerr({ ...genreFixtures, "seerr GET /api/v1/settings/discover": genreRows(true, false) })
+      })
+      const drama = { id: "movieGenre-18" }
+      expect((yield* api.page({ params: drama, query: { page: "1" } })).titles.length).toBeGreaterThan(0)
+      yield* api.page({ params: drama, query: { page: "1", sort: "rating" } })
+      expect(listReads(home.calls).slice(1)).toEqual([
+        "/api/v1/discover/movies?genre=18&page=1",
+        "/api/v1/discover/movies?genre=18&sortBy=vote_average.desc&voteCountGte=100&page=1"
+      ])
+      const off = yield* Effect.flip(api.page({ params: { id: "seriesGenre-18" }, query: { page: "1" } }))
+      expect(off._tag).toBe("NotFound")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a home without Seerr has no genre", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ services: ["radarr", "sonarr"], answer: seerr() })
       expect(yield* api.genres()).toEqual({ movie: [], series: [] })
+      expect(yield* api.shownGenres()).toEqual({ movie: [], series: [] })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("what is to come is read anew on another day, within the hour too", () =>
