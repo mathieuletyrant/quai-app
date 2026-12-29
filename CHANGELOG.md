@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.59.0](https://github.com/mathieuletyrant/quai-app/compare/v3.58.0...v3.59.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **ios:** tick every title of Free up space at once ([#593](https://github.com/mathieuletyrant/quai-app/issues/593)) ([b90372d](https://github.com/mathieuletyrant/quai-app/commit/b90372d1c9a72d1d40f4695258899a96c6fbb37a))
+* Seerr's movie and series genres, at the top of the Search tab ([#595](https://github.com/mathieuletyrant/quai-app/issues/595)) ([9aa9c77](https://github.com/mathieuletyrant/quai-app/commit/9aa9c77b0f008cc983c5f0cbc185b6e6a99336da))
+* sort and filter Seerr's lists, studios and networks ([#592](https://github.com/mathieuletyrant/quai-app/issues/592)) ([29157c6](https://github.com/mathieuletyrant/quai-app/commit/29157c623f5d17be6a4d4605699be73edead4762))
+
 ## [3.58.0](https://github.com/mathieuletyrant/quai-app/compare/v3.57.0...v3.58.0) (2026-12-29)
 
 
