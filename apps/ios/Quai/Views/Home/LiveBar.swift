@@ -76,7 +76,7 @@ extension RunningPlayback {
         ([playback.player] + (playback.viewer.map { [$0] } ?? [])).joined(separator: " · ")
     }
 
-    /// Where it plays and in which app, "Living Room TV · Plex for Apple TV".
+    /// Where it plays and in which app, "Living Room · Apple TV".
     var playerAndApp: String {
         ([playback.player] + (app.map { [$0] } ?? [])).joined(separator: " · ")
     }
@@ -92,9 +92,10 @@ extension RunningPlayback {
 
 extension Components.Schemas.PlaybackStream {
     /// What the file holds and, converted, what its player is sent: "4K · HEVC → 720p · H.264". Nil when its server says neither.
+    /// Too long for its line, it breaks before the arrow alone.
     var formats: String? {
-        let known = [file, sent].compactMap(\.self)
-        return known.isEmpty ? nil : known.joined(separator: " → ")
+        let known = [file, sent].compactMap { $0?.replacingOccurrences(of: " ", with: "\u{A0}") }
+        return known.isEmpty ? nil : known.joined(separator: " →\u{A0}")
     }
 }
 
@@ -437,7 +438,7 @@ struct PlayingCard: View {
                         .foregroundStyle(Palette.primaryText)
                         .lineLimit(2)
                     // Each on its line: side by side, they break in the middle beside the buttons.
-                    Text(playback.playerAndApp).lineLimit(1)
+                    Text(playback.playerAndApp).lineLimit(2)
                     if let viewer = playback.playback.viewer {
                         Text(viewer).lineLimit(1)
                     }

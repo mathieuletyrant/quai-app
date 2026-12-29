@@ -457,7 +457,7 @@ never a fix. One that came with a Quai Home version (`needsHome`) isn't told bef
 _Avoid_: feature (what it tells about), announcement, tip
 
 **Playback** (`RunningPlayback`, `Playbacks`). What plays on one of the home's media servers now: its
-title, its **Player**, its app when the server names one besides (*Plex for Apple TV*), its **Viewer**, its
+title, its **Player**, its app when the server names one besides (*Apple TV*, *Plex Web*), its **Viewer**, its
 video and its audio, each with its **Play method**, and the buttons its player takes, none for one that
 can't be controlled. The app lists every one (the **Live bar**, *Live now*, the Activity tab), whatever the
 flows follow and with none on: a flow's viewers, players and buttons shape its Live Activities alone.

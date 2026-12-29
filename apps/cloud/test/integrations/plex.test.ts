@@ -90,7 +90,7 @@ describe("Plex sessions", () => {
         // Who plays it, and the series its episode is of, by Plex's id: its ids are asked next.
         viewer: "mathieu",
         of: { kind: "series", id: "210" },
-        app: "Plex for Apple TV"
+        app: "Apple TV"
       },
       {
         key: chrome,

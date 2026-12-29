@@ -180,7 +180,8 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
     const runtime = item.duration
     const position = item.viewOffset ?? 0
     const of = playingOf(item)
-    const app = textOf(item.Player?.product)
+    // "Plex for Apple TV" is "Apple TV" on a Plex playback: its whole name doesn't fit beside its player's.
+    const app = textOf(textOf(item.Player?.product)?.replace(/^Plex for /, ""))
     return [{
       // `plex` names the server: a Jellyfin session never does.
       key: `playback:plex:${session}:${item.ratingKey}`,

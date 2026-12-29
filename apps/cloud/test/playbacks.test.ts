@@ -52,7 +52,7 @@ describe("what plays, in the app", () => {
       expect(shown.map(({ actions, app, audio, key, video }) => ({ key, app, video, audio, actions }))).toEqual([
         {
           key: tv,
-          app: "Plex for Apple TV",
+          app: "Apple TV",
           video: { file: "4K · HEVC · Dolby Vision", method: "directPlay" },
           audio: { file: "E-AC-3 5.1", method: "directPlay" },
           actions: ["playback.playPause", "playback.stop"]

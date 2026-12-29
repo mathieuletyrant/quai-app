@@ -35,7 +35,7 @@ export const RunningPlayback = Schema.Struct({
   title: Schema.String,
   paused: Schema.Boolean,
   playback: Playback,
-  /** The app it plays in, when its media server names one besides the player: "Plex for Apple TV". */
+  /** The app it plays in, when its media server names one besides the player: "Apple TV", "Plex Web". */
   app: Schema.optionalKey(Schema.String),
   video: Schema.optionalKey(PlaybackStream),
   audio: Schema.optionalKey(PlaybackStream),
