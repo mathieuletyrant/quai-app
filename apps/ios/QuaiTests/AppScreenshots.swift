@@ -387,6 +387,11 @@ struct AppScreenshots {
         left.cancel()
         await left.value
         #expect(connection.machineAnswered)
+        connection.transfersAnswered = true
+        let leftBoth = Task { await connection.loadFollowed(FollowedTiles(transfers: true, machine: true)) }
+        leftBoth.cancel()
+        await leftBoth.value
+        #expect(connection.transfersAnswered && connection.machineAnswered)
     }
 
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's

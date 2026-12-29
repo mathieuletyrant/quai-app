@@ -73,6 +73,15 @@ struct HomeFollow: Equatable {
     }
 }
 
+/// Which of the tiles showing speeds the Home follows now. One task reads them, on one clock: with a clock each they
+/// would drift apart, and the same download would show on one and not yet on the other.
+struct FollowedTiles: Equatable {
+    let transfers: Bool
+    let machine: Bool
+
+    var isEmpty: Bool { !transfers && !machine }
+}
+
 /// The Home tab: what needs you (to fix, requests, alerts) as counts under the title, the VPN while
 /// it is down, then the tiles that are always there (Upcoming, the library's highlights, the disk,
 /// the services, the trackers).
@@ -137,7 +146,7 @@ struct HomeView: View {
     /// A tile for each Seerr list of the home, in Seerr's order.
     private var seerrTiles: [HomeTile] { (connection.seerrLists?.items ?? []).map { .seerrList($0.id) } }
 
-    private var follow: HomeFollow {
+    private var transfersFollow: HomeFollow {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
@@ -148,6 +157,8 @@ struct HomeView: View {
             hidden: !layout.isOn(.machine) && !(showsGallery && connection.readsMachine)
         )
     }
+
+    private var followedTiles: FollowedTiles { FollowedTiles(transfers: transfersFollow.follows, machine: machineFollow.follows) }
 
     /// Whether the Home follows its Spotted tile: as Transfers', and only while an Identification is on its way.
     private var spottedFollow: HomeFollow {
@@ -342,14 +353,11 @@ struct HomeView: View {
                 guard spottedFollow.follows else { return }
                 await SpottedFollow.each { await connection.loadSpotted() }
             }
-            // The Transfers tile is followed: read again every few seconds, only while it can be seen.
-            .task(id: follow) {
-                guard follow.follows else { return }
-                await HomeFollow.each { await connection.loadTransfers() }
-            }
-            .task(id: machineFollow) {
-                guard machineFollow.follows else { return }
-                await HomeFollow.each { await connection.loadMachine() }
+            // The Transfers and the Machine tiles are followed: read again every few seconds, only while they can be seen.
+            .task(id: followedTiles) {
+                let tiles = followedTiles
+                guard !tiles.isEmpty else { return }
+                await HomeFollow.each { await connection.loadFollowed(tiles) }
             }
         }
     }

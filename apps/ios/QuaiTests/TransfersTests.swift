@@ -185,6 +185,12 @@ struct TransfersTests {
         #expect(!HomeFollow(tab: .home, active: true, shown: true, hidden: true).follows)
     }
 
+    @Test func nothingIsReadOnceNeitherTileIsFollowed() {
+        #expect(FollowedTiles(transfers: false, machine: false).isEmpty)
+        #expect(!FollowedTiles(transfers: true, machine: false).isEmpty)
+        #expect(!FollowedTiles(transfers: false, machine: true).isEmpty)
+    }
+
     @Test func theDotBeatsWhileTheReadsAnswerAndIsStillWithReduceMotion() {
         #expect(FollowDot.beats(follows: true, reduceMotion: false))
         #expect(!FollowDot.beats(follows: false, reduceMotion: false))
