@@ -269,7 +269,7 @@ struct AppScreenshots {
 
     /// The Home as a home arranges it, Services and Trackers side by side first: the site's
     /// (apps/site/public/screens, 858 wide, with the Library, a series' page, Delete, Upcoming and Services).
-    /// The App Store's (apps/ios/AppStore/screens) are main screens: 01-home, 01-home-to-fix, 01-home-upcoming,
+    /// The App Store's (apps/ios/AppStore/screens) are main screens: 01-home-store, 01-home-to-fix, 01-home-upcoming,
     /// 01-home-services, 02-library, 07-search and 10-widgets-medium-dark, in English and in French.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeArranged() async throws {
         let connection = try await Self.pairedConnection()
@@ -386,6 +386,30 @@ struct AppScreenshots {
         left.cancel()
         await left.value
         #expect(connection.machineAnswered)
+    }
+
+    /// The Homes the App Store shows (apps/ios/AppStore): the Machine and the Transfers with the last downloads'
+    /// posters, then both tiles large.
+    @Test func homeForTheStore() async throws {
+        let connection = try await Self.pairedConnection()
+        let homes: [(String, HomeLayout)] = [
+            ("store", HomeLayout(order: [.machine, .services, .transfers, .downloaded, .upcoming], hidden: [], small: [.machine, .services])),
+            ("store-machine", HomeLayout(order: [.machine, .transfers, .addedToLibrary, .wanted], hidden: [], small: [.addedToLibrary, .wanted])),
+        ]
+        for (name, layout) in homes {
+            var preferences = try await connection.preferences()
+            preferences.homeTiles = layout.preferences
+            try await connection.save(preferences)
+            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+            try await Self.until("the machine, the transfers and the titles", timeout: .seconds(60)) {
+                connection.machine?.now != nil && connection.transfers != nil && connection.services != nil
+                    && connection.library != nil && connection.downloaded != nil && connection.upcoming != nil && connection.fixes != nil
+                    && connection.requests != nil && connection.alerts != nil
+            }
+            // The posters load after what names them.
+            try await Self.settle(4)
+            Self.screenshot(window, "01-home-\(name)")
+        }
     }
 
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
