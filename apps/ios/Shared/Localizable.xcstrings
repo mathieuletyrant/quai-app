@@ -6130,12 +6130,12 @@
         }
       }
     },
-    "It also holds episodes that aren't missing." : {
+    "It also holds other episodes, which aren't missing." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il contient aussi des épisodes qui ne manquent pas."
+            "value" : "Il contient aussi d'autres épisodes, qui ne manquent pas."
           }
         }
       }
@@ -11030,12 +11030,12 @@
         }
       }
     },
-    "They also hold episodes that aren't missing." : {
+    "They also hold other episodes, which aren't missing." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ils contiennent aussi des épisodes qui ne manquent pas."
+            "value" : "Ils contiennent aussi d'autres épisodes, qui ne manquent pas."
           }
         }
       }

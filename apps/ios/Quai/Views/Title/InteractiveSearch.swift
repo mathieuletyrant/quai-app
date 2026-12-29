@@ -22,8 +22,8 @@ extension Releases {
     var packsNotice: (title: String, reason: String)? {
         guard let packsLeftOut, packsLeftOut > 0 else { return nil }
         let reason = packsLeftOut == 1
-            ? String(localized: "It also holds episodes that aren't missing.")
-            : String(localized: "They also hold episodes that aren't missing.")
+            ? String(localized: "It also holds other episodes, which aren't missing.")
+            : String(localized: "They also hold other episodes, which aren't missing.")
         return (String(localized: "\(packsLeftOut) packs left out"), reason)
     }
 

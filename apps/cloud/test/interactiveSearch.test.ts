@@ -192,6 +192,18 @@ describe("GET /api/library/:id/releases", () => {
       expect((yield* library.releases({ params: { id: "series:3:s2:e9" } })).downloading).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
+  // Episodes 1 and 2 are one file: a download of either would replace it, one of episode 3 wouldn't.
+  for (const [episodeId, downloading] of [[302, true], [303, false]] as const) {
+    it.effect(`replacing a file of two episodes, ${episodeId} in the queue: downloading ${downloading}`, () =>
+      Effect.gen(function*() {
+        const { library } = yield* phone({
+          "sonarr GET /api/v3/episode": season((number) => number <= 2 ? { episodeFileId: 77 } : {}),
+          "sonarr GET /api/v3/queue": { json: { records: [{ id: 2, seriesId: 3, episodeId }] } }
+        })
+        expect((yield* library.releases({ params: { id: "series:3:s2:e1" } })).downloading).toBe(downloading)
+      }).pipe(Effect.provide(TestApp)))
+  }
+
   it.effect("imported, its row still in the queue: not downloading any more", () =>
     Effect.gen(function*() {
       const row = { id: 1, movieId: 48, trackedDownloadState: "imported" }

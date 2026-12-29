@@ -49,10 +49,11 @@ const searched = (wanted: Wanted) =>
     ? `episodeId=${wanted.episodeIds[0]}`
     : `seriesId=${wanted.seriesId}&seasonNumber=${wanted.seasonNumber}`
 
+/** Whether a download is for what is searched for, or for another episode of the file it replaces. */
 const isFor = (wanted: Wanted, { episodeId, movieId }: QueueRecord) =>
   wanted.kind === "movie"
     ? movieId === wanted.movieId
-    : typeof episodeId === "number" && wanted.episodeIds.includes(episodeId)
+    : typeof episodeId === "number" && [...wanted.episodeIds, ...wanted.replacedIds ?? []].includes(episodeId)
 
 /**
  * Which releases to offer, so that grabbing never replaces a file but the one asked for: for episodes, only
