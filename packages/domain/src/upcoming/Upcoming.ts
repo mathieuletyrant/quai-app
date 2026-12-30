@@ -96,8 +96,8 @@ export type StackReads = Effect.Success<ReturnType<typeof readStack>>
 
 /**
  * What Upcoming takes of the To fix list's last working out: its planned deletions and stuck
- * removals (whatever the home watches or the user hid: they happen all the same), the
- * plans, and the services that didn't answer it, since when.
+ * removals (whatever the home watches or the user hid: they happen all the same),
+ * and the services that didn't answer it, since when.
  */
 export type ToFix = Pick<WorkedOut, "detected" | "planned" | "unavailable" | "since">
 
