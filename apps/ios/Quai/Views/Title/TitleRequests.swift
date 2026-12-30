@@ -109,7 +109,7 @@ private struct TitleRequestSheets: ViewModifier {
                     SearchResultDetail(result: result, state: requests.state(of: result)) {
                         requests.requestAfterPreview = result
                         requests.previewing = nil
-                    }
+                    } placed: { requests.states[result.id] = $0 }
                 }
                 .presentationSizing(.page)
             })

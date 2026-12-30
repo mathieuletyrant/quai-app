@@ -229,10 +229,15 @@ describe("title info and person routes", () => {
   it.effect("a collection's movies, in the library by Radarr whatever Seerr says", () =>
     Effect.gen(function*() {
       const held = { id: 7, title: "Dune: Part Three", tmdbId: 1225914 }
-      const { api } = yield* setUp({ services, answer: seerr({ "radarr GET /api/v3/movie": { json: [held] } }) })
+      const { api, home } = yield* setUp({
+        services,
+        answer: seerr({ "radarr GET /api/v3/movie": { json: [held] } })
+      })
       const collection = yield* api.collection({ params: { id: "726871" } })
       expect([collection.id, collection.name]).toEqual([726871, "Dune Collection"])
       expect(collection.titles.map((title) => title.state)).toEqual(["available", "requested", "available"])
+      // Movies alone: it doesn't wait for Sonarr.
+      expect(home.calls.some((call) => call.path.startsWith("/api/v3/series"))).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a collection's movie waiting for approval is requested, before Seerr says so", () =>

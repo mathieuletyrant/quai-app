@@ -62,8 +62,15 @@ extension Connection {
         _ movies: [Components.Schemas.SearchResult], adding choice: AddChoice?,
         done: @MainActor (Components.Schemas.SearchResult) -> Void
     ) async throws {
+        // Read once, behind, however it ends: the movies already say where they stand.
+        defer {
+            Task {
+                async let library: Void = loadLibrary()
+                async let requests: Void = loadRequests()
+                _ = await (library, requests)
+            }
+        }
         var refused: [String] = []
-        var stopped: (any Error)?
         for movie in movies {
             do {
                 if let choice {
@@ -72,20 +79,13 @@ extension Connection {
                     _ = try await create(movie, seasons: [])
                 }
                 done(movie)
-            } catch where error.isCancellation || error.isConnectionFailure {
-                stopped = error
-                break
+            } catch where error.isCancellation {
+                throw error
             } catch {
                 refused.append("\(movie.title) · \(error.quaiMessage)")
+                if error.isConnectionFailure { break }
             }
         }
-        // Read once, behind: the movies already say where they stand.
-        Task {
-            async let library: Void = loadLibrary()
-            async let requests: Void = loadRequests()
-            _ = await (library, requests)
-        }
-        if let stopped { throw stopped }
         if !refused.isEmpty { throw ConnectionError.refused(refused.joined(separator: "\n")) }
     }
 }

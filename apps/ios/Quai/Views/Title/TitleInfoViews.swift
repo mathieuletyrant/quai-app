@@ -159,11 +159,11 @@ private struct SeerrTitlePage: View {
             closeSheet: close
         ) {
             adding = result
-        }
-        .addFlow($adding) { done in
-            state = done.state
-            outcome = done
-        }
+        } placed: { state = $0 }
+            .addFlow($adding) { done in
+                state = done.state
+                outcome = done
+            }
     }
 }
 

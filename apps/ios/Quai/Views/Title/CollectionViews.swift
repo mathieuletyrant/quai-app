@@ -72,6 +72,8 @@ struct CollectionTile: View {
     let collection: CollectionRef
     /// The page's own movie, by its TMDB id.
     let open: Int?
+    /// Where the collection says the page's movie stands, each time it is read.
+    var placed: (TitleState) -> Void = { _ in }
     @State private var read: MovieCollection?
     @State private var hidden = false
 
@@ -155,6 +157,7 @@ struct CollectionTile: View {
             let found = try await connection.collection(collection.id)
             read = found
             hidden = found.titles.count < 2
+            if let title = found.titles.first(where: { $0.tmdbId == open }) { placed(title.state) }
         } catch {
             hidden = read == nil && !error.isCancellation
         }
@@ -321,10 +324,7 @@ private struct CollectionRow: View {
         HStack(spacing: 0) {
             NavigationLink(value: DiscoverPage.title(title)) {
                 HStack(spacing: 12) {
-                    PosterThumbnail(url: PosterSize.small.url(title.posterUrl), width: 52, cornerRadius: 9) {
-                        SymbolSquare(systemImage: title.kind.symbol, color: Palette.requests, size: 52)
-                    }
-                    .frame(width: 52, height: 78)
+                    SearchResultPoster(result: title)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(title.title)
                             .font(QuaiFont.bodyEmphasized)
@@ -351,8 +351,7 @@ private struct CollectionRow: View {
             if title.state == .requestable {
                 Button(action: toggle) {
                     TickCircle(on: picked)
-                        .frame(width: 54)
-                        .frame(maxHeight: .infinity)
+                        .frame(width: 54, height: 78)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

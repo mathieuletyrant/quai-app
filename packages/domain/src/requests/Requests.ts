@@ -292,7 +292,7 @@ export class Requests extends Context.Service<Requests, {
             const id = yield* tmdbIdOf(raw)
             const [read, { held }, asked] = yield* Effect.all([
               Effect.flatMap(seerr.collection(id), answered),
-              heldInLibrary(reads),
+              heldInLibrary(reads, "movie"),
               requested
             ], { concurrency: "unbounded" })
             const titles = read.titles.map((title) => placed(title, held, asked))
