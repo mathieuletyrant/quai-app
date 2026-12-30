@@ -13,18 +13,18 @@ export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handler
       .handle("storage", ({ query }) =>
         Effect.gen(function*() {
           const appReads = yield* AppReads.ofRequest
-          const read = yield* storage.read(query.period ?? "30d", {
+          const storageRead = yield* storage.read(query.period ?? "30d", {
             freeUpSpaceMarks: query.marks === "withFreeUpSpace"
           })
           return {
-            ...read,
-            disks: read.disks.map((disk) => ({ ...disk, marks: appReads.readableEntries(disk.marks) }))
+            ...storageRead,
+            disks: storageRead.disks.map((disk) => ({ ...disk, marks: appReads.readableEntries(disk.marks) }))
           }
         }))
       .handle("seedingOnly", ({ query }) =>
         Effect.gen(function*() {
           const appReads = yield* AppReads.ofRequest
-          const list = appReads.readableUnavailableNames(
+          const seedingOnlyList = appReads.readableUnavailableNames(
             yield* freeUpSpace.list({
               posters: query.with === "posters",
               now: query.read === "now",
@@ -33,7 +33,7 @@ export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handler
               seedTime: query.seed === "time"
             })
           )
-          return { ...list, ...appReads.readableUnavailable(list) }
+          return { ...seedingOnlyList, ...appReads.readableUnavailable(seedingOnlyList) }
         }))
       .handle("removeSeedingOnly", ({ payload }) => freeUpSpace.remove(payload.ids))
   }))

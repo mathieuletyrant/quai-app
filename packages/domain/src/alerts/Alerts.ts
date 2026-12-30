@@ -144,26 +144,33 @@ export const headlineOf = (text: string, source: JournalSource, instance?: Servi
     return saidBy((language) => headlineOf(inLanguage(text, language), source))
   }
   // "Radarr\u00a0: " is how French writes "Radarr: ".
-  const said = [`${name}: `, `${name}\u00a0: `, `${name}'s `, `${name} `].find((start) => text.startsWith(start))
-  const rest = said === undefined ? text : text.slice(said.length)
-  return rest === "" ? text : rest.charAt(0).toUpperCase() + rest.slice(1)
+  const serviceStart = [`${name}: `, `${name}\u00a0: `, `${name}'s `, `${name} `].find((start) =>
+    text.startsWith(start)
+  )
+  const textWithoutService = serviceStart === undefined ? text : text.slice(serviceStart.length)
+  return textWithoutService === "" ? text : textWithoutService.charAt(0).toUpperCase() + textWithoutService.slice(1)
 }
 
 /** What changes when a reading comes in: the alerts that start, those over, and the new list. */
-export const reconcile = (stored: ReadonlyArray<StoredAlert>, state: AlertState, now: number) => {
-  const mine = (alert: StoredAlert) => alert.kind === state.kind && alert.scope === state.scope
+export const reconcile = (storedAlerts: ReadonlyArray<StoredAlert>, state: AlertState, now: number) => {
+  const isOfThisReading = (alert: StoredAlert) => alert.kind === state.kind && alert.scope === state.scope
   const raisedIds = new Map(state.raised.map((raised) => [alertId(state.kind, state.scope, raised.what), raised]))
-  const over = stored.filter((alert) => mine(alert) && !raisedIds.has(alert.id))
-  const next: Array<StoredAlert> = stored.flatMap((alert) => {
-    if (!mine(alert)) return [alert]
+  const alertsOver = storedAlerts.filter((alert) => isOfThisReading(alert) && !raisedIds.has(alert.id))
+  const nextAlerts: Array<StoredAlert> = storedAlerts.flatMap((alert) => {
+    if (!isOfThisReading(alert)) return [alert]
     const raised = raisedIds.get(alert.id)
     return raised === undefined ? [] : [stillGoing(alert, raised)]
   })
-  const started: Array<StoredAlert> = [...raisedIds]
-    .filter(([id]) => !stored.some((alert) => alert.id === id))
+  const alertsStarted: Array<StoredAlert> = [...raisedIds]
+    .filter(([id]) => !storedAlerts.some((alert) => alert.id === id))
     .map(([id, raised]) => ({ id, kind: state.kind, scope: state.scope, since: now, ...textsOf(raised) }))
-  next.push(...started)
-  return { started, over, next, changed: JSON.stringify(next) !== JSON.stringify(stored) }
+  nextAlerts.push(...alertsStarted)
+  return {
+    started: alertsStarted,
+    over: alertsOver,
+    next: nextAlerts,
+    changed: JSON.stringify(nextAlerts) !== JSON.stringify(storedAlerts)
+  }
 }
 
 /** The service an alert is about, as the journal names it: its own say, else its scope, unless that is `disk`. */
@@ -248,16 +255,16 @@ export class Alerts extends Context.Service<Alerts, {
         Effect.mapError(store.get(settingsKey), toOffline),
         (doc) => Option.getOrElse(Option.flatMap(doc, decodeSettings), () => defaultAlertSettings)
       )
-      const stored = Effect.map(
+      const storedAlerts = Effect.map(
         Effect.mapError(store.get(activeKey), toOffline),
         (doc) => Option.getOrElse(Option.flatMap(doc, decodeActive), (): ReadonlyArray<StoredAlert> => [])
       )
       const saveStored = (alerts: ReadonlyArray<StoredAlert>) =>
         Effect.mapError(store.put(activeKey, alerts), toOffline)
       /** The alerts as last decided; undefined, never decided (the iPhones' record from before, if any, stands in). */
-      const decided = Effect.gen(function*() {
-        const on = Option.flatMap(yield* Effect.mapError(store.get(onKey), toOffline), decodeOn)
-        if (Option.isSome(on)) return on.value
+      const decidedAlertIds = Effect.gen(function*() {
+        const storedAlertIds = Option.flatMap(yield* Effect.mapError(store.get(onKey), toOffline), decodeOn)
+        if (Option.isSome(storedAlertIds)) return storedAlertIds.value
         const iphones = Option.flatMap(yield* Effect.mapError(store.get(iphonesKey), toOffline), decodeIphones)
         return Option.isSome(iphones) ? [...new Set(Object.values(iphones.value).flat())] : undefined
       })
@@ -289,36 +296,36 @@ export class Alerts extends Context.Service<Alerts, {
           ...(alert.overDetail === undefined ? {} : { subline: alert.overDetail })
         })
 
-      const byIds = (ids: ReadonlyArray<string>, known: ReadonlyMap<string, StoredAlert>) =>
-        ids.flatMap((id) => Option.toArray(Option.fromNullishOr(known.get(id))))
+      const byIds = (ids: ReadonlyArray<string>, alertsById: ReadonlyMap<string, StoredAlert>) =>
+        ids.flatMap((id) => Option.toArray(Option.fromNullishOr(alertsById.get(id))))
 
       /**
        * Decides which conditions are alerts and tells what started and what is over. `before`: the
        * conditions as they were, for the texts of those just over. An alert of a kind the home no
        * longer watches ends without a word: it isn't over, nobody looks any more.
        */
-      const decideFor = (before: ReadonlyArray<StoredAlert>, conditions: ReadonlyArray<StoredAlert>) =>
+      const decideFor = (alertsBefore: ReadonlyArray<StoredAlert>, conditions: ReadonlyArray<StoredAlert>) =>
         Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
-          const current = yield* settings
-          const known = new Map([...before, ...conditions].map((alert) => [alert.id, alert]))
-          const previous = yield* decided
-          const decision = decideAlerts(conditions, current, previous, {
-            going: new Set(before.map((alert) => alert.id)),
+          const homeSettings = yield* settings
+          const alertsById = new Map([...alertsBefore, ...conditions].map((alert) => [alert.id, alert]))
+          const previousAlertIds = yield* decidedAlertIds
+          const decision = decideAlerts(conditions, homeSettings, previousAlertIds, {
+            going: new Set(alertsBefore.map((alert) => alert.id)),
             now
           })
-          for (const alert of byIds(decision.started, known)) {
-            const detail = detailFor(alert, current)
+          for (const alert of byIds(decision.started, alertsById)) {
+            const detail = detailFor(alert, homeSettings)
             yield* logRaised(alert, detail)
             yield* notify(alert, alert.title, detail)
           }
-          for (const alert of byIds(decision.over, known)) {
-            if (!current[alert.kind].enabled) continue
+          for (const alert of byIds(decision.over, alertsById)) {
+            if (!homeSettings[alert.kind].enabled) continue
             yield* logOver(alert)
             // Ended by the user (a let-go deletion): over without a notification.
             if (alert.silentOver !== true) yield* notify(alert, overText(alert), undefined)
           }
-          if (JSON.stringify(decision.on) !== JSON.stringify(previous)) {
+          if (JSON.stringify(decision.on) !== JSON.stringify(previousAlertIds)) {
             yield* Effect.mapError(store.put(onKey, decision.on), toOffline)
           }
         })
@@ -328,67 +335,71 @@ export class Alerts extends Context.Service<Alerts, {
           // A kind the home doesn't watch: nothing to keep (a reading already on its way).
           if (!(yield* settings)[state.kind].enabled) return
           const now = yield* Clock.currentTimeMillis
-          const before = yield* stored
-          const change = reconcile(before, state, now)
-          if (change.changed) yield* saveStored(change.next)
+          const alertsBefore = yield* storedAlerts
+          const alertChanges = reconcile(alertsBefore, state, now)
+          if (alertChanges.changed) yield* saveStored(alertChanges.next)
           // Even unchanged: a service failing for long enough becomes an alert as time passes.
-          yield* decideFor(before, change.next)
+          yield* decideFor(alertsBefore, alertChanges.next)
         })).pipe(
           Effect.catchTag("HomeOffline", (error) => Effect.logWarning(`alert not applied: ${error.message}`))
         )
 
       const reached = (services: ReadonlyArray<InstanceId>) =>
         Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
-          const before = yield* stored
-          const kept = before.filter((alert) => !isInstanceId(alert.scope) || services.includes(alert.scope))
-          if (kept.length === before.length) return
-          yield* saveStored(kept)
-          const on = yield* decided
-          if (on === undefined) return
-          const left = new Set(before.filter((alert) => !kept.includes(alert)).map((alert) => alert.id))
-          yield* Effect.mapError(store.put(onKey, on.filter((id) => !left.has(id))), toOffline)
+          const alertsBefore = yield* storedAlerts
+          const keptAlerts = alertsBefore.filter((alert) =>
+            !isInstanceId(alert.scope) || services.includes(alert.scope)
+          )
+          if (keptAlerts.length === alertsBefore.length) return
+          yield* saveStored(keptAlerts)
+          const alertIdsOn = yield* decidedAlertIds
+          if (alertIdsOn === undefined) return
+          const removedAlertIds = new Set(
+            alertsBefore.filter((alert) => !keptAlerts.includes(alert)).map((alert) => alert.id)
+          )
+          yield* Effect.mapError(store.put(onKey, alertIdsOn.filter((id) => !removedAlertIds.has(id))), toOffline)
         })).pipe(
           Effect.catchTag("HomeOffline", (error) => Effect.logWarning(`alerts not cleared: ${error.message}`))
         )
 
-      const saveSettings = (sent: AlertSettings) =>
+      const saveSettings = (sentSettings: AlertSettings) =>
         Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
-          const next: HomeAlertSettings = { ...(yield* settings), ...sent }
-          yield* Effect.mapError(store.put(settingsKey, next), toOffline)
-          const before = yield* stored
+          const nextSettings: HomeAlertSettings = { ...(yield* settings), ...sentSettings }
+          yield* Effect.mapError(store.put(settingsKey, nextSettings), toOffline)
+          const alertsBefore = yield* storedAlerts
           // A kind turned off: its conditions go, read again from scratch once it's back on.
-          const kept = before.filter((alert) => next[alert.kind].enabled)
-          if (kept.length !== before.length) yield* saveStored(kept)
-          yield* decideFor(before, kept)
-          return next
+          const keptAlerts = alertsBefore.filter((alert) => nextSettings[alert.kind].enabled)
+          if (keptAlerts.length !== alertsBefore.length) yield* saveStored(keptAlerts)
+          yield* decideFor(alertsBefore, keptAlerts)
+          return nextSettings
         }))
 
       return {
         settings,
         saveSettings,
         active: Effect.gen(function*() {
-          const current = yield* settings
-          const conditions = yield* stored
+          const homeSettings = yield* settings
+          const conditions = yield* storedAlerts
           // Never decided yet: what is going on now, as it would be decided.
-          const on = new Set(
-            (yield* decided) ??
-              decideAlerts(conditions, current, [], { going: new Set(), now: yield* Clock.currentTimeMillis }).on
+          const alertIdsOn = new Set(
+            (yield* decidedAlertIds) ??
+              decideAlerts(conditions, homeSettings, [], { going: new Set(), now: yield* Clock.currentTimeMillis }).on
           )
-          const items = conditions.filter((alert) => on.has(alert.id)).map((alert) => {
-            const detail = detailFor(alert, current)
+          const items = conditions.filter((alert) => alertIdsOn.has(alert.id)).map((alert) => {
+            const detail = detailFor(alert, homeSettings)
             return toActive({ ...alert, ...(detail === undefined ? {} : { detail }) })
           })
           const home = yield* link.home
           return {
             items,
-            enabled: alertKinds.filter((kind) => current[kind].enabled),
+            enabled: alertKinds.filter((kind) => homeSettings[kind].enabled),
             ...(Option.isSome(home)
               ? { services: [...new Set(home.value.services.map((id) => serviceOf(id)))] }
               : {})
           }
         }),
-        going: (id) => Effect.map(stored, (all) => Option.fromNullishOr(all.find((alert) => alert.id === id))),
-        conditions: Effect.map(stored, (all) => all.map(toActive)),
+        going: (id) => Effect.map(storedAlerts, (all) => Option.fromNullishOr(all.find((alert) => alert.id === id))),
+        conditions: Effect.map(storedAlerts, (all) => all.map(toActive)),
         apply,
         reached
       }

@@ -140,36 +140,36 @@ const makeClient = (
     yield* Effect.addFinalizer(() => Effect.sync(() => sessions.forEach((connection) => connection.close())))
 
     const session = (url: string, now: number) => {
-      const existing = sessions.get(url)
-      if (existing !== undefined && !existing.closed && !existing.destroyed) {
-        if (now - (lastUsed.get(existing) ?? now) < idleMs) {
-          lastUsed.set(existing, now)
-          return existing
+      const existingSession = sessions.get(url)
+      if (existingSession !== undefined && !existingSession.closed && !existingSession.destroyed) {
+        if (now - (lastUsed.get(existingSession) ?? now) < idleMs) {
+          lastUsed.set(existingSession, now)
+          return existingSession
         }
         sessions.delete(url)
-        lastUsed.delete(existing)
-        existing.close()
+        lastUsed.delete(existingSession)
+        existingSession.close()
       }
-      const created = http2.connect(url)
+      const createdSession = http2.connect(url)
       // Only while it is the current one: a session dropped after a timeout may close after its successor opened.
       const forget = () => {
-        lastUsed.delete(created)
-        if (sessions.get(url) === created) sessions.delete(url)
+        lastUsed.delete(createdSession)
+        if (sessions.get(url) === createdSession) sessions.delete(url)
       }
-      created.on("error", forget)
-      created.on("close", forget)
-      created.on("goaway", forget)
+      createdSession.on("error", forget)
+      createdSession.on("close", forget)
+      createdSession.on("goaway", forget)
       // Don't keep the process alive just for an idle push connection.
-      created.unref()
-      sessions.set(url, created)
-      lastUsed.set(created, now)
-      return created
+      createdSession.unref()
+      sessions.set(url, createdSession)
+      lastUsed.set(createdSession, now)
+      return createdSession
     }
 
     const providerToken = Effect.gen(function*() {
       const now = yield* Clock.currentTimeMillis
-      const current = yield* Ref.get(jwt)
-      if (current !== null && now - current.issuedAt < jwtLifetimeMs) return current.token
+      const currentToken = yield* Ref.get(jwt)
+      if (currentToken !== null && now - currentToken.issuedAt < jwtLifetimeMs) return currentToken.token
       const token = signApnsJwt({
         keyPem: Redacted.value(credentials.keyPem),
         keyId: credentials.keyId,
@@ -186,12 +186,12 @@ const makeClient = (
         const token = yield* providerToken
         const now = yield* Clock.currentTimeMillis
         const url = hosts[call.server][call.environment]
-        let opened: http2.ClientHttp2Session | undefined
+        let openedSession: http2.ClientHttp2Session | undefined
         return yield* Effect.callback<Answer, ApnsError>((resume) => {
           let stream: http2.ClientHttp2Stream
           try {
-            opened = session(url, now)
-            stream = opened.request({
+            openedSession = session(url, now)
+            stream = openedSession.request({
               ":method": call.method,
               ":path": call.path,
               authorization: `bearer ${token}`,
@@ -202,19 +202,19 @@ const makeClient = (
             resume(Effect.fail(ApnsError.unsent(String(cause))))
             return
           }
-          let answer: Answer = {}
-          let response = ""
+          let answerHeaders: Answer = {}
+          let responseBody = ""
           stream.setEncoding("utf8")
-          stream.on("response", (headers) => (answer = headers))
-          stream.on("data", (chunk: string) => (response += chunk))
+          stream.on("response", (headers) => (answerHeaders = headers))
+          stream.on("data", (chunk: string) => (responseBody += chunk))
           stream.on(
             "error",
             (cause) => resume(Effect.fail(ApnsError.unsent(String(cause))))
           )
           stream.on("end", () => {
-            const status = Number(answer[":status"])
-            if (status >= 200 && status < 300) return resume(Effect.succeed(answer))
-            const reason = parseReason(response)
+            const status = Number(answerHeaders[":status"])
+            if (status >= 200 && status < 300) return resume(Effect.succeed(answerHeaders))
+            const reason = parseReason(responseBody)
             resume(Effect.fail(new ApnsError({ status, reason, tokenGone: isTokenGone(status, reason) })))
           })
           stream.end(call.body)
@@ -225,11 +225,11 @@ const makeClient = (
             // A connection that stopped answering: drop it, the next send opens a new one.
             orElse: () =>
               Effect.gen(function*() {
-                if (opened !== undefined) {
-                  if (sessions.get(url) === opened) sessions.delete(url)
-                  opened.destroy()
+                if (openedSession !== undefined) {
+                  if (sessions.get(url) === openedSession) sessions.delete(url)
+                  openedSession.destroy()
                 }
-                if (opened !== undefined) lastUsed.delete(opened)
+                if (openedSession !== undefined) lastUsed.delete(openedSession)
                 yield* Effect.logWarning(
                   `APNs ${call.environment} didn't answer within ${sendTimeoutMs / 1000} s: reconnecting`
                 )

@@ -63,7 +63,7 @@ const refusedText = (name: string, error: ApnsError) =>
     : say("plainNotification.appleRefusedFor", { name, reason: error.reason })
 
 /** A refusal is a journal line, in the name of who refused, and a token Apple says is gone is forgotten. */
-const refused = (services: PlainServices, recipient: AlertRecipient, error: ApnsError) =>
+const logRefusal = (services: PlainServices, recipient: AlertRecipient, error: ApnsError) =>
   Effect.andThen(
     services.journal.log({
       level: "error",
@@ -86,7 +86,7 @@ export const sendPlain = (
 ): Effect.Effect<void> =>
   Effect.forEach(recipients, (recipient) =>
     services.apns.send(plainRequest(recipient, notification)).pipe(
-      Effect.catchTag("ApnsError", (error: ApnsError) => refused(services, recipient, error))
+      Effect.catchTag("ApnsError", (error: ApnsError) => logRefusal(services, recipient, error))
     ), { discard: true })
 
 /** The test notification: what an iPhone gets when its user checks that notifications reach it. */
@@ -102,5 +102,5 @@ export const testNotification: Plain = {
  */
 export const sendTest = (services: PlainServices, recipient: AlertRecipient): Effect.Effect<void, ApnsError> =>
   services.apns.send(plainRequest(recipient, testNotification)).pipe(
-    Effect.tapError((error) => refused(services, recipient, error))
+    Effect.tapError((error) => logRefusal(services, recipient, error))
   )

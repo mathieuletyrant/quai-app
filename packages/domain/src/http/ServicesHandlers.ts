@@ -19,9 +19,9 @@ export const ServicesHandlers = HttpApiBuilder.group(QuaiApi, "servicesTile", (h
           const appReads = yield* AppReads.ofRequest
           const overview = yield* services.overview
           // The VPN, like Gluetun's row, only for an app that reads it: another would fail its whole answer.
-          const { vpn, ...read } = overview
+          const { vpn, ...overviewWithoutVpn } = overview
           return {
-            ...read,
+            ...overviewWithoutVpn,
             // Temporary (docs/temporary-code.md): a service's container, only for an app that reads it.
             items: appReads.readableInstances(appReads.readableEntries(overview.items)).map(({ container, ...item }) =>
               appReads.has("restart") && container !== undefined ? { ...item, container } : item

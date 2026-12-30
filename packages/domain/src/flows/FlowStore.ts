@@ -46,9 +46,9 @@ export const onDownloaded = (flow: Flow): Flow => {
     // An app from before reads and saves English alone.
     step.id === "importing" && inLanguage(step.label, "en") === "Importing" && step.on === "media.imported"
   )
-  const kept = flow.id === "download" && index >= 0 && index < flow.steps.length - 1 &&
+  const isShippedCopy = flow.id === "download" && index >= 0 && index < flow.steps.length - 1 &&
     !flow.steps.some((step) => step.on === "media.downloaded")
-  return kept
+  return isShippedCopy
     ? { ...flow, steps: flow.steps.map((step, at) => at === index ? { ...step, on: "media.downloaded" } : step) }
     : flow
 }
@@ -61,8 +61,8 @@ const followsDay = Schema.is(Schema.Struct({ subject: Schema.Literal("day") }))
 
 /** A key under `flows/` and what it holds: one iPhone's flow, or a flow of the home from before (one segment). */
 const keyParts = (key: string): { readonly deviceId: string; readonly id: string } | null => {
-  const [deviceId, id, ...rest] = key.slice(flowsPrefix.length).split("/")
-  return deviceId === undefined || id === undefined || rest.length > 0 ? null : { deviceId, id }
+  const [deviceId, id, ...otherSegments] = key.slice(flowsPrefix.length).split("/")
+  return deviceId === undefined || id === undefined || otherSegments.length > 0 ? null : { deviceId, id }
 }
 
 /**
@@ -70,10 +70,10 @@ const keyParts = (key: string): { readonly deviceId: string; readonly id: string
  * an app from before chose for its whole iPhone (`DevicePreferences.viewers`), until it is saved
  * with its own.
  */
-export const followingChosenViewers = (flow: Flow, chosen: FollowedViewers | undefined): Flow =>
-  flow.subject !== "playback" || flow.filter.viewers !== undefined || chosen === undefined
+export const followingChosenViewers = (flow: Flow, chosenViewers: FollowedViewers | undefined): Flow =>
+  flow.subject !== "playback" || flow.filter.viewers !== undefined || chosenViewers === undefined
     ? flow
-    : { ...flow, filter: { ...flow.filter, viewers: chosen } }
+    : { ...flow, filter: { ...flow.filter, viewers: chosenViewers } }
 
 /**
  * Every iPhone's flows, kept as home documents (GLOSSARY: Flow). A paired iPhone starts with its
@@ -119,30 +119,30 @@ export class FlowStore extends Context.Service<FlowStore, {
        * flows from before flows were per iPhone (`flows/<flowId>`) and the flows of a day: they
        * aren't carried over.
        */
-      const prepared = Effect.gen(function*() {
+      const preparedIphones = Effect.gen(function*() {
         const docs = yield* Effect.mapError(store.list(flowsPrefix), toOffline)
         for (const doc of docs) if (keyParts(doc.key) === null || followsDay(doc.value)) yield* remove(doc.key)
-        const seeded = new Set(
+        const seededDeviceIds = new Set(
           (yield* Effect.mapError(store.list("flows-seeded/"), toOffline)).map((doc) =>
             doc.key.slice("flows-seeded/".length)
           )
         )
-        const paired = (yield* devices.list).map((device) => device.id)
-        for (const deviceId of paired.filter((id) => !seeded.has(id))) {
+        const pairedDeviceIds = (yield* devices.list).map((device) => device.id)
+        for (const deviceId of pairedDeviceIds.filter((id) => !seededDeviceIds.has(id))) {
           for (const shipped of builtInFlows) yield* put(flowKey(deviceId, shipped.id), shipped)
           yield* put(seededKey(deviceId), { tookOver: false })
         }
-        return { paired: new Set<string>(paired) }
+        return { paired: new Set<string>(pairedDeviceIds) }
       })
 
       /** Each paired iPhone's flows, keyed by iPhone; a removed iPhone's are left out. */
-      const byIphone = (paired: ReadonlySet<string>) =>
+      const byIphone = (pairedDeviceIds: ReadonlySet<string>) =>
         Effect.gen(function*() {
           const flows = new Map<string, Array<Flow>>()
           for (const doc of yield* Effect.mapError(store.list(flowsPrefix), toOffline)) {
             const parts = keyParts(doc.key)
             const flow = decode(doc.value)
-            if (parts === null || !paired.has(parts.deviceId) || Option.isNone(flow)) continue
+            if (parts === null || !pairedDeviceIds.has(parts.deviceId) || Option.isNone(flow)) continue
             flows.set(parts.deviceId, [
               ...(flows.get(parts.deviceId) ?? []),
               inEveryLanguage(onDownloaded({ ...flow.value, id: parts.id }))
@@ -152,7 +152,7 @@ export class FlowStore extends Context.Service<FlowStore, {
         })
 
       /** Built-in flows first, in their shipped order, then the iPhone's own, by name. */
-      const ordered = (flows: ReadonlyArray<Flow>) => {
+      const inShippedOrder = (flows: ReadonlyArray<Flow>) => {
         const rank = (flow: Flow) => {
           const index = builtInFlows.findIndex((shipped) => shipped.id === flow.id)
           return index < 0 ? builtInFlows.length : index
@@ -162,21 +162,21 @@ export class FlowStore extends Context.Service<FlowStore, {
 
       const of = (deviceId: DeviceId) =>
         Effect.flatMap(
-          prepared,
-          ({ paired }) => Effect.map(byIphone(paired), (flows) => ordered(flows.get(deviceId) ?? []))
+          preparedIphones,
+          ({ paired }) => Effect.map(byIphone(paired), (flows) => inShippedOrder(flows.get(deviceId) ?? []))
         )
 
       return {
         // No iPhone paired yet: the built-in flows run for none (the journal and the Library still
         // follow the titles), as the alerts are watched with no iPhone. The first iPhone takes over.
         all: Effect.gen(function*() {
-          const { paired } = yield* prepared
+          const { paired } = yield* preparedIphones
           if (paired.size === 0) return builtInFlows
           const viewers = yield* devices.viewers
-          return [...(yield* byIphone(paired))].flatMap(([deviceId, own]) => {
-            const chosen = viewers.get(deviceId)
-            return ordered(own).map((flow): Flow => ({
-              ...followingChosenViewers(flow, chosen),
+          return [...(yield* byIphone(paired))].flatMap(([deviceId, iphoneFlows]) => {
+            const chosenViewers = viewers.get(deviceId)
+            return inShippedOrder(iphoneFlows).map((flow): Flow => ({
+              ...followingChosenViewers(flow, chosenViewers),
               id: ownedFlowId(deviceId, flow.id)
             }))
           })
@@ -194,16 +194,16 @@ export class FlowStore extends Context.Service<FlowStore, {
             }
             const problem = flowProblem(flow)
             if (problem !== null) return yield* Effect.fail(new InvalidFlow({ message: problem }))
-            yield* prepared
+            yield* preparedIphones
             yield* put(flowKey(deviceId, flow.id), flow)
             return flow
           }),
         remove: (deviceId, id) =>
           Effect.gen(function*() {
             if (!isStoreKey(flowKey(deviceId, id))) return false
-            yield* prepared
-            const existing = yield* Effect.mapError(store.get(flowKey(deviceId, id)), toOffline)
-            if (Option.isNone(existing)) return false
+            yield* preparedIphones
+            const storedFlow = yield* Effect.mapError(store.get(flowKey(deviceId, id)), toOffline)
+            if (Option.isNone(storedFlow)) return false
             yield* remove(flowKey(deviceId, id))
             return true
           }),
@@ -211,17 +211,17 @@ export class FlowStore extends Context.Service<FlowStore, {
           Effect.gen(function*() {
             const shipped = builtInFlows.find((builtIn) => builtIn.id === id)
             if (shipped === undefined) return Option.none()
-            yield* prepared
+            yield* preparedIphones
             yield* put(flowKey(deviceId, id), shipped)
             return Option.some(shipped)
           }),
         ownViewers: (deviceId) =>
           Effect.gen(function*() {
-            const { viewers: chosen, ...preferences } = yield* devices.preferences(deviceId)
-            if (chosen === undefined) return
+            const { viewers: chosenViewers, ...preferences } = yield* devices.preferences(deviceId)
+            if (chosenViewers === undefined) return
             for (const flow of yield* of(deviceId)) {
-              const own = followingChosenViewers(flow, chosen)
-              if (own !== flow) yield* put(flowKey(deviceId, flow.id), own)
+              const flowWithViewers = followingChosenViewers(flow, chosenViewers)
+              if (flowWithViewers !== flow) yield* put(flowKey(deviceId, flow.id), flowWithViewers)
             }
             yield* devices.setPreferences(deviceId, preferences)
           }),
@@ -233,7 +233,7 @@ export class FlowStore extends Context.Service<FlowStore, {
             yield* remove(seededKey(deviceId))
           }),
         newcomers: Effect.gen(function*() {
-          const { paired } = yield* prepared
+          const { paired } = yield* preparedIphones
           const newcomers = new Set<string>()
           for (const doc of yield* Effect.mapError(store.list("flows-seeded/"), toOffline)) {
             const deviceId = doc.key.slice("flows-seeded/".length)

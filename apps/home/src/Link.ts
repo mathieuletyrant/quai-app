@@ -127,7 +127,7 @@ export class Link extends Context.Service<Link, {
       const local = yield* LocalHome
       const journal = yield* Journal
       const socket = yield* Socket.Socket
-      const current = yield* Ref.make<((message: HomeMessage) => Effect.Effect<void>) | null>(null)
+      const currentWrite = yield* Ref.make<((message: HomeMessage) => Effect.Effect<void>) | null>(null)
       const linked = yield* Ref.make(false)
       const failures = yield* Ref.make(0)
       const pushCount = yield* Ref.make(0)
@@ -160,21 +160,23 @@ export class Link extends Context.Service<Link, {
         const lastPing = yield* Ref.make(yield* Clock.currentTimeMillis)
 
         yield* write(hello)
-        yield* Ref.set(current, write)
+        yield* Ref.set(currentWrite, write)
         yield* Effect.addFinalizer(() =>
           Effect.gen(function*() {
-            yield* Ref.set(current, null)
+            yield* Ref.set(currentWrite, null)
             yield* Ref.set(linked, false)
-            for (const answer of pushes.values()) yield* Deferred.fail(answer, ApnsError.unsent(notLinkedMessage))
+            for (const pendingAnswer of pushes.values()) {
+              yield* Deferred.fail(pendingAnswer, ApnsError.unsent(notLinkedMessage))
+            }
             pushes.clear()
           })
         )
         /** What this connection last told the Cloud of the pairing codes: said again only when it changed. */
-        let told: string | null = null
+        let toldPairingHashes: string | null = null
         const pairingCodes = Effect.flatMap(local.pairingHashes, (open) => {
           const hashes = open.slice(0, HomeProtocol.maxPairingCodes)
-          if (told === hashes.join()) return Effect.void
-          told = hashes.join()
+          if (toldPairingHashes === hashes.join()) return Effect.void
+          toldPairingHashes = hashes.join()
           return write(HomeProtocol.PairingCodes.make({ hashes }))
         })
 
@@ -207,12 +209,12 @@ export class Link extends Context.Service<Link, {
           Effect.gen(function*() {
             const { _tag, id, ...request } = message
             const handler = yield* Ref.get(appHandler)
-            const answer: RelayedAnswer = handler === null || !HomeProtocol.isAppPath(request.path)
+            const appAnswer: RelayedAnswer = handler === null || !HomeProtocol.isAppPath(request.path)
               ? handler === null
                 ? { status: 503, body: JSON.stringify({ _tag: "HomeOffline", message: startingMessage }) }
                 : { status: 404, body: "" }
               : yield* handler(request)
-            const response = HomeProtocol.AppResponse.make({ id, ...answer })
+            const response = HomeProtocol.AppResponse.make({ id, ...appAnswer })
             const bytes = Buffer.byteLength(JSON.stringify(response))
             if (bytes <= HomeProtocol.maxMessageBytes) return yield* write(response)
             // Sent, it would have the Cloud close the link, and every other request fail with it.
@@ -225,12 +227,12 @@ export class Link extends Context.Service<Link, {
           })
 
         /** What APNs answered a push still waiting on this connection. */
-        const pushed = (message: CloudMessageOf<"PushResponse">) =>
+        const pushAnswered = (message: CloudMessageOf<"PushResponse">) =>
           Effect.suspend(() => {
-            const answer = pushes.get(message.id)
-            if (answer === undefined) return Effect.void
+            const pendingAnswer = pushes.get(message.id)
+            if (pendingAnswer === undefined) return Effect.void
             pushes.delete(message.id)
-            return Deferred.succeed(answer, message)
+            return Deferred.succeed(pendingAnswer, message)
           })
 
         /** One message from the Cloud that keeps the connection going. */
@@ -250,7 +252,7 @@ export class Link extends Context.Service<Link, {
             case "AppRequest":
               return Effect.asVoid(Effect.forkScoped(semaphore.withPermit(answerApp(message))))
             case "PushResponse":
-              return pushed(message)
+              return pushAnswered(message)
           }
         }
 
@@ -280,7 +282,7 @@ export class Link extends Context.Service<Link, {
           return Effect.as(handle(message), undefined)
         }
 
-        const read = Effect.gen(function*() {
+        const readFrames = Effect.gen(function*() {
           while (true) {
             for (const frame of yield* pull) {
               const outcome = yield* receive(frame)
@@ -303,7 +305,7 @@ export class Link extends Context.Service<Link, {
           }
         })
 
-        return yield* Effect.raceFirst(read, heartbeat)
+        return yield* Effect.raceFirst(readFrames, heartbeat)
       }).pipe(
         Effect.scoped,
         Effect.catchTag(
@@ -313,7 +315,7 @@ export class Link extends Context.Service<Link, {
       )
 
       /** A refusal goes to the journal once per reason: a Cloud too old for this Quai Home says so there. */
-      const refused = (reason: string) =>
+      const noteRefusal = (reason: string) =>
         Effect.suspend(() => {
           if (refusedFor === reason) return Effect.void
           refusedFor = reason
@@ -353,7 +355,7 @@ export class Link extends Context.Service<Link, {
       })
 
       /** What this try ended with, for the console. */
-      const tried = (outcome: Outcome, seconds: number) =>
+      const noteTry = (outcome: Outcome, seconds: number) =>
         Effect.map(Clock.currentTimeMillis, (at) => {
           const attempts = diagnostics.attempts + 1
           const { lastDrop, refused } = diagnostics
@@ -377,9 +379,9 @@ export class Link extends Context.Service<Link, {
           yield* unreachable
           if (outcome._tag === "Refused") {
             const seconds = Math.max(1, outcome.retryAfterSeconds)
-            yield* tried(outcome, seconds)
+            yield* noteTry(outcome, seconds)
             yield* Effect.logWarning(`the cloud refused this home: ${outcome.reason}. Trying again in ${seconds} s`)
-            yield* refused(outcome.reason)
+            yield* noteRefusal(outcome.reason)
             yield* Ref.set(failures, 0)
             yield* Effect.sleep(`${seconds} seconds`)
           } else {
@@ -391,7 +393,7 @@ export class Link extends Context.Service<Link, {
               reconnectDelayMs(yield* Ref.getAndUpdate(failures, (count) => count + 1), downForMs),
               yield* Random.next
             )
-            yield* tried(outcome, delayMs / 1000)
+            yield* noteTry(outcome, delayMs / 1000)
             yield* Effect.sleep(delayMs)
           }
         }
@@ -404,16 +406,16 @@ export class Link extends Context.Service<Link, {
        */
       const ask = (message: (id: string) => HomeMessage, options?: { readonly channels: boolean }) =>
         Effect.gen(function*() {
-          const write = yield* Ref.get(current)
+          const write = yield* Ref.get(currentWrite)
           if (write === null || !(yield* Ref.get(linked))) return yield* Effect.fail(ApnsError.unsent(notLinkedMessage))
           if (options?.channels === true && welcome?.push.channels !== true) {
             return yield* Effect.fail(ApnsError.unsent(oldCloudMessage))
           }
           const id = `p${yield* Ref.updateAndGet(pushCount, (count) => count + 1)}`
-          const answer = yield* Deferred.make<HomeProtocol.PushResponse, ApnsError>()
-          pushes.set(id, answer)
+          const pendingAnswer = yield* Deferred.make<HomeProtocol.PushResponse, ApnsError>()
+          pushes.set(id, pendingAnswer)
           yield* write(message(id))
-          const response = yield* Deferred.await(answer).pipe(
+          const response = yield* Deferred.await(pendingAnswer).pipe(
             Effect.timeoutOrElse({
               duration: pushTimeoutMs,
               orElse: () =>

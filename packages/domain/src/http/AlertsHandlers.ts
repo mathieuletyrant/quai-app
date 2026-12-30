@@ -15,8 +15,8 @@ export const AlertsHandlers = HttpApiBuilder.group(QuaiApi, "alerts", (handlers)
     return handlers
       .handle("active", () =>
         Effect.flatMap(AppReads.ofRequest, (appReads) =>
-          Effect.map(alerts.active, (active) =>
-            appReads.readableAlerts(active))))
+          Effect.map(alerts.active, (activeAlerts) =>
+            appReads.readableAlerts(activeAlerts))))
       .handle("settings", () =>
         Effect.flatMap(AppReads.ofRequest, (appReads) =>
           Effect.map(alerts.settings, (settings) =>
@@ -27,8 +27,8 @@ export const AlertsHandlers = HttpApiBuilder.group(QuaiApi, "alerts", (handlers)
           Effect.map(
             Effect.tap(alerts.saveSettings(payload), () =>
               hub.sync),
-            (saved) =>
-              appReads.readableAlertSettings(saved)
+            (savedSettings) =>
+              appReads.readableAlertSettings(savedSettings)
           )))
       .handle("testAgain", ({ params }) =>
         actions.testAgain(params.id))

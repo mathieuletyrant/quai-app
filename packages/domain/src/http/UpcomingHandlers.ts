@@ -12,12 +12,15 @@ export const UpcomingHandlers = HttpApiBuilder.group(QuaiApi, "upcoming", (handl
       ({ query }) =>
         Effect.gen(function*() {
           const appReads = yield* AppReads.ofRequest
-          const list = yield* upcoming.list({ pull: query.read === "now", since: query.unavailable === "since" })
+          const upcomingList = yield* upcoming.list({
+            pull: query.read === "now",
+            since: query.unavailable === "since"
+          })
           return {
-            ...list,
+            ...upcomingList,
             // A row of a service the app doesn't read (Maintainerr's planned deletions) would fail its answer.
-            items: appReads.readableEntries(list.items),
-            ...appReads.readableUnavailable(list)
+            items: appReads.readableEntries(upcomingList.items),
+            ...appReads.readableUnavailable(upcomingList)
           }
         })
     )

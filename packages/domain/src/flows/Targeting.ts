@@ -124,7 +124,7 @@ type DeliveryTarget =
   & Pick<PushTarget, "pushToStartToken" | "channel">
   & Partial<Pick<PushTarget, "dismissed" | "quiet">>
 
-const none: Delivery = { _tag: "None" }
+const noDelivery: Delivery = { _tag: "None" }
 
 /**
  * Swiped away: it stays away until it changes for real (a step, a pause or a resume), then starts
@@ -138,10 +138,10 @@ const startDelivery = (
   token: string | null,
   attributes: ActivityAttributes,
   content: ActivityContent | null
-): Delivery => token === null || content === null ? none : { _tag: "Start", token, attributes, content }
+): Delivery => token === null || content === null ? noDelivery : { _tag: "Start", token, attributes, content }
 
 const endDelivery = (channel: string | null, content: ActivityContent, dismissAt: number): Delivery =>
-  channel === null ? none : { _tag: "End", channel, content, dismissAt }
+  channel === null ? noDelivery : { _tag: "End", channel, content, dismissAt }
 
 /** An activity ended on a step its flow no longer has (edited meanwhile) shows as its last step, done. */
 export const lastStepDone = (flow: Flow): ActivityContent => ({ step: flow.steps.length - 1, tone: "done" })
@@ -155,14 +155,14 @@ export const deliveryFor = (push: Push, flow: Flow, target: DeliveryTarget, now:
   const dismissed = target.dismissed ?? null
   const startToken = startsQuietly(flow, target) ? null : target.pushToStartToken
   if (dismissed !== null) {
-    if (staysSwipedAway(push, dismissed)) return none
+    if (staysSwipedAway(push, dismissed)) return noDelivery
     return startDelivery(startToken, attributesFor(flow, push.activity), content)
   }
   if (push._tag === "End") {
     const dismissAt = push.deleted === true ? now : now + flow.lingerMinutes * 60_000
     return endDelivery(target.channel, content ?? lastStepDone(flow), dismissAt)
   }
-  if (content === null) return none
+  if (content === null) return noDelivery
   if (target.channel !== null) return { _tag: "Update", channel: target.channel, content }
   return startDelivery(startToken, attributesFor(flow, push.activity), content)
 }

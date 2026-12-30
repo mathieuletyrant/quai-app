@@ -16,17 +16,17 @@ export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =
       .handle("list", ({ query }) =>
         Effect.gen(function*() {
           const appReads = yield* AppReads.ofRequest
-          const list = yield* fixes.list({
+          const toFixList = yield* fixes.list({
             pull: query.read === "now",
             since: query.unavailable === "since",
             libraryId: query.library === "id"
           }).pipe(Effect.provideService(ReaderSeesToFix, query.seen !== "no"))
           // A fix of a service the app doesn't read (Maintainerr's planned deletions) would fail its answer.
           return {
-            ...list,
-            items: appReads.readableEntries(list.items),
-            ...(list.letGo === undefined ? {} : { letGo: appReads.readableEntries(list.letGo) }),
-            ...appReads.readableUnavailable(list)
+            ...toFixList,
+            items: appReads.readableEntries(toFixList.items),
+            ...(toFixList.letGo === undefined ? {} : { letGo: appReads.readableEntries(toFixList.letGo) }),
+            ...appReads.readableUnavailable(toFixList)
           }
         }))
       .handle("settings", () => fixes.settings)

@@ -15,9 +15,9 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
       .handle("library", ({ query }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          const answer = yield* library.list(device.id)
+          const libraryAnswer = yield* library.list(device.id)
           // The library the app holds is still this one: 304, nothing is sent again.
-          return query.unless === answer.version ? undefined : answer
+          return query.unless === libraryAnswer.version ? undefined : libraryAnswer
         }))
       .handle("downloaded", () => library.downloaded)
       .handle("title", ({ params }) =>

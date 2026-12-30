@@ -28,31 +28,31 @@ export interface HeldChannel {
  * channels between homes. Lost on a restart: a home then claims its channels again by using them.
  */
 export const makeChannelLedger = () => {
-  const held = new Map<string, HeldChannel>()
+  const heldChannels = new Map<string, HeldChannel>()
   /** Since when each home with channels is disconnected. */
   const goneSince = new Map<string, number>()
-  const countOf = (homeId: string) => [...held.values()].filter((channel) => channel.homeId === homeId).length
+  const countOf = (homeId: string) => [...heldChannels.values()].filter((channel) => channel.homeId === homeId).length
 
   return {
     /** How many channels this home holds. */
     countOf,
     /** Whether this home may open one more channel. */
     mayOpen: (homeId: string) => countOf(homeId) < maxChannelsPerHome,
-    opened: (channel: HeldChannel) => void held.set(channel.channelId, channel),
+    opened: (channel: HeldChannel) => void heldChannels.set(channel.channelId, channel),
     /**
      * Whether this home may broadcast on, or close, this channel: one it holds, or one this Cloud
      * doesn't know (opened before a restart), which it then holds. Never another home's.
      */
     claim: (channel: HeldChannel): boolean => {
-      const holder = held.get(channel.channelId)
+      const holder = heldChannels.get(channel.channelId)
       if (holder !== undefined) return holder.homeId === channel.homeId
-      held.set(channel.channelId, channel)
+      heldChannels.set(channel.channelId, channel)
       return true
     },
     /** Closed with APNs, or gone there. */
     released: (channelId: string) => {
-      const holder = held.get(channelId)
-      held.delete(channelId)
+      const holder = heldChannels.get(channelId)
+      heldChannels.delete(channelId)
       if (holder !== undefined && countOf(holder.homeId) === 0) goneSince.delete(holder.homeId)
     },
     connected: (homeId: string) => void goneSince.delete(homeId),
@@ -61,7 +61,7 @@ export const makeChannelLedger = () => {
     },
     /** The channels of the homes gone for `Timing.abandonedMs` or longer. */
     abandoned: (now: number): ReadonlyArray<HeldChannel> =>
-      [...held.values()].filter((channel) => {
+      [...heldChannels.values()].filter((channel) => {
         const since = goneSince.get(channel.homeId)
         return since !== undefined && now - since >= Timing.abandonedMs
       })

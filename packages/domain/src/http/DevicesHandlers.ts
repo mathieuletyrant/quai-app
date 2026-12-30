@@ -54,11 +54,11 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const actions = yield* ActionRunner
     const notifier = yield* Notifier
     const journal = yield* Journal
-    const reads = yield* HomeReads
+    const homeReads = yield* HomeReads
     const forgetIphone = yield* makeForgetIphone
-    const plain = { apns: yield* Apns, devices, journal }
+    const plainServices = { apns: yield* Apns, devices, journal }
     /** The viewers each of the home's media servers names. */
-    const named = Effect.provideService(readOfEach((server) => server.viewersRead), HomeReads, reads)
+    const viewersByServer = Effect.provideService(readOfEach((server) => server.viewersRead), HomeReads, homeReads)
     return handlers
       .handle("pair", ({ payload }) =>
         Effect.flatMap(
@@ -78,8 +78,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
       .handle("update", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          const turned = yield* devices.update(device.id, payload)
-          if (Option.isSome(turned)) yield* journal.log(quietNote(device.name, turned.value))
+          const turnedQuiet = yield* devices.update(device.id, payload)
+          if (Option.isSome(turnedQuiet)) yield* journal.log(quietNote(device.name, turnedQuiet.value))
         }))
       .handle("leave", () => Effect.flatMap(CurrentDevice, (device) => Effect.asVoid(forgetIphone(device.id))))
       .handle("testNotification", () =>
@@ -91,7 +91,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
               message: say("devicesHandlers.noToken")
             })
           }
-          yield* sendTest(plain, recipient.value).pipe(
+          yield* sendTest(plainServices, recipient.value).pipe(
             Effect.catchTag(
               "ApnsError",
               (error) => Effect.fail(new NotificationRefused({ message: refusalText(error) }))
@@ -103,9 +103,9 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
       .handle("shownActivities", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          const running = (yield* activities.snapshot).activities
+          const runningActivities = (yield* activities.snapshot).activities
           yield* devices.reconcile(device.id, payload.keys, (key) => {
-            const activity = running.get(key)
+            const activity = runningActivities.get(key)
             return activity === undefined || activity.endedAt !== null
               ? null
               : { stepIndex: activity.stepIndex, paused: activity.values.paused ?? null }
@@ -125,25 +125,25 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           const device = yield* CurrentDevice
           // An older app sends its alert settings (3.8: each kind's switch) or nothing: what this
           // iPhone chose stays, else that app's switches become its notifications.
-          const { alerts: older, mutedAlerts: _, ...chosen } = payload
+          const { alerts: olderAppAlerts, mutedAlerts: _, ...sentPreferences } = payload
           const appReads = yield* AppReads.ofRequest
-          const before = yield* devices.preferences(device.id)
-          const were = notifiedAlertKinds(before)
-          const notifiedAlerts = chosen.notifiedAlerts === undefined
-            ? (older === undefined ? were : notifiedByPerIphoneSettings(older))
+          const preferencesBefore = yield* devices.preferences(device.id)
+          const notifiedKindsBefore = notifiedAlertKinds(preferencesBefore)
+          const notifiedAlerts = sentPreferences.notifiedAlerts === undefined
+            ? (olderAppAlerts === undefined ? notifiedKindsBefore : notifiedByPerIphoneSettings(olderAppAlerts))
             // A kind its app doesn't read (VPN down) stays as it was.
-            : appReads.notifiedWithUnread(chosen.notifiedAlerts, were)
+            : appReads.notifiedWithUnread(sentPreferences.notifiedAlerts, notifiedKindsBefore)
           // Temporary (docs/temporary-code.md): the viewers an app from before chose for the whole iPhone.
           // An older app still knows no viewers and sends none: those this iPhone chose stay.
-          const viewers = chosen.viewers ?? before.viewers
-          const saved = yield* devices.setPreferences(device.id, {
-            ...chosen,
+          const viewers = sentPreferences.viewers ?? preferencesBefore.viewers
+          const savedPreferences = yield* devices.setPreferences(device.id, {
+            ...sentPreferences,
             ...(viewers === undefined ? {} : { viewers }),
             notifiedAlerts
           })
           // The viewers it follows changed: what plays is its own, or no longer, at once.
-          if (!sameViewers(before.viewers, viewers)) yield* activities.playbacksAgain(notifier.send)
-          return { ...saved, notifiedAlerts: notifiedAlerts.filter(appReads.readsAlertKind) }
+          if (!sameViewers(preferencesBefore.viewers, viewers)) yield* activities.playbacksAgain(notifier.send)
+          return { ...savedPreferences, notifiedAlerts: notifiedAlerts.filter(appReads.readsAlertKind) }
         }))
       .handle(
         "action",
@@ -179,8 +179,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
         Effect.gen(function*() {
           const device = yield* CurrentDevice
           const flows = new Map((yield* flowStore.all).map((flow) => [flow.id, flow]))
-          const { activities: running } = yield* activities.snapshot
-          return [...running.values()].flatMap((activity) => {
+          const { activities: runningActivities } = yield* activities.snapshot
+          return [...runningActivities.values()].flatMap((activity) => {
             const flow = flows.get(activity.flowId)
             if (flow === undefined || ownerOf(flow.id)?.deviceId !== device.id) {
               return []
@@ -201,7 +201,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
       .handle("viewers", () =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          const chosen = (yield* devices.preferences(device.id)).viewers?.names ?? []
-          return offeredViewers(chosen, yield* named).map((name) => ({ name }))
+          const chosenNames = (yield* devices.preferences(device.id)).viewers?.names ?? []
+          return offeredViewers(chosenNames, yield* viewersByServer).map((name) => ({ name }))
         }))
   }))

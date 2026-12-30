@@ -18,7 +18,7 @@ import {
 import { Context } from "effect"
 import { instanceField } from "../home/Instances.ts"
 
-const isLater = ({ id }: ServiceInstance) => isInstanceId(id) && isLaterInstance(id)
+const isAfterFirst = ({ id }: ServiceInstance) => isInstanceId(id) && isLaterInstance(id)
 
 /**
  * What the app asking can read, by the names it sends (`appReadsHeader`), and each answer as that
@@ -87,7 +87,7 @@ export class AppReads {
   ): ReadonlyArray<A | Omit<A, "instance">> {
     return this.has("instances")
       ? entries
-      : entries.flatMap(({ instance, ...entry }) => instance !== undefined && isLater(instance) ? [] : [entry])
+      : entries.flatMap(({ instance, ...entry }) => instance !== undefined && isAfterFirst(instance) ? [] : [entry])
   }
 
   /**
@@ -109,8 +109,8 @@ export class AppReads {
    */
   readableUnavailableNames<A extends { readonly unavailableNames?: unknown }>(answer: A): A {
     if (this.has("instances")) return answer
-    const { unavailableNames: _, ...rest } = answer
-    return rest as A
+    const { unavailableNames: _, ...answerWithoutNames } = answer
+    return answerWithoutNames as A
   }
 
   /**
@@ -126,7 +126,7 @@ export class AppReads {
         ({ instance, source, ...alert }) => {
           if (source === undefined || !this.readsService(source)) return alert
           if (this.has("instances")) return { ...alert, source, ...instanceField(instance) }
-          return instance !== undefined && isLater(instance) ? alert : { ...alert, source }
+          return instance !== undefined && isAfterFirst(instance) ? alert : { ...alert, source }
         }
       ),
       enabled: alerts.enabled.filter(this.readsAlertKind),
@@ -135,9 +135,9 @@ export class AppReads {
   }
 
   /** The home's alert settings as the app can read them: without a kind it doesn't read. */
-  readableAlertSettings({ noWebhook, vpnDown, ...read }: HomeAlertSettings): AlertSettings {
+  readableAlertSettings({ noWebhook, vpnDown, ...settingsEveryAppReads }: HomeAlertSettings): AlertSettings {
     return {
-      ...read,
+      ...settingsEveryAppReads,
       ...(this.readsAlertKind("vpnDown") ? { vpnDown } : {}),
       ...(this.readsAlertKind("noWebhook") ? { noWebhook } : {})
     }
@@ -147,8 +147,11 @@ export class AppReads {
    * The kinds an iPhone is notified of as its app sent them, with those it can't read as they were:
    * an app from before lists every kind it knows, which says nothing of the others.
    */
-  notifiedWithUnread(sent: ReadonlyArray<AlertKind>, were: ReadonlyArray<AlertKind>): ReadonlyArray<AlertKind> {
-    return [...sent, ...were.filter((kind) => !this.readsAlertKind(kind) && !sent.includes(kind))]
+  notifiedWithUnread(
+    sentKinds: ReadonlyArray<AlertKind>,
+    kindsBefore: ReadonlyArray<AlertKind>
+  ): ReadonlyArray<AlertKind> {
+    return [...sentKinds, ...kindsBefore.filter((kind) => !this.readsAlertKind(kind) && !sentKinds.includes(kind))]
   }
 
   /** The catalog's events the app can read: without Downloaded for an app from before. */
@@ -182,10 +185,12 @@ export class AppReads {
    */
   readableMachine(machine: Machine): Machine {
     if (this.has("machineTemperature")) return machine
-    const without = <A extends { readonly temperature?: number }>({ temperature: _, ...read }: A) => read
+    const withoutTemperature = <A extends { readonly temperature?: number }>(
+      { temperature: _, ...readingWithoutTemperature }: A
+    ) => readingWithoutTemperature
     return {
-      ...(machine.now === undefined ? {} : { now: without(machine.now) }),
-      hours: machine.hours.map(without)
+      ...(machine.now === undefined ? {} : { now: withoutTemperature(machine.now) }),
+      hours: machine.hours.map(withoutTemperature)
     }
   }
 
@@ -195,8 +200,8 @@ export class AppReads {
    */
   readableCollection<A extends { readonly collection?: unknown }>(title: A): A {
     if (this.has("collections")) return title
-    const { collection: _, ...rest } = title
-    return rest as A
+    const { collection: _, ...titleWithoutCollection } = title
+    return titleWithoutCollection as A
   }
 
   /**
@@ -205,16 +210,16 @@ export class AppReads {
    */
   readableTitle({ replaceable, ...title }: TitleDetail): TitleDetail {
     if (this.has("titleFiles")) return { ...title, ...(replaceable === undefined ? {} : { replaceable }) }
-    const nameless = ({ name: _, ...file }: MediaFile): MediaFile => file
+    const withoutName = ({ name: _, ...file }: MediaFile): MediaFile => file
     return {
       ...title,
-      ...(title.file === undefined ? {} : { file: nameless(title.file) }),
+      ...(title.file === undefined ? {} : { file: withoutName(title.file) }),
       ...(title.seasons === undefined ? {} : {
         seasons: title.seasons.map((season) => ({
           ...season,
           ...(season.episodes === undefined ? {} : {
             episodes: season.episodes.map((episode) =>
-              episode.file === undefined ? episode : { ...episode, file: nameless(episode.file) }
+              episode.file === undefined ? episode : { ...episode, file: withoutName(episode.file) }
             )
           })
         }))

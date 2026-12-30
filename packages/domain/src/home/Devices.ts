@@ -172,10 +172,10 @@ const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
  */
 export const notifiedAlertKinds = (preferences: DevicePreferences): ReadonlyArray<AlertKind> => {
   if (preferences.notifiedAlerts !== undefined) return preferences.notifiedAlerts
-  const own = preferences.alerts
-  if (own !== undefined) return notifiedByPerIphoneSettings(own)
-  const muted = new Set((preferences.mutedAlerts ?? []).filter(isAlertKind))
-  return alertKinds.filter((kind) => !muted.has(kind))
+  const perIphoneSettings = preferences.alerts
+  if (perIphoneSettings !== undefined) return notifiedByPerIphoneSettings(perIphoneSettings)
+  const mutedKinds = new Set((preferences.mutedAlerts ?? []).filter(isAlertKind))
+  return alertKinds.filter((kind) => !mutedKinds.has(kind))
 }
 
 /** The fixes an iPhone wants notified when a new one appears: its choice, else the defaults. */
@@ -183,7 +183,7 @@ export const notifiedFixKinds = (preferences: DevicePreferences): ReadonlyArray<
   preferences.fixes ?? defaultNotifiedFixKinds
 
 /** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
-const notified = (
+const recipientsWanting = (
   devices: ReadonlyArray<DeviceDocument>,
   wants: (device: DeviceDocument) => boolean
 ): ReadonlyArray<AlertRecipient> =>
@@ -209,18 +209,23 @@ const openChannelOf = (device: DeviceDocument, activityKey: string): string | nu
     entry.activityKey === activityKey && entry.closesAt === undefined
   )?.[0] ?? null
 
-/** Each open channel `close` picks gets its `closesAt`. */
-const closing = (
+/** Each open channel `isToClose` picks gets its `closesAt`. */
+const withChannelsClosed = (
   device: DeviceDocument,
-  close: (entry: ChannelEntry) => boolean,
+  isToClose: (entry: ChannelEntry) => boolean,
   at: number
 ): DeviceDocument => {
   const channels = device.channels ?? {}
-  const closed = Object.entries(channels).filter(([, entry]) => entry.closesAt === undefined && close(entry))
-  if (closed.length === 0) return device
+  const closedChannels = Object.entries(channels).filter(([, entry]) =>
+    entry.closesAt === undefined && isToClose(entry)
+  )
+  if (closedChannels.length === 0) return device
   return {
     ...device,
-    channels: { ...channels, ...Object.fromEntries(closed.map(([id, entry]) => [id, { ...entry, closesAt: at }])) }
+    channels: {
+      ...channels,
+      ...Object.fromEntries(closedChannels.map(([id, entry]) => [id, { ...entry, closesAt: at }]))
+    }
   }
 }
 
@@ -335,25 +340,25 @@ export class Devices extends Context.Service<Devices, {
       const lock = yield* Semaphore.make(1)
       const exclusive = <A, E>(effect: Effect.Effect<A, E>) => Semaphore.withPermits(lock, 1)(effect)
 
-      const all = store.list("devices/").pipe(
+      const allDevices = store.list("devices/").pipe(
         Effect.map((docs) => docs.flatMap((document) => Option.toArray(decodeDeviceDocument(document.value)))),
         Effect.mapError(toOffline)
       )
-      const one = (id: DeviceId) =>
+      const storedDevice = (id: DeviceId) =>
         store.get(deviceKey(id)).pipe(Effect.map(Option.flatMap(decodeDeviceDocument)), Effect.mapError(toOffline))
-      const save = (device: DeviceDocument) => Effect.mapError(store.put(deviceKey(device.id), device), toOffline)
-      /** Applies `change` to one iPhone; nothing when it isn't paired (anymore). */
-      const change = (id: DeviceId, update: (device: DeviceDocument) => DeviceDocument) =>
+      const saveDevice = (device: DeviceDocument) => Effect.mapError(store.put(deviceKey(device.id), device), toOffline)
+      /** Applies `update` to one iPhone; nothing when it isn't paired (anymore). */
+      const changeDevice = (id: DeviceId, update: (device: DeviceDocument) => DeviceDocument) =>
         exclusive(Effect.gen(function*() {
-          const device = yield* one(id)
+          const device = yield* storedDevice(id)
           if (Option.isNone(device)) return
-          const changed = update(device.value)
-          if (changed !== device.value) yield* save(changed)
+          const changedDevice = update(device.value)
+          if (changedDevice !== device.value) yield* saveDevice(changedDevice)
         }))
-      const recipients = (pick: (device: DeviceDocument) => string | null | undefined) =>
-        Effect.map(all, (devices) =>
+      const recipientsWithToken = (tokenOf: (device: DeviceDocument) => string | null | undefined) =>
+        Effect.map(allDevices, (devices) =>
           devices.flatMap((device): ReadonlyArray<Recipient> => {
-            const token = pick(device)
+            const token = tokenOf(device)
             return token === null || token === undefined
               ? []
               : [{
@@ -363,9 +368,9 @@ export class Devices extends Context.Service<Devices, {
                 language: languageOf(device.language)
               }]
           }))
-      const without = <V>(record: Readonly<Record<string, V>>, key: string): Record<string, V> => {
-        const { [key]: _, ...rest } = record
-        return rest
+      const withoutKey = <V>(record: Readonly<Record<string, V>>, key: string): Record<string, V> => {
+        const { [key]: _, ...otherEntries } = record
+        return otherEntries
       }
 
       return {
@@ -393,7 +398,7 @@ export class Devices extends Context.Service<Devices, {
             if (pairing.value.expiresAt < now) return Option.none()
             const deviceId = randomUUID() as DeviceId
             const token = DeviceToken.make(store.homeId)
-            yield* save({
+            yield* saveDevice({
               id: deviceId,
               name: input.name,
               tokenHash: sha256(token),
@@ -415,18 +420,18 @@ export class Devices extends Context.Service<Devices, {
         authenticate: (token) =>
           Effect.gen(function*() {
             const hash = sha256(token)
-            const device = (yield* all).find((paired) => paired.tokenHash === hash)
+            const device = (yield* allDevices).find((paired) => paired.tokenHash === hash)
             if (device === undefined) return Option.none()
             const now = yield* Clock.currentTimeMillis
             if (device.lastSeenAt === null || now - device.lastSeenAt >= Timing.lastSeenMs) {
-              yield* change(device.id as DeviceId, (stored) => ({ ...stored, lastSeenAt: now }))
+              yield* changeDevice(device.id as DeviceId, (stored) => ({ ...stored, lastSeenAt: now }))
               return Option.some(toDevice({ ...device, lastSeenAt: now }))
             }
             return Option.some(toDevice(device))
           }),
 
         holdsToken: (token) =>
-          Effect.map(all, (devices) => devices.some((device) => device.tokenHash === sha256(token))).pipe(
+          Effect.map(allDevices, (devices) => devices.some((device) => device.tokenHash === sha256(token))).pipe(
             Effect.orElseSucceed(() => false)
           ),
 
@@ -439,9 +444,9 @@ export class Devices extends Context.Service<Devices, {
 
         update: (id, patch) =>
           Effect.gen(function*() {
-            let turned: QuietTurned = Option.none()
-            yield* change(id, (device) => {
-              turned = quietTurned(device.quiet === true, patch.quiet)
+            let turnedQuiet: QuietTurned = Option.none()
+            yield* changeDevice(id, (device) => {
+              turnedQuiet = quietTurned(device.quiet === true, patch.quiet)
               return {
                 ...device,
                 ...(patch.name === undefined ? {} : { name: patch.name }),
@@ -452,10 +457,10 @@ export class Devices extends Context.Service<Devices, {
                 ...(patch.quiet === undefined ? {} : { quiet: patch.quiet })
               }
             })
-            return turned
+            return turnedQuiet
           }),
 
-        timeZone: Effect.map(all, (devices) =>
+        timeZone: Effect.map(allDevices, (devices) =>
           Option.fromNullishOr(
             [...devices]
               .filter((device) => device.timeZone !== undefined && isTimeZone(device.timeZone))
@@ -466,18 +471,22 @@ export class Devices extends Context.Service<Devices, {
         openedChannel: (id, activityKey, channelId) =>
           Effect.gen(function*() {
             const openedAt = yield* Clock.currentTimeMillis
-            yield* change(id, (device) => {
+            yield* changeDevice(id, (device) => {
               // One open channel per activity: one left open from before is over.
-              const closed = closing(device, (entry) => entry.activityKey === activityKey, openedAt)
-              return { ...closed, channels: { ...closed.channels, [channelId]: { activityKey, openedAt } } }
+              const deviceWithChannelsClosed = withChannelsClosed(device, (entry) =>
+                entry.activityKey === activityKey, openedAt)
+              return {
+                ...deviceWithChannelsClosed,
+                channels: { ...deviceWithChannelsClosed.channels, [channelId]: { activityKey, openedAt } }
+              }
             })
           }),
 
         closeChannel: (id, activityKey, at) =>
-          change(id, (device) => closing(device, (entry) => entry.activityKey === activityKey, at)),
+          changeDevice(id, (device) => withChannelsClosed(device, (entry) => entry.activityKey === activityKey, at)),
 
         channels: Effect.map(
-          all,
+          allDevices,
           (devices) =>
             devices.flatMap((device) =>
               Object.entries(device.channels ?? {}).map(([channelId, entry]): OpenedChannel => ({
@@ -493,46 +502,46 @@ export class Devices extends Context.Service<Devices, {
 
         forgetChannel: (channelId) =>
           Effect.gen(function*() {
-            for (const device of yield* all) {
+            for (const device of yield* allDevices) {
               if (device.channels?.[channelId] === undefined) continue
-              yield* change(
+              yield* changeDevice(
                 device.id as DeviceId,
-                (stored) => ({ ...stored, channels: without(stored.channels ?? {}, channelId) })
+                (stored) => ({ ...stored, channels: withoutKey(stored.channels ?? {}, channelId) })
               )
             }
           }),
 
         list: Effect.map(
-          all,
+          allDevices,
           (devices) => [...devices].sort((left, right) => left.pairedAt - right.pairedAt).map(toDevice)
         ),
 
         remove: (id) =>
           exclusive(Effect.gen(function*() {
-            if (Option.isNone(yield* one(id))) return false
+            if (Option.isNone(yield* storedDevice(id))) return false
             yield* Effect.mapError(store.delete(deviceKey(id)), toOffline)
             return true
           })),
 
-        startRecipients: recipients((device) => device.pushToStartToken),
+        startRecipients: recipientsWithToken((device) => device.pushToStartToken),
 
         preferences: (id) =>
           Effect.map(
-            one(id),
+            storedDevice(id),
             Option.match({ onNone: () => defaultPreferences, onSome: (device) => device.preferences })
           ),
 
         setPreferences: (id, preferences) =>
-          Effect.as(change(id, (device) => ({ ...device, preferences })), preferences),
+          Effect.as(changeDevice(id, (device) => ({ ...device, preferences })), preferences),
 
-        viewers: Effect.map(all, (devices) =>
+        viewers: Effect.map(allDevices, (devices) =>
           new Map(devices.flatMap((device) => {
-            const chosen = device.preferences.viewers
-            return chosen === undefined ? [] : [[device.id, chosen] as const]
+            const chosenViewers = device.preferences.viewers
+            return chosenViewers === undefined ? [] : [[device.id, chosenViewers] as const]
           }))),
 
         targets: (activityKey) =>
-          Effect.map(all, (devices) =>
+          Effect.map(allDevices, (devices) =>
             devices.map((device): PushTarget => ({
               deviceId: device.id as DeviceId,
               name: device.name,
@@ -548,41 +557,44 @@ export class Devices extends Context.Service<Devices, {
         reconcile: (id, shownKeys, stateOf) =>
           Effect.gen(function*() {
             const now = yield* Clock.currentTimeMillis
-            yield* change(id, (device) => {
-              const shown = new Set(shownKeys)
-              const gone = Object.values(device.channels ?? {}).filter((entry) =>
-                entry.closesAt === undefined && !shown.has(entry.activityKey) &&
+            yield* changeDevice(id, (device) => {
+              const shownActivityKeys = new Set(shownKeys)
+              const goneActivityKeys = Object.values(device.channels ?? {}).filter((entry) =>
+                entry.closesAt === undefined && !shownActivityKeys.has(entry.activityKey) &&
                 now - entry.openedAt >= Timing.channelSettleMs
               ).map((entry) => entry.activityKey)
-              if (gone.length === 0) return device
+              if (goneActivityKeys.length === 0) return device
               const dismissed = { ...device.dismissed }
-              for (const key of gone) {
+              for (const key of goneActivityKeys) {
                 const state = stateOf(key)
                 if (state !== null) dismissed[key] = state
               }
-              const goneKeys = new Set(gone)
-              return { ...closing(device, (entry) => goneKeys.has(entry.activityKey), now), dismissed }
+              const goneActivityKeySet = new Set(goneActivityKeys)
+              return {
+                ...withChannelsClosed(device, (entry) => goneActivityKeySet.has(entry.activityKey), now),
+                dismissed
+              }
             })
           }),
 
         clearDismissed: (id, activityKey) =>
-          change(
+          changeDevice(
             id,
             (device) =>
               device.dismissed[activityKey] === undefined
                 ? device
-                : { ...device, dismissed: without(device.dismissed, activityKey) }
+                : { ...device, dismissed: withoutKey(device.dismissed, activityKey) }
           ),
 
         dropToken: (token) =>
           Effect.gen(function*() {
-            for (const device of yield* all) {
-              const holds = device.pushToStartToken === token || device.notificationToken === token
-              if (!holds) continue
-              yield* change(device.id as DeviceId, (stored) => {
-                const { notificationToken, ...rest } = stored
+            for (const device of yield* allDevices) {
+              const holdsToken = device.pushToStartToken === token || device.notificationToken === token
+              if (!holdsToken) continue
+              yield* changeDevice(device.id as DeviceId, (stored) => {
+                const { notificationToken, ...deviceWithoutToken } = stored
                 return {
-                  ...rest,
+                  ...deviceWithoutToken,
                   ...(notificationToken === undefined || notificationToken === token ? {} : { notificationToken }),
                   pushToStartToken: stored.pushToStartToken === token ? null : stored.pushToStartToken
                 }
@@ -592,14 +604,17 @@ export class Devices extends Context.Service<Devices, {
 
         alertRecipients: (kind) =>
           Effect.map(
-            all,
-            (devices) => notified(devices, (device) => notifiedAlertKinds(device.preferences).includes(kind))
+            allDevices,
+            (devices) => recipientsWanting(devices, (device) => notifiedAlertKinds(device.preferences).includes(kind))
           ),
 
         goneRecipients: (kind) =>
-          Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),
+          Effect.map(
+            allDevices,
+            (devices) => recipientsWanting(devices, (device) => (device.preferences.gone ?? []).includes(kind))
+          ),
 
-        todaysReleasesRecipients: Effect.map(all, (devices) =>
+        todaysReleasesRecipients: Effect.map(allDevices, (devices) =>
           devices.flatMap((device) => {
             const at = device.preferences.todaysReleasesAt
             return at === undefined
@@ -607,16 +622,16 @@ export class Devices extends Context.Service<Devices, {
               : Option.toArray(Option.map(recipientOf(device), (recipient) => ({ ...recipient, at })))
           })),
 
-        notificationRecipient: (id) => Effect.map(one(id), Option.flatMap(recipientOf)),
+        notificationRecipient: (id) => Effect.map(storedDevice(id), Option.flatMap(recipientOf)),
 
         fixRecipients: (kind) =>
           Effect.map(
-            all,
-            (devices) => notified(devices, (device) => notifiedFixKinds(device.preferences).includes(kind))
+            allDevices,
+            (devices) => recipientsWanting(devices, (device) => notifiedFixKinds(device.preferences).includes(kind))
           ),
 
         fixesWanted: Effect.map(
-          all,
+          allDevices,
           (devices) =>
             fixKinds.filter((kind) =>
               devices.some((device) =>
@@ -626,7 +641,7 @@ export class Devices extends Context.Service<Devices, {
         ),
 
         goneWanted: Effect.map(
-          all,
+          allDevices,
           (devices) =>
             goneKinds.filter((kind) =>
               devices.some((device) =>

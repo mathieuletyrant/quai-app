@@ -37,9 +37,9 @@ export const DeviceAuthLive = Layer.effect(
   DeviceAuth,
   Effect.gen(function*() {
     const devices = yield* Devices
-    const reads = yield* HomeReads
+    const homeReads = yield* HomeReads
     const nonces = makeNonces()
-    const signed = (deviceKey: string) =>
+    const checkSignature = (deviceKey: string) =>
       Effect.gen(function*() {
         const request = yield* HttpServerRequest.HttpServerRequest
         const problem = signatureProblem(
@@ -64,13 +64,13 @@ export const DeviceAuthLive = Layer.effect(
         Effect.gen(function*() {
           const device = yield* devices.authenticate(Redacted.value(credential))
           if (Option.isNone(device)) return yield* Effect.fail(new HttpApiError.Unauthorized())
-          if (device.value.deviceKey !== null) yield* signed(device.value.deviceKey)
+          if (device.value.deviceKey !== null) yield* checkSignature(device.value.deviceKey)
           const request = yield* HttpServerRequest.HttpServerRequest
           const appReads = AppReads.ofHeader(request.headers[appReadsHeader])
           // What acts decides on what the services say now (a grab over a file that just arrived), as a pull does.
           const readsAnew = isPull(request.url) || request.method !== "GET" ||
             isLibraryReadWithoutPull(request.url, appReads)
-          const pulledAt = readsAnew ? yield* reads.readSoFar : null
+          const pulledAt = readsAnew ? yield* homeReads.readSoFar : null
           return yield* httpEffect.pipe(
             Effect.provideService(CurrentDevice, {
               id: device.value.id,

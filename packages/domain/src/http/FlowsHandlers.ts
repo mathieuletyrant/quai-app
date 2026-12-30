@@ -18,26 +18,26 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
     const store = yield* FlowStore
     const tests = yield* TestRunner
     const hub = yield* Hub
-    const reads = yield* HomeReads
+    const homeReads = yield* HomeReads
     const activities = yield* Activities
     const notifier = yield* Notifier
     /** The players each of the home's media servers knows. */
-    const known = Effect.provideService(readOfEach((server) => server.playersRead), HomeReads, reads)
+    const playersByServer = Effect.provideService(readOfEach((server) => server.playersRead), HomeReads, homeReads)
     // A playback flow saved or reset may follow other players: what plays is its own, or no longer, at once.
     const playbacksAgain = (flow: Flow) =>
       flow.subject === "playback" ? activities.playbacksAgain(notifier.send) : Effect.void
     // A flow added, changed or deleted changes what Quai Home must watch.
-    const synced = <A, E>(effect: Effect.Effect<A, E>) => Effect.tap(effect, () => hub.sync)
+    const withHubSynced = <A, E>(effect: Effect.Effect<A, E>) => Effect.tap(effect, () => hub.sync)
     const orNotFound = <A>(option: Option.Option<A>) =>
       Option.match(option, { onNone: () => Effect.fail(new HttpApiError.NotFound()), onSome: Effect.succeed })
     /** A flow answered, as the app asking can read it. */
-    const asRead = <E>(flow: Effect.Effect<Flow, E>) =>
+    const readableFlowOf = <E>(flow: Effect.Effect<Flow, E>) =>
       Effect.flatMap(AppReads.ofRequest, (appReads) => Effect.map(flow, (read) => appReads.readableFlow(read)))
     /**
      * The iPhone that asks, its flows its own to choose viewers for once its app does: the viewers
      * an app from before chose for the whole iPhone are moved into them first.
      */
-    const asking = Effect.gen(function*() {
+    const askingDevice = Effect.gen(function*() {
       const device = yield* CurrentDevice
       if ((yield* AppReads.ofRequest).has("flowFollows")) yield* store.ownViewers(device.id)
       return device
@@ -46,12 +46,12 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
      * A flow as its app saves it. An app from before reads no player nor viewer in a filter
      * (`AppReads.readableFlow`) and sends none back: those the flow follows stay.
      */
-    const asSaved = (deviceId: DeviceId, flow: Flow) =>
+    const withKeptFollows = (deviceId: DeviceId, flow: Flow) =>
       Effect.gen(function*() {
         if ((yield* AppReads.ofRequest).has("flowFollows")) return flow
-        const kept = (yield* store.of(deviceId)).find((own) => own.id === flow.id)?.filter
-        if (kept === undefined) return flow
-        const { players, viewers } = kept
+        const savedFilter = (yield* store.of(deviceId)).find((own) => own.id === flow.id)?.filter
+        if (savedFilter === undefined) return flow
+        const { players, viewers } = savedFilter
         return {
           ...flow,
           filter: {
@@ -64,7 +64,7 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
     return handlers
       .handle("list", () =>
         Effect.gen(function*() {
-          const device = yield* asking
+          const device = yield* askingDevice
           const appReads = yield* AppReads.ofRequest
           return (yield* store.of(device.id)).map((flow) => appReads.readableFlow(flow))
         }))
@@ -78,22 +78,25 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
       .handle("actions", () =>
         Effect.succeed(actionCatalog))
       .handle("players", () =>
-        Effect.map(known, (answers) => knownPlayers(answers).map((name) => ({ name }))))
+        Effect.map(playersByServer, (answers) => knownPlayers(answers).map((name) => ({ name }))))
       .handle("save", ({ params, payload }) =>
-        Effect.flatMap(asking, (device) =>
-          asRead(Effect.tap(
-            synced(
-              Effect.flatMap(asSaved(device.id, { ...payload, id: params.id }), (flow) => store.save(device.id, flow))
+        Effect.flatMap(askingDevice, (device) =>
+          readableFlowOf(Effect.tap(
+            withHubSynced(
+              Effect.flatMap(withKeptFollows(device.id, { ...payload, id: params.id }), (flow) =>
+                store.save(device.id, flow))
             ),
             playbacksAgain
           ))))
       .handle("remove", ({ params }) =>
         Effect.flatMap(CurrentDevice, (device) =>
-          Effect.flatMap(synced(store.remove(device.id, params.id)), (removed) =>
+          Effect.flatMap(withHubSynced(store.remove(device.id, params.id)), (removed) =>
             removed ? Effect.void : Effect.fail(new HttpApiError.NotFound()))))
       .handle("reset", ({ params }) =>
-        Effect.flatMap(asking, (device) =>
-          asRead(Effect.tap(Effect.flatMap(synced(store.reset(device.id, params.id)), orNotFound), playbacksAgain))))
+        Effect.flatMap(askingDevice, (device) =>
+          readableFlowOf(
+            Effect.tap(Effect.flatMap(withHubSynced(store.reset(device.id, params.id)), orNotFound), playbacksAgain)
+          )))
       // On the iPhone that asks: one of its own flows.
       .handle("test", ({ params }) =>
         Effect.gen(function*() {

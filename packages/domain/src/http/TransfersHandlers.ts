@@ -11,23 +11,23 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
     return handlers.handle("transfers", () =>
       Effect.gen(function*() {
         const appReads = yield* AppReads.ofRequest
-        const { notAnsweringNames, silent, ...read } = yield* transfers.read
+        const { notAnsweringNames, silent, ...transfersRead } = yield* transfers.read
         // A client the app can't read would fail its whole answer: its speeds stay, its name doesn't.
         return {
-          ...read,
-          notAnswering: appReads.readableSilentServices(read.notAnswering, silent),
+          ...transfersRead,
+          notAnswering: appReads.readableSilentServices(transfersRead.notAnswering, silent),
           ...(appReads.has("instances") && notAnsweringNames !== undefined ? { notAnsweringNames } : {})
         }
       })).handle("torrents", () =>
         Effect.gen(function*() {
           const appReads = yield* AppReads.ofRequest
-          const { silent, ...read } = appReads.readableUnavailableNames(yield* transfers.torrents)
+          const { silent, ...torrentsRead } = appReads.readableUnavailableNames(yield* transfers.torrents)
           return {
-            ...read,
+            ...torrentsRead,
             torrents: appReads.readableInstances(
-              read.torrents.filter((torrent) => appReads.readsService(torrent.client))
+              torrentsRead.torrents.filter((torrent) => appReads.readsService(torrent.client))
             ),
-            unavailable: appReads.readableSilentServices(read.unavailable, silent)
+            unavailable: appReads.readableSilentServices(torrentsRead.unavailable, silent)
           }
         })).handle("act", ({ params, payload }) => transfers.act(params.action, payload))
   }))

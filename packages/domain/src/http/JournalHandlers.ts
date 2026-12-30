@@ -44,9 +44,9 @@ export const AppJournalHandlers = HttpApiBuilder.group(QuaiApi, "journal", (hand
           ...(query.before === undefined ? {} : { before: query.before }),
           kinds: appJournalKinds
         })
-        const shown = page.entries.filter((entry) =>
+        const shownEntries = page.entries.filter((entry) =>
           appJournalKinds.includes(entry.kind) && appReads.readsService(entry.source)
         )
-        return { ...page, entries: shown }
+        return { ...page, entries: shownEntries }
       }))
   }))
