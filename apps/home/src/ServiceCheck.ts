@@ -1,6 +1,7 @@
 import { type HomeProtocol, journalSourceNames, say, type ServiceCheck, takesLogin } from "@quai/api"
 import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
+import { versionRead as jellyfinVersionRead } from "@quai/domain/integrations/jellyfin.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
 import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -53,6 +54,9 @@ const decodePlexVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ MediaContainer: Schema.Struct({ version: Schema.String }) }))
 )
 
+/** Jellyfin's `/System/Info` says its version as its public route does: `Version`, with a capital. */
+const decodeJellyfinVersion = Schema.decodeUnknownOption(Schema.fromJsonString(jellyfinVersionRead.schema))
+
 /** Silo's build: it has no release yet, its images are tagged by it (`build-2069`). */
 const decodeSiloBuild = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ build_number: Schema.Number }))
@@ -87,6 +91,8 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.map(decodeQueueVersion(body), (decoded) => decoded.queue.version)
     case "plex":
       return Option.map(decodePlexVersion(body), (decoded) => decoded.MediaContainer.version.split("-")[0]!)
+    case "jellyfin":
+      return decodeJellyfinVersion(body)
     case "silo":
       return decodeSiloBuild(body).pipe(
         Option.filter((decoded) => decoded.build_number > 0),

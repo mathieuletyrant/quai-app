@@ -704,6 +704,18 @@ describe("services page", () => {
     })
     expect(verdict("plex", 200, "<MediaContainer/>")).toEqual({ outcome: "ok", message: "Plex reached" })
     expect(verdict("plex", 401, "")).toEqual({ outcome: "refused", message: "Plex refused the key (HTTP 401)" })
+    // Jellyfin says `Version`, with a capital; an answer without it is reached all the same.
+    expect(verdict("jellyfin", 200, JSON.stringify({ Version: "10.10.3" }))).toEqual({
+      outcome: "ok",
+      message: "Jellyfin 10.10.3",
+      version: "10.10.3"
+    })
+    expect(verdict("jellyfin", 200, "{}")).toEqual({ outcome: "ok", message: "Jellyfin reached" })
+    // Only Jellyfin's is read so.
+    expect(verdict("radarr", 200, JSON.stringify({ Version: "6.0.4" }))).toEqual({
+      outcome: "ok",
+      message: "Radarr reached"
+    })
     // Silo has no release yet: its build, as its images are tagged; a key that isn't an administrator's is refused.
     expect(verdict("silo", 200, JSON.stringify({ display: "build 2069", build_number: 2069, available: true })))
       .toEqual({ outcome: "ok", message: "Silo build-2069", version: "build-2069" })
