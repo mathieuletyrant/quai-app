@@ -122,8 +122,7 @@ type Answer = http2.IncomingHttpHeaders
 
 type Client = Pick<Apns["Service"], "send" | "broadcast" | "openChannel" | "closeChannel">
 
-const notConfigured = () =>
-  Effect.fail(new ApnsError({ status: null, reason: "APNs key not configured", tokenGone: false }))
+const notConfigured = () => Effect.fail(ApnsError.unsent("APNs key not configured"))
 
 /** One HTTP/2 session per APNs server, opened on first use and reopened when it drops; closed with the scope. */
 const makeClient = (
@@ -200,7 +199,7 @@ const makeClient = (
               ...(call.body === undefined ? {} : { "content-type": "application/json" })
             })
           } catch (cause) {
-            resume(Effect.fail(new ApnsError({ status: null, reason: String(cause), tokenGone: false })))
+            resume(Effect.fail(ApnsError.unsent(String(cause))))
             return
           }
           let answer: Answer = {}
@@ -210,7 +209,7 @@ const makeClient = (
           stream.on("data", (chunk: string) => (response += chunk))
           stream.on(
             "error",
-            (cause) => resume(Effect.fail(new ApnsError({ status: null, reason: String(cause), tokenGone: false })))
+            (cause) => resume(Effect.fail(ApnsError.unsent(String(cause))))
           )
           stream.on("end", () => {
             const status = Number(answer[":status"])
@@ -234,7 +233,7 @@ const makeClient = (
                 yield* Effect.logWarning(
                   `APNs ${call.environment} didn't answer within ${sendTimeoutMs / 1000} s: reconnecting`
                 )
-                return yield* Effect.fail(new ApnsError({ status: null, reason: timeoutReason, tokenGone: false }))
+                return yield* Effect.fail(ApnsError.unsent(timeoutReason))
               })
           })
         )
@@ -301,7 +300,7 @@ const makeClient = (
           const channelId = answer["apns-channel-id"]
           if (typeof channelId !== "string" || channelId === "") {
             return yield* Effect.fail(
-              new ApnsError({ status: null, reason: "APNs opened no channel", tokenGone: false })
+              ApnsError.unsent("APNs opened no channel")
             )
           }
           return channelId

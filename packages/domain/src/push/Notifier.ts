@@ -102,9 +102,6 @@ interface Held {
 
 const heldKey = (target: PushTarget, push: Push) => `${target.deviceId}|${push.activity.key}`
 
-/** Apple asks to send less to this Live Activity for a while: worth sending again later. */
-const slowDown = (error: ApnsError) => error.status === 429 && !error.tokenGone
-
 /** How a push is sent: to which iPhones, and whether a quiet iPhone is left alone. */
 interface Sending {
   readonly only: DeviceId | null
@@ -279,7 +276,7 @@ export class Notifier extends Context.Service<Notifier, {
       ) =>
         Effect.gen(function*() {
           const key = heldKey(target, about.push)
-          if (delivery._tag === "Start" || !slowDown(error)) {
+          if (delivery._tag === "Start" || !error.asksToSlowDown) {
             held.delete(key)
             return
           }

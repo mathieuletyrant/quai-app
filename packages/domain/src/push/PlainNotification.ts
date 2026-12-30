@@ -50,21 +50,15 @@ interface PlainServices {
   readonly journal: Journal["Service"]
 }
 
-/**
- * Who stopped a notification: Apple when it answered, else Quai Cloud (no APNs key, its rate limit,
- * Apple out of reach) or the link to it, which carry no status.
- */
-const refuser = (error: ApnsError) => error.status === null ? "cloud" as const : "apple" as const
-
 /** "Apple refused it: Unregistered", "Quai Cloud didn't send it: this Quai Cloud has no APNs key". */
 export const refusalText = (error: ApnsError) =>
-  refuser(error) === "cloud"
+  error.refusedBy === "cloud"
     ? say("plainNotification.cloudDidNotSend", { reason: error.reason })
     : say("plainNotification.appleRefused", { reason: error.reason })
 
 /** The journal's line for a notification that didn't reach an iPhone, in the name of who stopped it. */
 const refusedText = (name: string, error: ApnsError) =>
-  refuser(error) === "cloud"
+  error.refusedBy === "cloud"
     ? say("plainNotification.cloudDidNotSendFor", { name, reason: error.reason })
     : say("plainNotification.appleRefusedFor", { name, reason: error.reason })
 
@@ -73,7 +67,7 @@ const refused = (services: PlainServices, recipient: AlertRecipient, error: Apns
   Effect.andThen(
     services.journal.log({
       level: "error",
-      source: refuser(error),
+      source: error.refusedBy,
       kind: "push.refused",
       text: refusedText(recipient.name, error),
       deviceName: recipient.name

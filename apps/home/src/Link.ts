@@ -73,8 +73,6 @@ type Outcome =
   | { readonly _tag: "Closed"; readonly reason: string }
   | { readonly _tag: "Refused"; readonly reason: string; readonly retryAfterSeconds: number }
 
-const unsent = (reason: string) => new ApnsError({ status: null, reason, tokenGone: false })
-
 /** How the link to Quai Cloud has gone lately, for the console: since when it is up, why it went down or was refused. */
 export interface LinkDiagnostics {
   /** Since when the current connection is welcomed. */
@@ -114,10 +112,10 @@ export class Link extends Context.Service<Link, {
     linked: Effect.succeed(false),
     welcome: () => null,
     diagnostics: () => ({ attempts: 0 }),
-    push: () => Effect.fail(unsent(noCloudMessage)),
-    broadcast: () => Effect.fail(unsent(noCloudMessage)),
-    openChannel: () => Effect.fail(unsent(noCloudMessage)),
-    closeChannel: () => Effect.fail(unsent(noCloudMessage)),
+    push: () => Effect.fail(ApnsError.unsent(noCloudMessage)),
+    broadcast: () => Effect.fail(ApnsError.unsent(noCloudMessage)),
+    openChannel: () => Effect.fail(ApnsError.unsent(noCloudMessage)),
+    closeChannel: () => Effect.fail(ApnsError.unsent(noCloudMessage)),
     answerApp: () => Effect.void
   })
 
@@ -167,7 +165,7 @@ export class Link extends Context.Service<Link, {
           Effect.gen(function*() {
             yield* Ref.set(current, null)
             yield* Ref.set(linked, false)
-            for (const answer of pushes.values()) yield* Deferred.fail(answer, unsent(notLinkedMessage))
+            for (const answer of pushes.values()) yield* Deferred.fail(answer, ApnsError.unsent(notLinkedMessage))
             pushes.clear()
           })
         )
@@ -407,9 +405,9 @@ export class Link extends Context.Service<Link, {
       const ask = (message: (id: string) => HomeMessage, options?: { readonly channels: boolean }) =>
         Effect.gen(function*() {
           const write = yield* Ref.get(current)
-          if (write === null || !(yield* Ref.get(linked))) return yield* Effect.fail(unsent(notLinkedMessage))
+          if (write === null || !(yield* Ref.get(linked))) return yield* Effect.fail(ApnsError.unsent(notLinkedMessage))
           if (options?.channels === true && welcome?.push.channels !== true) {
-            return yield* Effect.fail(unsent(oldCloudMessage))
+            return yield* Effect.fail(ApnsError.unsent(oldCloudMessage))
           }
           const id = `p${yield* Ref.updateAndGet(pushCount, (count) => count + 1)}`
           const answer = yield* Deferred.make<HomeProtocol.PushResponse, ApnsError>()
@@ -420,7 +418,7 @@ export class Link extends Context.Service<Link, {
               duration: pushTimeoutMs,
               orElse: () =>
                 Effect.fail(
-                  unsent(say("homeLink.pushNotAnswered"))
+                  ApnsError.unsent(say("homeLink.pushNotAnswered"))
                 )
             }),
             Effect.ensuring(Effect.sync(() => pushes.delete(id)))
@@ -453,7 +451,7 @@ export class Link extends Context.Service<Link, {
             (response) =>
               response.channelId === undefined
                 ? Effect.fail(
-                  unsent(say("homeLink.noChannel"))
+                  ApnsError.unsent(say("homeLink.noChannel"))
                 )
                 : Effect.succeed(response.channelId)
           ),

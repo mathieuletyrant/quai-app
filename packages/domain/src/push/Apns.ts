@@ -6,7 +6,25 @@ export class ApnsError extends Data.TaggedError("ApnsError")<{
   readonly reason: string
   /** APNs says the token (or the channel) is gone for good: stop sending to it. */
   readonly tokenGone: boolean
-}> {}
+}> {
+  /** A push Apple never answered: Quai Cloud or the link to it stopped it, or Apple is out of reach. */
+  static unsent(reason: string, tokenGone = false): ApnsError {
+    return new ApnsError({ status: null, reason, tokenGone })
+  }
+
+  /**
+   * Who stopped the push: Apple when it answered, else Quai Cloud (no APNs key, its rate limit,
+   * Apple out of reach) or the link to it, which carry no status.
+   */
+  get refusedBy(): "cloud" | "apple" {
+    return this.status === null ? "cloud" : "apple"
+  }
+
+  /** Apple asks to send less to this Live Activity for a while: worth sending again later. */
+  get asksToSlowDown(): boolean {
+    return this.status === 429 && !this.tokenGone
+  }
+}
 
 export interface ApnsRequest {
   /** A Live Activity's start, or a plain notification (an alert). Absent: a Live Activity. */

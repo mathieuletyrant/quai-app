@@ -82,11 +82,7 @@ export const limitedToOneHome = (apns: Apns["Service"]): Apns["Service"] => {
         ? Effect.tap(apns.openChannel(environment), (channelId) =>
           Effect.sync(() => ledger.opened({ homeId: home, channelId, environment })))
         : Effect.fail(
-          new ApnsError({
-            status: null,
-            reason: `too many channels open: at most ${maxChannelsPerHome} per home`,
-            tokenGone: false
-          })
+          ApnsError.unsent(`too many channels open: at most ${maxChannelsPerHome} per home`)
         ),
     closeChannel: (environment, channelId) =>
       apns.closeChannel(environment, channelId).pipe(
