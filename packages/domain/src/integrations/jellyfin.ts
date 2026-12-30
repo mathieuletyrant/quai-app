@@ -386,7 +386,6 @@ const watched = (reads: HomeReads["Service"]) =>
     return perUser.flat()
   })
 
-/** Jellyfin as a media server: its sessions, its devices, its `/Items`, its remote control. */
 /** `GET /Items/Counts`: what the whole library holds. */
 const Counts = Schema.Struct({
   MovieCount: Schema.optional(Schema.Number),
@@ -408,6 +407,7 @@ export const versionRead: Read<string> = {
   tolerated: true
 }
 
+/** Jellyfin as a media server: its sessions, its devices, its `/Items`, its remote control. */
 export const jellyfinServer: MediaServer = {
   service: "jellyfin",
   playingRead,

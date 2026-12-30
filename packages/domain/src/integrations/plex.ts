@@ -466,12 +466,6 @@ const watched = (reads: HomeReads["Service"]) =>
   })
 
 /**
- * Plex as a media server. Stop ends the session from the server, which Plex does with a Plex Pass
- * only (it refuses otherwise). Play / Pause goes to the player through the server, as Plex's own
- * remotes do: a player that takes no remote control (a browser, some TVs) refuses it. Plex has no
- * toggle, so the playback as last read says which of the two to send.
- */
-/**
  * A list asked for none of its items: Plex still says how many it holds, in `totalSize`. Its `size`
  * is how many it sent, always 0 here: an answer without `totalSize` is no count.
  */
@@ -497,6 +491,12 @@ export const versionRead: Read<string> = {
   tolerated: true
 }
 
+/**
+ * Plex as a media server. Stop ends the session from the server, which Plex does with a Plex Pass
+ * only (it refuses otherwise). Play / Pause goes to the player through the server, as Plex's own
+ * remotes do: a player that takes no remote control (a browser, some TVs) refuses it. Plex has no
+ * toggle, so the playback as last read says which of the two to send.
+ */
 export const plexServer: MediaServer = {
   service: "plex",
   playingRead,
