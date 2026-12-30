@@ -20,6 +20,8 @@ describe("fix ids", () => {
     expect(FixId.parse("deletion-maintainerr-42")).toEqual({ _tag: "Deletion", service: "maintainerr", deletionId: 42 })
     expect(FixId.serviceOf("deletion-maintainerr-42")).toBe("maintainerr")
     expect(FixId.parse("deletion-radarr-42")).toBeUndefined()
+    // Its ids never name it: one that does isn't Quai's.
+    expect(FixId.parse("deletion-reclaimerr-42")).toBeUndefined()
     expect(FixId.parse(FixId.removal("0195F0E2-7C1A-7D3E-9A10-2F5E8B3C4D01"))).toEqual({
       _tag: "Removal",
       downloadItemId: "0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d01"

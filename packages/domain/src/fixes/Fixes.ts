@@ -25,20 +25,12 @@ import { ManualImportRows } from "../integrations/arr.ts"
 import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import { libraryServiceNamed } from "../integrations/libraryServices.ts"
-import * as maintainerr from "../integrations/maintainerr.ts"
-import {
-  candidatesRead,
-  plannedDeletions,
-  protectPath,
-  protectReason,
-  readDeletionTask
-} from "../integrations/reclaimerr.ts"
 import { Journal } from "../journal/Journal.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
 import { followedAdapters, trackerStatus } from "../trackers/RatioReadings.ts"
 import { disabledByQuai, prowlarrIndexers, setIndexerEnabled } from "../trackers/TrackerIndexers.ts"
-import type { DeletionTarget, Detected, FixTarget, RemovalTarget } from "./Detected.ts"
+import type { Detected, FixTarget, RemovalTarget } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 import { FixNotices } from "./FixNotices.ts"
 import {
@@ -52,7 +44,8 @@ import {
 } from "./MediaFixes.ts"
 import { movies } from "./movies.ts"
 import { deletionsWithPosters, stuckRemovalsRead } from "./Planned.ts"
-import { plannedDeletionFixes } from "./PlannedDeletion.ts"
+import { type Planned, plannedDeletionFixes } from "./PlannedDeletion.ts"
+import { plannedDeletionServices } from "./plannedDeletionServices.ts"
 import { ratioFixes } from "./ratio.ts"
 import { series } from "./series.ts"
 import { fixSettingsKey, inKindOrder, readFixSettings } from "./settings.ts"
@@ -192,31 +185,6 @@ export class Fixes extends Context.Service<Fixes, {
           yield* write({ service: "cleanuparr", method: "PUT", path: settingsRead.path, body: body.value })
         }).pipe(Semaphore.withPermit(oneKeepAtATime))
 
-      /** Keeps a planned deletion of Maintainerr's: its media excluded from every rule. */
-      const excludeFromRules = (target: DeletionTarget) =>
-        Effect.gen(function*() {
-          if (target.mediaServerId === undefined) {
-            return yield* Effect.fail(
-              new FixFailed({
-                message: say("fixes.maintainerrNothingToExclude")
-              })
-            )
-          }
-          const answered = yield* write({
-            service: "maintainerr",
-            method: "POST",
-            path: maintainerr.exclusionPath,
-            body: maintainerr.exclusionBody(target.mediaServerId)
-          })
-          if (!maintainerr.excludedBy(answered)) {
-            return yield* Effect.fail(
-              new FixFailed({
-                message: say("fixes.maintainerrDidNotExclude")
-              })
-            )
-          }
-        })
-
       const settings = readFixSettings(documents)
 
       /** The ratio fixes, from the trackers' last readings; None when Prowlarr didn't answer. */
@@ -255,17 +223,18 @@ export class Fixes extends Context.Service<Fixes, {
             (only === undefined || only === service) && reached.includes(service) &&
             (service !== "prowlarr" || followsTrackers)
           const none = Effect.succeed(Option.none<never>())
-          const [candidates, task, collected, removals, ratio, ...found] = yield* Effect.all([
-            asked("reclaimerr") ? reads.read(candidatesRead) : none,
-            asked("reclaimerr") ? readDeletionTask(reads) : Effect.succeed(undefined),
-            asked("maintainerr") ? maintainerr.plannedDeletionsRead(reads) : none,
+          const [plannedByService, removals, ratio, ...found] = yield* Effect.all([
+            Effect.forEach(Object.values(plannedDeletionServices), (deletionService) =>
+              Effect.map(
+                asked(deletionService.service) ? deletionService.planned(reads) : none,
+                (planned: Option.Option<ReadonlyArray<Planned>>) => [deletionService.service, planned] as const
+              ), { concurrency: "unbounded" }),
             asked("cleanuparr") ? stuckRemovalsRead(reads) : none,
             asked("prowlarr") ? detectRatio : none,
             ...media.map((adapter) => asked(adapter.service) ? adapter.detect(reads, nowMs) : none)
           ], { concurrency: "unbounded" })
           const outcomes: ReadonlyArray<readonly [FixService, Option.Option<unknown>]> = [
-            ["reclaimerr", candidates],
-            ["maintainerr", collected],
+            ...plannedByService,
             ["cleanuparr", removals],
             ["prowlarr", ratio],
             ...media.map((adapter, index) => [adapter.service, found[index]!] as const)
@@ -273,10 +242,9 @@ export class Fixes extends Context.Service<Fixes, {
           const unavailable = outcomes.flatMap(([service, value]) =>
             asked(service) && Option.isNone(value) ? [service] : []
           )
-          const due = [
-            ...Option.match(candidates, { onNone: () => [], onSome: (page) => plannedDeletions(page.items, task) }),
-            ...Option.getOrElse(collected, () => [])
-          ].sort((left, right) => left.deletesAt - right.deletesAt)
+          const due = plannedByService
+            .flatMap(([, planned]) => Option.getOrElse(planned, () => []))
+            .sort((left, right) => left.deletesAt - right.deletesAt)
           const deletions = only === undefined
             ? yield* deletionsWithPosters(reads, due)
             // Acting on a deletion needs no poster.
@@ -579,14 +547,7 @@ export class Fixes extends Context.Service<Fixes, {
                   "keep",
                   say("fixes.kept", { service: journalSourceNames[target.service] }),
                   found,
-                  target.service === "maintainerr" ? excludeFromRules(target) : Effect.asVoid(
-                    write({
-                      service: "reclaimerr",
-                      method: "POST",
-                      path: protectPath(target.deletionId),
-                      body: { reason: protectReason }
-                    })
-                  )
+                  plannedDeletionServices[target.service].keep(reads, target)
                 )
               case "removal":
                 return yield* acted(

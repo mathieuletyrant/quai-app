@@ -12,6 +12,7 @@ import {
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import { type Planned, plannedFixId } from "../fixes/PlannedDeletion.ts"
+import { plannedDeletionServices } from "../fixes/plannedDeletionServices.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf, hourOf } from "../home/Day.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
@@ -74,7 +75,7 @@ export const reachOf = (home: HomeInstances): Reach => {
 
 /**
  * The reads Upcoming always makes, at once: the calendars, and what the download cleaner plans.
- * Reclaimerr's planned deletions and Cleanuparr's stuck removals are the To fix list's (`ToFix`).
+ * The planned deletions and Cleanuparr's stuck removals are the To fix list's (`ToFix`).
  */
 const readStack = (
   reads: HomeReads["Service"],
@@ -95,8 +96,8 @@ export type StackReads = Effect.Success<ReturnType<typeof readStack>>
 
 /**
  * What Upcoming takes of the To fix list's last working out: its planned deletions and stuck
- * removals (whatever the home watches or the user hid: they happen all the same), Reclaimerr's
- * plans, and the services that didn't answer it, since when.
+ * removals (whatever the home watches or the user hid: they happen all the same),
+ * and the services that didn't answer it, since when.
  */
 export type ToFix = Pick<WorkedOut, "detected" | "planned" | "unavailable" | "since">
 
@@ -153,7 +154,7 @@ export const readCopies = (
     }))
   })
 
-/** What frees space: Reclaimerr's planned deletions and the download cleaner's seed cleanups. */
+/** What frees space: the planned deletions and the download cleaner's seed cleanups. */
 export interface Plans {
   readonly planned: ReadonlyArray<Planned>
   readonly cleanups: ReadonlyArray<SeedCleanup>
@@ -258,8 +259,9 @@ export const unavailableOf = (
   const down: ReadonlyArray<readonly [UpcomingService, boolean]> = [
     ["radarr", silent.includes("radarr")],
     ["sonarr", silent.includes("sonarr")],
-    ["reclaimerr", reach.has("reclaimerr") && toFix.unavailable.includes("reclaimerr")],
-    ["maintainerr", reach.has("maintainerr") && toFix.unavailable.includes("maintainerr")],
+    ...Object.values(plannedDeletionServices).map(({ service }) =>
+      [service, reach.has(service) && toFix.unavailable.includes(service)] as const
+    ),
     // Cleanuparr's stuck removals are the To fix list's: silent there or here, it is said once.
     ...downloadCleaners.map(({ service }) =>
       [
@@ -444,7 +446,8 @@ export const carryOverReads = (
 
 /**
  * Since when (epoch seconds) each service of `unavailable` hasn't answered: as Upcoming read it,
- * and, for Reclaimerr, Maintainerr and Cleanuparr, whose plans are the To fix list's, as To fix did (the first).
+ * and, for the services that plan deletions and Cleanuparr, whose plans are the To fix list's, as To fix did
+ * (the first).
  */
 export const upcomingSinceOf = (
   unavailable: ReadonlyArray<UpcomingService>,
@@ -452,7 +455,7 @@ export const upcomingSinceOf = (
   toFix: Pick<ToFix, "since">
 ): Array<UpcomingUnavailableSince> =>
   unavailable.flatMap((service) => {
-    const fromToFix = service === "reclaimerr" || service === "maintainerr" || service === "cleanuparr"
+    const fromToFix = service in plannedDeletionServices || service === "cleanuparr"
     const serviceSilences = ownReads.since.filter((entry) => serviceOf(entry.service) === service)
     const seconds = (at: ReadonlyArray<number>) => Math.floor(Math.min(...at) / 1000)
     const silentClients = serviceSilences.flatMap(({ service: id }) =>

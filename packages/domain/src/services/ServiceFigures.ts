@@ -1,6 +1,7 @@
 import { type HomeOffline, type InstanceId, type Service, type ServiceFigure, serviceOf } from "@quai/api"
-import { Clock, Effect, Option } from "effect"
-import type { Planned } from "../fixes/PlannedDeletion.ts"
+import { Clock, Effect, Option, Record as Rec } from "effect"
+import type { Planned, PlannedDeletionService } from "../fixes/PlannedDeletion.ts"
+import { plannedDeletionServices } from "../fixes/plannedDeletionServices.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
 import { epochMilliseconds } from "../integrations/arr.ts"
 import { arrApis, type ArrService, newVersionOf } from "../integrations/arrHealth.ts"
@@ -14,11 +15,9 @@ import {
   prowlarrIndexersRead,
   prowlarrIndexerStatusRead
 } from "../integrations/indexerAlert.ts"
-import * as maintainerr from "../integrations/maintainerr.ts"
 import type { LibraryCounts, MediaServer } from "../integrations/mediaServer.ts"
 import { mediaServers } from "../integrations/mediaServers.ts"
 import { type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
-import { candidatesRead, plannedDeletions, readDeletionTask } from "../integrations/reclaimerr.ts"
 import * as seerr from "../integrations/seerr.ts"
 import { type SonarrSeries, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { spotarrStatusRead } from "../integrations/spotarr.ts"
@@ -65,7 +64,7 @@ export const libraryFigures = (counts: LibraryCounts): Figures => [
   { what: "episodes", count: counts.episodes }
 ]
 
-/** Reclaimerr's and Maintainerr's: the titles going, when the first goes, the space they give back. */
+/** A service's that plans deletions: the titles going, when the first goes, the space they give back. */
 export const plannedFigures = (planned: ReadonlyArray<Planned>): Figures => {
   const first = planned[0]
   return [
@@ -123,6 +122,13 @@ const mediaServerTile = ({ counts, versionRead }: MediaServer): TileReads => ({
   ...(counts === undefined ? {} : { figures: (reads) => Effect.map(counts(reads), Option.map(libraryFigures)) })
 })
 
+const plannedDeletionTile = (deletionService: PlannedDeletionService): TileReads => ({
+  ...(deletionService.versionRead === undefined
+    ? {}
+    : { version: tileRead(deletionService.versionRead, plainVersion) }),
+  figures: (reads) => Effect.map(deletionService.planned(reads), Option.map(plannedFigures))
+})
+
 /** What each service says of itself, but the download clients (`downloadClientTile`), which may be several. */
 const serviceTiles: Partial<Record<Service, TileReads>> = {
   radarr: { ...arrVersions("radarr"), figures: tileRead(radarrMoviesRead, movieFigures) },
@@ -164,19 +170,7 @@ const serviceTiles: Partial<Record<Service, TileReads>> = {
       { what: "movies", count: badges.movies ?? 0 }
     ])
   },
-  reclaimerr: {
-    figures: (reads) =>
-      Effect.gen(function*() {
-        const [candidates, task] = yield* Effect.all([reads.read(candidatesRead), readDeletionTask(reads)], {
-          concurrency: "unbounded"
-        })
-        return Option.map(candidates, (page) => plannedFigures(plannedDeletions(page.items, task)))
-      })
-  },
-  maintainerr: {
-    version: tileRead(maintainerr.statusRead, ({ version }) => plainVersion(version)),
-    figures: (reads) => Effect.map(maintainerr.plannedDeletionsRead(reads), Option.map(plannedFigures))
-  },
+  ...Rec.map(plannedDeletionServices, plannedDeletionTile),
   cleanuparr: {
     figures: (reads) =>
       Effect.gen(function*() {

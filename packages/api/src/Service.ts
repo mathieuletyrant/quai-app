@@ -109,6 +109,13 @@ export const MediaServerService = Service.pick(["jellyfin", "plex", "silo"])
 export type MediaServerService = typeof MediaServerService.Type
 
 /**
+ * The services that plan deletions (GLOSSARY: Planned deletion): Reclaimerr and Maintainerr. A home
+ * may have both: each is read.
+ */
+export const PlannedDeletionServiceName = Service.pick(["reclaimerr", "maintainerr"])
+export type PlannedDeletionServiceName = typeof PlannedDeletionServiceName.Type
+
+/**
  * The services that keep the VPN (GLOSSARY) the download client goes out through: Gluetun. It takes
  * a key, the one a role of its control server gives.
  */

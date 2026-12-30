@@ -1,7 +1,7 @@
-import { type HomeOffline, say, sayCount } from "@quai/api"
+import { FixFailed, say, sayCount } from "@quai/api"
 import { Cron, Effect, Option, Result, Schema } from "effect"
-import type { Planned } from "../fixes/PlannedDeletion.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
+import type { Planned, PlannedDeletionService } from "../fixes/PlannedDeletion.ts"
+import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds } from "./arr.ts"
 import { episodeCode } from "./sonarr.ts"
 
@@ -18,11 +18,6 @@ import { episodeCode } from "./sonarr.ts"
 
 /** The cleanup candidates, newest first. 200 is the API's largest page. */
 export const candidatesPath = "/api/v1/candidates?page=1&per_page=200"
-
-/** Protects the candidate's title for good: automatic and manual cleanup both skip it. */
-export const protectPath = (candidateId: number) => `/api/v1/candidates/${candidateId}/protect`
-
-export const protectReason = "Kept from Quai"
 
 /** `CandidateStatusResponse` (backend/models/api_v1/candidates.py), only the fields Quai reads. */
 const Candidate = Schema.Struct({
@@ -166,10 +161,6 @@ export const deletionTaskRead: Read<DeletionTask> = {
   schema: DeletionTask
 }
 
-/** The deletion task; undefined when Reclaimerr didn't answer it. */
-export const readDeletionTask = (reads: HomeReads["Service"]): Effect.Effect<DeletionTask | undefined, HomeOffline> =>
-  Effect.map(reads.read(deletionTaskRead), Option.getOrUndefined)
-
 /** When a candidate goes: `exact` when the deletion task's schedule says it, else the earliest. */
 export interface DeletionRun {
   readonly at: number
@@ -267,6 +258,28 @@ export const plannedDeletions = (
       return [plannedOf(candidate, { deletesAt: run.at, exact: run.exact, operation })]
     })
     .sort((left, right) => left.deletesAt - right.deletesAt)
+
+/**
+ * Its planned deletions, without a deletion task that didn't answer (`deletionRun`). Keep protects the
+ * candidate's title for good: automatic and manual cleanup both skip it.
+ */
+export const reclaimerrPlannedDeletions: PlannedDeletionService = {
+  service: "reclaimerr",
+  planned: (reads) =>
+    Effect.map(
+      Effect.all([reads.read(candidatesRead), reads.read(deletionTaskRead)], { concurrency: "unbounded" }),
+      ([candidates, task]) =>
+        Option.map(candidates, (page) => plannedDeletions(page.items, Option.getOrUndefined(task)))
+    ),
+  keep: (reads, { deletionId }) =>
+    Effect.asVoid(reads.write({
+      service: "reclaimerr",
+      method: "POST",
+      path: `/api/v1/candidates/${deletionId}/protect`,
+      body: { reason: "Kept from Quai" }
+    }, (message) => new FixFailed({ message }))),
+  answerRead: candidatesRead
+}
 
 // Gone: what Reclaimerr carried out, from its event feed.
 

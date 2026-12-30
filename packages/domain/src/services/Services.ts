@@ -8,6 +8,7 @@ import {
 } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { alertId, Alerts } from "../alerts/Alerts.ts"
+import { plannedDeletionServices } from "../fixes/plannedDeletionServices.ts"
 import { HomeLink, linkedHome, type WebUrls } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { type HomeInstances, instanceField, toldApart } from "../home/Instances.ts"
@@ -17,7 +18,6 @@ import { strikesRead } from "../integrations/cleanuparr.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
 import { publicIpRead, readForwardedPort, vpnDetails, vpnStateOf, vpnStatusRead } from "../integrations/gluetun.ts"
 import { mediaServers } from "../integrations/mediaServers.ts"
-import { candidatesRead } from "../integrations/reclaimerr.ts"
 import { pendingRead } from "../integrations/seerr.ts"
 import { spotarrStatusRead } from "../integrations/spotarr.ts"
 import { Restart } from "./Restart.ts"
@@ -33,7 +33,7 @@ const answerReadsOf = (home: HomeInstances): ReadonlyArray<Read<unknown>> => [
   ...downloadClientsOf(home).map((client) => client.transferRead),
   ...Object.values(mediaServers).map((server) => server.playingRead),
   pendingRead,
-  candidatesRead,
+  ...Object.values(plannedDeletionServices).flatMap((deletionService) => deletionService.answerRead ?? []),
   strikesRead,
   bazarrStatusRead,
   spotarrStatusRead,
