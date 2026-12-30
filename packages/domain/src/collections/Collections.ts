@@ -97,6 +97,8 @@ export const latestOutFirst = (today: string) => (left: Sortable, right: Sortabl
 export class Collections extends Context.Service<Collections, {
   /** `pull`: the library and the requests read anew; what Seerr said of a collection serves its day. */
   readonly incomplete: (asked?: { readonly pull?: boolean }) => Effect.Effect<IncompleteCollections, HomeOffline>
+  /** A movie was just requested: only Seerr knows it until Radarr has it, so its collection is read again. */
+  readonly requested: (tmdbId: number) => Effect.Effect<void>
 }>()("quai/Collections") {
   static readonly layer = Layer.effect(
     Collections,
@@ -115,7 +117,11 @@ export class Collections extends Context.Service<Collections, {
       >()
       /** The collections Seerr couldn't read, and when. */
       const unread = new Map<number, number>()
-      const changedSoFar = reads.writtenSoFar(["radarr", "seerr"])
+      /** The movies that weren't free to request when the list was last worked out, or were requested since. */
+      let taken = new Set<number>()
+      /** How many movies `requested` was told of. */
+      let requestedSoFar = 0
+      const changedSoFar = Effect.map(reads.writtenSoFar(["radarr", "seerr"]), (written) => written + requestedSoFar)
 
       /**
        * Reads these collections; `true` when Seerr didn't answer, and was asked no more. Seerr fails for one
@@ -134,6 +140,7 @@ export class Collections extends Context.Service<Collections, {
               if (Option.isSome(read)) {
                 inARow = 0
                 kept.set(id, { read: read.value, at, changed })
+                unread.delete(id)
                 return
               }
               failed.push(id)
@@ -164,13 +171,20 @@ export class Collections extends Context.Service<Collections, {
        */
       const known = (ids: ReadonlyArray<number>, place: Place, pull: boolean, now: number) =>
         Effect.gen(function*() {
-          for (const id of kept.keys()) if (!ids.includes(id)) kept.delete(id)
+          const listed = new Set(ids)
+          for (const id of [...kept.keys(), ...unread.keys()].filter((id) => !listed.has(id))) {
+            kept.delete(id)
+            unread.delete(id)
+          }
           const changed = yield* changedSoFar
+          // Its request was approved or declined, or it was deleted: Seerr says which.
+          const isFreeAgain = ({ title }: CollectionMovie) =>
+            taken.has(title.tmdbId) && place(title).state === "requestable"
           const isOutdated = (id: number) => {
             const last = kept.get(id)
             if (last === undefined) return true
             return last.read !== "unknown" && (pull || last.changed !== changed) &&
-              last.read.movies.some(bySeerrAlone(place))
+              last.read.movies.some((movie) => bySeerrAlone(place)(movie) || isFreeAgain(movie))
           }
           const asked = ids.filter((id) => now - (unread.get(id) ?? Number.NEGATIVE_INFINITY) >= unreadKeptMs)
           const silent = yield* readAll(asked.filter(isOutdated), now)
@@ -203,15 +217,31 @@ export class Collections extends Context.Service<Collections, {
             const { collections, silent } = yield* known(ids, place, why === "pull", startedAt)
             const today = dayOf(startedAt, zone)
             const newSince = dayOf(startedAt - newDays * dayMs, zone)
-            const items = collections.flatMap(({ id, read }) => {
-              const movies = read.movies.map((movie) => ({ ...movie, title: place(movie.title) }))
-              return incompleteCollection(id, { ...read, movies }, today, newSince) ?? []
-            }).toSorted(latestOutFirst(today)).map(({ item }) => item)
+            const placed = collections.map(({ id, read }) => ({
+              id,
+              read: { ...read, movies: read.movies.map((movie) => ({ ...movie, title: place(movie.title) })) }
+            }))
+            // Seerr silent: those it was to be asked about still are.
+            taken = new Set([
+              ...(silent ? taken : []),
+              ...placed.flatMap(({ read }) =>
+                read.movies.flatMap(({ title }) => title.state === "requestable" ? [] : [title.tmdbId])
+              )
+            ])
+            const items = placed.flatMap(({ id, read }) => incompleteCollection(id, read, today, newSince) ?? [])
+              .toSorted(latestOutFirst(today)).map(({ item }) => item)
             return { items, status: silent ? "unavailable" as const : "ok" as const }
           })
       })
 
-      return { incomplete: (asked) => Effect.map(workedOut.latest(asked), ({ value }) => value) }
+      return {
+        incomplete: (asked) => Effect.map(workedOut.latest(asked), ({ value }) => value),
+        requested: (tmdbId) =>
+          Effect.sync(() => {
+            requestedSoFar += 1
+            taken.add(tmdbId)
+          })
+      }
     })
   )
 }

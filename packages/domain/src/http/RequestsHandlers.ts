@@ -22,7 +22,9 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
       .handle("create", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          return yield* requests.create(device, payload)
+          const created = yield* requests.create(device, payload)
+          if (payload.kind === "movie") yield* collections.requested(payload.tmdbId)
+          return created
         }))
       .handle("users", () => requests.users)
       .handle("search", ({ query }) => requests.search(query.query))

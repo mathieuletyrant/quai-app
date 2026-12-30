@@ -69,7 +69,11 @@ const setUp = (options: FakeHomeOptions) =>
     )
     const asked = () =>
       home.calls.filter((call) => call.path.startsWith("/api/v1/collection/")).length
-    return { list: (read?: "now") => requests.collections({ query: read === undefined ? {} : { read } }), asked }
+    return {
+      list: (read?: "now") => requests.collections({ query: read === undefined ? {} : { read } }),
+      asked,
+      requests
+    }
   })
 
 describe("the movie shown for a collection", () => {
@@ -282,6 +286,77 @@ describe("the collections to complete", () => {
         expect(asked()).toBe(before)
       }).pipe(Effect.provide(TestApp))
   )
+
+  /** The collection 10, its movie 2 where Seerr says it stands (none: free to request). */
+  const withSecond = (state?: number) => ({
+    json: {
+      id: 10,
+      name: "Collection 10",
+      parts: [1, 2].map((id) => ({
+        id,
+        mediaType: "movie",
+        title: `Movie ${id}`,
+        releaseDate: `200${id}-01-01`,
+        ...(id === 2 && state !== undefined ? { mediaInfo: { tmdbId: 2, status: state } } : {})
+      }))
+    }
+  })
+
+  it.effect("a movie requested and approved at once is no longer missing, before Radarr has it", () =>
+    Effect.gen(function*() {
+      let seerr: Answer = withSecond()
+      const { list, requests } = yield* setUp({
+        services,
+        answer: (call) =>
+          recordedHome({
+            "radarr GET /api/v3/movie": library([1, 10]),
+            "seerr GET /api/v1/collection/10": seerr,
+            "seerr POST /api/v1/request": { status: 201, json: { id: 9, status: 2 } }
+          })(call)
+      })
+      expect((yield* list()).items).toMatchObject([{ missing: "Movie 2" }])
+      yield* requests.create({ payload: { kind: "movie", tmdbId: 2 } })
+      // Silent just then: the collection stays as it was known, and is asked again.
+      seerr = { status: 500 }
+      expect(yield* list()).toMatchObject({ items: [{ missing: "Movie 2" }], status: "unavailable" })
+      seerr = withSecond(3)
+      yield* TestClock.adjust(unansweredKeptMs)
+      expect((yield* list()).items).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a request approved in Quai doesn't make its movie missing until Radarr has it", () =>
+    Effect.gen(function*() {
+      const waits = {
+        id: 5,
+        status: 1,
+        type: "movie",
+        is4k: false,
+        media: { id: 9, tmdbId: 2, mediaType: "movie", status: 2 },
+        requestedBy: { displayName: "Alex" }
+      }
+      let waiting: ReadonlyArray<object> = []
+      let seerr: Answer = withSecond()
+      const { list, requests } = yield* setUp({
+        services,
+        answer: (call) =>
+          recordedHome({
+            "radarr GET /api/v3/movie": library([1, 10]),
+            "seerr GET /api/v1/collection/10": seerr,
+            "seerr GET /api/v1/request": { json: { results: waiting } },
+            "seerr GET /api/v1/request/5": { json: waits },
+            "seerr POST /api/v1/request/5/approve": { json: { ...waits, status: 2 } }
+          })(call)
+      })
+      expect((yield* list()).items).toMatchObject([{ missing: "Movie 2" }])
+      // Requested in Seerr since: the collection as it was read still says it is free.
+      waiting = [waits]
+      yield* requests.list({ query: { read: "now" } })
+      expect((yield* list("now")).items).toEqual([])
+      yield* requests.approve({ params: { id: "5" } })
+      waiting = []
+      seerr = withSecond(3)
+      expect((yield* list()).items).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
 
   it.effect("none, and nothing asked, in a home without Seerr", () =>
     Effect.gen(function*() {
