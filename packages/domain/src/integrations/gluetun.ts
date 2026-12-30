@@ -281,11 +281,14 @@ export const forwardedPortNote = (forwarded: number, listens: number, client: st
  */
 export const notConnectableWhy = (reads: HomeReads["Service"]) =>
 (
-  client: Pick<ClientInstance, "name" | "listenPortRead">,
+  client: Pick<ClientInstance, "name" | "listenPortRead" | "filesOnAnotherServer">,
   reached: ReadonlyArray<InstanceId>
 ): Effect.Effect<string | undefined> => {
   const listenPortRead = client.listenPortRead
-  if (listenPortRead === undefined || !reached.includes(service)) return Effect.succeed(undefined)
+  // On another server, it doesn't go out through the home's VPN.
+  if (listenPortRead === undefined || client.filesOnAnotherServer || !reached.includes(service)) {
+    return Effect.succeed(undefined)
+  }
   return Effect.all([readForwardedPort(reads), reads.read(listenPortRead)], { concurrency: "unbounded" }).pipe(
     Effect.map(([forwarded, listens]) =>
       Option.isSome(forwarded) && Option.isSome(listens)

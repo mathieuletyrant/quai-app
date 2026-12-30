@@ -401,6 +401,14 @@ describe("why a download client behind the VPN isn't connectable", () => {
       expect(asked).toEqual([])
     }))
 
+  it.effect("a client on another server isn't behind the home's VPN: nothing asked, nothing said", () =>
+    Effect.gen(function*() {
+      const asked: Array<string> = []
+      const seedbox = { ...alone(qbittorrentClient), filesOnAnotherServer: true }
+      expect(yield* notConnectableWhy(readsOf(both, asked))(seedbox, ["qbittorrent", "gluetun"])).toBeUndefined()
+      expect(asked).toEqual([])
+    }))
+
   it.effect("either not answering, or Quai Home away: nothing said", () =>
     Effect.gen(function*() {
       const reached = ["qbittorrent", "gluetun"] as const

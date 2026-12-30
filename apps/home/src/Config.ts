@@ -8,6 +8,7 @@ import {
   isLaterInstance,
   serviceOf,
   takesLogin,
+  variablePrefix,
   type WebAddresses
 } from "@quai/api"
 import { type InstanceInfo, plainAddress } from "@quai/domain/home/Instances.ts"
@@ -29,9 +30,6 @@ export interface LoginEndpoint {
 
 /** What the environment says of an instance: its name, whether its files are on another server. */
 export type EnvironmentInstance = Pick<InstanceInfo, "name" | "filesOnAnotherServer">
-
-/** An instance's variables, between `QUAI_` and what each says: `QBITTORRENT_2` for `QUAI_QBITTORRENT_2_URL`. */
-export const variablePrefix = (id: InstanceId) => id.toUpperCase().replace("-", "_")
 
 /** Every instance (GLOSSARY) of the download clients: those with a name of their own, or files on another server. */
 const downloadInstances = DownloadClientService.literals.flatMap(instanceIdsOf)

@@ -36,7 +36,7 @@ export const isDownloadId = (value: unknown) =>
   Object.values(downloadClients).some((client) => client.follows(value))
 import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
 import { pausedByHand } from "./downloadClient.ts"
-import { type ClientInstance, downloadClients, spaceClientsOf } from "./downloadClients.ts"
+import { type ClientInstance, downloadClients, seedingClientsOf, spaceClientsOf } from "./downloadClients.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /**
@@ -167,6 +167,8 @@ const CleanedEvent = Schema.Struct({
    * (`TorrentDownloadService.CleanDownloadsAsync` publishes `torrent.Category`, as just changed).
    */
   cleanedCategory: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Which of its download clients it was in, by the id its settings give it. */
+  downloadClientId: Schema.optional(Schema.NullOr(Schema.String)),
   seedRatio: Schema.optional(Schema.NullOr(Schema.Number)),
   seedingTimeHours: Schema.optional(Schema.NullOr(Schema.Number)),
   isDryRun: Schema.optional(Schema.Boolean)
@@ -542,6 +544,21 @@ const ofService = (settings: DownloadCleanerSettings, service: DownloadClientSer
     candidate.downloadClientEnabled && sameId(candidate.downloadClientTypeName, journalSourceNames[service])
   )
 
+/**
+ * The path each program adds by itself, or has written in its address: Cleanuparr's Transmission is
+ * `/transmission` and its rTorrent `/RPC2`, where Quai's address goes without.
+ */
+const rpcPaths: Partial<Record<DownloadClientService, RegExp>> = {
+  transmission: /(\/transmission)?(\/rpc)?$/,
+  rtorrent: /\/RPC2$/i
+}
+
+/** An address of a client, less the path of its RPC that only one of the two programs may write. */
+const withoutRpcPath = (service: DownloadClientService, address: string | undefined) => {
+  const path = rpcPaths[service]
+  return path === undefined ? address : address?.replace(path, "")
+}
+
 /** Its service alone doesn't say which of the download cleaner's clients it is: the home or Cleanuparr has several. */
 const needsAddress = (settings: DownloadCleanerSettings, client: CleanedClient) => {
   const candidates = ofService(settings, client.service).length
@@ -556,10 +573,11 @@ const needsAddress = (settings: DownloadCleanerSettings, client: CleanedClient) 
 const cleanedClient = (settings: Cleaning, client: CleanedClient) => {
   const candidates = ofService(settings, client.service)
   if (!needsAddress(settings, client)) return candidates[0]
-  if (client.address === undefined) return undefined
+  const address = withoutRpcPath(client.service, client.address)
+  if (address === undefined) return undefined
   return candidates.find((candidate) =>
     candidate.downloadClientId !== undefined &&
-    settings.addresses?.get(candidate.downloadClientId) === client.address
+    withoutRpcPath(client.service, settings.addresses?.get(candidate.downloadClientId)) === address
   )
 }
 
@@ -869,14 +887,22 @@ export const cleanuparr = Effect.gen(function*() {
    * The space each torrent just cleaned gave back, by lowercase hash (`cleanedSpaceBack`), and the
    * copies left of those that gave none (`cleanedCopiesLeft`): from the
    * torrents Upcoming last listed and the download cleaner's rules, read now. Without its rules
-   * (Cleanuparr or Quai Home not answering), only what Upcoming was sure of.
+   * (Cleanuparr or Quai Home not answering), only what Upcoming was sure of. With a client whose files
+   * are on another server, only the torrents surely cleaned out of one at home count.
    */
   const spaceBackOf = (events: ReadonlyArray<CleanedEvent>, context: WatchContext) =>
     Effect.gen(function*() {
       const clients = spaceClientsOf(context)
-      const settings = yield* readCleaning(reads, clients).pipe(Effect.orElseSucceed(() => Option.none()))
+      const seeding = seedingClientsOf(context)
+      const settings = yield* readCleaning(reads, seeding).pipe(Effect.orElseSucceed(() => Option.none()))
+      const atHome = Option.isNone(settings)
+        ? []
+        : clients.map((client) => cleanedClient(settings.value, client)?.downloadClientId)
+      const isAtHome = ({ downloadClientId }: CleanedEvent) =>
+        clients.length === seeding.length ||
+        (typeof downloadClientId === "string" && atHome.includes(downloadClientId))
       const seeds = events.flatMap((event) =>
-        event.itemHash
+        event.itemHash && isAtHome(event)
           ? [{
             hash: event.itemHash,
             alone: Option.isSome(settings) && cleanedAlone(settings.value, clients, event.cleanedCategory)
@@ -905,9 +931,12 @@ export const cleanuparr = Effect.gen(function*() {
             const fresh = yield* cleaned.fresh(dated(events.value.items))
             if (fresh.length === 0) return []
             const { back, left } = yield* spaceBackOf(fresh, context)
-            const backOf = (event: CleanedEvent) => back.get(event.itemHash?.toLowerCase() ?? "")
+            const hashOf = (event: CleanedEvent) => event.itemHash?.toLowerCase() ?? ""
+            // Cleaned out of two clients, a torrent's space came back once: on the first.
+            const backOf = (event: CleanedEvent) =>
+              fresh.find((other) => hashOf(other) === hashOf(event)) === event ? back.get(hashOf(event)) : undefined
             // The copies left are said only of a torrent that gave nothing back, nor shared a set that did.
-            const leftOf = (event: CleanedEvent) => left.get(event.itemHash?.toLowerCase() ?? "")
+            const leftOf = (event: CleanedEvent) => left.get(hashOf(event))
             yield* Effect.forEach(
               fresh,
               (event) => journal.log(cleanedNote(event, backOf(event), leftOf(event))),

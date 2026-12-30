@@ -7,7 +7,8 @@ import {
   instanceName,
   type ServiceCheck,
   type ServiceSetup,
-  takesLogin
+  takesLogin,
+  variablePrefix
 } from "@quai/api"
 import { tell, type TextKey } from "../text.ts"
 
@@ -82,7 +83,7 @@ export const nextInstances = (setups: ReadonlyArray<ServiceSetup>): ReadonlyArra
   })
 
 /** The start of an instance's variables on Quai Home: `QUAI_QBITTORRENT_2`. */
-export const variableOf = (id: InstanceId) => `QUAI_${id.toUpperCase().replace("-", "_")}`
+export const variableOf = (id: InstanceId) => `QUAI_${variablePrefix(id)}`
 
 /** Docker's line on the Services page: not set, why it doesn't answer, or the services whose container it found. */
 export const dockerLine = (docker: DockerSetup, list: ReadonlyArray<ServiceSetup> = []) =>

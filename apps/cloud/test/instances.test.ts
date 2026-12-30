@@ -144,6 +144,18 @@ describe("Transfers, with two instances of a download client", () => {
       expect(list.torrents[0]).not.toHaveProperty("instance")
       expect(list).not.toHaveProperty("unavailableNames")
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect.each([["qbittorrent-2", []], ["qbittorrent", ["qbittorrent"]]] as const)(
+    "an app from before hears that a client didn't answer only of the first: %s silent",
+    ([instance, said]) =>
+      Effect.gen(function*() {
+        const answer = Object.fromEntries(Object.entries(torrents).filter(([path]) => !path.startsWith(`${instance} `)))
+        const { transfers } = yield* phoneOn({ ...two, reads: before, answer: recordedHome(answer) })
+        expect((yield* transfers.torrents()).unavailable).toEqual(said)
+        const tile = yield* transfers.transfers()
+        expect(tile).not.toHaveProperty("silent")
+      }).pipe(Effect.provide(TestApp))
+  )
 })
 
 describe("Services, with two instances of a download client", () => {

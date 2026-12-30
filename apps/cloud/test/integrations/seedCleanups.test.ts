@@ -273,6 +273,24 @@ describe("seed cleanups", () => {
       expect(unlinkedCategory(read, at("seedbox:8080"))).toBeUndefined()
     })
 
+    it("Transmission and rTorrent: the path of their RPC, written by one program alone, doesn't tell them apart", () => {
+      const matched = (service: SeedingClientService, typeName: string, theirs: string, ours: string) =>
+        unlinkedCategory({
+          ...settings(),
+          clients: [{ ...vpn, downloadClientTypeName: typeName }],
+          addresses: new Map([[vpn.downloadClientId!, theirs]])
+        }, { service, address: ours, alone: false }) !== undefined
+      const transmission = (theirs: string, ours: string) => matched("transmission", "Transmission", theirs, ours)
+      expect(transmission("transmission:9091/transmission", "transmission:9091")).toBe(true)
+      expect(transmission("transmission:9091/transmission", "transmission:9091/transmission/rpc")).toBe(true)
+      expect(transmission("seedbox:443/me/transmission", "seedbox:443/me")).toBe(true)
+      expect(transmission("transmission:9091/transmission", "transmission:9092")).toBe(false)
+      expect(transmission("seedbox:443/me/transmission", "seedbox:443/you")).toBe(false)
+      const rtorrent = (theirs: string, ours: string) => matched("rtorrent", "rTorrent", theirs, ours)
+      expect(rtorrent("rtorrent:8000/RPC2", "rtorrent:8000")).toBe(true)
+      expect(rtorrent("rtorrent:8000/RPC2", "other:8000")).toBe(false)
+    })
+
     it.effect("Cleanuparr's addresses are read only when needed, and nothing else of its clients is kept", () =>
       Effect.gen(function*() {
         const asked: Array<string> = []

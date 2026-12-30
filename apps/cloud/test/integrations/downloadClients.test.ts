@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { inLanguage, type InstanceId } from "@quai/api"
+import type { AlertState } from "@quai/domain/alerts/Alerts.ts"
 import { delugeClient } from "@quai/domain/integrations/deluge.ts"
 import { type ListedTorrent, pausedByHand, torrentStateOf } from "@quai/domain/integrations/downloadClient.ts"
 import {
@@ -236,6 +237,31 @@ describe("a download, looked for in every instance of a client", () => {
       const [going] = yield* read(1, "firewalled")
       expect(going?.raised.map((alert) => [alert.source, alert.instance, inLanguage(alert.title, "en")])).toEqual([
         ["qbittorrent", { id: "qbittorrent-2", name: "Seedbox" }, "Seedbox isn't connectable"]
+      ])
+    }))
+
+  it.effect("one renamed while not connectable: still so, under its new name; one taken out leaves nothing behind", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* downloadClientConnection("qbittorrent")).alertWatcher!
+      const named = (name: string) => ({ ...ctx([], two), instances: { "qbittorrent-2": { name } } })
+      const read = (context: ReturnType<typeof named>, status: string) =>
+        watcher.read({
+          watch: watcher.watches(context)[1]!,
+          status: 200,
+          body: JSON.stringify({ connection_status: status })
+        }, context)
+      const titles = (states: ReadonlyArray<AlertState>) =>
+        states.flatMap(({ raised }) => raised.map(({ measure, title }) => [inLanguage(title, "en"), measure]))
+      const since = { _tag: "NotConnectableSince", since: 0 }
+      yield* read(named("Seedbox"), "firewalled")
+      yield* TestClock.adjust("5 minutes")
+      expect(titles(yield* watcher.tick!(named("Attic")))).toEqual([["Attic isn't connectable", since]])
+      expect(titles(yield* read(named("Attic"), "firewalled"))).toEqual([["Attic isn't connectable", since]])
+      // Taken out, then another under its number.
+      expect(yield* watcher.tick!(ctx([], ["qbittorrent"]))).toEqual([])
+      expect(titles(yield* watcher.tick!(named("Attic")))).toEqual([])
+      expect(titles(yield* read(named("Attic"), "firewalled"))).toEqual([
+        ["Attic isn't connectable", { _tag: "NotConnectableSince", since: 300_000 }]
       ])
     }))
 })

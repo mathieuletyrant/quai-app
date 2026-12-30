@@ -28,6 +28,7 @@ const Kept = Schema.Struct({
       size: Schema.Number,
       frees: Schema.optional(Schema.Number),
       present: Schema.Boolean,
+      clients: Schema.optional(Schema.Number),
       shares: Schema.optional(Schema.Array(Schema.String)),
       alone: Schema.optional(Schema.Boolean)
     })
@@ -43,6 +44,17 @@ const sharesOf = (copies: ReadonlyArray<SharedFiles> | undefined) => {
     for (const hash of hashes) shares.set(hash, { shares: hashes, alone: !set.elsewhere })
   }
   return shares
+}
+
+/** How many clients have each torrent (lowercase hash), at the most since it is listed (`SeenSeed.clients`). */
+const clientsHaving = (torrents: ReadonlyArray<{ readonly hash: string }>, seeds: ReadonlyMap<string, SeenSeed>) => {
+  const clients = new Map<string, number>()
+  for (const { hash } of torrents) clients.set(hash.toLowerCase(), (clients.get(hash.toLowerCase()) ?? 0) + 1)
+  for (const [hash, now] of clients) {
+    const seed = seeds.get(hash)
+    if (seed?.present === true) clients.set(hash, Math.max(now, seed.clients ?? 1))
+  }
+  return clients
 }
 
 /**
@@ -109,11 +121,12 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
         seeds.clear()
         for (const [key, bytes] of [...kept.deletions, ...now.shown]) shown.set(keyOf(key), bytes)
         for (const [key, hashes] of [...(kept.held ?? []), ...now.holders]) holders.set(keyOf(key), hashes)
-        for (const [hash, { alone, frees, present, shares, size }] of kept.seeds) {
+        for (const [hash, { alone, clients, frees, present, shares, size }] of kept.seeds) {
           seeds.set(hash, {
             size,
             frees,
             present,
+            ...(clients === undefined ? {} : { clients }),
             ...(shares === undefined ? {} : { shares }),
             ...(alone === undefined ? {} : { alone })
           })
@@ -143,6 +156,7 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
         rememberSeeds: (torrents, frees, copies, disproved) =>
           changing(() => {
             const shared = sharesOf(copies)
+            const clients = clientsHaving(torrents, seeds)
             for (const [hash, seed] of seeds) if (seed.present) seeds.set(hash, { ...seed, present: false })
             for (const torrent of torrents) {
               const hash = torrent.hash.toLowerCase()
@@ -150,7 +164,14 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
               const known = sure > 0 ? sure : disproved?.has(hash) ? undefined : seeds.get(hash)?.frees
               // Remembered again at the end, so the longest gone are the first let go.
               seeds.delete(hash)
-              seeds.set(hash, { size: torrent.size, frees: known, present: true, ...shared.get(hash) })
+              const several = clients.get(hash) ?? 1
+              seeds.set(hash, {
+                size: torrent.size,
+                frees: known,
+                present: true,
+                ...(several > 1 ? { clients: several } : {}),
+                ...shared.get(hash)
+              })
             }
             for (const hash of [...seeds.keys()].slice(0, Math.max(0, seeds.size - seedsAtMost))) seeds.delete(hash)
           }),

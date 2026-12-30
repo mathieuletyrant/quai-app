@@ -1,5 +1,6 @@
 import {
   type HomeOffline,
+  type InstanceId,
   instanceName,
   isInstanceId,
   say,
@@ -29,12 +30,22 @@ import { trackerHost } from "../storage/SeedingOnly.ts"
 import { removeWithFiles } from "../storage/TorrentRemoval.ts"
 import { TransferReadings } from "./TransferReadings.ts"
 
+type Said = ReadonlyArray<readonly [ClientInstance, Option.Option<unknown>]>
+
+const silentClients = (said: Said) => said.filter(([, answer]) => Option.isNone(answer)).map(([client]) => client)
+
+/** Temporary (docs/temporary-code.md): the ids of the instances that didn't answer, for an app that knows the first alone. */
+interface SilentInstances {
+  readonly silent: ReadonlyArray<InstanceId>
+}
+const silentInstances = (said: Said): SilentInstances => ({ silent: silentClients(said).map((client) => client.id) })
+
 /**
  * The download clients that didn't answer: each service once, and their names when one of them is an
  * instance (GLOSSARY) its service's name doesn't say.
  */
-const silentOf = (said: ReadonlyArray<readonly [ClientInstance, Option.Option<unknown>]>) => {
-  const silent = said.filter(([, answer]) => Option.isNone(answer)).map(([client]) => client)
+const silentOf = (said: Said) => {
+  const silent = silentClients(said)
   return {
     services: [...new Set(silent.map((client) => client.service))],
     names: silent.some((client) => client.instance !== undefined) ? silent.map((client) => client.name) : undefined
@@ -125,8 +136,8 @@ export const torrentsOf = (
  * they have, for the Home's tile, and every torrent, for the screen it opens.
  */
 export class Transfers extends Context.Service<Transfers, {
-  readonly read: Effect.Effect<TransfersRead, HomeOffline>
-  readonly torrents: Effect.Effect<Torrents, HomeOffline>
+  readonly read: Effect.Effect<TransfersRead & SilentInstances, HomeOffline>
+  readonly torrents: Effect.Effect<Torrents & SilentInstances, HomeOffline>
   /**
    * Pauses a torrent, resumes it, or removes it from its client with its files. Not found: a
    * torrent its client no longer has; failed: a client that isn't reached, that refused, or that
@@ -219,11 +230,15 @@ export class Transfers extends Context.Service<Transfers, {
           }),
           ([speeds, listed, lastDay]) => ({
             ...transfersOf(speeds),
+            ...silentInstances(speeds),
             ...Option.match(countsOf(listed), { onNone: () => ({}), onSome: (counts) => ({ counts }) }),
             ...Option.match(lastDay, { onNone: () => ({}), onSome: (hours) => ({ hours }) })
           })
         ),
-        torrents: Effect.map(ask((client) => client.torrentsRead), torrentsOf),
+        torrents: Effect.map(
+          ask((client) => client.torrentsRead),
+          (said) => ({ ...torrentsOf(said), ...silentInstances(said) })
+        ),
         act
       }
     })

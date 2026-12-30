@@ -368,9 +368,10 @@ export interface ConnectionSaid {
  * notification: Service down tells it, not both.
  */
 export const makeConnectionState = (client: Pick<ClientInstance, "id" | "name" | "notConnectable" | "instance">) => {
-  const title = client.name
   /** `silenced`: ending next without a notification, the client no longer answering (Service down's). */
   const notConnectable = (since: number, { status, why }: ConnectionSaid, silenced: boolean): AlertState => {
+    // Read as it is said: the client may have been renamed since.
+    const title = client.name
     const detail = client.notConnectable[status]?.detail ??
       say("downloadClients.saysItIs", { title, status })
     return alertState("notConnectable", client.id, [{
@@ -414,16 +415,20 @@ const noWhy: NotConnectableWhy = () => Effect.succeed(undefined)
  */
 export const downloadClientConnection = (service: DownloadClientService, why: NotConnectableWhy = noWhy) =>
   Effect.sync((): Integration => {
-    /** Each instance's own, made as it is first read; one renamed since says its new name. */
+    /** Each instance's own, made as it is first read, with the client as last read: one renamed says its new name. */
     const states = new Map<
       InstanceId,
-      { readonly name: string; readonly state: ReturnType<typeof makeConnectionState> }
+      { readonly client: ClientInstance; readonly state: ReturnType<typeof makeConnectionState> }
     >()
     const stateOf = (client: ClientInstance) => {
       const kept = states.get(client.id)
-      if (kept?.name === client.name) return kept.state
-      const state = makeConnectionState(client)
-      states.set(client.id, { name: client.name, state })
+      if (kept !== undefined) {
+        Object.assign(kept.client, client)
+        return kept.state
+      }
+      const own = { ...client }
+      const state = makeConnectionState(own)
+      states.set(client.id, { client: own, state })
       return state
     }
     /** The instances of this client Quai Home reaches, with how each says its connection. */
@@ -461,7 +466,13 @@ export const downloadClientConnection = (service: DownloadClientService, why: No
             const read = watchedBy(watch, context)
             return read === undefined ? [] : stateOf(read.client).notAnswering()
           }),
-        tick: (context) => Effect.sync(() => watched(context).flatMap(({ client }) => stateOf(client).going()))
+        tick: (context) =>
+          Effect.sync(() => {
+            const reached = watched(context)
+            // One taken out leaves nothing to the next under its number.
+            for (const id of states.keys()) if (!reached.some(({ client }) => client.id === id)) states.delete(id)
+            return reached.flatMap(({ client }) => stateOf(client).going())
+          })
       },
       actions: {}
     }

@@ -192,14 +192,6 @@ export const plansOf = (toFix: Pick<ToFix, "planned">, stack: StackReads, now: n
 /** Space back is only decided when something plans to free space: the library is read for it. */
 const freesSpace = (plans: Plans) => plans.planned.length > 0 || plans.cleanups.length > 0
 
-/** The torrents (lowercase hashes) two clients have. */
-const heldTwice = (torrents: ReadonlyArray<{ readonly hash: string }>): ReadonlySet<string> => {
-  const seen = new Set<string>()
-  const twice = new Set<string>()
-  for (const { hash } of torrents) (seen.has(hash.toLowerCase()) ? twice : seen).add(hash.toLowerCase())
-  return twice
-}
-
 /** When each finished torrent was added, epoch seconds. */
 const addedOnOf = (finished: StackReads["finished"]) =>
   finished.flatMap(({ torrents }) =>
@@ -518,13 +510,7 @@ export class Upcoming extends Context.Service<Upcoming, {
           shown.remember(frees.deletions, frees.held),
           Option.match(allFinished(stack.finished), {
             onNone: () => Effect.void,
-            onSome: (torrents) => {
-              // Cleaned out of one client, a torrent another has too may give nothing back, and Cleanuparr doesn't
-              // say which: its space isn't Gone's to say.
-              const twice = heldTwice(torrents)
-              const once = new Map([...frees.torrents].filter(([hash]) => !twice.has(hash)))
-              return shown.rememberSeeds(torrents, once, shared, new Set([...frees.disproved, ...twice]))
-            }
+            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared, frees.disproved)
           })
         )
 

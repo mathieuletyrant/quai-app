@@ -135,6 +135,18 @@ export const readableInstances = <A extends { readonly instance?: ServiceInstanc
   reads.instances
     ? entries
     : entries.flatMap(({ instance, ...entry }) => instance !== undefined && isLater(instance) ? [] : [entry])
+
+/**
+ * The services of `silent`, the instances that didn't answer, as the app can read them. Temporary
+ * (docs/temporary-code.md): an app from before several instances hears of the first alone.
+ */
+export const readableSilent = <S extends string>(
+  reads: AppReads,
+  services: ReadonlyArray<S>,
+  silent: ReadonlyArray<string>
+): ReadonlyArray<S> =>
+  services.filter((service) => readable(reads)(service) && (reads.instances || silent.includes(service)))
+
 const isLater = ({ id }: ServiceInstance) => isInstanceId(id) && isLaterInstance(id)
 
 /**

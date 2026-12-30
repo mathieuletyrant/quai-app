@@ -198,4 +198,20 @@ describe("the space back Upcoming last showed, kept by Quai Home", () => {
         })
       }).pipe(Effect.provide(ShownSpaceBack.layer), Effect.provideService(HomeDocuments, documents))
     }))
+
+  it.effect("a torrent two clients had stays so while one has it: it may not have been cleaned out of both", () =>
+    Effect.gen(function*() {
+      const shown = yield* ShownSpaceBack
+      const clients = Effect.map(shown.seeds, (seeds) => [seeds.get("aaa")?.clients, seeds.get("aaa")?.present])
+      const one = { hash: "AAA", size: 5 }
+      yield* shown.rememberSeeds([one, { ...one, hash: "aaa" }], new Map())
+      expect(yield* clients).toEqual([2, true])
+      yield* shown.rememberSeeds([one], new Map())
+      expect(yield* clients).toEqual([2, true])
+      yield* shown.rememberSeeds([], new Map())
+      expect(yield* clients).toEqual([2, false])
+      // Added again since, to one client.
+      yield* shown.rememberSeeds([one], new Map())
+      expect(yield* clients).toEqual([undefined, true])
+    }).pipe(Effect.provide(Shown)))
 })

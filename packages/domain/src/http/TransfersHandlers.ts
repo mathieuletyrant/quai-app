@@ -2,7 +2,7 @@ import { QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Transfers } from "../services/Transfers.ts"
-import { AppReads, readable, readableInstances } from "./AppReads.ts"
+import { AppReads, readable, readableInstances, readableSilent } from "./AppReads.ts"
 
 /** The Home's Transfers tile, `/api/transfers`, and the torrents its screen lists, behind the iPhone's token. */
 export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (handlers) =>
@@ -11,11 +11,11 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
     return handlers.handle("transfers", () =>
       Effect.gen(function*() {
         const reads = yield* AppReads
-        const { notAnsweringNames, ...read } = yield* transfers.read
+        const { notAnsweringNames, silent, ...read } = yield* transfers.read
         // A client the app can't read would fail its whole answer: its speeds stay, its name doesn't.
         return {
           ...read,
-          notAnswering: read.notAnswering.filter(readable(reads)),
+          notAnswering: readableSilent(reads, read.notAnswering, silent),
           ...(reads.instances && notAnsweringNames !== undefined ? { notAnsweringNames } : {})
         }
       })).handle("torrents", () =>
@@ -24,7 +24,7 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
           const read = yield* transfers.torrents
           return {
             torrents: readableInstances(reads, read.torrents.filter((torrent) => readable(reads)(torrent.client))),
-            unavailable: read.unavailable.filter(readable(reads)),
+            unavailable: readableSilent(reads, read.unavailable, read.silent),
             ...(reads.instances && read.unavailableNames !== undefined
               ? { unavailableNames: read.unavailableNames }
               : {})

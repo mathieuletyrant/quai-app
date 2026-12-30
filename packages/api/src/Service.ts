@@ -122,3 +122,6 @@ export type SubtitlesService = typeof SubtitlesService.Type
 /** The services that spot the title behind a link (GLOSSARY: Spotted): Spotarr. It takes a key, its API token. */
 export const SpottingService = Service.pick(["spotarr"])
 export type SpottingService = typeof SpottingService.Type
+
+/** An instance's variables, between `QUAI_` and what each says: `QBITTORRENT_2` for `QUAI_QBITTORRENT_2_URL`. */
+export const variablePrefix = (id: InstanceId) => id.toUpperCase().replace("-", "_")

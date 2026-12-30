@@ -16,6 +16,7 @@ import {
   type ServiceSetup,
   SetByEnvironment,
   takesLogin,
+  variablePrefix,
   type WebAddresses,
   type WebAddressField
 } from "@quai/api"
@@ -32,8 +33,7 @@ import {
   type EnvironmentInstance,
   HomeConfig,
   type LoginEndpoint,
-  type ServiceEndpoint,
-  variablePrefix
+  type ServiceEndpoint
 } from "./Config.ts"
 import { StoreError } from "./Errors.ts"
 

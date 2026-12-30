@@ -878,6 +878,81 @@ describe("gone: the space a seed cleanup gave back", () => {
         expect((yield* marks).map((mark) => mark[2])).toEqual([2_354_392_886, undefined, undefined])
       })
     ))
+
+  describe("with two qBittorrents", () => {
+    const cleaner = fixture("cleanuparr/download-cleaner.json") as { clients: Array<{ downloadClientId: string }> }
+    const [home1] = cleaner.clients
+    const both = {
+      "cleanuparr GET /api/configuration/download_cleaner": {
+        json: { ...cleaner, clients: [home1, { ...home1, downloadClientId: "second" }] }
+      },
+      "cleanuparr GET /api/configuration/download_client": {
+        json: {
+          clients: [
+            { id: home1!.downloadClientId, host: "http://qbittorrent:8080" },
+            { id: "second", host: "https://seedbox.example/qbt" }
+          ]
+        }
+      }
+    }
+    const homeWith = (filesOnAnotherServer: boolean, recorded: Readonly<Record<string, Recording>> = both) =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(at)
+        const home = yield* makeFakeHome({
+          services: ["cleanuparr", "qbittorrent", "qbittorrent-2"],
+          instances: {
+            qbittorrent: { address: "qbittorrent:8080" },
+            "qbittorrent-2": { address: "seedbox.example:443/qbt", filesOnAnotherServer }
+          },
+          answer: recordedHome(recorded)
+        })
+        yield* home.connect
+        return home
+      })
+    /** E02 cleaned out of these clients, by Cleanuparr's ids. */
+    const cleanedOutOf = (...clients: ReadonlyArray<string | null>) => ({
+      items: clients.map((downloadClientId, index) => ({
+        ...unlinkedCleaned().items[0]!,
+        id: `0195f200-0009-7000-8000-00000000000${index}`,
+        timestamp: `2026-12-16T09:00:2${index}.0000000+00:00`,
+        downloadClientId
+      }))
+    })
+    const e02 = { hash: "ccc", size: 2_022_052_492 }
+    /** What E02 gave back, cleaned out of these clients (Cleanuparr's ids), Upcoming sure of it before. */
+    const backFrom = (home: ReturnType<typeof homeWith>, clients: ReadonlyArray<string | null>, listed = [e02]) =>
+      Effect.gen(function*() {
+        const { snapshot } = yield* home
+        yield* (yield* ShownSpaceBack).rememberSeeds(listed, new Map([["ccc", e02.size]]))
+        yield* snapshot(cleanedWatchId, cleanedOutOf(...clients))
+        const backs = (yield* marks).map((mark) => mark[2])
+        expect(backs).toHaveLength(clients.length)
+        return backs.filter((bytes) => bytes !== undefined)
+      })
+    const first = home1!.downloadClientId
+
+    it.effect("cleaned out of the seedbox, whose files are on another server: no space back here", () =>
+      withApple(() => Effect.map(backFrom(homeWith(true), ["second"]), (back) => expect(back).toEqual([]))))
+
+    it.effect("cleaned out of the one at home: its space", () =>
+      withApple(() => Effect.map(backFrom(homeWith(true), [first]), (back) => expect(back).toEqual([e02.size]))))
+
+    it.effect("a seedbox, and Cleanuparr not saying which client: nothing is sure", () =>
+      withApple(() => Effect.map(backFrom(homeWith(true), [null]), (back) => expect(back).toEqual([]))))
+
+    it.effect("a seedbox, and Cleanuparr not answering its rules: nothing is sure", () =>
+      withApple(() => Effect.map(backFrom(homeWith(true, {}), [first]), (back) => expect(back).toEqual([]))))
+
+    it.effect("both at home with the same torrent: nothing while one keeps it", () =>
+      withApple(() =>
+        Effect.map(backFrom(homeWith(false), ["second"], [e02, e02]), (back) => expect(back).toEqual([]))
+      ))
+
+    it.effect("both at home with the same torrent, cleaned out of both: its space, once", () =>
+      withApple(() =>
+        Effect.map(backFrom(homeWith(false), ["second", first], [e02, e02]), (back) => expect(back).toEqual([e02.size]))
+      ))
+  })
 })
 
 /**
