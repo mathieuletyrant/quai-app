@@ -83,7 +83,6 @@ interface Listed {
   readonly year?: number | undefined
   readonly tmdbId?: number | undefined
   readonly images?: RadarrMovie["images"]
-  /** What a movie's file weighs. */
   readonly sizeOnDisk?: number | undefined
 }
 
