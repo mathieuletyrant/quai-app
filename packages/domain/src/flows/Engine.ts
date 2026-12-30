@@ -70,14 +70,30 @@ export interface PlaybackOf {
   readonly controls?: ReadonlyArray<PlaybackAction>
 }
 
-/** A flow as the engine runs it: one iPhone's, by its owned id. */
-export type EngineFlow = Flow
-
 export interface EngineState {
   readonly activities: ReadonlyMap<string, Activity>
 }
 
 export const emptyState: EngineState = { activities: new Map() }
+
+/** An activity of this flow as it begins, on its first step, nothing pushed yet. */
+export const newActivity = (flow: Flow, subject: Pick<Subject, "key" | "title">, now: number): Activity => ({
+  key: activityKey(flow.id, subject.key),
+  flowId: flow.id,
+  subjectKey: subject.key,
+  title: subject.title,
+  stepIndex: 0,
+  tone: "active",
+  values: {},
+  downloadId: null,
+  lookup: null,
+  enteredAt: now,
+  movedAt: now,
+  lastEventAt: now,
+  endedAt: null,
+  pushedAt: null,
+  pushedFingerprint: null
+})
 
 /** A flow-level push; the notifier turns it into one APNs request per iPhone. */
 export interface Push {
@@ -114,14 +130,14 @@ const playbackOf = (subject: Subject): PlaybackOf | undefined =>
   }
 
 /** Whether a flow follows a playback: its filter follows its viewer and its player. */
-export const followsPlayback = (flow: EngineFlow, playback: Pick<PlaybackOf, "player" | "viewer">) =>
+export const followsPlayback = (flow: Flow, playback: Pick<PlaybackOf, "player" | "viewer">) =>
   followsViewer(flow.filter.viewers, playback.viewer) && followsPlayer(flow.filter, playback.player)
 
 /** Whether the flow still follows a running activity: any but a playback of a viewer or on a player it doesn't. */
-const follows = (flow: EngineFlow, activity: Activity) =>
+const follows = (flow: Flow, activity: Activity) =>
   activity.playback === undefined || followsPlayback(flow, activity.playback)
 
-const matches = (flow: EngineFlow, subject: Subject) => {
+const matches = (flow: Flow, subject: Subject) => {
   if (!flow.enabled || flow.subject !== subject.kind) return false
   if (subject.kind === "media" || subject.kind === "request") {
     const wanted = flow.filter.mediaType ?? "any"
@@ -138,17 +154,6 @@ export const endsAtStep = (flow: Flow, index: number) =>
   index === flow.steps.length - 1 && (flow.endOn === undefined || flow.steps.length > 1)
 
 const lookupOf = (subject: Subject) => subject.kind === "media" ? subject.lookup ?? null : null
-
-const put = (activities: Map<string, Activity>, activity: Activity) => activities.set(activity.key, activity)
-
-/**
- * An activity whose flow was deleted, disabled, or edited so that the step it is on is gone: close
- * what's on screen and forget it.
- */
-const forget = (activities: Map<string, Activity>, pushes: Array<Push>, activity: Activity, now: number) => {
-  activities.delete(activity.key)
-  if (activity.endedAt === null) pushes.push({ _tag: "End", activity: { ...activity, endedAt: now } })
-}
 
 /** A download's progress in whole percent, as the iPhone shows it; -1 before any reading. */
 const percent = (progress: number | undefined) => progress === undefined ? -1 : Math.floor(progress * 100)
@@ -172,9 +177,35 @@ interface Change {
   readonly push: Push["_tag"] | null
 }
 
-const record = (activities: Map<string, Activity>, pushes: Array<Push>, change: Change) => {
-  put(activities, change.activity)
-  if (change.push !== null) pushes.push({ _tag: change.push, activity: change.activity })
+/** What one event or tick does to all the activities: them as it leaves them, and the pushes it makes, in order. */
+class ActivityChanges {
+  private readonly activities: Map<string, Activity>
+  private readonly pushes: Array<Push> = []
+
+  constructor(state: EngineState) {
+    this.activities = new Map(state.activities)
+  }
+
+  activityOf(flow: Flow, subject: Subject): Activity | undefined {
+    return this.activities.get(activityKey(flow.id, subject.key))
+  }
+
+  /** Null: the event or tick changes nothing of the activity. */
+  record(change: Change | null): void {
+    if (change === null) return
+    this.activities.set(change.activity.key, change.activity)
+    if (change.push !== null) this.pushes.push({ _tag: change.push, activity: change.activity })
+  }
+
+  /** The activity goes, and what's on screen with it: an end, unless it had its own. */
+  forget(activity: Activity, now: number, end: Pick<Push, "deleted"> = {}): void {
+    this.activities.delete(activity.key)
+    if (activity.endedAt === null) this.pushes.push({ _tag: "End", activity: { ...activity, endedAt: now }, ...end })
+  }
+
+  get result(): Result {
+    return { state: { activities: this.activities }, pushes: this.pushes }
+  }
 }
 
 const minutes = (count: number) => count * 60_000
@@ -190,14 +221,13 @@ const throttled = (activity: Activity, step: FlowStep, now: number) =>
  * Applies one event to every flow it concerns. Pure: the same state, flows, event and time always
  * give the same result.
  */
-export const onEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event: FlowEvent, now: number): Result =>
+export const onEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: FlowEvent, now: number): Result =>
   isDataEvent(event.type) ? onDataEvent(state, flows, event, now) : onStepEvent(state, flows, event, now)
 
 // Data events: they update the values of the activities they concern, never their step.
 
-const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event: FlowEvent, now: number): Result => {
-  const activities = new Map(state.activities)
-  const pushes: Array<Push> = []
+const onDataEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: FlowEvent, now: number): Result => {
+  const changes = new ActivityChanges(state)
   for (const activity of state.activities.values()) {
     if (activity.endedAt !== null) continue
     const flow = flows.find((candidate) => candidate.id === activity.flowId)
@@ -205,14 +235,14 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
     const step = flow.steps[activity.stepIndex]
     // Its flow stopped following this viewer or this player: it leaves at the playback's next reading.
     if (step === undefined || !flow.enabled || !follows(flow, activity)) {
-      forget(activities, pushes, activity, now)
+      changes.forget(activity, now)
       continue
     }
     if (!concerns(event, activity, step)) continue
-    record(activities, pushes, downloaded(flow, activity, event, now) ?? dataChange(activity, step, event, now))
+    changes.record(downloaded(flow, activity, event, now) ?? dataChange(activity, step, event, now))
   }
-  startUnderWay({ activities, pushes }, flows, event, now)
-  return { state: { activities }, pushes }
+  startUnderWay(changes, flows, event, now)
+  return changes.result
 }
 
 /**
@@ -220,17 +250,16 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
  * player again, or was turned on while it played): its next reading starts it, as its start would have.
  */
 const startUnderWay = (
-  { activities, pushes }: { readonly activities: Map<string, Activity>; readonly pushes: Array<Push> },
-  flows: ReadonlyArray<EngineFlow>,
+  changes: ActivityChanges,
+  flows: ReadonlyArray<Flow>,
   event: FlowEvent,
   now: number
 ) => {
   const subject = event.subject
   if (event.type !== "playback.progress" || subject?.kind !== "playback") return
   for (const flow of flows) {
-    if (!matches(flow, subject) || activities.has(activityKey(flow.id, subject.key))) continue
-    const change = stepChange(flow, undefined, { ...event, type: "playback.started", subject }, now)
-    if (change !== null) record(activities, pushes, change)
+    if (!matches(flow, subject) || changes.activityOf(flow, subject) !== undefined) continue
+    changes.record(stepChange(flow, undefined, { ...event, type: "playback.started", subject }, now))
   }
 }
 
@@ -251,12 +280,16 @@ const downloaded = (flow: Flow, activity: Activity, event: FlowEvent, now: numbe
   if (event.type !== "download.progress" || (event.values?.progress ?? 0) < 1) return null
   const index = flow.steps.findIndex((step) => step.on === "media.downloaded")
   if (index <= activity.stepIndex) return null
+  return movedToStep(flow, index, { ...activity, values: {} }, now)
+}
+
+/** The activity enters another step of its flow, or the same one again for another download; on the last, it is over. */
+const movedToStep = (flow: Flow, index: number, activity: Activity, now: number): Change => {
   const ends = endsAtStep(flow, index)
   const next: Activity = {
     ...activity,
     stepIndex: index,
     tone: ends ? "done" : "active",
-    values: {},
     enteredAt: now,
     movedAt: now,
     lastEventAt: now,
@@ -330,19 +363,17 @@ const urgent = (activity: Activity, next: Activity, event: FlowEvent) =>
 
 type SubjectEvent = FlowEvent & { readonly subject: Subject }
 
-const onStepEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event: FlowEvent, now: number): Result => {
+const onStepEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: FlowEvent, now: number): Result => {
   const subject = event.subject
   if (subject === undefined) return { state, pushes: [] }
   const subjectEvent: SubjectEvent = { ...event, subject }
-  const activities = new Map(state.activities)
-  const pushes: Array<Push> = []
+  const changes = new ActivityChanges(state)
   for (const flow of flows) {
     if (!matches(flow, subject)) continue
-    const current = currentActivity(flow, activities.get(activityKey(flow.id, subject.key)), subjectEvent)
-    const change = stepChange(flow, current, subjectEvent, now)
-    if (change !== null) record(activities, pushes, change)
+    const current = currentActivity(flow, changes.activityOf(flow, subject), subjectEvent)
+    changes.record(stepChange(flow, current, subjectEvent, now))
   }
-  return { state: { activities }, pushes }
+  return changes.result
 }
 
 /** A new download for an ended activity (its release removed, or an upgrade) starts it again. */
@@ -359,7 +390,14 @@ const stepChange = (flow: Flow, current: Activity | undefined, event: SubjectEve
   if (current === undefined) return started(flow, index, event, now)
   if (current.endedAt !== null) return null
   if (!goesForward(current, index, event)) return unblocked(current, index, event, now)
-  return movedTo(current, { index, ends: endsAtStep(flow, index) }, event, now)
+  const lookup = lookupOf(event.subject)
+  return movedToStep(flow, index, {
+    ...current,
+    title: narrowsLookup(current.lookup, lookup) ? current.title : event.subject.title,
+    values: event.values ?? {},
+    downloadId: event.downloadId ?? current.downloadId,
+    lookup: widenLookup(current.lookup, lookup)
+  }, now)
 }
 
 /**
@@ -382,25 +420,16 @@ const endedByEvent = (current: Activity | undefined, event: SubjectEvent, now: n
 const started = (flow: Flow, index: number, event: SubjectEvent, now: number): Change | null => {
   // Nothing to finish: an end event alone (a service back that was never down) starts nothing.
   if (endsAtStep(flow, index)) return null
-  const created: Activity = {
-    key: activityKey(flow.id, event.subject.key),
-    flowId: flow.id,
-    subjectKey: event.subject.key,
-    title: event.subject.title,
+  const playback = playbackOf(event.subject)
+  const activity: Activity = {
+    ...newActivity(flow, event.subject, now),
     stepIndex: index,
-    tone: "active",
     values: event.values ?? {},
     downloadId: event.downloadId ?? null,
     lookup: lookupOf(event.subject),
-    ...(event.subject.kind === "playback" ? { playback: playbackOf(event.subject)! } : {}),
-    enteredAt: now,
-    movedAt: now,
-    lastEventAt: now,
-    endedAt: null,
-    pushedAt: null,
-    pushedFingerprint: null
+    ...(playback === undefined ? {} : { playback })
   }
-  return { activity: pushed(created, now), push: "Start" }
+  return { activity: pushed(activity, now), push: "Start" }
 }
 
 /** A later step, or the same one again for another download (a regrab). */
@@ -408,62 +437,32 @@ const goesForward = (current: Activity, index: number, event: SubjectEvent) =>
   index > current.stepIndex ||
   (index === current.stepIndex && event.downloadId !== undefined && event.downloadId !== current.downloadId)
 
-/** An earlier step, or the one it is on: nothing moves, but the event may tell more of where the title is. */
-const passedOver = (current: Activity, event: SubjectEvent, now: number): Activity => ({
-  ...current,
-  lookup: widenLookup(current.lookup, lookupOf(event.subject)),
-  lastEventAt: now
-})
-
 /**
- * An event that moves nothing, but for the import done of an activity grey on that step for its
+ * An event on an earlier step, or the one it is on: nothing moves, though the event may tell more of
+ * where the title is, but for the import done of an activity grey on that step for its
  * blocked import: it is active again, without what it said, at once.
  */
 const unblocked = (current: Activity, index: number, event: SubjectEvent, now: number): Change => {
-  const passed = passedOver(current, event, now)
+  const passed: Activity = {
+    ...current,
+    lookup: widenLookup(current.lookup, lookupOf(event.subject)),
+    lastEventAt: now
+  }
   const wasBlocked = event.type === "media.imported" && index === current.stepIndex && current.tone === "stalled"
   return wasBlocked
     ? { activity: pushed({ ...passed, tone: "active", values: {}, movedAt: now }, now), push: "Update" }
     : { activity: passed, push: null }
 }
 
-const movedTo = (
-  current: Activity,
-  step: { readonly index: number; readonly ends: boolean },
-  event: SubjectEvent,
-  now: number
-): Change => {
-  const lookup = lookupOf(event.subject)
-  const next: Activity = {
-    ...current,
-    title: narrowsLookup(current.lookup, lookup) ? current.title : event.subject.title,
-    stepIndex: step.index,
-    tone: step.ends ? "done" : "active",
-    values: event.values ?? {},
-    downloadId: event.downloadId ?? current.downloadId,
-    lookup: widenLookup(current.lookup, lookup),
-    enteredAt: now,
-    movedAt: now,
-    lastEventAt: now,
-    endedAt: step.ends ? now : null
-  }
-  return { activity: pushed(next, now), push: step.ends ? "End" : "Update" }
-}
-
 // A title deleted, an activity removed.
 
 /** The activities that pass `gone` are over, off the screen at once, and forgotten. */
 const endedNow = (state: EngineState, gone: (activity: Activity) => boolean, now: number): Result => {
-  const activities = new Map(state.activities)
-  const pushes: Array<Push> = []
-  for (const activity of state.activities.values()) {
-    if (!gone(activity)) continue
-    activities.delete(activity.key)
-    if (activity.endedAt === null) {
-      pushes.push({ _tag: "End", activity: { ...activity, endedAt: now, lastEventAt: now }, deleted: true })
-    }
-  }
-  return { state: activities.size === state.activities.size ? state : { activities }, pushes }
+  const goneActivities = [...state.activities.values()].filter(gone)
+  if (goneActivities.length === 0) return { state, pushes: [] }
+  const changes = new ActivityChanges(state)
+  for (const activity of goneActivities) changes.forget({ ...activity, lastEventAt: now }, now, { deleted: true })
+  return changes.result
 }
 
 /**
@@ -488,30 +487,26 @@ export const onRemoved = (state: EngineState, key: string, now: number): Result 
  * activities that expired, and forgets ended ones once their linger time is over.
  */
 export const onTick = (state: EngineState, flows: ReadonlyArray<Flow>, now: number): Result => {
-  const activities = new Map(state.activities)
-  const pushes: Array<Push> = []
+  const changes = new ActivityChanges(state)
   for (const activity of state.activities.values()) {
     const flow = flows.find((candidate) => candidate.id === activity.flowId)
     if (flow === undefined || !flow.enabled) {
-      forget(activities, pushes, activity, now)
+      changes.forget(activity, now)
       continue
     }
     if (activity.endedAt !== null) {
-      if (lingered(flow, activity.endedAt, now)) activities.delete(activity.key)
+      if (now - activity.endedAt >= minutes(flow.lingerMinutes)) changes.forget(activity, now)
       continue
     }
     const step = flow.steps[activity.stepIndex]
     if (step === undefined) {
-      forget(activities, pushes, activity, now)
+      changes.forget(activity, now)
       continue
     }
-    const change = tickChange(flow, step, activity, now)
-    if (change !== null) record(activities, pushes, change)
+    changes.record(tickChange(flow, step, activity, now))
   }
-  return { state: { activities }, pushes }
+  return changes.result
 }
-
-const lingered = (flow: Flow, endedAt: number, now: number) => now - endedAt >= minutes(flow.lingerMinutes)
 
 const expired = (flow: Flow, activity: Activity, now: number) =>
   flow.expireAfterMinutes !== undefined && now - activity.lastEventAt >= minutes(flow.expireAfterMinutes)

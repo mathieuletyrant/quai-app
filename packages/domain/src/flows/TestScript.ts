@@ -1,5 +1,5 @@
 import { type ActionType, type Flow, say } from "@quai/api"
-import { type Activity, activityKey, endsAtStep, type Push } from "./Engine.ts"
+import { type Activity, endsAtStep, newActivity, type Push } from "./Engine.ts"
 import type { Values } from "./Events.ts"
 
 /** One beat of a test: wait, then push. */
@@ -8,10 +8,7 @@ export interface Beat {
   readonly push: Push
 }
 
-/**
- * A pretend run of a flow, about 30 to 45 s: every step in turn, with fake live values where a
- * step shows them. It goes through the same per-iPhone filtering as real activities.
- */
+/** What each flow's test plays with, by the flow's subject. */
 const titles: Record<Flow["subject"], string> = {
   media: "Big Buck Bunny (test)",
   playback: "Big Buck Bunny · TV (test)",
@@ -28,28 +25,14 @@ const sampleValues = (flow: Flow, step: Flow["steps"][number], at: number, last:
   return {}
 }
 
-/** A flow test's subject: no engine activity ever has it. */
-const testSubjectKey = (id: string) => `test:${id}`
-
+/**
+ * A pretend run of a flow, about 30 to 45 s: every step in turn, with fake live values where a
+ * step shows them. It goes through the same per-iPhone filtering as real activities.
+ */
 export const testScript = (flow: Flow, now: number, id: string): ReadonlyArray<Beat> => {
-  const subjectKey = testSubjectKey(id)
-  let activity: Activity = {
-    key: activityKey(flow.id, subjectKey),
-    flowId: flow.id,
-    subjectKey,
-    title: titles[flow.subject],
-    stepIndex: 0,
-    tone: "active",
-    values: {},
-    downloadId: null,
-    lookup: null,
-    enteredAt: now,
-    movedAt: now,
-    lastEventAt: now,
-    endedAt: null,
-    pushedAt: now,
-    pushedFingerprint: null
-  }
+  // A flow test's own subject: no engine activity ever has it.
+  const subject = { key: `test:${id}`, title: titles[flow.subject] }
+  let activity: Activity = { ...newActivity(flow, subject, now), pushedAt: now }
   const beats: Array<Beat> = []
   let clock = now
   const beat = (afterMs: number, tag: Push["_tag"], change: Partial<Activity>) => {

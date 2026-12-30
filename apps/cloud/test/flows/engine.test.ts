@@ -1,15 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Flow } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import {
-  emptyState,
-  type EngineFlow,
-  movedOn,
-  onDeleted,
-  onEvent,
-  onTick,
-  type Push
-} from "@quai/domain/flows/Engine.ts"
+import { emptyState, movedOn, onDeleted, onEvent, onTick, type Push } from "@quai/domain/flows/Engine.ts"
 import { type Subject, widenLookup } from "@quai/domain/flows/Events.ts"
 import { Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
@@ -18,7 +10,7 @@ import { download, dune, engineWith, ev, playback, requestFlow } from "./helpers
 
 const tags = (pushes: ReadonlyArray<Push>) => pushes.map((push) => `${push._tag}:${push.activity.stepIndex}`)
 
-const run = <A, E>(effect: Effect.Effect<A, E, Activities>, flows?: ReadonlyArray<EngineFlow>) =>
+const run = <A, E>(effect: Effect.Effect<A, E, Activities>, flows?: ReadonlyArray<Flow>) =>
   effect.pipe(Effect.provide(engineWith(flows)))
 
 describe("download flow", () => {
