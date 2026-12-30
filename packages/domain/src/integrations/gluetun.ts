@@ -1,9 +1,9 @@
-import { type HomeProtocol, journalSourceNames, say, type VpnState } from "@quai/api"
+import { type InstanceId, say, type VpnState } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
-import type { DownloadClient } from "./downloadClient.ts"
+import type { ClientInstance } from "./downloadClients.ts"
 import { type Integration, readSnapshot, type Snapshot, watchOf } from "./Integration.ts"
 import { makeLastingState } from "./lasting.ts"
 
@@ -281,15 +281,18 @@ export const forwardedPortNote = (forwarded: number, listens: number, client: st
  */
 export const notConnectableWhy = (reads: HomeReads["Service"]) =>
 (
-  client: Pick<DownloadClient, "service" | "listenPortRead">,
-  reached: ReadonlyArray<HomeProtocol.HomeService>
+  client: Pick<ClientInstance, "name" | "listenPortRead" | "filesOnAnotherServer">,
+  reached: ReadonlyArray<InstanceId>
 ): Effect.Effect<string | undefined> => {
   const listenPortRead = client.listenPortRead
-  if (listenPortRead === undefined || !reached.includes(service)) return Effect.succeed(undefined)
+  // On another server, it doesn't go out through the home's VPN.
+  if (listenPortRead === undefined || client.filesOnAnotherServer || !reached.includes(service)) {
+    return Effect.succeed(undefined)
+  }
   return Effect.all([readForwardedPort(reads), reads.read(listenPortRead)], { concurrency: "unbounded" }).pipe(
     Effect.map(([forwarded, listens]) =>
       Option.isSome(forwarded) && Option.isSome(listens)
-        ? forwardedPortNote(forwardedPortOf(forwarded.value), listens.value.port, journalSourceNames[client.service])
+        ? forwardedPortNote(forwardedPortOf(forwarded.value), listens.value.port, client.name)
         : undefined
     ),
     Effect.catchTag("HomeOffline", () => Effect.succeed(undefined))

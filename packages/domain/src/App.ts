@@ -37,9 +37,9 @@ import { Transfers } from "./services/Transfers.ts"
 import { Spotted } from "./spotted/Spotted.ts"
 import { WatchedShares } from "./spotted/WatchedShares.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
-import { FinishedTorrents } from "./storage/FinishedTorrents.ts"
 import { FreeUpSpace } from "./storage/FreeUpSpace.ts"
 import { Storage } from "./storage/Storage.ts"
+import { TorrentReader } from "./storage/TorrentReader.ts"
 import { Suggestions } from "./suggestions/Suggestions.ts"
 import { RatioReadings } from "./trackers/RatioReadings.ts"
 import { ShownSpaceBack } from "./upcoming/ShownSpaceBack.ts"
@@ -94,7 +94,7 @@ export const HomeServices = Layer.mergeAll(
         Machine.layer,
         Restart.layer,
         ShownSpaceBack.layer,
-        FinishedTorrents.layer,
+        TorrentReader.layer,
         AddedToPick.layer,
         WatchedShares.layer
       )

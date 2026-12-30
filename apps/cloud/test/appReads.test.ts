@@ -47,7 +47,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -64,7 +65,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -81,7 +83,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -98,7 +101,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -115,7 +119,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -132,7 +137,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
   })
 
@@ -225,6 +231,25 @@ describe("what the app says it reads", () => {
     expect("services" in readableAlerts(before, { items: [], enabled: [] })).toBe(false)
   })
 
+  it("an alert of an instance after the first: under its name, without a source Restart would take for the first", () => {
+    const of = (id: string, name: string) => ({
+      id: `serviceDown:${id}:down`,
+      kind: "serviceDown" as const,
+      title: name,
+      source: "qbittorrent" as const,
+      instance: { id, name },
+      since: 1
+    })
+    const alerts: ActiveAlerts = {
+      items: [of("qbittorrent", "Local"), of("qbittorrent-2", "Seedbox")],
+      enabled: ["serviceDown"]
+    }
+    const read = readableAlerts(before, alerts).items
+    expect(read.map((alert) => [alert.title, alert.source])).toEqual([["Local", "qbittorrent"], ["Seedbox", undefined]])
+    expect(read.every((alert) => !("instance" in alert))).toBe(true)
+    expect(readableAlerts(appReadsOf(appReads.instances), alerts)).toEqual(alerts)
+  })
+
   const readsVpn = appReadsOf("downloadClients,mediaServers,vpn")
 
   it("the VPN: Gluetun, which an app reads only once it says so", () => {
@@ -243,7 +268,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -260,7 +286,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -398,7 +425,8 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
-      collections: false
+      collections: false,
+      instances: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)

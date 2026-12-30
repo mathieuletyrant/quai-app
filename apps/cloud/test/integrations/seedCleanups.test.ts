@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
+import type { SeedingClientService } from "@quai/api"
 import {
   cleanedAlone,
+  type CleanedClient,
   DownloadCleanerSettings,
+  readCleaning,
   seedCleanups,
   type SeedingRule,
   seedingRuleOf,
@@ -9,7 +12,7 @@ import {
   unlinkedCategory
 } from "@quai/domain/integrations/cleanuparr.ts"
 import { pausedByHand } from "@quai/domain/integrations/downloadClient.ts"
-import { Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { fixture } from "../fixtures.ts"
 
 const hour = 3600_000
@@ -35,12 +38,15 @@ const torrent = (overrides: Partial<SeedingTorrent> = {}): SeedingTorrent => ({
   ...overrides
 })
 
+/** The home's only client of its service, as Cleanuparr has only one of its type. */
+const only = (service: SeedingClientService): CleanedClient => ({ service, address: `${service}:8080`, alone: true })
+
 const run = (
   torrents: ReadonlyArray<SeedingTorrent>,
   overrides: { nextRunAt?: number; settings?: typeof DownloadCleanerSettings.Type } = {}
 ) =>
   seedCleanups({
-    client: "qbittorrent",
+    client: only("qbittorrent"),
     settings: overrides.settings ?? settings(),
     torrents,
     nextRunAt: overrides.nextRunAt,
@@ -130,27 +136,27 @@ describe("seed cleanups", () => {
   })
 
   it("know the category of torrents no hardlink holds", () => {
-    expect(unlinkedCategory(settings(), "qbittorrent")).toBe("cleanuparr-unlinked")
+    expect(unlinkedCategory(settings(), only("qbittorrent"))).toBe("cleanuparr-unlinked")
   })
 
   it("a torrent cleaned in that category had its files to itself, and took them with it", () => {
-    expect(cleanedAlone(settings(), ["qbittorrent"], "cleanuparr-unlinked")).toBe(true)
-    expect(cleanedAlone(settings(), ["qbittorrent"], "Cleanuparr-Unlinked")).toBe(true)
+    expect(cleanedAlone(settings(), [only("qbittorrent")], "cleanuparr-unlinked")).toBe(true)
+    expect(cleanedAlone(settings(), [only("qbittorrent")], "Cleanuparr-Unlinked")).toBe(true)
     // Any other category: the library may hold its files by a hardlink.
-    expect(cleanedAlone(settings(), ["qbittorrent"], "tv-sonarr")).toBe(false)
-    expect(cleanedAlone(settings(), ["qbittorrent"], null)).toBe(false)
-    expect(cleanedAlone(settings(), ["qbittorrent"], undefined)).toBe(false)
+    expect(cleanedAlone(settings(), [only("qbittorrent")], "tv-sonarr")).toBe(false)
+    expect(cleanedAlone(settings(), [only("qbittorrent")], null)).toBe(false)
+    expect(cleanedAlone(settings(), [only("qbittorrent")], undefined)).toBe(false)
     // A client the home doesn't have, or none.
-    expect(cleanedAlone(settings(), ["transmission"], "cleanuparr-unlinked")).toBe(false)
+    expect(cleanedAlone(settings(), [only("transmission")], "cleanuparr-unlinked")).toBe(false)
     expect(cleanedAlone(settings(), [], "cleanuparr-unlinked")).toBe(false)
   })
 
   it("not alone for sure: a rule of that category keeps the files, none covers it, or the unlinked check is off", () => {
     const keeps = withRules(rules().map((rule, index) => index === 1 ? { ...rule, deleteSourceFiles: false } : rule))
-    expect(cleanedAlone(keeps, ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
+    expect(cleanedAlone(keeps, [only("qbittorrent")], "cleanuparr-unlinked")).toBe(false)
     const stops = withRules(rules().map((rule, index) => index === 1 ? { ...rule, action: "Stop" } : rule))
-    expect(cleanedAlone(stops, ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
-    expect(cleanedAlone(withRules([]), ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
+    expect(cleanedAlone(stops, [only("qbittorrent")], "cleanuparr-unlinked")).toBe(false)
+    expect(cleanedAlone(withRules([]), [only("qbittorrent")], "cleanuparr-unlinked")).toBe(false)
     const base = settings()
     const off = {
       ...base,
@@ -159,7 +165,7 @@ describe("seed cleanups", () => {
         unlinkedConfig: { enabled: false, targetCategory: "cleanuparr-unlinked" }
       }))
     }
-    expect(cleanedAlone(off, ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
+    expect(cleanedAlone(off, [only("qbittorrent")], "cleanuparr-unlinked")).toBe(false)
   })
 
   describe("with Transmission", () => {
@@ -173,7 +179,7 @@ describe("seed cleanups", () => {
       }
     }
     const cleaned = (torrents: ReadonlyArray<SeedingTorrent>, client: "qbittorrent" | "transmission") =>
-      seedCleanups({ client, settings: transmission(), torrents, nextRunAt: undefined, now })
+      seedCleanups({ client: only(client), settings: transmission(), torrents, nextRunAt: undefined, now })
 
     it("the rules read are those of the home's download client, as Cleanuparr names its type", () => {
       expect(cleaned([torrent()], "transmission")).toHaveLength(1)
@@ -181,7 +187,13 @@ describe("seed cleanups", () => {
       expect(cleaned([torrent()], "qbittorrent")).toEqual([])
       expect(run([torrent()], { settings: settings() })).toHaveLength(1)
       expect(
-        seedCleanups({ client: "transmission", settings: settings(), torrents: [torrent()], nextRunAt: undefined, now })
+        seedCleanups({
+          client: only("transmission"),
+          settings: settings(),
+          torrents: [torrent()],
+          nextRunAt: undefined,
+          now
+        })
       )
         .toEqual([])
     })
@@ -206,18 +218,114 @@ describe("seed cleanups", () => {
           clients: base.clients.map((cleaned) => ({ ...cleaned, downloadClientTypeName: typeName }))
         }
         const planned = (torrents: ReadonlyArray<SeedingTorrent>, of: "qbittorrent" | "deluge" | "rtorrent" = client) =>
-          seedCleanups({ client: of, settings: theirs, torrents, nextRunAt: undefined, now })
+          seedCleanups({ client: only(of), settings: theirs, torrents, nextRunAt: undefined, now })
         expect(planned([torrent()])).toHaveLength(1)
         expect(planned([torrent()], "qbittorrent")).toEqual([])
         expect(planned([torrent({ tags: "keep" })])).toHaveLength(1)
         expect(planned([torrent({ category: "keep" })])).toEqual([])
-        expect(unlinkedCategory(theirs, client)).toBe("cleanuparr-unlinked")
+        expect(unlinkedCategory(theirs, only(client))).toBe("cleanuparr-unlinked")
       }
     })
 
     it("the category of torrents no hardlink holds is its client's", () => {
-      expect(unlinkedCategory(transmission(), "transmission")).toBe("cleanuparr-unlinked")
-      expect(unlinkedCategory(transmission(), "qbittorrent")).toBeUndefined()
+      expect(unlinkedCategory(transmission(), only("transmission"))).toBe("cleanuparr-unlinked")
+      expect(unlinkedCategory(transmission(), only("qbittorrent"))).toBeUndefined()
     })
+  })
+
+  describe("with several qBittorrents", () => {
+    const vpn = settings().clients[0]!
+    /** Cleanuparr's two: the VPN's, and one that keeps everything for a year. */
+    const both = (addresses?: ReadonlyArray<readonly [string, string]>) => ({
+      ...settings(),
+      clients: [vpn, {
+        ...vpn,
+        downloadClientId: "second",
+        seedingRules: vpn.seedingRules.map((rule) => ({ ...rule, maxSeedTime: 8760 }))
+      }],
+      ...(addresses === undefined ? {} : { addresses: new Map(addresses) })
+    })
+    const at = (address: string | undefined, alone = false): CleanedClient => ({
+      service: "qbittorrent",
+      address,
+      alone
+    })
+    const planned = (settings: Parameters<typeof seedCleanups>[0]["settings"], client: CleanedClient) =>
+      seedCleanups({ client, settings, torrents: [torrent()], nextRunAt: undefined, now }).map((cleanup) =>
+        (cleanup.at! - now) / hour
+      )
+
+    it("each is cleaned by the rules Cleanuparr has for its address; at no address it knows, by none", () => {
+      const read = both([[vpn.downloadClientId!, "vpn:8080"], ["second", "seedbox.example:443/qbt"]])
+      expect(planned(read, at("vpn:8080"))).toEqual([2160])
+      expect(planned(read, at("seedbox.example:443/qbt"))).toEqual([8760])
+      expect(planned(read, at("other:8080"))).toEqual([])
+      expect(planned(read, at(undefined))).toEqual([])
+      // The home's only one, but Cleanuparr has two: its address tells which too.
+      expect(planned(read, at("vpn:8080", true))).toEqual([2160])
+      // Cleanuparr's addresses not read: no rule is sure to be its own.
+      expect(planned(both(), at("vpn:8080"))).toEqual([])
+    })
+
+    it("two at home and one in Cleanuparr: the one at its address alone", () => {
+      const read = { ...settings(), addresses: new Map([[vpn.downloadClientId!, "vpn:8080"]]) }
+      expect([planned(read, at("vpn:8080")), planned(read, at("seedbox:8080"))]).toEqual([[2160], []])
+      expect(unlinkedCategory(read, at("seedbox:8080"))).toBeUndefined()
+    })
+
+    it("Transmission and rTorrent: the path of their RPC, written by one program alone, doesn't tell them apart", () => {
+      const matched = (service: SeedingClientService, typeName: string, theirs: string, ours: string) =>
+        unlinkedCategory({
+          ...settings(),
+          clients: [{ ...vpn, downloadClientTypeName: typeName }],
+          addresses: new Map([[vpn.downloadClientId!, theirs]])
+        }, { service, address: ours, alone: false }) !== undefined
+      const transmission = (theirs: string, ours: string) => matched("transmission", "Transmission", theirs, ours)
+      expect(transmission("transmission:9091/transmission", "transmission:9091")).toBe(true)
+      expect(transmission("transmission:9091/transmission", "transmission:9091/transmission/rpc")).toBe(true)
+      expect(transmission("seedbox:443/me/transmission", "seedbox:443/me")).toBe(true)
+      expect(transmission("transmission:9091/transmission", "transmission:9092")).toBe(false)
+      expect(transmission("seedbox:443/me/transmission", "seedbox:443/you")).toBe(false)
+      const rtorrent = (theirs: string, ours: string) => matched("rtorrent", "rTorrent", theirs, ours)
+      expect(rtorrent("rtorrent:8000/RPC2", "rtorrent:8000")).toBe(true)
+      expect(rtorrent("rtorrent:8000/RPC2", "other:8000")).toBe(false)
+    })
+
+    it.effect("Cleanuparr's addresses are read only when needed, and nothing else of its clients is kept", () =>
+      Effect.gen(function*() {
+        const asked: Array<string> = []
+        const answers: Readonly<Record<string, unknown>> = {
+          "/api/configuration/download_cleaner": fixture("cleanuparr/download-cleaner.json"),
+          "/api/configuration/download_client": {
+            clients: [
+              {
+                id: vpn.downloadClientId,
+                name: "qBittorrent VPN",
+                host: "http://VPN:8080/",
+                urlBase: "",
+                username: "admin",
+                password: "hunter2"
+              },
+              { id: "second", host: "https://seedbox.example", urlBase: "/qbt/" },
+              { id: "none", host: null }
+            ]
+          }
+        }
+        const reads: Parameters<typeof readCleaning>[0] = {
+          read: (read) =>
+            Effect.sync(() => {
+              asked.push(read.path)
+              return Schema.decodeUnknownOption(read.schema as Schema.Codec<never>)(answers[read.path])
+            })
+        }
+        expect(Option.getOrThrow(yield* readCleaning(reads, [at("vpn:8080", true)])).addresses).toBeUndefined()
+        expect(asked).toEqual(["/api/configuration/download_cleaner"])
+        const read = Option.getOrThrow(yield* readCleaning(reads, [at("vpn:8080"), at("seedbox.example:443/qbt")]))
+        expect([...read.addresses!]).toEqual([
+          [vpn.downloadClientId, "vpn:8080"],
+          ["second", "seedbox.example:443/qbt"]
+        ])
+        expect(JSON.stringify([...read.addresses!])).not.toContain("hunter2")
+      }))
   })
 })

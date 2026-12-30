@@ -153,6 +153,16 @@ export const seedItems = (
   zone: string,
   frees: ReadonlyMap<string, number>
 ): ReadonlyArray<UpcomingItem> => {
+  // A torrent several clients have gives its space back once, with the last of its cleanups.
+  const lastOf = new Map<string, SeedCleanup>()
+  for (const cleanup of cleanups) {
+    const hash = cleanup.torrent.hash.toLowerCase()
+    if ((lastOf.get(hash)?.at ?? -Infinity) <= (cleanup.at ?? Infinity)) lastOf.set(hash, cleanup)
+  }
+  const freedBy = (cleanup: SeedCleanup) => {
+    const hash = cleanup.torrent.hash.toLowerCase()
+    return lastOf.get(hash) === cleanup ? frees.get(hash) ?? 0 : 0
+  }
   const weeks = new Map<string, Array<SeedCleanup>>()
   for (const cleanup of cleanups) {
     if (cleanup.atOnce) continue
@@ -163,7 +173,7 @@ export const seedItems = (
   }
   return [...weeks].map(([week, members]): UpcomingItem => {
     const dates = members.flatMap((member) => member.at === undefined ? [] : [member.at])
-    const freed = members.reduce((sum, member) => sum + (frees.get(member.torrent.hash.toLowerCase()) ?? 0), 0)
+    const freed = members.reduce((sum, member) => sum + freedBy(member), 0)
     return {
       id: `seed-${week}`,
       kind: "seedCleanup",

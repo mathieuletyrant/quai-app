@@ -23,7 +23,7 @@ import { rtorrentClient } from "@quai/domain/integrations/rtorrent.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixture } from "../fixtures.ts"
-import { ctx } from "./clients.ts"
+import { alone, ctx } from "./clients.ts"
 
 const recorded = <A>(read: Read<A>, path: string) => readBody(read, JSON.stringify(fixture(path)))
 
@@ -371,7 +371,7 @@ describe("why a download client behind the VPN isn't connectable", () => {
     Effect.gen(function*() {
       const asked: Array<string> = []
       const why = notConnectableWhy(readsOf(both, asked))
-      expect(yield* why(qbittorrentClient, ["qbittorrent", "gluetun"])).toEqual(
+      expect(yield* why(alone(qbittorrentClient), ["qbittorrent", "gluetun"])).toEqual(
         "Gluetun forwards port 51413, qBittorrent listens on 6881."
       )
       expect(asked.sort()).toEqual(["gluetun /v1/portforward", "qbittorrent /api/v2/app/preferences"])
@@ -382,11 +382,12 @@ describe("why a download client behind the VPN isn't connectable", () => {
       const before = (path: string) =>
         readsOf({ [forwardedPortBeforeRead.path]: path, [listenPortRead.path]: "qbittorrent/preferences.json" })
       const reached = ["qbittorrent", "gluetun"] as const
-      expect(yield* notConnectableWhy(before("gluetun/portforwarded-before.json"))(qbittorrentClient, reached)).toEqual(
-        "Gluetun forwards port 51413, qBittorrent listens on 6881."
-      )
+      expect(yield* notConnectableWhy(before("gluetun/portforwarded-before.json"))(alone(qbittorrentClient), reached))
+        .toEqual(
+          "Gluetun forwards port 51413, qBittorrent listens on 6881."
+        )
       expect(
-        yield* notConnectableWhy(before("gluetun/portforwarded-before-several.json"))(qbittorrentClient, reached)
+        yield* notConnectableWhy(before("gluetun/portforwarded-before-several.json"))(alone(qbittorrentClient), reached)
       ).toEqual("Gluetun forwards port 51413, qBittorrent listens on 6881.")
       expect(Option.map(yield* readForwardedPort(readsOf({})), forwardedPortOf)).toEqual(Option.none())
     }))
@@ -395,8 +396,16 @@ describe("why a download client behind the VPN isn't connectable", () => {
     Effect.gen(function*() {
       const asked: Array<string> = []
       const why = notConnectableWhy(readsOf(both, asked))
-      expect(yield* why(qbittorrentClient, ["qbittorrent"])).toBeUndefined()
-      expect(yield* why(rtorrentClient, ["rtorrent", "gluetun"])).toBeUndefined()
+      expect(yield* why(alone(qbittorrentClient), ["qbittorrent"])).toBeUndefined()
+      expect(yield* why(alone(rtorrentClient), ["rtorrent", "gluetun"])).toBeUndefined()
+      expect(asked).toEqual([])
+    }))
+
+  it.effect("a client on another server isn't behind the home's VPN: nothing asked, nothing said", () =>
+    Effect.gen(function*() {
+      const asked: Array<string> = []
+      const seedbox = { ...alone(qbittorrentClient), filesOnAnotherServer: true }
+      expect(yield* notConnectableWhy(readsOf(both, asked))(seedbox, ["qbittorrent", "gluetun"])).toBeUndefined()
       expect(asked).toEqual([])
     }))
 
@@ -404,17 +413,17 @@ describe("why a download client behind the VPN isn't connectable", () => {
     Effect.gen(function*() {
       const reached = ["qbittorrent", "gluetun"] as const
       const onlyGluetun = readsOf({ [forwardedPortRead.path]: "gluetun/portforward.json" })
-      expect(yield* notConnectableWhy(onlyGluetun)(qbittorrentClient, reached)).toBeUndefined()
+      expect(yield* notConnectableWhy(onlyGluetun)(alone(qbittorrentClient), reached)).toBeUndefined()
       const onlyClient = readsOf({ [listenPortRead.path]: "qbittorrent/preferences.json" })
-      expect(yield* notConnectableWhy(onlyClient)(qbittorrentClient, reached)).toBeUndefined()
+      expect(yield* notConnectableWhy(onlyClient)(alone(qbittorrentClient), reached)).toBeUndefined()
       const away = { read: () => Effect.fail(new HomeOffline({ message: "away" })) } as unknown as HomeReads["Service"]
-      expect(yield* notConnectableWhy(away)(qbittorrentClient, reached)).toBeUndefined()
+      expect(yield* notConnectableWhy(away)(alone(qbittorrentClient), reached)).toBeUndefined()
     }))
 
   it.effect("the Not connectable alert says it after the client's own words, only while peers don't reach it", () =>
     Effect.gen(function*() {
       const asked: Array<string> = []
-      const connection = yield* downloadClientConnection(qbittorrentClient, notConnectableWhy(readsOf(both, asked)))
+      const connection = yield* downloadClientConnection("qbittorrent", notConnectableWhy(readsOf(both, asked)))
       const context = alertCtx(defaultAlertSettings, ["qbittorrent", "gluetun"])
       const watcher = connection.alertWatcher!
       const [watch] = watcher.watches(context)

@@ -12,8 +12,8 @@ const unsure = (service: "radarr" | "qbittorrent"): SeedingOnly => ({ items: [],
 describe("Free up space, worked out", () => {
   it("a service that didn't answer: the titles before, since the first check it missed", () => {
     const first = carryOverSeedingOnly(
-      { list: listed, reached: true },
-      { list: unsure("radarr"), reached: true },
+      { list: listed, clients: ["qbittorrent"] },
+      { list: unsure("radarr"), clients: ["qbittorrent"] },
       { startedAt: 600_000, why: "check" }
     )
     expect(first.list).toEqual({
@@ -21,23 +21,25 @@ describe("Free up space, worked out", () => {
       unavailable: ["radarr"],
       unavailableSince: [{ service: "radarr", since: 600 }]
     })
-    const second = carryOverSeedingOnly(first, { list: unsure("radarr"), reached: true }, {
+    const second = carryOverSeedingOnly(first, { list: unsure("radarr"), clients: ["qbittorrent"] }, {
       startedAt: 1_500_000,
       why: "check"
     })
     expect(second.list.unavailableSince).toEqual([{ service: "radarr", since: 600 }])
     // Answering again: what it lists now, nothing kept.
-    expect(carryOverSeedingOnly(second, { list: listed, reached: true }, { startedAt: 2_400_000, why: "check" }))
+    expect(
+      carryOverSeedingOnly(second, { list: listed, clients: ["qbittorrent"] }, { startedAt: 2_400_000, why: "check" })
+    )
       .toEqual({
         list: listed,
-        reached: true
+        clients: ["qbittorrent"]
       })
   })
 
   it("after a removal: no title kept, the one removed may be among them", () => {
     const after = carryOverSeedingOnly(
-      { list: listed, reached: true },
-      { list: unsure("radarr"), reached: true },
+      { list: listed, clients: ["qbittorrent"] },
+      { list: unsure("radarr"), clients: ["qbittorrent"] },
       { startedAt: 600_000, why: "change" }
     )
     expect(after.list).toEqual({ ...unsure("radarr"), unavailableSince: [{ service: "radarr", since: 600 }] })
@@ -46,11 +48,11 @@ describe("Free up space, worked out", () => {
   it("qBittorrent no longer reached: nothing kept", () => {
     const none: SeedingOnly = { items: [], sizeBytes: 0, unavailable: [] }
     expect(
-      carryOverSeedingOnly({ list: listed, reached: true }, { list: none, reached: false }, {
+      carryOverSeedingOnly({ list: listed, clients: ["qbittorrent"] }, { list: none, clients: [] }, {
         startedAt: 600_000,
         why: "check"
       })
     )
-      .toEqual({ list: none, reached: false })
+      .toEqual({ list: none, clients: [] })
   })
 })

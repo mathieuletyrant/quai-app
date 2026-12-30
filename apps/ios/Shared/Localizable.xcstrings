@@ -2624,6 +2624,16 @@
         }
       }
     },
+    "A second download client of the same kind, a seedbox say: add it on Quai Home's Services page, and it has its own name here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un deuxième client de téléchargement du même type, une seedbox par exemple : ajoutez-le sur la page Services de Quai Home, il a son propre nom ici."
+          }
+        }
+      }
+    },
     "A Seerr user" : {
       "localizations" : {
         "fr" : {
@@ -11899,6 +11909,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Essayer la maison de démo"
+          }
+        }
+      }
+    },
+    "Two qBittorrents, or more" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux qBittorrent, ou plus"
           }
         }
       }

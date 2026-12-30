@@ -1,10 +1,15 @@
 import {
   type DockerSetup,
+  DownloadClientService,
+  type EnvironmentSetting,
   type HomeProtocol,
-  journalSourceNames,
+  instanceIdsOf,
+  instanceName,
+  MediaServerService,
   type ServiceCheck,
   type ServiceSetup,
-  takesLogin
+  takesLogin,
+  variableOf
 } from "@quai/api"
 import { tell, type TextKey } from "../text.ts"
 
@@ -35,25 +40,60 @@ export const serviceGroups: ReadonlyArray<
     title: "services.group.library",
     services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"]
   },
-  {
-    title: "services.group.downloads",
-    services: ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd", "nzbget"]
-  },
-  { title: "services.group.mediaServers", services: ["jellyfin", "plex", "silo"] },
+  { title: "services.group.downloads", services: DownloadClientService.literals },
+  { title: "services.group.mediaServers", services: MediaServerService.literals },
   { title: "services.group.vpn", services: ["gluetun"] }
 ]
 
 /** The services by group, each group in its own order; a group none of them is in is left out. */
-export const groupedServices = (list: ReadonlyArray<ServiceSetup>) =>
+export const groupedServices = (setups: ReadonlyArray<ServiceSetup>) =>
   serviceGroups
     .map((group) => ({
       title: tell(group.title),
-      setups: group.services.flatMap((service) => list.filter((setup) => setup.service === service))
+      setups: group.services.flatMap((service) => setups.filter((setup) => setup.service === service))
     }))
     .filter((group) => group.setups.length > 0)
 
+/** An instance's name (GLOSSARY): the user's, else its service's with its number. */
+export const setupName = (setup: Pick<ServiceSetup, "id" | "instance">) => instanceName(setup.id, setup.instance?.name)
+
+/**
+ * Another instance (GLOSSARY) of each download client of `setups` that is set, ready to be set up:
+ * under its first free number, so the others keep theirs. None once a client has all it can.
+ */
+export const nextInstances = (setups: ReadonlyArray<ServiceSetup>): ReadonlyArray<ServiceSetup> =>
+  DownloadClientService.literals.flatMap((service): ReadonlyArray<ServiceSetup> => {
+    const instances = setups.filter((setup) => setup.service === service)
+    if (instances.length === 0 || instances.some((setup) => setup.source === "none")) return []
+    const id = instanceIdsOf(service).find((free) => !instances.some((setup) => setup.id === free))
+    return id === undefined ? [] : [{
+      service,
+      id,
+      source: "none",
+      hasSecret: false,
+      instance: { filesOnAnotherServer: false },
+      instanceFromEnvironment: [],
+      accessHeaderNames: [],
+      accessHeadersFromEnvironment: false,
+      web: {},
+      webFromEnvironment: []
+    }]
+  })
+
+/** What a setting Quai Home's environment holds says under it: the variable to change. None for one this page sets. */
+export const setByVariableHint = (setup: ServiceSetup, setting: EnvironmentSetting) => {
+  const environmentSettings: ReadonlyArray<EnvironmentSetting> = [
+    ...setup.instanceFromEnvironment,
+    ...setup.webFromEnvironment,
+    ...(setup.accessHeadersFromEnvironment ? ["accessHeaders"] as const : [])
+  ]
+  return environmentSettings.includes(setting)
+    ? tell("services.setByVariable", { variable: variableOf(setup.id, setting) })
+    : undefined
+}
+
 /** Docker's line on the Services page: not set, why it doesn't answer, or the services whose container it found. */
-export const dockerLine = (docker: DockerSetup) =>
+export const dockerLine = (docker: DockerSetup, setups: ReadonlyArray<ServiceSetup> = []) =>
   docker.state === "notSet"
     ? tell("services.docker.notSet")
     : docker.state === "notAnswering"
@@ -61,5 +101,5 @@ export const dockerLine = (docker: DockerSetup) =>
     : docker.services.length === 0
     ? tell("services.docker.noContainer")
     : tell("services.docker.containers", {
-      services: docker.services.map((service) => journalSourceNames[service]).join(", ")
+      services: docker.services.map((id) => setupName(setups.find((setup) => setup.id === id) ?? { id })).join(", ")
     })

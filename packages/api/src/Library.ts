@@ -320,7 +320,9 @@ export const TitleTorrents = Schema.Struct({
   /** The ones Radarr or Sonarr imported from first, then their cross-seeds. */
   torrents: Schema.Array(TitleTorrent),
   /** The download clients that didn't answer: their torrents are missing. */
-  unavailable: Schema.Array(DownloadClientService)
+  unavailable: Schema.Array(DownloadClientService),
+  /** The names of those that didn't answer, when one of them is an instance with its own (GLOSSARY: Instance). */
+  unavailableNames: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "TitleTorrents" })
 export type TitleTorrents = typeof TitleTorrents.Type
 

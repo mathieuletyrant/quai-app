@@ -33,6 +33,15 @@ Transmission, Deluge, rTorrent, SABnzbd, NZBGet, Jellyfin, Plex, Silo, Seerr, Re
 Gluetun, Bazarr, Spotarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
+**Instance**. One of several of the same **service** in a home, such as its second qBittorrent: it has its own
+address and login or key, and a name that tells it from the others. A service the home has once has one
+instance, and the app never says the word for it. Of a **download client** only, for now, nine at most. The first keeps its
+service's id (`qbittorrent`); the next ones are numbered (`qbittorrent-2`), and keep their number when one before
+them is removed. Its name is the one given to it, else its service's with that number (*qBittorrent 2*); two never share
+a name or an address. In the app each has its row on the Services screen, its **service tile**, its Restart and its alerts.
+In French: *Instance*.
+_Avoid_: copy, duplicate, server (a **media server** is a service), container (what an instance runs in)
+
 **Container** (`ServiceContainer`, `apps/home/src/Containers.ts`). What Docker runs a **service** in. Quai Home finds
 a service's from its address: the one container the address's host names, by its name, its Compose service, an alias or
 its address on a Docker network. None for a host two containers answer to, for a container two services' addresses name,
@@ -40,6 +49,12 @@ and for one another container goes out through. Docker is asked at `QUAI_DOCKER_
 the list of containers and a restart, never Docker's socket itself; not set, no service has a container. The domain
 hears which services have one, never a container's name: one gone since it was listed is said without it.
 _Avoid_: docker (that is what runs it), pod, instance
+
+**Files on another server** (`filesOnAnotherServer`). What is said of a **download client**'s **instance** whose
+files aren't on the home's disks, such as a seedbox. Its downloads are followed and its torrents are in **Transfers**, but nothing it
+has counts as space: neither in **Free up space** nor in the **space back**. Off at first.
+In French: *Fichiers sur un autre serveur*.
+_Avoid_: remote (as in the remote control of a player), seedbox (one kind of such a server)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
 service that downloads what Radarr and Sonarr grab: qBittorrent, Transmission, Deluge or rTorrent,
@@ -346,7 +361,7 @@ unchecked is what is kept, so a new tracker shows by itself. The last one checke
 removed. Another view of the tile keeps them. With a Quai Home from 3.57.0. In French: *Afficher*.
 _Avoid_: filter, customize, columns
 
-**Service tile** (`ServiceTile`, `services:radarr`). One service on the Home, a view of the Services tile: a
+**Service tile** (`ServiceTile`, `services:radarr`). One service, or one **instance** of it (`services:qbittorrent-2`), on the Home, a view of the Services tile: a
 small tile in the service's color with its version (the later one it can be updated to, in green with an arrow),
 one figure and two lines more, from what the service says of itself (`ServiceFigure`: Radarr's movies, wanted
 and size; a download client's torrents, seeding and size; a media server's movies, series and episodes…). None
@@ -395,7 +410,7 @@ place of the speeds; the speeds alone are its other view (**Tile gallery**), and
 tile (**Follow**). It opens the screen of the same name: every torrent of the download
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its
-speeds, the time left, its size, its ratio, its tracker, and its client in a home with several;
+speeds, the time left, its size, its ratio, its tracker, and its client in a home with several (the same torrent in two **instances** is two rows);
 shown all, or those downloading, seeding or *stopped* (paused or in error); searched by name or
 tracker; sorted by activity
 (what comes down first, then what goes up) until the iPhone chooses another order; followed too.
@@ -864,7 +879,8 @@ go: their torrents leave the download client with their files. Opened from Stora
 only seeds, whatever the free space), from the Home's large Storage tile, whichever its view (a line under it, the same while) and from a Disk low alert. Quai Home works it out when it is read and keeps it 15 minutes (its
 *check*, whose time the sheet shows); a pull, and a removal, work it out again. A
 worked-out list: Radarr or Sonarr not answering keeps the titles of the check before, with since when
-(none right after a removal); without a download client, nothing is listed.
+(none right after a removal); without a download client, nothing is listed. A torrent two **instances** have leaves
+both; the space is promised only when each instance answered. One whose *files are on another server* is left out.
 A tool, not a fix: nothing notifies.
 _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 
@@ -1259,7 +1275,9 @@ queue once it has enough strikes.
 _Avoid_: removal planned, planned removal, strike
 
 **Seed cleanup**. Cleanuparr's download cleaner taking a finished torrent out of the download client once it
-has seeded long enough (or reached its ratio), with its files.
+has seeded long enough (or reached its ratio), with its files. Its rules are set for one of Cleanuparr's download
+clients: with several **instances** in the home, that client is told by its address, the same in Quai and in Cleanuparr; none
+with it, no date is said.
 _Avoid_: stuck removal (that is the queue cleaner)
 
 **Space back**. When a title's room on the disk really comes back: once its last *copy* is gone,
@@ -1326,6 +1344,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | What's new / Journal / Report | Nouveautés / Journal / Rapport |
 | Quality profile / Folder / Series type / Next seasons | Profil de qualité / Dossier / Type de série / Prochaines saisons |
 | Download client / indexer / custom format | Client de téléchargement / indexeur / format personnalisé |
+| Instance / Files on another server | Instance / Fichiers sur un autre serveur |
 | Flow / Step / Event / Action | Flux / Étape / Événement / Action |
 | Notify me when / Quiet | Me prévenir quand / Silencieux |
 | Appearance / Theme / Custom color / Posters | Apparence / Thème / Couleur personnalisée / Affiches |

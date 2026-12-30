@@ -68,7 +68,7 @@ extension Connection {
     func act(_ action: Components.Schemas.TorrentAction, on torrent: Components.Schemas.Torrent) async throws {
         guard let client = Components.Schemas.TorrentRef.ClientPayload(rawValue: torrent.client.rawValue) else { return }
         _ = try await requiredClient()
-            .actOnTorrent(path: .init(action: action), body: .json(.init(client: client, hash: torrent.hash))).noContent
+            .actOnTorrent(path: .init(action: action), body: .json(.init(client: client, instance: torrent.instance?.id, hash: torrent.hash))).noContent
         await loadTorrents()
     }
 
@@ -114,8 +114,8 @@ extension Connection {
 
     /// Docker restarts the service's container (GLOSSARY: Restart): answered once it has, the service is asked
     /// again, and its row restarts until it answers.
-    func restart(_ service: Components.Schemas.Service) async throws {
-        _ = try await requiredClient().restartService(path: .init(service: service)).noContent
+    func restart(_ item: ServiceState) async throws {
+        _ = try await requiredClient().restartService(path: .init(service: item.id)).noContent
         await loadServices(now: true)
     }
 
@@ -136,13 +136,20 @@ extension Connection {
         return names.filter { alerts?.services?.contains($0.0) ?? false }
     }
 
+    /// The home's instances (GLOSSARY) of a service, once its services are read.
+    private func instances(of service: Components.Schemas.Service) -> [ServiceState] {
+        services?.items.filter { $0.service.rawValue == service.rawValue } ?? []
+    }
+
     /// The home's download client, by its name; in general words with several of them (a torrent is in
     /// one, Quai Home knows which) or when not known yet (the alerts not read).
     var downloadClientName: String {
         let reached = seedingClientsReached
         switch reached.count {
         case 0: return String(localized: "the download client")
-        case 1: return reached[0].1
+        case 1:
+            let instances = instances(of: reached[0].0)
+            return instances.count > 1 ? String(localized: "their download client") : instances.first?.name ?? reached[0].1
         default: return String(localized: "their download client")
         }
     }

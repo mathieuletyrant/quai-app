@@ -1,8 +1,15 @@
-import { HomeProtocol, type ServiceSetup } from "@quai/api"
-import { takesLogin } from "@quai/api"
+import { HomeProtocol, type InstanceId, instanceIdsOf, serviceOf, type ServiceSetup, takesLogin } from "@quai/api"
 import { afterEach, describe, expect, it } from "vitest"
 import { showIn } from "../text.ts"
-import { checkLabel, dockerLine, groupedServices, serviceGroups } from "./services.ts"
+import {
+  checkLabel,
+  dockerLine,
+  groupedServices,
+  nextInstances,
+  serviceGroups,
+  setByVariableHint,
+  setupName
+} from "./services.ts"
 
 afterEach(() => showIn("en"))
 
@@ -43,6 +50,8 @@ describe("a service's check, as the Services page says it", () => {
 describe("the Services page's groups", () => {
   const setup = (service: HomeProtocol.HomeService): ServiceSetup => ({
     service,
+    id: service,
+    instanceFromEnvironment: [],
     source: "none",
     hasSecret: false,
     accessHeaderNames: [],
@@ -86,3 +95,72 @@ describe("Docker's line on the Services page", () => {
     expect(dockerLine({ state: "answering", services: ["sonarr"] })).toBe("Connecté · conteneurs trouvés\u00a0: Sonarr")
   })
 })
+
+describe("a download client's instances", () => {
+  const setup = (id: InstanceId, changed: Partial<ServiceSetup> = {}): ServiceSetup => ({
+    service: serviceOf(id) as HomeProtocol.HomeService,
+    id,
+    source: "saved",
+    hasSecret: false,
+    instanceFromEnvironment: [],
+    accessHeaderNames: [],
+    accessHeadersFromEnvironment: false,
+    web: {},
+    webFromEnvironment: [],
+    ...changed
+  })
+  const next = (...setups: ReadonlyArray<ServiceSetup>) => nextInstances(setups).map((one) => one.id)
+
+  it("another one is offered for each client that is set, under its first free number", () => {
+    expect(next(setup("radarr"), setup("qbittorrent"), setup("deluge", { source: "environment" }))).toEqual([
+      "qbittorrent-2",
+      "deluge-2"
+    ])
+    expect(next(setup("qbittorrent"), setup("qbittorrent-3"))).toEqual(["qbittorrent-2"])
+    expect(next(setup("qbittorrent", { source: "none" }))).toEqual([])
+    expect(next(...instanceIdsOf("qbittorrent").map((id) => setup(id)))).toEqual([])
+    expect(next()).toEqual([])
+  })
+
+  it("is listed after the first, under its name, else its number", () => {
+    const [group] = groupedServices([
+      setup("qbittorrent"),
+      setup("qbittorrent-2", { instance: seedbox }),
+      setup("deluge-2")
+    ])
+    expect(group?.setups.map(setupName)).toEqual(["qBittorrent", "Seedbox", "Deluge 2"])
+    const docker = { state: "answering", services: ["radarr", "qbittorrent-2"] } as const
+    expect(dockerLine(docker, group!.setups)).toContain("Radarr, Seedbox")
+    expect(dockerLine(docker)).toContain("Radarr, qBittorrent 2")
+  })
+
+  it("a setting the environment holds names the variable to change, under its number; one this page sets, none", () => {
+    const allFromEnvironment = {
+      instanceFromEnvironment: ["name", "filesOnAnotherServer"],
+      webFromEnvironment: ["webUrl", "publicUrl"],
+      accessHeadersFromEnvironment: true
+    } as const
+    const variablesNamed = (serviceSetup: ServiceSetup) =>
+      (["name", "filesOnAnotherServer", "webUrl", "publicUrl", "accessHeaders"] as const)
+        .map((setting) => setByVariableHint(serviceSetup, setting)?.match(/QUAI_\w+/)?.[0])
+    expect(variablesNamed(setup("qbittorrent", allFromEnvironment))).toEqual([
+      "QUAI_QBITTORRENT_NAME",
+      "QUAI_QBITTORRENT_FILES_ON_ANOTHER_SERVER",
+      "QUAI_QBITTORRENT_WEB_URL",
+      "QUAI_QBITTORRENT_PUBLIC_URL",
+      "QUAI_QBITTORRENT_HEADERS"
+    ])
+    expect(variablesNamed(setup("qbittorrent-2", { webFromEnvironment: ["publicUrl"] }))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "QUAI_QBITTORRENT_2_PUBLIC_URL",
+      undefined
+    ])
+    expect(setByVariableHint(setup("radarr", { accessHeadersFromEnvironment: true }), "accessHeaders")).toBe(
+      "Set by QUAI_RADARR_HEADERS on Quai Home: change it there."
+    )
+  })
+})
+
+const seedbox = { name: "Seedbox", filesOnAnotherServer: true }

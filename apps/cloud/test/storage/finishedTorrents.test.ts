@@ -2,12 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { onlyTorrents } from "@quai/domain/storage/Copies.ts"
-import {
-  allFinished,
-  answeredTorrents,
-  FinishedTorrents,
-  silentClients
-} from "@quai/domain/storage/FinishedTorrents.ts"
+import { TorrentReader } from "@quai/domain/storage/TorrentReader.ts"
 import { Effect, Option } from "effect"
 import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
 import { TestApp } from "../testApp.ts"
@@ -40,17 +35,17 @@ const homeWith = (options: FakeHomeOptions, overrides: Readonly<Record<string, R
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: ["qbittorrent"], answer: recordedHome(routes, overrides), ...options })
     yield* home.connect
-    const finishedTorrents = yield* FinishedTorrents
-    const finished = yield* finishedTorrents.read(seedingClientsOf(yield* (yield* HomeReads).services))
-    return { home, finishedTorrents, finished }
+    const torrentReader = yield* TorrentReader
+    const finishedTorrents = yield* torrentReader.finishedTorrents(seedingClientsOf(yield* (yield* HomeReads).home))
+    return { home, torrentReader, finishedTorrents }
   })
 
 describe("the home's finished torrents", () => {
   it.effect("their files on the disk, and who else holds them", () =>
     Effect.gen(function*() {
-      const { finished, finishedTorrents } = yield* homeWith({ disk })
-      expect(silentClients(finished)).toEqual([])
-      const onDisk = yield* finishedTorrents.onDisk(finished)
+      const { finishedTorrents, torrentReader } = yield* homeWith({ disk })
+      expect(finishedTorrents.silent).toEqual([])
+      const onDisk = yield* torrentReader.filesOnDisk(finishedTorrents)
       expect(onDisk.copies().map((set) => [set.torrents.map((one) => one.hash), onlyTorrents(set)])).toEqual([
         [["AA"], false],
         [["BB"], true]
@@ -60,35 +55,38 @@ describe("the home's finished torrents", () => {
 
   it.effect("a client that doesn't answer is named; the others' torrents are there, but not for sure all", () =>
     Effect.gen(function*() {
-      const { finished, finishedTorrents } = yield* homeWith({ services: ["qbittorrent", "transmission"], disk })
-      expect(silentClients(finished)).toEqual(["transmission"])
-      expect(answeredTorrents(finished).map((one) => one.hash)).toEqual(["AA", "BB"])
-      expect(Option.isNone(allFinished(finished))).toBe(true)
-      expect((yield* finishedTorrents.onDisk(finished)).copies()).toHaveLength(2)
+      const { finishedTorrents, torrentReader } = yield* homeWith({
+        services: ["qbittorrent", "transmission"],
+        disk
+      })
+      expect(finishedTorrents.silent.map((client) => client.id)).toEqual(["transmission"])
+      expect(finishedTorrents.torrents.map((one) => one.hash)).toEqual(["AA", "BB"])
+      expect(Option.isNone(finishedTorrents.all)).toBe(true)
+      expect((yield* torrentReader.filesOnDisk(finishedTorrents)).copies()).toHaveLength(2)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the downloads not mounted: each file unseen, no copies", () =>
     Effect.gen(function*() {
-      const { finished, finishedTorrents } = yield* homeWith({})
-      const onDisk = yield* finishedTorrents.onDisk(finished)
+      const { finishedTorrents, torrentReader } = yield* homeWith({})
+      const onDisk = yield* torrentReader.filesOnDisk(finishedTorrents)
       expect(onDisk.files.get("aa")).toEqual([undefined])
       expect(onDisk.copies()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a torrent whose file names don't come back isn't there", () =>
     Effect.gen(function*() {
-      const { finished, finishedTorrents } = yield* homeWith({ disk }, {
+      const { finishedTorrents, torrentReader } = yield* homeWith({ disk }, {
         "qbittorrent GET /api/v2/torrents/files": { status: 500 }
       })
-      const onDisk = yield* finishedTorrents.onDisk(finished)
+      const onDisk = yield* torrentReader.filesOnDisk(finishedTorrents)
       expect(onDisk.files.size).toBe(0)
       expect(onDisk.copies()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("no download client: nothing, and nobody silent", () =>
     Effect.gen(function*() {
-      const { finished, finishedTorrents } = yield* homeWith({ services: ["radarr"] })
-      expect(allFinished(finished)).toEqual(Option.some([]))
-      expect((yield* finishedTorrents.onDisk(finished)).copies()).toEqual([])
+      const { finishedTorrents, torrentReader } = yield* homeWith({ services: ["radarr"] })
+      expect(finishedTorrents.all).toEqual(Option.some([]))
+      expect((yield* torrentReader.filesOnDisk(finishedTorrents)).copies()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

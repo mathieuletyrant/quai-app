@@ -1,4 +1,4 @@
-import { type HomeProtocol, say } from "@quai/api"
+import { type InstanceId, say } from "@quai/api"
 import { Data, Effect, Layer, Option, PubSub, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HomeConfig } from "./Config.ts"
@@ -152,27 +152,27 @@ export const WebhookSetupLive = Layer.effectDiscard(
     const said = (error: ServiceError) => missingAfter(error) === undefined ? "" : ` (${missingAfter(error)})`
     /** Radarr or Sonarr that didn't answer the last setup: asked again every minute. */
     const unanswered = new Set<"radarr" | "sonarr">()
-    const setUp = (service: HomeProtocol.HomeService) =>
+    const setUp = (id: InstanceId) =>
       Effect.gen(function*() {
-        const configured = (yield* auth.configured).includes(service)
-        if (service === "radarr" || service === "sonarr") {
+        const configured = (yield* auth.configured).includes(id)
+        if (id === "radarr" || id === "sonarr") {
           // Not one of the home's (any more): it has no webhook to miss.
-          const again = unanswered.delete(service)
-          if (!configured) return yield* local.webhookSetup(service)
-          if (internalUrl === null) return yield* local.webhookSetup(service, urlNotSet)
-          yield* ensureWebhook(service, webhookUrl(internalUrl, service, token)).pipe(
-            Effect.tap((result) => Effect.andThen(done(service, result), local.webhookSetup(service))),
+          const again = unanswered.delete(id)
+          if (!configured) return yield* local.webhookSetup(id)
+          if (internalUrl === null) return yield* local.webhookSetup(id, urlNotSet)
+          yield* ensureWebhook(id, webhookUrl(internalUrl, id, token)).pipe(
+            Effect.tap((result) => Effect.andThen(done(id, result), local.webhookSetup(id))),
             Effect.catchTag("ServiceError", (error) => {
               const missing = missingAfter(error)
               if (missing !== undefined) {
-                return Effect.andThen(refused(service, error), local.webhookSetup(service, missing))
+                return Effect.andThen(refused(id, error), local.webhookSetup(id, missing))
               }
-              unanswered.add(service)
+              unanswered.add(id)
               // Still not answering: said once, not every minute.
-              return again ? Effect.void : refused(service, error)
+              return again ? Effect.void : refused(id, error)
             })
           )
-        } else if (service === "seerr" && configured && internalUrl !== null) {
+        } else if (id === "seerr" && configured && internalUrl !== null) {
           yield* ensureSeerrWebhook(webhookUrl(internalUrl, "seerr", token), token).pipe(
             Effect.tap((result) =>
               result === "taken"

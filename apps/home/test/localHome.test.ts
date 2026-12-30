@@ -70,6 +70,7 @@ describe("the home, answered in place", () => {
       const home = {
         homeId: key.homeId,
         services: reached,
+        instances: { qbittorrent: { address: "qbittorrent:8080" } },
         webUrls: { radarr: ["http://umbrel.local:7878", "https://radarr.example.com"] },
         trackers: []
       }

@@ -212,4 +212,56 @@ describe("HomeConfig", () => {
       expect(config.suggestedUrls).toEqual({})
       expect((yield* configFrom({})).maintainerr).toBeNull()
     }))
+
+  it.effect("a download client's instances: numbered variables, each its login or key, its name, its files, its addresses", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({
+        QUAI_QBITTORRENT_URL: "http://qbittorrent:8080",
+        QUAI_QBITTORRENT_NAME: " Local ",
+        QUAI_QBITTORRENT_2_URL: "https://seedbox.example/qbt/",
+        QUAI_QBITTORRENT_2_USERNAME: "me",
+        QUAI_QBITTORRENT_2_PASSWORD: "pw",
+        QUAI_QBITTORRENT_2_NAME: "Seedbox",
+        QUAI_QBITTORRENT_2_FILES_ON_ANOTHER_SERVER: "true",
+        QUAI_QBITTORRENT_2_WEB_URL: "http://umbrel.local:8081/",
+        QUAI_QBITTORRENT_2_HEADERS: "X-Proxy-Token: let-me-in",
+        QUAI_SABNZBD_3_URL: "http://sab:8080",
+        QUAI_SABNZBD_3_API_KEY: "k",
+        QUAI_SABNZBD_4_URL: "http://sab4:8080",
+        // Set empty, as a settings form saves it: not set.
+        QUAI_DELUGE_2_URL: "",
+        QUAI_DELUGE_2_NAME: "",
+        QUAI_DELUGE_2_FILES_ON_ANOTHER_SERVER: ""
+      })
+      expect(Object.keys(config.laterInstances)).toEqual(["qbittorrent-2", "sabnzbd-3"])
+      expect(config.laterInstances["qbittorrent-2"]).toMatchObject({
+        url: "https://seedbox.example/qbt",
+        username: "me"
+      })
+      expect(config.instances).toEqual({
+        qbittorrent: { name: "Local" },
+        "qbittorrent-2": { name: "Seedbox", filesOnAnotherServer: true }
+      })
+      expect(config.webAddresses).toEqual({ "qbittorrent-2": { webUrl: "http://umbrel.local:8081" } })
+      expect(Object.keys(config.accessHeaders)).toEqual(["qbittorrent-2"])
+      // Its address without its key: what the Services page fills in.
+      expect(config.suggestedUrls).toEqual({ "sabnzbd-4": "http://sab4:8080" })
+    }))
+
+  it.effect("two instances with one name or one address, or a yes that is no yes, stop Quai Home, naming the variables", () =>
+    Effect.gen(function*() {
+      const refused = (env: Record<string, string>) =>
+        Effect.map(Effect.flip(configFrom({ QUAI_QBITTORRENT_URL: "http://qbittorrent:8080", ...env })), String)
+      const sameAddress = yield* refused({ QUAI_QBITTORRENT_2_URL: "http://QBITTORRENT:8080/" })
+      expect(sameAddress).toContain("QUAI_QBITTORRENT_2_* has the same address as QUAI_QBITTORRENT_*")
+      expect(isSaid(sameAddress)).toBe(false)
+      expect(yield* refused({ QUAI_DELUGE_URL: "http://deluge:8112", QUAI_DELUGE_NAME: "qbittorrent" }))
+        .toContain("QUAI_DELUGE_* has the same name as QUAI_QBITTORRENT_*")
+      expect(yield* refused({ QUAI_QBITTORRENT_FILES_ON_ANOTHER_SERVER: "seedbox" }))
+        .toContain("QUAI_QBITTORRENT_FILES_ON_ANOTHER_SERVER is true or false, not \"seedbox\"")
+      // Two services may be reached at one address: a reverse proxy's, told apart by its paths or its ports.
+      expect(
+        (yield* configFrom({ QUAI_QBITTORRENT_URL: "http://nas:8080", QUAI_DELUGE_URL: "http://nas:8080" })).deluge
+      ).not.toBeNull()
+    }))
 })

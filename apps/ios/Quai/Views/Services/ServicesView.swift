@@ -3,8 +3,9 @@ import SwiftUI
 typealias ServiceState = Components.Schemas.ServiceState
 
 extension Components.Schemas.ServiceState: Identifiable {
-    var id: String { service.rawValue }
-    var name: String { ServiceLook.name(service.rawValue) }
+    /// Its instance's (GLOSSARY) when the home has several of the service: "qbittorrent-2", "Seedbox".
+    var id: String { instance?.id ?? service.rawValue }
+    var name: String { instance?.name ?? ServiceLook.name(service.rawValue) }
 
     /// "no answer since 4:31 PM", "didn't answer".
     var notAnswering: String {
@@ -73,7 +74,7 @@ extension Components.Schemas.ServicesOverview {
         func isDown(_ item: ServiceState) -> Bool { !item.answers && !item.isRestarting }
         let filled = ServiceGroup.all.compactMap { group -> ServiceGroup? in
             var group = group
-            let own = group.services.flatMap { service in listed.filter { $0.id == service } }
+            let own = group.services.flatMap { service in listed.filter { $0.service.rawValue == service } }
             group.items = own.filter(isDown) + own.filter { !isDown($0) }
             return own.isEmpty ? nil : group
         }
@@ -111,7 +112,7 @@ extension View {
 extension Asking {
     /// Has Docker restart a service's container: it takes a few seconds, what asked waits, a refusal is said.
     func restart(_ item: ServiceState, on connection: Connection) {
-        run(item.id, failing: String(localized: "\(item.name) wasn't restarted")) { try await connection.restart(item.service) }
+        run(item.id, failing: String(localized: "\(item.name) wasn't restarted")) { try await connection.restart(item) }
     }
 }
 

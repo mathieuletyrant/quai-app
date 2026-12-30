@@ -2,21 +2,21 @@
  * Taking torrents out of the download clients that have them, with their files: what Free up space
  * and Delete ask for.
  */
-import { Effect, Option } from "effect"
+import { Effect } from "effect"
 import type { HomeReads } from "../home/HomeReads.ts"
-import { canRemove, type FreeingClient, type SeedingClient, seedingClients } from "../integrations/downloadClients.ts"
-import type { Finished } from "./FinishedTorrents.ts"
+import { canRemove, type FreeingClient, type SeedingClient } from "../integrations/downloadClients.ts"
+import type { FinishedTorrents } from "./FinishedTorrents.ts"
 
 /** The download clients that have each finished torrent, by lowercase hash: one, unless two were given the same torrent. */
 export type Owners = ReadonlyMap<string, ReadonlyArray<SeedingClient>>
 export const noOwner: Owners = new Map()
 
-export const ownersOf = (finished: Finished): Owners => {
+export const ownersOf = (finishedTorrents: FinishedTorrents): Owners => {
   const owners = new Map<string, Array<SeedingClient>>()
-  for (const { client, torrents } of finished) {
-    for (const torrent of Option.getOrElse(torrents, () => [])) {
+  for (const { answer, client } of finishedTorrents.answered) {
+    for (const torrent of answer) {
       const hash = torrent.hash.toLowerCase()
-      owners.set(hash, [...(owners.get(hash) ?? []), seedingClients[client]])
+      owners.set(hash, [...(owners.get(hash) ?? []), client])
     }
   }
   return owners

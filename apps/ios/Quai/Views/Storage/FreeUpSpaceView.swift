@@ -395,7 +395,8 @@ struct SeedingTorrents: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(torrents.enumerated()), id: \.element.id) { index, torrent in
+            // By its place: a torrent two download clients have is there twice.
+            ForEach(Array(torrents.enumerated()), id: \.offset) { index, torrent in
                 if index > 0 { Rectangle().fill(Palette.separator).frame(height: 1) }
                 SeedingTorrentLines(torrent: torrent)
             }

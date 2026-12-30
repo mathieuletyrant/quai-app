@@ -21,9 +21,10 @@ extension TitleTorrents {
 
     /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.
     var unavailableLine: String? {
-        guard !unavailable.isEmpty else { return nil }
-        let names = unavailable.map { ServiceLook.name($0.rawValue) }.joined(separator: ", ")
-        return unavailable.count == 1
+        let clients = unavailableNames ?? unavailable.map { ServiceLook.name($0.rawValue) }
+        guard !clients.isEmpty else { return nil }
+        let names = clients.joined(separator: ", ")
+        return clients.count == 1
             ? String(localized: "\(names) didn't answer: the torrents it has aren't shown.")
             : String(localized: "\(names) didn't answer: the torrents they have aren't shown.")
     }

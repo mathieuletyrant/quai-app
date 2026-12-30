@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { AlertKind, AlertSettings } from "./Activity.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
-import { Service } from "./Service.ts"
+import { Service, ServiceInstance } from "./Service.ts"
 
 /**
  * Alerts: something wrong that may last (a service down, the disk filling up, a problem Radarr
@@ -48,6 +48,8 @@ export const ActiveAlert = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   /** The service it's about; absent when it's about the home itself (the media disk). */
   source: Schema.optionalKey(AlertService),
+  /** Which of the home's instances of that service; absent for its first, unnamed. */
+  instance: Schema.optionalKey(ServiceInstance),
   /** Epoch milliseconds. */
   since: Schema.Finite,
   /** Its buttons; absent when it has none, and from an older Cloud. */

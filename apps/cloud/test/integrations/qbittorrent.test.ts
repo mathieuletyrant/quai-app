@@ -15,9 +15,10 @@ import { Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { fixture } from "../fixtures.ts"
 import { download } from "../flows/helpers.ts"
+import { alone } from "./clients.ts"
 
-const qbittorrent = downloadProgress(qbittorrentClient)
-const qbittorrentConnection = downloadClientConnection(qbittorrentClient)
+const qbittorrent = downloadProgress("qbittorrent")
+const qbittorrentConnection = downloadClientConnection("qbittorrent")
 
 const torrentsWatchId = watchIdOf("qbittorrent")
 
@@ -76,7 +77,7 @@ describe("qBittorrent", () => {
         watch: watch!,
         status: 200,
         body: JSON.stringify(fixture("qbittorrent/torrents-info.json"))
-      }, ctx([]))
+      }, ctx([activity(1, "a".repeat(40))]))
       expect(events).toEqual([
         {
           type: "download.progress",
@@ -164,7 +165,7 @@ describe("qBittorrent's connection (Not connectable)", () => {
     }))
 
   it("connectable on the first answer (one left from before a restart ends); not connectable since the first answer that isn't", () => {
-    const state = connectionStateOf(qbittorrentClient)
+    const state = connectionStateOf(alone(qbittorrentClient))
     expect(said(state.observe("connected", 0))).toEqual(["up"])
     expect(said(state.observe("firewalled", 1000))).toEqual([`1000:${firewalledDetail}`])
     // The streak keeps its start; what it says follows qBittorrent.
@@ -190,7 +191,7 @@ describe("qBittorrent's connection (Not connectable)", () => {
   })
 
   it("qBittorrent no longer answering ends the streak silently: marked, then over at the next tick", () => {
-    const state = connectionStateOf(qbittorrentClient)
+    const state = connectionStateOf(alone(qbittorrentClient))
     expect(state.notAnswering()).toEqual([])
     state.observe("firewalled", 1000)
     const [silenced] = state.notAnswering()

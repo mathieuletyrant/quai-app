@@ -149,11 +149,6 @@ export const stepShows: Record<FlowSubject, ReadonlyArray<keyof StepShow>> = {
   request: []
 }
 
-const sameIdProblem = (flow: Flow) =>
-  new Set(flow.steps.map((step) => step.id)).size !== flow.steps.length
-    ? say("catalog.sameId")
-    : null
-
 /** A step starts on an event that starts a step of this kind of flow. */
 const stepEventProblem = (flow: Flow) => {
   for (const step of flow.steps) {
@@ -173,17 +168,6 @@ const buttonProblem = (flow: Flow) => {
   )
   return step === undefined ? null : say("catalog.otherKindButton", { label: step.label })
 }
-
-// A request waits as long as it waits: an expiry would forget it and start it again at the next poll.
-const requestExpiryProblem = (flow: Flow) =>
-  flow.subject === "request" && flow.expireAfterMinutes !== undefined
-    ? say("catalog.requestExpiry")
-    : null
-
-const sameEventProblem = (flow: Flow) =>
-  new Set(flow.steps.map((step) => step.on)).size !== flow.steps.length
-    ? say("catalog.sameEvent")
-    : null
 
 /** A flow ends on an event of its kind that no step starts on, or, with one step, after no news. */
 const endProblem = (flow: Flow) => {
@@ -205,13 +189,18 @@ const endProblem = (flow: Flow) => {
  * The server refuses a flow that breaks one, and the app says it on save. The first broken
  * rule is the one told.
  */
-/** A name of spaces alone shows as nothing on the iPhone. */
-const nameProblem = (flow: Flow) => flow.name.trim() === "" ? say("catalog.nameMissing") : null
-
-export const flowProblem = (flow: Flow): string | null =>
-  nameProblem(flow) ?? sameIdProblem(flow) ?? stepEventProblem(flow) ?? buttonProblem(flow) ??
-    requestExpiryProblem(flow) ??
-    sameEventProblem(flow) ?? endProblem(flow)
+export const flowProblem = (flow: Flow): string | null => {
+  const stepCount = flow.steps.length
+  // A name of spaces alone shows as nothing on the iPhone.
+  if (flow.name.trim() === "") return say("catalog.nameMissing")
+  if (new Set(flow.steps.map((step) => step.id)).size !== stepCount) return say("catalog.sameId")
+  const misfitProblem = stepEventProblem(flow) ?? buttonProblem(flow)
+  if (misfitProblem !== null) return misfitProblem
+  // A request waits as long as it waits: an expiry would forget it and start it again at the next poll.
+  if (flow.subject === "request" && flow.expireAfterMinutes !== undefined) return say("catalog.requestExpiry")
+  if (new Set(flow.steps.map((step) => step.on)).size !== stepCount) return say("catalog.sameEvent")
+  return endProblem(flow)
+}
 
 /** The flows Quai ships with. Editable and resettable in the app; not deletable. */
 export const builtInFlows: ReadonlyArray<Flow> = [

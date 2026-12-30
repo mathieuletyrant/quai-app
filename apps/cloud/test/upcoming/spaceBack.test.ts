@@ -455,6 +455,15 @@ describe("space back of seed cleanups carried out", () => {
     ])
   })
 
+  it("cleaned out of one of its two clients: nothing back; out of both, or in none any more: its space", () => {
+    const once = [{ hash: "aaa", alone: true }]
+    const twoClients = seed({ clients: 2, frees: 2e9, alone: true, shares: ["aaa"] })
+    expect(cleanedSpaceBack(once, seen({ aaa: twoClients })).size).toBe(0)
+    expect([...cleanedCopiesLeft(once, seen({ aaa: twoClients }))]).toEqual([["aaa", { torrents: 1 }]])
+    expect([...cleanedSpaceBack([...once, ...once], seen({ aaa: twoClients }))]).toEqual([["aaa", 2e9]])
+    expect([...cleanedSpaceBack(once, seen({ aaa: { ...twoClients, present: false } }))]).toEqual([["aaa", 2e9]])
+  })
+
   it("nothing when its files may be someone else's: the library's, or one of two cleaned together", () => {
     expect(cleanedSpaceBack([{ hash: "aaa", alone: false }], seen({ aaa: seed() })).size).toBe(0)
     expect(

@@ -233,7 +233,7 @@ struct HomeView: View {
         guard connection.knowsHomeTiles, connection.lastError == nil, !layout.shown.contains(where: awaitsState) else { return nil }
         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
         return HomeShown(tiles: layout.shown.filter(has), counts: !counts.isEmpty) { tile in
-            tile.seerrListId.flatMap { connection.seerrList($0)?.name }
+            ownName(tile)
         }.names
     }
 
@@ -294,7 +294,7 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showsGallery) {
                 TileGallery(
-                    layout: layout, differ: viewsDiffer, offered: offers,
+                    layout: layout, differ: viewsDiffer, offered: offers, instances: laterInstances,
                     // For you once the home has ideas, Collections once one misses a movie.
                     seerr: seerrTiles + [HomeTile.forYou, .collections].filter { has($0) || layout.isOn($0) },
                     sizes: TileSize.allCases.filter(keeps), name: name,
@@ -639,9 +639,15 @@ struct HomeView: View {
 
     private func trackersShownAs(_ tile: HomeTile) -> TrackersShownAs { tile == .trackersRatio ? .ratio : .downloads }
 
-    /// What a tile is called: its Seerr list's name, its view's, or its kind's.
+    /// The name the home gives a tile: its Seerr list's, or its service's instance's (GLOSSARY).
+    private func ownName(_ tile: HomeTile) -> String? {
+        if let id = tile.seerrListId { return connection.seerrList(id)?.name }
+        return tile.service.flatMap { id in connection.services?.items.first { $0.id == id }?.instance?.name }
+    }
+
+    /// What a tile is called: the home's own name for it, its view's, or its kind's.
     private func name(_ tile: HomeTile) -> String {
-        tile.seerrListId.flatMap { connection.seerrList($0)?.name } ?? tile.viewName ?? tile.title
+        ownName(tile) ?? tile.viewName ?? tile.title
     }
 
     /// Whether a size is one this Quai Home keeps: one from before the Seerr lists drops extra large at the next read.
@@ -650,10 +656,13 @@ struct HomeView: View {
     /// The views a tile's menu offers to show it as. A Seerr list's tile: the home's other Seerr
     /// lists with a title to show, not yet on the Home; For you isn't one of them.
     private func menuViews(of tile: HomeTile) -> [HomeTile] {
-        guard tile.seerrListId != nil else { return layout.menuViews(of: tile, differ: viewsDiffer(tile), among: offers) }
+        guard tile.seerrListId != nil else { return layout.menuViews(of: tile, differ: viewsDiffer(tile), instances: laterInstances, among: offers) }
         let lists = seerrTiles.filter { $0 == tile || (!layout.isOn($0) && has($0)) }
         return lists.count > 1 ? lists : []
     }
+
+    /// The tiles of the home's instances (GLOSSARY) after each service's first; none until its services are read.
+    private var laterInstances: [HomeTile] { connection.services?.items.compactMap { HomeTile(laterInstance: $0.id) } ?? [] }
 
     /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
     /// service the home has, Spotted only in a home with Spotarr, Machine only with a Quai Home that reads its own.
@@ -736,11 +745,11 @@ struct HomeView: View {
     /// A tile's shape under its own header, while Quai Home is waited for.
     private func waitingTile(_ tile: HomeTile, small: Bool) -> WaitingTile {
         if let service = tile.service {
-            return WaitingTile(title: ServiceLook.name(service), systemImage: ServiceLook.symbol(service), color: ServiceLook.color(service), small: small)
+            return WaitingTile(title: shownBefore.givenName(of: tile) ?? ServiceLook.name(service), systemImage: ServiceLook.symbol(service), color: ServiceLook.color(service), small: small)
         }
         let header = Self.headers[tile.kind]
         // Its kind's title, as its header says once drawn ("Storage"), not its view's name ("Trend").
-        let title = shownBefore.listName(of: tile) ?? tile.title
+        let title = shownBefore.givenName(of: tile) ?? tile.title
         return WaitingTile(title: title, systemImage: header?.0 ?? "square", color: header?.1 ?? Palette.ok, small: small)
     }
 

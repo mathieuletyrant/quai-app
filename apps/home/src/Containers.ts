@@ -1,12 +1,10 @@
-import { type HomeProtocol, say } from "@quai/api"
+import { type InstanceId, say } from "@quai/api"
 import { HomeError } from "@quai/domain/home/HomeLink.ts"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { hostname } from "node:os"
-import { configuredServices, type Endpoints, HomeConfig } from "./Config.ts"
+import { configuredServices, endpointAt, type Endpoints, HomeConfig } from "./Config.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
-
-type HomeService = HomeProtocol.HomeService
 
 /** A container as Docker lists it (`GET /containers/json`): only what names it. */
 const Listed = Schema.Struct({
@@ -83,12 +81,12 @@ export const containersOf = (
   endpoints: Endpoints,
   listed: ReadonlyArray<Listed>,
   own = ""
-): ReadonlyMap<HomeService, string> => {
+): ReadonlyMap<InstanceId, string> => {
   const kept = [...lending(listed), ...listed.filter((container) => isCalled(container, own))]
-  const named = configuredServices(endpoints).flatMap((service): ReadonlyArray<readonly [HomeService, string]> => {
-    const host = hostOf(endpoints[service]!.url)
+  const named = configuredServices(endpoints).flatMap((id): ReadonlyArray<readonly [InstanceId, string]> => {
+    const host = hostOf(endpointAt(endpoints, id)!.url)
     const answering = listed.filter((container) => host !== undefined && hostsOf(container).includes(host))
-    return answering.length === 1 && !kept.includes(answering[0]!) ? [[service, nameOf(answering[0]!)]] : []
+    return answering.length === 1 && !kept.includes(answering[0]!) ? [[id, nameOf(answering[0]!)]] : []
   })
   return new Map(named.filter(([, name]) => named.filter(([, other]) => other === name).length === 1))
 }
@@ -97,7 +95,7 @@ export const containersOf = (
 export type DockerState =
   | { readonly _tag: "NotSet" }
   | { readonly _tag: "NotAnswering"; readonly reason: string }
-  | { readonly _tag: "Answering"; readonly containers: ReadonlyMap<HomeService, string> }
+  | { readonly _tag: "Answering"; readonly containers: ReadonlyMap<InstanceId, string> }
 
 /** Docker's list is quick; a silent Docker mustn't hold the Services screen. */
 const listTimeoutMs = 3000
@@ -120,9 +118,9 @@ const failed = (message: string) => new HomeError({ reason: "failed", message })
 export class Containers extends Context.Service<Containers, {
   readonly state: Effect.Effect<DockerState>
   /** The services whose container was found. */
-  readonly found: Effect.Effect<ReadonlyArray<HomeService>>
+  readonly found: Effect.Effect<ReadonlyArray<InstanceId>>
   /** Restarts a service's container and waits for Docker to be done; fails with Docker's reason. */
-  readonly restart: (service: HomeService) => Effect.Effect<void, HomeError>
+  readonly restart: (id: InstanceId) => Effect.Effect<void, HomeError>
 }>()("quai-home/Containers") {
   static readonly layer = Layer.effect(
     Containers,
@@ -181,10 +179,10 @@ export class Containers extends Context.Service<Containers, {
       return {
         state,
         found: Effect.map(state, (docker) => docker._tag === "Answering" ? [...docker.containers.keys()] : []),
-        restart: (service) =>
+        restart: (id) =>
           Effect.gen(function*() {
             const docker = yield* state
-            const name = docker._tag === "Answering" ? docker.containers.get(service) : undefined
+            const name = docker._tag === "Answering" ? docker.containers.get(id) : undefined
             if (dockerUrl === null || name === undefined) {
               return yield* failed(docker._tag === "NotAnswering" ? docker.reason : say("docker.noContainer"))
             }

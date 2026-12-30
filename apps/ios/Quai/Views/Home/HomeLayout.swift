@@ -6,7 +6,8 @@ import SwiftUI
 /// (`seerr:trending`).
 /// What the Home had to show the last time Quai Home had answered everything: its tiles by name and the
 /// counts' row, a line each, kept on this iPhone. At the next launch each keeps its place while Quai Home is
-/// waited for. A Seerr list's tile carries the list's name after a tab: its header says it while it waits.
+/// waited for. A Seerr list's tile and an instance's carry the name the
+/// home gives them after a tab: their header says it while it waits.
 struct HomeShown: Equatable {
     static let storageKey = "homeShown"
     /// Not a tile's name: none is a single word starting so.
@@ -16,16 +17,16 @@ struct HomeShown: Equatable {
 
     init(names: String) { self.names = names }
 
-    init(tiles: [HomeTile], counts: Bool, listName: (HomeTile) -> String? = { _ in nil }) {
+    init(tiles: [HomeTile], counts: Bool, givenName: (HomeTile) -> String? = { _ in nil }) {
         let lines = tiles.map { tile in
-            // On one line, whatever Seerr calls the list.
-            let name = listName(tile)?.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
+            // On one line, whatever the home calls it.
+            let name = givenName(tile)?.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
             return name.map { "\(tile.id)\t\($0)" } ?? tile.id
         }
         names = (lines + (counts ? [Self.counts] : [])).joined(separator: "\n")
     }
 
-    /// Each line's list name by its tile's name; none is an empty one.
+    /// Each line's name from the home by its tile's name; none is an empty one.
     private var lines: [Substring: Substring] {
         names.split(separator: "\n").reduce(into: [:]) { lines, line in
             let parts = line.split(separator: "\t", maxSplits: 1)
@@ -36,8 +37,8 @@ struct HomeShown: Equatable {
     func had(_ tile: HomeTile) -> Bool { lines[Substring(tile.id)] != nil }
     var hadCounts: Bool { lines[Substring(Self.counts)] != nil }
 
-    /// The name a Seerr list's tile had, when it was kept.
-    func listName(of tile: HomeTile) -> String? {
+    /// The name the home gave a tile, when it was kept.
+    func givenName(of tile: HomeTile) -> String? {
         lines[Substring(tile.id)].flatMap { $0.isEmpty ? nil : String($0) }
     }
 }
@@ -52,6 +53,8 @@ enum HomeTile: Hashable, Identifiable {
     // The service tiles (GLOSSARY), in the Services tile's order.
     case radarr, sonarr, prowlarr, qbittorrent, transmission, deluge, rtorrent, sabnzbd, nzbget, jellyfin, plex, silo, seerr
     case reclaimerr, maintainerr, cleanuparr, bazarr, spotarr, gluetun
+    /// The service tile of a download client's instance (GLOSSARY) after its first, by its id: "qbittorrent-2".
+    case instance(String)
     /// One Seerr list's tile (GLOSSARY: Seerr list), by the list's id.
     case seerrList(String)
 
@@ -76,14 +79,18 @@ enum HomeTile: Hashable, Identifiable {
     private static let tiles = Dictionary(uniqueKeysWithValues: named.map { ($0.name, $0.tile) })
     private static let names = Dictionary(uniqueKeysWithValues: named.map { ($0.tile, $0.name) })
     private static let seerrListPrefix = "seerr:"
+    private static let servicePrefix = "services:"
 
-    /// Every tile the app has by itself: a Seerr list's is known only once its home's lists are read.
+    /// Every tile the app has by itself: an instance's is known only once its home's services are read, a Seerr list's once
+    /// its lists are.
     static let allCases = named.map(\.tile)
 
     /// Nil for a name the app doesn't know (a tile of a newer app).
     init?(rawValue: String) {
         if let tile = Self.tiles[rawValue] {
             self = tile
+        } else if rawValue.hasPrefix(Self.servicePrefix), let instance = HomeTile(laterInstance: String(rawValue.dropFirst(Self.servicePrefix.count))) {
+            self = instance
         } else if rawValue.hasPrefix(Self.seerrListPrefix), rawValue.count > Self.seerrListPrefix.count {
             self = .seerrList(String(rawValue.dropFirst(Self.seerrListPrefix.count)))
         } else {
@@ -91,17 +98,28 @@ enum HomeTile: Hashable, Identifiable {
         }
     }
 
+    /// The tile of a service's instance (GLOSSARY) after its first ("qbittorrent-2"); nil for a first, which has its
+    /// service's, and for a service the app doesn't know.
+    init?(laterInstance id: String) {
+        let parts = id.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 2, let number = Int(parts[1]), number > 1, Self.tiles[Self.servicePrefix + parts[0]] != nil else { return nil }
+        self = .instance(id)
+    }
+
     var rawValue: String {
-        if case let .seerrList(id) = self { return Self.seerrListPrefix + id }
-        return Self.names[self] ?? ""
+        switch self {
+        case let .seerrList(id): Self.seerrListPrefix + id
+        case let .instance(id): Self.servicePrefix + id
+        default: Self.names[self] ?? ""
+        }
     }
 
     var id: String { rawValue }
 
-    /// The service a service tile is of, by the name the API gives it ("radarr"); nil for any other tile.
+    /// The service a service tile is of, by the name the API gives it ("radarr"), or its instance's id
+    /// ("qbittorrent-2"); nil for any other tile.
     var service: String? {
-        let prefix = "services:"
-        return rawValue.hasPrefix(prefix) ? String(rawValue.dropFirst(prefix.count)) : nil
+        rawValue.hasPrefix(Self.servicePrefix) ? String(rawValue.dropFirst(Self.servicePrefix.count)) : nil
     }
 
     /// The tile this is a view of: itself, for a kind.
@@ -157,6 +175,13 @@ enum HomeTile: Hashable, Identifiable {
 
     /// Every view of this tile's kind, the kind's own first.
     var views: [HomeTile] { Self.allCases.filter { $0.kind == kind } }
+
+    /// `views`, each service's followed by those of `instances`, the tiles of the home's instances after the first, that are its own.
+    func views(with instances: [HomeTile]) -> [HomeTile] {
+        views.flatMap { view in
+            [view] + instances.filter { $0.kind == kind && $0.service.map(ServiceLook.service(of:)) == view.service }
+        }
+    }
 
     var title: String {
         switch kind {
@@ -408,16 +433,16 @@ struct HomeLayout: Equatable {
     /// The views of a kind the gallery offers: each of them, or one alone while they draw the same
     /// (`differ` false): the one on the Home, else the kind's own. Only those `offered`: a service tile
     /// for a service the home has.
-    func galleryViews(of kind: HomeTile, differ: Bool, among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
-        guard !differ else { return kind.views.filter(offered) }
+    func galleryViews(of kind: HomeTile, differ: Bool, instances: [HomeTile] = [], among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
+        guard !differ else { return kind.views(with: instances).filter(offered) }
         let onHome = kind.views.filter(isOn)
         return [onHome.count == 1 ? onHome[0] : kind.kind]
     }
 
     /// The views a tile's menu offers to show it as: its own and those of its kind not on the Home,
     /// in the kind's order. None while they draw the same (`differ` false), or with no other to offer.
-    func menuViews(of tile: HomeTile, differ: Bool, among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
-        let views = tile.views.filter { $0 == tile || (!isOn($0) && offered($0)) }
+    func menuViews(of tile: HomeTile, differ: Bool, instances: [HomeTile] = [], among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
+        let views = tile.views(with: instances).filter { $0 == tile || (!isOn($0) && offered($0)) }
         return differ && views.count > 1 ? views : []
     }
 
@@ -572,7 +597,7 @@ struct HomeLayout: Equatable {
     var preferences: Components.Schemas.HomeTiles {
         // In the app's order, then the Seerr lists' tiles in the Home's.
         let named = { (tiles: Set<HomeTile>) in
-            (HomeTile.allCases.filter(tiles.contains) + order.filter { $0.seerrListId != nil && tiles.contains($0) }).map(\.rawValue)
+            (HomeTile.allCases.filter(tiles.contains) + order.filter { !HomeTile.allCases.contains($0) && tiles.contains($0) }).map(\.rawValue)
         }
         return .init(
             order: order.map(\.rawValue),

@@ -1,4 +1,12 @@
-import { defaultAlertSettings, inLanguage, journalSourceNames, say, type Service } from "@quai/api"
+import {
+  defaultAlertSettings,
+  inLanguage,
+  type InstanceId,
+  journalSourceNames,
+  say,
+  type Service,
+  serviceOf
+} from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Semaphore } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
 import { Activities } from "../flows/Activities.ts"
@@ -8,6 +16,7 @@ import { Gone, type GoneItem } from "../gone/Gone.ts"
 import { type HomeEvent, HomeLink, type LinkedHome, type ReadAgain, type Watch } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
+import { nameIn } from "../home/Instances.ts"
 import { eventNote, type From } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Channels } from "../push/Channels.ts"
@@ -31,15 +40,15 @@ import { makeWebhookSetups } from "./noWebhook.ts"
 export const heartbeat = "5 seconds"
 
 /** "Radarr, Sonarr", or "no service". */
-const servicesText = (services: LinkedHome["services"]) =>
-  services.length === 0
+const servicesText = (home: LinkedHome) =>
+  home.services.length === 0
     ? say("hub.noService")
-    : services.map((service) => journalSourceNames[service]).join(", ")
+    : home.services.map((id) => nameIn(home, id)).join(", ")
 
 /** What the journal says when the home is up. */
 const linkedNote = (home: LinkedHome) => ({
   level: "info" as const,
-  text: say("hub.linked", { services: servicesText(home.services) })
+  text: say("hub.linked", { services: servicesText(home) })
 })
 
 /** The same event about the same title twice in a row (a poll that repeats it) is logged once. */
@@ -100,7 +109,7 @@ export class Hub extends Context.Service<Hub, {
   /** Sends Quai Home the watches needed now, if they changed. */
   readonly sync: Effect.Effect<void>
   /** Has Quai Home read the watches of these services again now (after an action), and no other. */
-  readonly refresh: (...services: ReadonlyArray<Service>) => Effect.Effect<void>
+  readonly refresh: (...services: ReadonlyArray<InstanceId>) => Effect.Effect<void>
   /** One event from Quai Home. */
   readonly handle: (event: HomeEvent) => Effect.Effect<void>
 }>()("quai/Hub") {
@@ -166,6 +175,7 @@ export class Hub extends Context.Service<Hub, {
         flows: yield* flows.all,
         running: [...activities.values()].filter((activity) => activity.endedAt === null),
         services: home.value.services,
+        ...(home.value.instances === undefined ? {} : { instances: home.value.instances }),
         now: yield* Clock.currentTimeMillis,
         timeZone: yield* time.zone,
         alerts: yield* alerts.settings.pipe(Effect.orElseSucceed(() => defaultAlertSettings)),
@@ -206,7 +216,10 @@ export class Hub extends Context.Service<Hub, {
       // A new connection: Quai Home starts with no watch.
       sent = null
       const { level, text } = linkedNote(event.home)
-      return Effect.andThen(journal.log({ level, source: "home", kind: "home.linked", text }), sync)
+      return Effect.andThen(
+        journal.log({ level, source: "home", kind: "home.linked", text }),
+        Effect.andThen(alerts.reached(event.home.services), sync)
+      )
     }
 
     const servicesChanged = (event: EventOf<"Services">) => {
@@ -217,9 +230,9 @@ export class Hub extends Context.Service<Hub, {
           level: "info",
           source: "home",
           kind: "home.services",
-          text: say("hub.servicesChanged", { services: servicesText(event.home.services) })
+          text: say("hub.servicesChanged", { services: servicesText(event.home) })
         }),
-        send("all")
+        Effect.andThen(alerts.reached(event.home.services), send("all"))
       )
     }
 
@@ -244,7 +257,7 @@ export class Hub extends Context.Service<Hub, {
     }
 
     /** A webhook Quai can't read is logged and means nothing. */
-    const unreadableWebhook = (service: EventOf<"Webhook">["service"]) =>
+    const unreadableWebhook = (service: Service) =>
       Effect.as(
         Effect.andThen(
           Effect.logWarning(`${service} sent a webhook Quai can't read`),
@@ -260,14 +273,15 @@ export class Hub extends Context.Service<Hub, {
 
     /** A service says something changed: what was read of it before is forgotten, then the webhook is read. */
     const webhook = (event: EventOf<"Webhook">) => {
-      const reader = integrations.find((integration) => integration.service === event.service)?.webhook
+      const reader = integrations.find((integration) => integration.service === serviceOf(event.service))?.webhook
+      const service = serviceOf(event.service)
       const forgotten = reads.forget(event.service)
       if (reader === undefined) return forgotten
       return Effect.andThen(
         forgotten,
-        fromHome(event.service, () =>
+        fromHome(service, () =>
           reader.read(event.body).pipe(
-            Effect.catchTag("SchemaError", () => unreadableWebhook(event.service))
+            Effect.catchTag("SchemaError", () => unreadableWebhook(service))
           ))
       )
     }
@@ -315,7 +329,7 @@ export class Hub extends Context.Service<Hub, {
       apply,
       beat,
       sync,
-      refresh: (...services: ReadonlyArray<Service>) => send(services),
+      refresh: (...services: ReadonlyArray<InstanceId>) => send(services),
       handle
     }
   })

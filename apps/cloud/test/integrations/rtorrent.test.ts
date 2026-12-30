@@ -23,7 +23,7 @@ const answers = (values: ReadonlyArray<number | "fault">) =>
   }</data></array></value></param></params></methodResponse>`
 
 describe("rTorrent's torrents", () => {
-  const watcher = downloadProgress(rtorrentClient).watcher!
+  const watcher = downloadProgress("rtorrent").watcher!
 
   it("one watch of the torrents followed: three questions each in one XML-RPC call, their hashes in rTorrent's capitals", () => {
     expect(watcher.watches(on([]))).toEqual([])

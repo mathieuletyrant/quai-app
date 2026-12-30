@@ -1,4 +1,4 @@
-import type { HomeOffline, HomeProtocol, ServiceFigure } from "@quai/api"
+import type { HomeOffline, InstanceId, ServiceFigure } from "@quai/api"
 import { Clock, Effect, Option } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -6,7 +6,7 @@ import { isArr, newVersionOf, updatesReads, versionReads } from "../integrations
 import { badgesRead, bazarrStatusRead } from "../integrations/bazarr.ts"
 import { queueCleanerJobRead, strikesRead } from "../integrations/cleanuparr.ts"
 import { type ListedTorrent, torrentStateOf } from "../integrations/downloadClient.ts"
-import { downloadClients, isDownloadClient, seeds } from "../integrations/downloadClients.ts"
+import { downloadClientOf, seeds } from "../integrations/downloadClients.ts"
 import {
   indexerFailures,
   type ProwlarrIndexer,
@@ -145,18 +145,18 @@ const none = Effect.succeed(Option.none<Figures>())
 
 /** What a service says of itself for its service tile (GLOSSARY); None when it says nothing Quai reads, or didn't answer. */
 export const readFigures = (
-  service: HomeProtocol.HomeService,
+  id: InstanceId,
   reads: Reads
 ): Effect.Effect<Option.Option<Figures>, HomeOffline> => {
-  if (isDownloadClient(service)) {
-    const client = downloadClients[service]
+  const client = downloadClientOf(id)
+  if (client !== undefined) {
     return read(reads, client.torrentsRead, (torrents) => torrentFigures(torrents, seeds(client)))
   }
-  if (service === "jellyfin" || service === "plex" || service === "silo") {
-    const counts = mediaServers[service].counts
+  if (id === "jellyfin" || id === "plex" || id === "silo") {
+    const counts = mediaServers[id].counts
     return counts === undefined ? none : Effect.map(counts(reads), Option.map(libraryFigures))
   }
-  switch (service) {
+  switch (id) {
     case "radarr":
       return read(reads, radarrMoviesRead, movieFigures)
     case "sonarr":
@@ -191,16 +191,17 @@ const noVersion = Effect.succeed(Option.none<string>())
 
 /** The read that says a service's version, for one that says it where Quai knows to look. */
 const readVersion = (
-  service: HomeProtocol.HomeService,
+  id: InstanceId,
   reads: Reads
 ): Effect.Effect<Option.Option<string>, HomeOffline> => {
-  if (isArr(service)) return versionAs(reads, versionReads[service], (status) => status.version)
-  if (isDownloadClient(service)) return versionAs(reads, downloadClients[service].versionRead, (version) => version)
-  if (service === "jellyfin" || service === "plex" || service === "silo") {
-    const versionRead = mediaServers[service].versionRead
+  if (isArr(id)) return versionAs(reads, versionReads[id], (status) => status.version)
+  const client = downloadClientOf(id)
+  if (client !== undefined) return versionAs(reads, client.versionRead, (version) => version)
+  if (id === "jellyfin" || id === "plex" || id === "silo") {
+    const versionRead = mediaServers[id].versionRead
     return versionRead === undefined ? noVersion : versionAs(reads, versionRead, (version) => version)
   }
-  switch (service) {
+  switch (id) {
     case "seerr":
       return versionAs(reads, seerr.versionRead, (version) => version)
     case "bazarr":
@@ -215,15 +216,15 @@ const readVersion = (
 }
 
 /** The later version a service says it can be updated to: Radarr's, Sonarr's, Prowlarr's. */
-const readNewVersion = (service: HomeProtocol.HomeService, reads: Reads) =>
-  isArr(service)
-    ? Effect.map(reads.read(updatesReads[service]), Option.flatMapNullishOr(newVersionOf))
+const readNewVersion = (id: InstanceId, reads: Reads) =>
+  isArr(id)
+    ? Effect.map(reads.read(updatesReads[id]), Option.flatMapNullishOr(newVersionOf))
     : noVersion
 
 /** What a service's tile adds to whether it answers: its version, a later one, its figures, each when it said it. */
-export const readServiceTile = (service: HomeProtocol.HomeService, reads: Reads) =>
+export const readServiceTile = (id: InstanceId, reads: Reads) =>
   Effect.map(
-    Effect.all([readVersion(service, reads), readNewVersion(service, reads), readFigures(service, reads)], {
+    Effect.all([readVersion(id, reads), readNewVersion(id, reads), readFigures(id, reads)], {
       concurrency: "unbounded"
     }),
     ([version, newVersion, figures]) => ({

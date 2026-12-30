@@ -33,6 +33,14 @@ describe("each service's container, from its address", () => {
     ])
   })
 
+  it("each instance of a download client has its own", () => {
+    const laterInstances = { "qbittorrent-2": { url: "http://qbit-second:8080", username: null, password: null } }
+    expect([...containersOf({ ...only, radarr: null, prowlarr: null, laterInstances }, [
+      listed("qbittorrent"),
+      listed("qbit-second")
+    ])]).toEqual([["qbittorrent", "qbittorrent"], ["qbittorrent-2", "qbit-second"]])
+  })
+
   it("a container named with capitals is found too: a URL's host has none", () => {
     const endpoints = { ...only, radarr: { ...testConfig.radarr, url: "http://Radarr:7878" } }
     expect([...containersOf(endpoints, [listed("Radarr")])]).toEqual([["radarr", "Radarr"]])

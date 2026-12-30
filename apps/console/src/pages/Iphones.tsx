@@ -4,7 +4,7 @@ import QRCode from "qrcode"
 import { type ReactNode, useEffect, useState } from "react"
 import { call, isNotReady, useLink } from "../client.ts"
 import { duration } from "../format.ts"
-import { useLoad } from "../load.ts"
+import { useLoad, useSave } from "../load.ts"
 import { tell } from "../text.ts"
 import {
   Async,
@@ -79,32 +79,21 @@ const subtitle = (devices: ReadonlyArray<Device> | null, offline: boolean) => {
 function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, consolePublicUrl: string | undefined) {
   const [pairing, setPairing] = useState<Pairing | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const [error, setError] = useState<unknown>(null)
-  const [starting, setStarting] = useState(false)
-
-  const start = async () => {
-    setError(null)
-    setStarting(true)
-    try {
-      const result = await call((api) => api.console.createPairingCode({ payload: { serverUrls: cloudUrls } }))
-      const link = withConsoleAddresses(result.link, window.location.origin, consolePublicUrl)
-      const qrSvg = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: qrColors })
-      const expiresAt = DateTime.toEpochMillis(result.expiresAt)
-      setPairing({
-        code: result.code,
-        expiresAt,
-        lifetime: expiresAt - Date.now(),
-        qrSvg,
-        link,
-        accessHeaderNames: result.accessHeaderNames
-      })
-      setNow(Date.now())
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setStarting(false)
-    }
-  }
+  const { isSaving: isCreatingCode, save: createCode, saveError: pairingError } = useSave(async () => {
+    const result = await call((api) => api.console.createPairingCode({ payload: { serverUrls: cloudUrls } }))
+    const link = withConsoleAddresses(result.link, window.location.origin, consolePublicUrl)
+    const qrSvg = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: qrColors })
+    const expiresAt = DateTime.toEpochMillis(result.expiresAt)
+    setPairing({
+      code: result.code,
+      expiresAt,
+      lifetime: expiresAt - Date.now(),
+      qrSvg,
+      link,
+      accessHeaderNames: result.accessHeaderNames
+    })
+    setNow(Date.now())
+  })
 
   useEffect(() => {
     if (pairing === null) return
@@ -116,8 +105,15 @@ function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, cons
     }
   }, [pairing, onPaired])
 
-  const left = pairing === null ? 0 : Math.max(0, Math.round((pairing.expiresAt - now) / 1000))
-  return { pairing: left > 0 ? pairing : null, left, error, starting, start, stop: () => setPairing(null) }
+  const secondsLeft = pairing === null ? 0 : Math.max(0, Math.round((pairing.expiresAt - now) / 1000))
+  return {
+    pairing: secondsLeft > 0 ? pairing : null,
+    secondsLeft,
+    pairingError,
+    isCreatingCode,
+    createCode,
+    stop: () => setPairing(null)
+  }
 }
 
 const steps = [
@@ -128,7 +124,12 @@ const steps = [
 
 /** The steps to pair beside the QR code, while a code is live. */
 function PairingPanel(
-  { pairing, left, onNew, onDone }: { pairing: Pairing; left: number; onNew: () => void; onDone: () => void }
+  { pairing, secondsLeft, onNew, onDone }: {
+    pairing: Pairing
+    secondsLeft: number
+    onNew: () => void
+    onDone: () => void
+  }
 ) {
   return (
     <Panel>
@@ -158,7 +159,7 @@ function PairingPanel(
             </Button>
           </div>
         </div>
-        <PairingCode pairing={pairing} left={left} />
+        <PairingCode pairing={pairing} secondsLeft={secondsLeft} />
       </div>
     </Panel>
   )
@@ -193,8 +194,8 @@ function PairingSteps() {
 }
 
 /** The QR code, the code in letters, and the time it has left. */
-function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
-  const share = Math.min(1, (left * 1000) / Math.max(pairing.lifetime, 1))
+function PairingCode({ pairing, secondsLeft }: { pairing: Pairing; secondsLeft: number }) {
+  const share = Math.min(1, (secondsLeft * 1000) / Math.max(pairing.lifetime, 1))
   const cloudAddress = cloudAddressToType(pairing.link, pairing.accessHeaderNames.length > 0)
   return (
     <div className="flex shrink-0 flex-col items-center gap-4 rounded-card border border-line bg-bg/60 p-6 md:w-75">
@@ -233,7 +234,7 @@ function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
         </div>
         <p className="flex items-center justify-center gap-1.5 text-caption text-muted tabular-nums">
           <Icon name="clock" size={13} />
-          {tell("iphones.code.expires", { time: countdown(left) })}
+          {tell("iphones.code.expires", { time: countdown(secondsLeft) })}
         </p>
       </div>
     </div>
@@ -333,7 +334,7 @@ export function IphonesPage() {
   const { epoch } = useLink()
   const devices = useLoad(() => call((api) => api.console.devices()), [epoch])
   const overview = useLoad(loadOverview, [epoch])
-  const { pairing, left, error: pairingError, starting, start, stop } = usePairing(
+  const { createCode, isCreatingCode, secondsLeft, pairing, pairingError, stop } = usePairing(
     devices.refresh,
     cloudUrlsOf(overview.data),
     overview.data?.consolePublicUrl
@@ -353,8 +354,8 @@ export function IphonesPage() {
   const offline = errors.some(isNotReady)
   const count = devices.data?.length ?? 0
   const pairButton = (
-    <Button icon="qr" disabled={starting || offline} onClick={start}>
-      {starting ? tell("iphones.creating") : tell("iphones.pair")}
+    <Button icon="qr" disabled={isCreatingCode || offline} onClick={createCode}>
+      {isCreatingCode ? tell("iphones.creating") : tell("iphones.pair")}
     </Button>
   )
   const table = (rows: ReadonlyArray<Device> | null) => (
@@ -374,7 +375,7 @@ export function IphonesPage() {
           title={tell("iphones.error")}
         />
         {overview.data && <CloudChanged cloud={overview.data.cloud} onDone={overview.refresh} />}
-        {pairing && <PairingPanel pairing={pairing} left={left} onNew={start} onDone={stop} />}
+        {pairing && <PairingPanel pairing={pairing} secondsLeft={secondsLeft} onNew={createCode} onDone={stop} />}
 
         <Panel
           flush

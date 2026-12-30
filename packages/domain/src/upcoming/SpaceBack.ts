@@ -520,6 +520,11 @@ export interface SeenSeed {
   /** In its download client at the last read. */
   readonly present: boolean
   /**
+   * The most download clients (instances, GLOSSARY) that had it at once since it is listed, when several
+   * did: a look between its cleanup out of one and the event saying so must not take it for gone.
+   */
+  readonly clients?: number
+  /**
    * The torrents sharing its files, itself among them, by lowercase hash, as Quai Home's disk last
    * showed them (GLOSSARY: copies); absent when the disk didn't show its files.
    */
@@ -536,6 +541,19 @@ export interface CleanedSeed {
    * with it: they were the torrents' alone.
    */
   readonly alone: boolean
+}
+
+/**
+ * The torrents cleaned (lowercase hashes) that surely no download client has any more: in none at the
+ * last read, or cleaned as many times as clients had it at once (`SeenSeed.clients`).
+ */
+const goneFrom = (cleaned: ReadonlyArray<CleanedSeed>, seen: ReadonlyMap<string, SeenSeed>): ReadonlySet<string> => {
+  const times = new Map<string, number>()
+  for (const { hash } of cleaned) times.set(hash.toLowerCase(), (times.get(hash.toLowerCase()) ?? 0) + 1)
+  return new Set([...times].flatMap(([hash, count]) => {
+    const seed = seen.get(hash)
+    return seed?.present === false || count >= (seed?.clients ?? 1) ? [hash] : []
+  }))
 }
 
 /** The torrents cleaned together that held the same files, what they weigh, and whether another torrent still holds them. */
@@ -583,7 +601,7 @@ export const cleanedSpaceBack = (
   const back = new Map<string, number>()
   const foundAlone = new Map(cleaned.map((seed) => [seed.hash.toLowerCase(), seed.alone]))
   const alone = (hash: string) => foundAlone.get(hash) === true || seen.get(hash)?.alone === true
-  for (const set of cleanedSets(new Set(foundAlone.keys()), seen)) {
+  for (const set of cleanedSets(goneFrom(cleaned, seen), seen)) {
     if (set.held) continue
     // One row for the set, however many of its torrents Upcoming once said go last (the last copy
     // may move between two working outs, and what it was sure of is kept).
@@ -604,7 +622,7 @@ export const cleanedCopiesLeft = (
   seen: ReadonlyMap<string, SeenSeed>
 ): ReadonlyMap<string, { readonly torrents: number } | { readonly elsewhere: true }> => {
   const left = new Map<string, { readonly torrents: number } | { readonly elsewhere: true }>()
-  const gone = new Set(cleaned.map((seed) => seed.hash.toLowerCase()))
+  const gone = goneFrom(cleaned, seen)
   for (const seed of cleaned) {
     const hash = seed.hash.toLowerCase()
     const last = seen.get(hash)

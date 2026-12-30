@@ -228,6 +228,17 @@ describe("seed cleanup rows", () => {
     ])
   })
 
+  it("a torrent two instances have gives its space back once, with the last of them", () => {
+    const monday = Date.parse("2026-11-30T09:00:00Z")
+    const freed = (cleanups: Parameters<typeof seedItems>[0]) =>
+      seedItems(cleanups, paris, new Map([["a", 3e9]])).map((item) => [item.id, item.freesBytes])
+    expect(freed([cleanup("a", monday), cleanup("A", monday + 7 * day)])).toEqual([
+      ["seed-2026-11-30", undefined],
+      ["seed-2026-12-07", 3e9]
+    ])
+    expect(freed([cleanup("a", monday), cleanup("a", monday)])).toEqual([["seed-2026-11-30", 3e9]])
+  })
+
   it("a week is at the earliest when one of its torrents may go later", () => {
     const monday = Date.parse("2026-11-30T09:00:00Z")
     expect(seedItems([cleanup("a", monday), cleanup("b", monday, { timing: "from" })], paris, new Map())[0]?.earliest)

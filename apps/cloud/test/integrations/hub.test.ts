@@ -7,9 +7,8 @@ import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { type Integration, Integrations } from "@quai/domain/integrations/Integration.ts"
-import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 
-const qbittorrent = downloadProgress(qbittorrentClient)
+const qbittorrent = downloadProgress("qbittorrent")
 import { radarr } from "@quai/domain/integrations/radarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { AddedToPick } from "@quai/domain/library/AddedToPick.ts"

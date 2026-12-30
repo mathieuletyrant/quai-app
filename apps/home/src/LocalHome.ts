@@ -96,10 +96,11 @@ export class LocalHome extends Context.Service<LocalHome, {
         }))
 
       const home = Effect.map(
-        Effect.all([settings.current, settings.webUrls, accounts.followed]),
-        ([endpoints, webUrls, trackers]): LinkedHome => ({
+        Effect.all([settings.current, settings.instances, settings.webUrls, accounts.followed]),
+        ([endpoints, instances, webUrls, trackers]): LinkedHome => ({
           homeId: key.homeId,
           services: configuredServices(endpoints),
+          instances,
           webUrls,
           trackers
         })

@@ -1,16 +1,15 @@
 import {
   HomeOffline,
   HomeRequired,
+  type InstanceId,
   type JournalEntry,
   type JournalQuery,
   say,
-  type Service,
   type TrackerId
 } from "@quai/api"
 import { canonicalPath } from "@quai/api/Path"
 import { Context, Data, Effect, Layer, Option } from "effect"
-
-type HomeService = Service
+import { type HomeInstances, nameIn } from "./Instances.ts"
 
 /**
  * What the app and the console are told while no Quai Home is connected. In every language (`say`): Quai Cloud, which
@@ -36,13 +35,13 @@ export const toOffline = (error: HomeError) =>
  * Each service's web addresses, where an iPhone opens its site: at home first, then from outside.
  * The Services tile's links, and Radarr's and Sonarr's pages of a title.
  */
-export type WebUrls = Partial<Record<HomeService, ReadonlyArray<string>>>
+export type WebUrls = Partial<Record<InstanceId, ReadonlyArray<string>>>
 
 /** The home, once it is up. */
-export interface LinkedHome {
+export interface LinkedHome extends HomeInstances {
   readonly homeId: string
-  /** The services Quai Home reaches (a URL and a key set). */
-  readonly services: ReadonlyArray<HomeService>
+  /** The services Quai Home reaches (a URL and a key set), each instance (GLOSSARY) of one by its id. */
+  readonly services: ReadonlyArray<InstanceId>
   readonly webUrls?: WebUrls
   /** The trackers whose account's key is set in Quai Home's console: their ratio is read. */
   readonly trackers?: ReadonlyArray<TrackerId>
@@ -58,7 +57,7 @@ export type HomeEvent =
   | { readonly _tag: "Services"; readonly home: LinkedHome }
   | { readonly _tag: "Snapshot"; readonly watchId: string; readonly status: number; readonly body: string }
   | { readonly _tag: "WatchFailed"; readonly watchId: string; readonly reason: string }
-  | { readonly _tag: "Webhook"; readonly service: HomeService; readonly receivedAt: number; readonly body: unknown }
+  | { readonly _tag: "Webhook"; readonly service: InstanceId; readonly receivedAt: number; readonly body: unknown }
   /**
    * What became of a service's webhook when Quai Home set it up: `missing`, why it has none (GLOSSARY:
    * No webhook); without it, the webhook is there, or the service isn't one of the home's.
@@ -76,7 +75,7 @@ export type CallMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
 /** One HTTP call to a service: a button press, or a one-off read. */
 export interface CallRequest {
-  readonly service: HomeService
+  readonly service: InstanceId
   readonly method: CallMethod
   /** Path and query, as the service expects them: `/api/v2/torrents/info?hashes=a|b`. */
   readonly path: string
@@ -108,7 +107,7 @@ export interface DiskFile {
 /** A GET Quai Home polls, sending a snapshot each time its answer changes. */
 export interface Watch {
   readonly id: string
-  readonly service: HomeService
+  readonly service: InstanceId
   readonly path: string
   /** For a service that reads by POST (Transmission's RPC): what it is asked, sent as JSON. */
   readonly body?: unknown
@@ -117,7 +116,7 @@ export interface Watch {
 }
 
 /** The watches to read again at once when a list is set: those of some services, or all of them. */
-export type ReadAgain = ReadonlyArray<HomeService> | "all"
+export type ReadAgain = ReadonlyArray<InstanceId> | "all"
 
 /** 2 seconds: a Share is read every 3 while its Identification runs. */
 export const minWatchSeconds = 2
@@ -240,9 +239,9 @@ export class HomeLink extends Context.Service<HomeLink, {
    * The services whose container (GLOSSARY) Quai Home found in Docker, from their addresses: none
    * in a home that gave it no Docker to ask. The domain never hears a container's name.
    */
-  readonly containers: Effect.Effect<ReadonlyArray<HomeService>, HomeError>
+  readonly containers: Effect.Effect<ReadonlyArray<InstanceId>, HomeError>
   /** Has Docker restart that service's container, and waits until it has; fails with Docker's reason. */
-  readonly restartContainer: (service: HomeService) => Effect.Effect<void, HomeError>
+  readonly restartContainer: (id: InstanceId) => Effect.Effect<void, HomeError>
   /** Replaces what Quai Home polls: what is new is read at once, and what is to be read `again`. */
   readonly setWatches: (watches: ReadonlyArray<Watch>, again?: ReadAgain) => Effect.Effect<void, HomeError>
   /** Hands Quai Home lines for its journal. */
@@ -284,6 +283,10 @@ export class HomeLink extends Context.Service<HomeLink, {
     Effect.map(Effect.service(HomeLink), (link) => link.documents)
   )
 }
+
+/** An instance's name, as the home has it now; Quai's own while no home is connected. */
+export const nameOf = (link: Pick<HomeLink["Service"], "home">, id: InstanceId): Effect.Effect<string> =>
+  Effect.map(link.home, (home) => nameIn(Option.getOrElse(home, () => ({})), id))
 
 /** The home, for what can't answer without it: `HomeOffline` (503) while it isn't up. */
 export const linkedHome = (link: HomeLink["Service"]): Effect.Effect<LinkedHome, HomeOffline> =>

@@ -68,6 +68,9 @@ describe("Quai Home's logs", () => {
     expect(secrets.at(-1)).toBe(consolePassword)
     expect(secretsOf({ ...testConfig, qbittorrent: { url: "http://q", username: null, password: null } }, null))
       .not.toContain("pw")
+    // Every instance's, after the first too.
+    const second = { url: "http://q2", username: null, password: Redacted.make("second-pw") }
+    expect(secretsOf({ ...testConfig, laterInstances: { "qbittorrent-2": second } }, null)).toContain("second-pw")
     // The access headers of a service behind a proxy are secrets too.
     const accessHeaders = { radarr: [{ name: "CF-Access-Client-Secret", value: Redacted.make("s3cr3t") }] }
     expect(secretsOf(testConfig, null, accessHeaders)).toContain("s3cr3t")

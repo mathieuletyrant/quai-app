@@ -22,7 +22,7 @@ const on = (running: ReadonlyArray<string>, services: WatchContext["services"] =
   ctx(running.map(activity), services)
 
 describe("Deluge's torrents", () => {
-  const watcher = downloadProgress(delugeClient).watcher!
+  const watcher = downloadProgress("deluge").watcher!
 
   it("one watch of the torrents followed, asked by POST: their hashes and the fields read", () => {
     expect(watcher.watches(on([]))).toEqual([])
@@ -202,7 +202,7 @@ describe("Deluge's connection (Not connectable)", () => {
 
   it.effect("its session asked every minute, while the home watches Not connectable and reaches it", () =>
     Effect.gen(function*() {
-      const watcher = (yield* downloadClientConnection(delugeClient)).alertWatcher!
+      const watcher = (yield* downloadClientConnection("deluge")).alertWatcher!
       expect(watcher.watches(on([]))).toEqual([{
         id: "deluge:connection",
         service: "deluge",
@@ -225,7 +225,7 @@ describe("Deluge's connection (Not connectable)", () => {
 
   it.effect("no incoming connection is not connectable, one come in connectable again; a daemon that doesn't say says nothing", () =>
     Effect.gen(function*() {
-      const watcher = (yield* downloadClientConnection(delugeClient)).alertWatcher!
+      const watcher = (yield* downloadClientConnection("deluge")).alertWatcher!
       const [watch] = watcher.watches(on([]))
       const read = (answer: string) => watcher.read({ watch: watch!, status: 200, body: answer }, on([]))
       const [closed] = yield* read(body("session-status"))

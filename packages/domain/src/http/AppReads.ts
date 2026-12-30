@@ -6,7 +6,9 @@ import {
   type Flow,
   type HomeAlertSettings,
   isDownloadedEvent,
+  isInstanceId,
   isLaterDownloadClient,
+  isLaterInstance,
   isLaterMediaServer,
   isMaintainerrService,
   isNoWebhookAlertKind,
@@ -18,9 +20,11 @@ import {
   isVpnService,
   type Machine,
   type MediaFile,
+  type ServiceInstance,
   type TitleDetail
 } from "@quai/api"
 import { Context } from "effect"
+import { instanceField } from "../home/Instances.ts"
 
 /** What the app asking can read (`appReadsHeader`). Outside a request of the app, everything. */
 export interface AppReads {
@@ -54,6 +58,8 @@ export interface AppReads {
   readonly titleFiles: boolean
   /** The collection a movie is part of, on its page and in its title info. */
   readonly collections: boolean
+  /** A service's instances after its first, and their names. */
+  readonly instances: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -72,7 +78,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     machineTemperature: true,
     restart: true,
     titleFiles: true,
-    collections: true
+    collections: true,
+    instances: true
   })
 })
 
@@ -94,7 +101,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     machineTemperature: named.includes(appReads.machineTemperature),
     restart: named.includes(appReads.restart),
     titleFiles: named.includes(appReads.titleFiles),
-    collections: named.includes(appReads.collections)
+    collections: named.includes(appReads.collections),
+    instances: named.includes(appReads.instances)
   }
 }
 
@@ -120,14 +128,55 @@ export const readableOnly = <A extends { readonly service: string }>(
 ): ReadonlyArray<A> => entries.filter((entry) => readable(reads)(entry.service))
 
 /**
+ * Temporary (docs/temporary-code.md): the entries as the app can read them. An app from before several
+ * instances of a service knows the first alone, by its service, and refuses the whole answer for a field
+ * it doesn't know.
+ */
+export const readableInstances = <A extends { readonly instance?: ServiceInstance }>(
+  reads: AppReads,
+  entries: ReadonlyArray<A>
+): ReadonlyArray<A | Omit<A, "instance">> =>
+  reads.instances
+    ? entries
+    : entries.flatMap(({ instance, ...entry }) => instance !== undefined && isLater(instance) ? [] : [entry])
+
+/**
+ * The services of `silent`, the instances that didn't answer, as the app can read them. Temporary
+ * (docs/temporary-code.md): an app from before several instances hears of the first alone.
+ */
+export const readableSilent = <S extends string>(
+  reads: AppReads,
+  services: ReadonlyArray<S>,
+  silent: ReadonlyArray<string>
+): ReadonlyArray<S> =>
+  services.filter((service) => readable(reads)(service) && (reads.instances || silent.includes(service)))
+
+/**
+ * What didn't answer, without the names an app from before several instances can't read. Temporary
+ * (docs/temporary-code.md).
+ */
+export const readableNames = <A extends { readonly unavailableNames?: unknown }>(reads: AppReads, list: A): A => {
+  if (reads.instances) return list
+  const { unavailableNames: _, ...rest } = list
+  return rest as A
+}
+
+const isLater = ({ id }: ServiceInstance) => isInstanceId(id) && isLaterInstance(id)
+
+/**
  * The alerts as the app can read them: an alert about a service it can't read stays, without its
- * source (its title says it); the services reached, without those. An alert of a kind it can't read
+ * source (its title says it); so does one about an instance it can't tell from the first (Restart on it
+ * would restart the first); the services reached, without those it can't read. An alert of a kind it can't read
  * (VPN down, No webhook) is left out, and that kind from the ones the home watches.
  */
 export const readableAlerts = (reads: AppReads, alerts: ActiveAlerts): ActiveAlerts => ({
   ...alerts,
-  items: alerts.items.filter((alert) => readableKind(reads)(alert.kind)).map(({ source, ...alert }) =>
-    source === undefined || !readable(reads)(source) ? alert : { ...alert, source }
+  items: alerts.items.filter((alert) => readableKind(reads)(alert.kind)).map(
+    ({ instance, source, ...alert }) => {
+      if (source === undefined || !readable(reads)(source)) return alert
+      if (reads.instances) return { ...alert, source, ...instanceField(instance) }
+      return instance !== undefined && isLater(instance) ? alert : { ...alert, source }
+    }
   ),
   enabled: alerts.enabled.filter(readableKind(reads)),
   ...(alerts.services === undefined ? {} : { services: alerts.services.filter(readable(reads)) })

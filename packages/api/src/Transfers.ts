@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
-import { DownloadClientService } from "./Service.ts"
+import { DownloadClientService, ServiceInstance } from "./Service.ts"
 
 /** What the download clients take and send now, in bytes per second. */
 export const TransferSpeeds = Schema.Struct({
@@ -46,7 +46,9 @@ export const Transfers = Schema.Struct({
    */
   hours: Schema.optionalKey(Schema.Array(TransferHour)),
   /** The download clients Quai Home reaches that didn't answer. */
-  notAnswering: Schema.Array(DownloadClientService)
+  notAnswering: Schema.Array(DownloadClientService),
+  /** The names of those that didn't answer, when one of them is an instance with its own (GLOSSARY: Instance). */
+  notAnsweringNames: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "Transfers" })
 export type Transfers = typeof Transfers.Type
 
@@ -64,6 +66,8 @@ export const Torrent = Schema.Struct({
   name: Schema.String,
   /** The download client that has it. */
   client: DownloadClientService,
+  /** Which of the home's instances of that client, a first unnamed too. Absent from a Quai Home older than them. */
+  instance: Schema.optionalKey(ServiceInstance),
   state: TorrentState,
   /** 0 to 1. */
   progress: Schema.Finite,
@@ -89,13 +93,17 @@ export const Torrents = Schema.Struct({
   /** In each client's own order, the clients one after the other: the app sorts them. */
   torrents: Schema.Array(Torrent),
   /** The download clients that didn't answer: their torrents are missing. */
-  unavailable: Schema.Array(DownloadClientService)
+  unavailable: Schema.Array(DownloadClientService),
+  /** The names of those that didn't answer, when one of them is an instance with its own (GLOSSARY: Instance). */
+  unavailableNames: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "Torrents" })
 export type Torrents = typeof Torrents.Type
 
 /** One torrent, in the download client that has it: what Pause, Resume and Remove are asked of. */
 export const TorrentRef = Schema.Struct({
   client: DownloadClientService,
+  /** The id of the instance that has it (`Torrent.instance`); absent, the client's first. */
+  instance: Schema.optionalKey(Schema.String),
   hash: Schema.String
 }).annotate({ identifier: "TorrentRef" })
 export type TorrentRef = typeof TorrentRef.Type

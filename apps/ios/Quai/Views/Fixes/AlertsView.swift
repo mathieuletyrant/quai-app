@@ -51,7 +51,8 @@ struct AlertRow: View {
     /// The service of a service down alert, when Quai Home found its container: Restart is offered.
     private var toRestart: ServiceState? {
         guard alert.kind == .serviceDown else { return nil }
-        return connection.services?.items.first { $0.service == alert.source && $0.canRestart }
+        let id = alert.instance?.id ?? alert.source?.rawValue
+        return connection.services?.items.first { $0.id == id && $0.canRestart }
     }
 
     private var since: Text {
@@ -69,7 +70,7 @@ struct AlertRow: View {
                     .foregroundStyle(Palette.secondaryText)
             }
             if let source = alert.source {
-                ServiceLine(services: [source.rawValue], detail: since)
+                ServiceLine(services: [source.rawValue], name: alert.instance?.name, detail: since)
             } else {
                 since
                     .font(QuaiFont.caption)

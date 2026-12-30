@@ -9,6 +9,7 @@ import {
   HttpApiSecurity
 } from "effect/http-api"
 import { HomeService } from "./Home.ts"
+import { InstanceId } from "./Service.ts"
 import { HomeUpdate } from "./System.ts"
 import { TrackerId } from "./Trackers.ts"
 
@@ -158,9 +159,30 @@ export type WebAddresses = typeof WebAddresses.Type
 export const WebAddressField = Schema.Literals(["webUrl", "publicUrl"])
 export type WebAddressField = typeof WebAddressField.Type
 
+/**
+ * What tells one instance (GLOSSARY) of a service from the others: its name, absent while it has
+ * Quai's own ("qBittorrent 2"), and whether its files are on another server.
+ */
+export const InstanceSettings = Schema.Struct({
+  name: Schema.optionalKey(Schema.String),
+  /** GLOSSARY: Files on another server. Absent for a client that seeds nothing: no space is counted of its files. */
+  filesOnAnotherServer: Schema.optionalKey(Schema.Boolean)
+}).annotate({ identifier: "InstanceSettings" })
+export type InstanceSettings = typeof InstanceSettings.Type
+
+/** One of an instance's settings. */
+export const InstanceField = Schema.Literals(["name", "filesOnAnotherServer"])
+export type InstanceField = typeof InstanceField.Type
+
 /** A service as the Services page shows it. Never its key or password: only whether one is set. */
 export const ServiceSetup = Schema.Struct({
   service: HomeService,
+  /** Which of its instances (GLOSSARY): the service's own id for the first. */
+  id: InstanceId,
+  /** A download client's, which a home may have several of. */
+  instance: Schema.optionalKey(InstanceSettings),
+  /** The settings of `instance` the environment sets (`QUAI_QBITTORRENT_2_NAME`…), which this page can't change. */
+  instanceFromEnvironment: Schema.Array(InstanceField),
   source: ServiceSource,
   url: Schema.optionalKey(Schema.String),
   /** A download client's user name. */
@@ -197,7 +219,9 @@ export const ServiceInput = Schema.Struct({
   url: Schema.String,
   secret: Schema.optionalKey(Schema.String),
   username: Schema.optionalKey(Schema.String),
-  accessHeaders: Schema.optionalKey(Schema.Array(AccessHeaderInput))
+  accessHeaders: Schema.optionalKey(Schema.Array(AccessHeaderInput)),
+  /** A download client's; left out, the saved ones stay. An empty name is Quai's own. */
+  instance: Schema.optionalKey(InstanceSettings)
 }).annotate({ identifier: "ServiceInput" })
 export type ServiceInput = typeof ServiceInput.Type
 
@@ -222,7 +246,7 @@ export const DockerSetup = Schema.Struct({
   state: Schema.Literals(["notSet", "notAnswering", "answering"]),
   reason: Schema.optionalKey(Schema.String),
   /** The services whose container (GLOSSARY) Quai Home found: those the app offers to restart, but Gluetun. */
-  services: Schema.Array(HomeService)
+  services: Schema.Array(InstanceId)
 }).annotate({ identifier: "DockerSetup" })
 export type DockerSetup = typeof DockerSetup.Type
 
@@ -230,13 +254,13 @@ export class ServicesGroup extends HttpApiGroup.make("services")
   .add(HttpApiEndpoint.get("list", "/services", { success: Schema.Array(ServiceSetup) }))
   .add(HttpApiEndpoint.get("docker", "/docker", { success: DockerSetup }))
   .add(HttpApiEndpoint.put("save", "/services/:service", {
-    params: { service: HomeService },
+    params: { service: InstanceId },
     payload: ServiceInput,
     success: SavedService,
     error: [SetByEnvironment, InvalidService]
   }))
   .add(HttpApiEndpoint.delete("remove", "/services/:service", {
-    params: { service: HomeService },
+    params: { service: InstanceId },
     success: HttpApiSchema.NoContent,
     error: SetByEnvironment
   }))
@@ -245,13 +269,20 @@ export class ServicesGroup extends HttpApiGroup.make("services")
    * one the environment sets is left as it is.
    */
   .add(HttpApiEndpoint.put("saveWeb", "/services/:service/web", {
-    params: { service: HomeService },
+    params: { service: InstanceId },
     payload: WebAddresses,
     success: ServiceSetup,
     error: [SetByEnvironment, InvalidService]
   }))
+  /** An instance's name and whether its files are on another server, saved even when the environment sets its address. */
+  .add(HttpApiEndpoint.put("saveInstance", "/services/:service/instance", {
+    params: { service: InstanceId },
+    payload: InstanceSettings,
+    success: ServiceSetup,
+    error: [SetByEnvironment, InvalidService]
+  }))
   .add(HttpApiEndpoint.post("check", "/services/:service/check", {
-    params: { service: HomeService },
+    params: { service: InstanceId },
     success: ServiceCheck
   }))
   .middleware(ConsoleSession)

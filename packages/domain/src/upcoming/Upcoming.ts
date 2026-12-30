@@ -1,7 +1,9 @@
 import {
   type HomeOffline,
-  HomeProtocol,
+  type HomeProtocol,
+  type InstanceId,
   SeedingClientService,
+  serviceOf,
   type Upcoming as UpcomingList,
   upcomingReleaseDays,
   type UpcomingService,
@@ -12,24 +14,26 @@ import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import { type Planned, plannedFixId } from "../fixes/PlannedDeletion.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
-import { HomeLink, type LinkedHome, linkedHome } from "../home/HomeLink.ts"
+import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
+import type { HomeInstances } from "../home/Instances.ts"
 import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds, libraryImportsRead, mediaManagementRead } from "../integrations/arr.ts"
 import {
   downloadCleanerJobRead,
-  downloadCleanerRead,
+  readCleaning,
   type SeedCleanup,
   seedCleanups,
   unlinkedCategory
 } from "../integrations/cleanuparr.ts"
-import { type SeedingClient, seedingClientsOf } from "../integrations/downloadClients.ts"
+import { type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
 import { onlyTorrents } from "../storage/Copies.ts"
-import { allFinished, type Finished, FinishedTorrents } from "../storage/FinishedTorrents.ts"
+import { FinishedTorrents } from "../storage/FinishedTorrents.ts"
+import { TorrentReader } from "../storage/TorrentReader.ts"
 import { byDate, plannedDeletionItems, releaseItems, seedItems, stuckRemovalItems } from "./Rows.ts"
 import { ShownSpaceBack } from "./ShownSpaceBack.ts"
 import { type SharedFiles, type SpaceBack, spaceBack } from "./SpaceBack.ts"
@@ -61,15 +65,15 @@ const nothingBack: SpaceBack = {
 /** The services Upcoming reads. */
 export interface Reach {
   readonly has: (service: HomeProtocol.HomeService) => boolean
-  /** The home's download clients that seed: those Quai Home reaches. */
+  /** The home's download clients that seed on its own disks (`spaceClientsOf`): those Quai Home reaches. */
   readonly clients: ReadonlyArray<SeedingClient>
   /** Seed cleanups can be planned: Cleanuparr and a download client that seeds are reached. */
   readonly cleaning: boolean
 }
 
-export const reachOf = (home: Pick<LinkedHome, "services">): Reach => {
+export const reachOf = (home: HomeInstances): Reach => {
   const has = (service: HomeProtocol.HomeService) => home.services.includes(service)
-  const clients = seedingClientsOf(home.services)
+  const clients = spaceClientsOf(home)
   return { has, clients, cleaning: has("cleanuparr") && clients.length > 0 }
 }
 
@@ -79,16 +83,16 @@ export const reachOf = (home: Pick<LinkedHome, "services">): Reach => {
  */
 const readStack = (
   reads: HomeReads["Service"],
-  finishedTorrents: FinishedTorrents["Service"],
+  torrentReader: TorrentReader["Service"],
   reach: Reach,
   calendar: DayReads
 ) => {
   const none = Effect.succeed(Option.none<never>())
   return Effect.all({
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
-    cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
+    cleaner: reach.cleaning ? readCleaning(reads, reach.clients) : none,
     job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-    finished: finishedTorrents.read(reach.clients)
+    finishedTorrents: torrentReader.finishedTorrents(reach.clients)
   }, { concurrency: "unbounded" })
 }
 
@@ -135,18 +139,21 @@ export type LibraryReads = Effect.Success<ReturnType<typeof readLibrary>>
  * Without the downloads mounted no file is seen, and every torrent is placed that way.
  */
 export const readCopies = (
-  finishedTorrents: FinishedTorrents["Service"],
+  torrentReader: TorrentReader["Service"],
   reach: Reach,
-  finished: Finished
+  finishedTorrents: FinishedTorrents
 ): Effect.Effect<ReadonlyArray<SharedFiles> | undefined> =>
   Effect.gen(function*() {
-    if (Option.isNone(allFinished(finished))) return undefined
-    // `finished` may be the last working out's: a client no longer reached since isn't asked for its files.
-    const reached = finished.filter(({ client }) => reach.clients.some((candidate) => candidate.service === client))
-    const onDisk = yield* Effect.option(finishedTorrents.onDisk(reached))
+    if (Option.isNone(finishedTorrents.all)) return undefined
+    // `finishedTorrents` may be the last working out's: a client no longer reached since isn't asked for its files.
+    const reached = new FinishedTorrents(
+      finishedTorrents.answers.filter(({ client }) => reach.clients.some((candidate) => candidate.id === client.id))
+    )
+    const onDisk = yield* Effect.option(torrentReader.filesOnDisk(reached))
     if (Option.isNone(onDisk)) return undefined
     return onDisk.value.copies().map((set) => ({
-      hashes: set.torrents.map((torrent) => torrent.hash.toLowerCase()),
+      // Once for a torrent two clients have: listed by each.
+      hashes: [...new Set(set.torrents.map((torrent) => torrent.hash.toLowerCase()))],
       elsewhere: !onlyTorrents(set)
     }))
   })
@@ -166,14 +173,14 @@ const nextRunOf = (job: StackReads["job"]): number | undefined => {
 }
 
 /** What the download cleaner plans for each client's finished torrents, by the rules it has for that client. */
-const cleanupsOf = (stack: Pick<StackReads, "cleaner" | "finished" | "job">, now: number) => {
-  const { cleaner, finished } = stack
+const cleanupsOf = (stack: Pick<StackReads, "cleaner" | "finishedTorrents" | "job">, now: number) => {
+  const { cleaner, finishedTorrents } = stack
   if (Option.isNone(cleaner)) return []
-  return finished.flatMap(({ client, torrents }) =>
-    Option.isNone(torrents) ? [] : seedCleanups({
+  return finishedTorrents.answered.flatMap(({ answer, client }) =>
+    seedCleanups({
       client,
       settings: cleaner.value,
-      torrents: torrents.value,
+      torrents: answer,
       nextRunAt: nextRunOf(stack.job),
       now
     })
@@ -190,10 +197,8 @@ export const plansOf = (toFix: Pick<ToFix, "planned">, stack: StackReads, now: n
 const freesSpace = (plans: Plans) => plans.planned.length > 0 || plans.cleanups.length > 0
 
 /** When each finished torrent was added, epoch seconds. */
-const addedOnOf = (finished: StackReads["finished"]) =>
-  finished.flatMap(({ torrents }) =>
-    Option.match(torrents, { onNone: () => [], onSome: (list) => list.flatMap((torrent) => torrent.added_on ?? []) })
-  )
+const addedOnOf = (finishedTorrents: StackReads["finishedTorrents"]) =>
+  finishedTorrents.torrents.flatMap((torrent) => torrent.added_on ?? [])
 
 /** Everything Upcoming read, as it is put together. */
 export interface Gathered {
@@ -224,7 +229,7 @@ interface SpaceSources {
   readonly reach: Reach
   readonly now: number
   readonly plans: Plans
-  readonly stack: Pick<StackReads, "finished" | "cleaner">
+  readonly stack: Pick<StackReads, "finishedTorrents" | "cleaner">
   readonly library: LibraryReads | undefined
   readonly copies?: ReadonlyArray<SharedFiles> | undefined
 }
@@ -246,7 +251,7 @@ export const spaceFreed = ({ copies: shared, library, now, plans, reach, stack }
       sonarr: known(reach.has("sonarr"), library.sonarrImports)
     },
     hardlinks: hardlinksOf(library),
-    torrents: known(reach.clients.length > 0, allFinished(stack.finished)),
+    torrents: known(reach.clients.length > 0, stack.finishedTorrents.all),
     cleanups: plans.cleanups,
     copies: shared,
     // One category for the home: the first client's that has one (Cleanuparr names it the same on each).
@@ -254,9 +259,7 @@ export const spaceFreed = ({ copies: shared, library, now, plans, reach, stack }
       Option.map(
         stack.cleaner,
         (settings) =>
-          reach.clients.map((client) => unlinkedCategory(settings, client.service)).find((category) =>
-            category !== undefined
-          )
+          reach.clients.map((client) => unlinkedCategory(settings, client)).find((category) => category !== undefined)
       )
     )
   }))
@@ -275,7 +278,9 @@ export const unavailableOf = (
       "cleanuparr",
       silent.includes("cleanuparr") || (reach.has("cleanuparr") && toFix.unavailable.includes("cleanuparr"))
     ],
-    ...SeedingClientService.literals.map((service) => [service, silent.includes(service)] as const)
+    ...SeedingClientService.literals.map((service) =>
+      [service, silent.some((id) => serviceOf(id) === service)] as const
+    )
   ]
   return down.flatMap(([service, isDown]) => isDown ? [service] : [])
 }
@@ -317,9 +322,9 @@ export interface CarriedOut {
 }
 
 export const spaceBackOfCarriedOut = (
-  { finishedTorrents, reads }: {
+  { torrentReader, reads }: {
     readonly reads: HomeReads["Service"]
-    readonly finishedTorrents: FinishedTorrents["Service"]
+    readonly torrentReader: TorrentReader["Service"]
   },
   reach: Reach,
   planned: Planned,
@@ -328,25 +333,25 @@ export const spaceBackOfCarriedOut = (
   Effect.gen(function*() {
     const none = Effect.succeed(Option.none<never>())
     const stack = yield* Effect.all({
-      cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
+      cleaner: reach.cleaning ? readCleaning(reads, reach.clients) : none,
       job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-      finished: finishedTorrents.read(reach.clients)
+      finishedTorrents: torrentReader.finishedTorrents(reach.clients)
     }, { concurrency: "unbounded" })
-    const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
+    const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finishedTorrents), now))
     const plans = { planned: [planned], cleanups: cleanupsOf(stack, now) }
     const frees = spaceFreed({ reach, now, plans, stack, library })
     return {
       bytes: frees.deletions.get(plannedFixId(planned)),
       heldBy: frees.held.get(plannedFixId(planned)) ?? [],
       seeding: Option.getOrUndefined(
-        Option.map(allFinished(stack.finished), (torrents) =>
+        Option.map(stack.finishedTorrents.all, (torrents) =>
           new Set(torrents.map((torrent) => torrent.hash.toLowerCase())))
       )
     }
   })
 
-/** The services Upcoming reads of its own, beside the To fix list. */
-export type OwnService = "radarr" | "sonarr" | "cleanuparr" | SeedingClientService
+/** The services Upcoming reads of its own, beside the To fix list, each download client's instances by their ids. */
+export type OwnService = InstanceId
 
 /**
  * How often Quai Home works Upcoming's own reads out: every 10 minutes. They are the calendars, the
@@ -374,9 +379,9 @@ export const silentOf = (reach: Reach, stack: StackReads): Array<OwnService> => 
     ["radarr", stack.calendars.unavailable.includes("radarr")],
     ["sonarr", stack.calendars.unavailable.includes("sonarr")],
     ["cleanuparr", reach.cleaning && Option.isNone(stack.cleaner)],
-    ...stack.finished.map(({ client, torrents }) => [client, Option.isNone(torrents)] as const)
+    ...stack.finishedTorrents.silent.map((client) => [client.id, true] as const)
   ]
-  return silent.flatMap(([service, isSilent]) => isSilent ? [service] : [])
+  return silent.flatMap(([id, isSilent]) => isSilent ? [id] : [])
 }
 
 const orBefore = <A>(silent: boolean, now: Option.Option<A>, before: Option.Option<A> | undefined) =>
@@ -392,7 +397,7 @@ export const carryOverReads = (
   silent: ReadonlyArray<OwnService>,
   startedAt: number
 ): OwnReads => {
-  const is = (service: OwnService) => silent.includes(service)
+  const is = (id: OwnService) => silent.includes(id)
   const last = before?.stack
   const stack: StackReads = {
     calendars: {
@@ -404,10 +409,14 @@ export const carryOverReads = (
     },
     cleaner: orBefore(is("cleanuparr"), reading.stack.cleaner, last?.cleaner),
     job: orBefore(is("cleanuparr"), reading.stack.job, last?.job),
-    finished: reading.stack.finished.map(({ client, torrents }) => ({
+    finishedTorrents: new FinishedTorrents(reading.stack.finishedTorrents.answers.map(({ answer, client }) => ({
       client,
-      torrents: orBefore(is(client), torrents, last?.finished.find((before) => before.client === client)?.torrents)
-    }))
+      answer: orBefore(
+        is(client.id),
+        answer,
+        last?.finishedTorrents.answers.find((before) => before.client.id === client.id)?.answer
+      )
+    })))
   }
   const was = before?.library
   const library = reading.library === undefined || was === undefined ? reading.library : {
@@ -428,7 +437,7 @@ export const carryOverReads = (
     // Never the disk as it was before: a copy may have gone since, and nothing would be sure.
     copies: reading.copies,
     silent,
-    since: silent.map((service) => ({ service, at: sinceBefore.get(service) ?? startedAt }))
+    since: silent.map((id) => ({ service: id, at: sinceBefore.get(id) ?? startedAt }))
   }
 }
 
@@ -443,11 +452,22 @@ export const upcomingSinceOf = (
 ): Array<UpcomingUnavailableSince> =>
   unavailable.flatMap((service) => {
     const fromToFix = service === "reclaimerr" || service === "maintainerr" || service === "cleanuparr"
-    const at = [
-      ...own.since.filter((entry) => entry.service === service),
-      ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])
-    ].map((entry) => entry.at)
-    return at.length === 0 ? [] : [{ service, since: Math.floor(Math.min(...at) / 1000) }]
+    const mine = own.since.filter((entry) => serviceOf(entry.service) === service)
+    const seconds = (at: ReadonlyArray<number>) => Math.floor(Math.min(...at) / 1000)
+    const silent = mine.flatMap(({ service: id }) =>
+      own.stack.finishedTorrents.answers.filter(({ client }) => client.id === id)
+    )
+    // An instance with its own name (GLOSSARY) hasn't been silent since the same time as another: each its own.
+    if (silent.some(({ client }) => client.instance !== undefined)) {
+      return silent.map(({ client }) => ({
+        service,
+        name: client.name,
+        since: seconds(mine.filter((entry) => entry.service === client.id).map((entry) => entry.at))
+      }))
+    }
+    const at = [...mine, ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])]
+      .map((entry) => entry.at)
+    return at.length === 0 ? [] : [{ service, since: seconds(at) }]
   })
 
 /**
@@ -479,7 +499,7 @@ export class Upcoming extends Context.Service<Upcoming, {
       const time = yield* HomeTime
       const shown = yield* ShownSpaceBack
       const fixes = yield* Fixes
-      const finishedTorrents = yield* FinishedTorrents
+      const torrentReader = yield* TorrentReader
 
       const linked = Effect.map(linkedHome(link), reachOf)
       const today = Effect.gen(function*() {
@@ -488,7 +508,7 @@ export class Upcoming extends Context.Service<Upcoming, {
         return { zone, now, today: dayOf(now, zone) }
       })
       const libraryFor = (reach: Reach, stack: StackReads, now: number) =>
-        readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
+        readLibrary(reads, reach, grabsSince(addedOnOf(stack.finishedTorrents), now))
 
       /**
        * What Gone says once the stack did it, kept: the space back of each planned deletion, and the
@@ -496,12 +516,12 @@ export class Upcoming extends Context.Service<Upcoming, {
        */
       const remembered = (
         frees: SpaceBack,
-        stack: Pick<StackReads, "finished">,
+        stack: Pick<StackReads, "finishedTorrents">,
         shared: ReadonlyArray<SharedFiles> | undefined
       ) =>
         Effect.andThen(
           shown.remember(frees.deletions, frees.held),
-          Option.match(allFinished(stack.finished), {
+          Option.match(stack.finishedTorrents.all, {
             onNone: () => Effect.void,
             onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared, frees.disproved)
           })
@@ -516,7 +536,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             const day = yield* today
             const stack = yield* readStack(
               reads,
-              finishedTorrents,
+              torrentReader,
               reach,
               rangeReads(day.today, upcomingReleaseDays, day.zone)
             )
@@ -530,7 +550,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             // having opened Upcoming, and Gone can't tell the title from the library once it left.
             const shared = library === undefined
               ? undefined
-              : yield* readCopies(finishedTorrents, reach, stack.finished)
+              : yield* readCopies(torrentReader, reach, stack.finishedTorrents)
             yield* remembered(spaceFreed({ reach, now: day.now, plans, stack, library, copies: shared }), stack, shared)
             return carryOverReads(
               before?.value,
@@ -561,7 +581,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             ? yield* libraryFor(reach, ownReads.stack, day.now)
             : ownReads.library
           const shared = ownReads.library === undefined && library !== undefined
-            ? yield* readCopies(finishedTorrents, reach, ownReads.stack.finished)
+            ? yield* readCopies(torrentReader, reach, ownReads.stack.finishedTorrents)
             : ownReads.copies
           const gathered = {
             ...day,

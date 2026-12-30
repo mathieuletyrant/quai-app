@@ -1,8 +1,6 @@
 import {
   CantDelete,
   type DeleteTitle as Choice,
-  type DownloadClientService,
-  journalSourceNames,
   LibraryFailed,
   say,
   sayCount,
@@ -169,7 +167,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               message: say("deleteTitle.seasonNoFile", { season: seasonName(title.season) })
             })
           }
-          const owners = ownersOf(seeded.finished)
+          const owners = ownersOf(seeded.finishedTorrents)
           const space = deletionSpace({
             ...seeded,
             files: going.files,
@@ -190,7 +188,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               ? {}
               : { spaceBack: { leaveSeeding: space.leaveSeeding, withTorrents: space.withTorrents } }),
             othersMaySeed: (space === undefined || copyElsewhere) && going.files.length > 0 &&
-              seeded.finished.length > 0,
+              seeded.finishedTorrents.answers.length > 0,
             nextSeasons: title.nextSeasons,
             // A season's series stays in Seerr.
             seerr: title.season === undefined && (yield* reads.services).includes("seerr")
@@ -287,7 +285,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             }
           }
           return yield* Effect.forEach(byClient, ([client, theirs]) => {
-            const name = journalSourceNames[client.service satisfies DownloadClientService]
+            const name = client.name
             return following(
               say("deleteTitle.clientStillHas", { name, torrents: torrentsText(theirs.length) }),
               journal.outcome(
@@ -296,9 +294,11 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
                   source: client.service,
                   kind: "library.delete",
                   title: title.title,
-                  text: sayCount("deleteTitle.torrentsRemovedOf", theirs.length, { title: title.named }),
+                  text: `${
+                    sayCount("deleteTitle.torrentsRemovedOf", theirs.length, { title: title.named })
+                  }${client.journaled}`,
                   headline: title.named,
-                  subline: sayCount("deleteTitle.torrentsRemoved", theirs.length)
+                  subline: `${sayCount("deleteTitle.torrentsRemoved", theirs.length)}${client.journaled}`
                 },
                 removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
               )

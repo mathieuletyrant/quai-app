@@ -4,13 +4,14 @@ import { HttpApiError } from "effect/http-api"
 import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
-import { seedingClientsOf } from "../integrations/downloadClients.ts"
+import { seedingClientsOf, spaceClientsOf } from "../integrations/downloadClients.ts"
 import type { HeldTitle } from "../integrations/libraryService.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
 import { sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
-import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
+import { FinishedTorrents } from "../storage/FinishedTorrents.ts"
+import { TorrentReader } from "../storage/TorrentReader.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { importsByTorrent, libraryHoldings, titleTorrents } from "./TitleTorrents.ts"
 
@@ -34,7 +35,7 @@ export interface Seeded extends TitleTorrents {
   /** Those files on the disk, by their id; missing for one Quai Home can't see (a library it isn't given). */
   readonly library: ReadonlyMap<number, DiskFile>
   /** Every download client's finished torrents. */
-  readonly finished: Finished
+  readonly finishedTorrents: FinishedTorrents
   /** Those torrents' files on the disk; none read when nothing of the title could tie one to it. */
   readonly onDisk: OnDisk
 }
@@ -50,14 +51,19 @@ export class TitleReads extends Context.Service<TitleReads, {
   readonly seriesOf: (id: number) => Effect.Effect<SonarrSeries, TitleError>
   /** A movie or a series, in what its library service says of either. */
   readonly held: (title: Pick<LibraryId.Parsed, "kind" | "id">) => Effect.Effect<HeldTitle, TitleError>
-  /** The title's torrents (GLOSSARY), read in every download client reached. A season isn't found. */
+  /** The title's torrents (GLOSSARY) on the home's own disks, read in every client that has some. A season isn't found. */
   readonly seeded: (libraryId: LibraryId.LibraryId) => Effect.Effect<Seeded, TitleError>
+  /**
+   * The title's torrents as its page lists them: `seeded`'s, then those of the clients whose files are on
+   * another server (GLOSSARY), which no count of space reads. Those are told by the imports alone.
+   */
+  readonly torrents: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleTorrents, TitleError>
 }>()("quai/TitleReads") {
   static readonly layer = Layer.effect(
     TitleReads,
     Effect.gen(function*() {
       const reads = yield* HomeReads
-      const finishedTorrents = yield* FinishedTorrents
+      const torrentReader = yield* TorrentReader
       const link = yield* HomeLink
 
       const required = <A>(read: Read<A> & { readonly service: keyof typeof serviceName }) =>
@@ -111,27 +117,46 @@ export class TitleReads extends Context.Service<TitleReads, {
 
       const seeded = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const clients = seedingClientsOf(yield* reads.services)
-          const [{ files, history }, finished] = yield* Effect.all([
+          const clients = spaceClientsOf(yield* reads.home)
+          const [{ files, history }, finishedTorrents] = yield* Effect.all([
             filesOf(libraryId),
-            finishedTorrents.read(clients)
+            torrentReader.finishedTorrents(clients)
           ], { concurrency: "unbounded" })
           const library = yield* libraryOnDisk(files)
-          const told = { files, library, history, finished, unavailable: [...silentClients(finished)] }
+          const titleReads = { files, library, history, finishedTorrents, ...finishedTorrents.notAnswering }
           const imports = importsByTorrent(files, history)
           // Nothing to find its torrents by: the disk isn't asked for theirs.
-          if (imports.size === 0 && library.size === 0) return { ...told, torrents: [], onDisk: nothingOnDisk }
-          const onDisk = yield* finishedTorrents.onDisk(finished)
+          if (imports.size === 0 && library.size === 0) return { ...titleReads, torrents: [], onDisk: nothingOnDisk }
+          const onDisk = yield* torrentReader.filesOnDisk(finishedTorrents)
           const torrents = titleTorrents({
             imports,
             library: libraryHoldings(files, library),
-            torrents: answeredTorrents(finished),
+            torrents: finishedTorrents.torrents,
             files: onDisk.files
           })
-          return { ...told, torrents: [...torrents], onDisk }
+          return { ...titleReads, torrents: [...torrents], onDisk }
         })
 
-      return { required, movieOf, seriesOf, held, seeded }
+      const torrents = (libraryId: LibraryId.LibraryId) =>
+        Effect.gen(function*() {
+          const away = seedingClientsOf(yield* reads.home).filter((client) => client.filesOnAnotherServer)
+          const [here, there] = yield* Effect.all([seeded(libraryId), torrentReader.finishedTorrents(away)], {
+            concurrency: "unbounded"
+          })
+          const listed = new Set(here.torrents.map(({ torrent }) => torrent.hash))
+          const others = titleTorrents({
+            imports: importsByTorrent(here.files, here.history),
+            library: new Map(),
+            torrents: there.torrents,
+            files: new Map()
+          }).filter(({ torrent }) => !listed.has(torrent.hash))
+          return {
+            torrents: [...here.torrents, ...others],
+            ...new FinishedTorrents([...here.finishedTorrents.answers, ...there.answers]).notAnswering
+          }
+        })
+
+      return { required, movieOf, seriesOf, held, seeded, torrents }
     })
   )
 }

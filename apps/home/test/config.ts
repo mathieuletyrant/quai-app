@@ -43,6 +43,8 @@ export const testConfig = {
   gluetun: null,
   bazarr: null,
   spotarr: null,
+  laterInstances: {},
+  instances: {},
   suggestedUrls: {},
   accessHeaders: {},
   webAddresses: { radarr: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" } }

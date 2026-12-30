@@ -1,15 +1,16 @@
 import {
   type HomeProtocol,
-  journalSourceNames,
+  instanceName,
+  type InstanceSettings,
+  longestInstanceName,
   type ServiceCheck,
   type ServiceSetup,
   takesLogin,
-  type WebAddresses,
-  type WebAddressField
+  type WebAddresses
 } from "@quai/api"
-import { type FormEvent, type ReactNode, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
-import { useLoad } from "../load.ts"
+import { useLoad, useSave } from "../load.ts"
 import { tell, tellCount, type TextKey } from "../text.ts"
 import {
   Async,
@@ -33,7 +34,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, dockerLine, groupedServices } from "./services.ts"
+import { checkLabel, dockerLine, groupedServices, nextInstances, setByVariableHint, setupName } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -143,12 +144,12 @@ const checkTones: Record<ServiceCheck["outcome"], Tone> = {
 }
 
 /** "3 of 8 set" */
-const subtitle = (list: ReadonlyArray<ServiceSetup> | null) => {
-  if (list === null) {
+const subtitle = (setups: ReadonlyArray<ServiceSetup> | null) => {
+  if (setups === null) {
     return tell("services.subtitle.loading")
   }
-  const set = list.filter((setup) => setup.source !== "none").length
-  return tellCount("services.subtitle.set", set, { total: list.length })
+  const configuredCount = setups.filter((setup) => setup.source !== "none").length
+  return tellCount("services.subtitle.set", configuredCount, { total: setups.length })
 }
 
 /** Deluge's Web UI has a password and no user. */
@@ -157,17 +158,12 @@ const takesUsername = (service: Service) => takesLogin(service) && service !== "
 const secretName = (service: Service) =>
   takesLogin(service) ? tell("services.secret.password") : tell("services.secret.key")
 
-/** What the field of a secret already saved says: it is never read back. */
-const savedSecret = (service: Service) =>
-  takesLogin(service) ? tell("services.saved.password") : tell("services.saved.key")
-
 /** The access headers the usual proxies ask for, by proxy: what the list of names offers. */
 const accessHeaderPresets: ReadonlyArray<{ readonly proxy: string; readonly names: ReadonlyArray<string> }> = [
   { proxy: "Cloudflare Access", names: ["CF-Access-Client-Id", "CF-Access-Client-Secret"] },
   { proxy: "Pangolin", names: ["P-Access-Token-Id", "P-Access-Token"] }
 ]
 const presetNames = accessHeaderPresets.flatMap((preset) => preset.names)
-const isPreset = (name: string) => presetNames.includes(name)
 /** The list's last choice: a name typed by hand. */
 const otherName = "other"
 
@@ -182,7 +178,7 @@ interface HeaderRow {
 }
 
 const savedRows = (setup: ServiceSetup): ReadonlyArray<HeaderRow> =>
-  setup.accessHeaderNames.map((name, id) => ({ id, name, typed: !isPreset(name), value: "", saved: true }))
+  setup.accessHeaderNames.map((name, id) => ({ id, name, typed: !presetNames.includes(name), value: "", saved: true }))
 
 /** The next header to add: the first of the list not there yet, else one to type. */
 const nextRow = (rows: ReadonlyArray<HeaderRow>): HeaderRow => {
@@ -206,16 +202,14 @@ function AccessHeaders(
     onChange: (rows: ReadonlyArray<HeaderRow>) => void
   }
 ) {
-  const locked = setup.accessHeadersFromEnvironment
+  const accessHeadersHint = setByVariableHint(setup, "accessHeaders")
+  const locked = accessHeadersHint !== undefined
   const change = (id: number, changed: Partial<HeaderRow>) =>
     onChange(
       rows.map((row) => row.id === id ? { ...row, ...changed, saved: row.saved && changed.name === undefined } : row)
     )
   return (
-    <FieldRow
-      label={tell("services.headers.label")}
-      hint={locked ? setByVariable(`QUAI_${setup.service.toUpperCase()}_HEADERS`) : undefined}
-    >
+    <FieldRow label={tell("services.headers.label")} hint={accessHeadersHint}>
       {rows.map((row) => (
         <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Select
@@ -325,88 +319,54 @@ function ServiceAddress({ setup }: { setup: ServiceSetup }): ReactNode {
   )
 }
 
-/** The web addresses as the form sends them: each one typed, empty clears it. */
-const webPayload = (webUrl: string, publicUrl: string): WebAddresses => ({ webUrl, publicUrl })
-
 /** Where the iPhone app opens the service's site: at home first, then from outside. */
 function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
   const [webUrl, setWebUrl] = useState(setup.web.webUrl ?? "")
   const [publicUrl, setPublicUrl] = useState(setup.web.publicUrl ?? "")
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
-  const fromEnvironment = (field: WebAddressField) => setup.webFromEnvironment.includes(field)
+  const webUrlHint = setByVariableHint(setup, "webUrl")
+  const publicUrlHint = setByVariableHint(setup, "publicUrl")
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      const payload = webPayload(webUrl, publicUrl)
-      await callHome((api) => api.services.saveWeb({ params: { service: setup.service }, payload }))
-      onSaved()
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const { isSaving, save, saveError } = useSave(async () => {
+    // Each one as typed: empty clears it.
+    const payload: WebAddresses = { webUrl, publicUrl }
+    await callHome((api) => api.services.saveWeb({ params: { service: setup.id }, payload }))
+    onSaved()
+  })
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
-      <ErrorCallout error={error} />
-      <FieldRow
-        label={tell("services.sites.atHome")}
-        hint={webHint(setup.service, "webUrl", fromEnvironment("webUrl"))}
-      >
+      <ErrorCallout error={saveError} />
+      <FieldRow label={tell("services.sites.atHome")} hint={webUrlHint}>
         <Input
           aria-label={tell("services.sites.siteAtHome")}
           value={webUrl}
           onChange={(event) => setWebUrl(event.target.value)}
-          placeholder={webExample(setup.service)}
-          disabled={fromEnvironment("webUrl")}
+          // The service's own port on a home address: "http://192.168.1.10:7878".
+          placeholder={about[setup.service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")}
+          disabled={webUrlHint !== undefined}
           autoComplete="off"
         />
       </FieldRow>
-      <FieldRow
-        label={tell("services.sites.fromOutside")}
-        hint={webHint(setup.service, "publicUrl", fromEnvironment("publicUrl"))}
-      >
+      <FieldRow label={tell("services.sites.fromOutside")} hint={publicUrlHint}>
         <Input
           aria-label={tell("services.sites.siteFromOutside")}
           value={publicUrl}
           onChange={(event) => setPublicUrl(event.target.value)}
-          placeholder={`https://${setup.service}.example.com`}
-          disabled={fromEnvironment("publicUrl")}
+          placeholder={`https://${setup.id}.example.com`}
+          disabled={publicUrlHint !== undefined}
           autoComplete="off"
         />
       </FieldRow>
-      {!webAllFromEnvironment(setup) && (
+      {(webUrlHint === undefined || publicUrlHint === undefined) && (
         <FormActions>
-          <Button type="submit" variant="secondary" disabled={saving}>
-            {saving ? tell("services.sites.saving") : tell("services.sites.save")}
+          <Button type="submit" variant="secondary" disabled={isSaving}>
+            {isSaving ? tell("services.sites.saving") : tell("services.sites.save")}
           </Button>
         </FormActions>
       )}
     </form>
   )
 }
-
-const webVariables: Record<WebAddressField, string> = { webUrl: "WEB_URL", publicUrl: "PUBLIC_URL" }
-
-/** The variable that sets the field, when Quai Home's environment does. */
-const webHint = (service: Service, field: WebAddressField, fromEnvironment: boolean) =>
-  fromEnvironment
-    ? setByVariable(`QUAI_${service.toUpperCase()}_${webVariables[field]}`)
-    : undefined
-
-/** What a field Quai Home's environment sets says under it: the variable to change. */
-const setByVariable = (variable: string) => tell("services.setByVariable", { variable })
-
-/** Both web addresses set by Quai Home's environment: nothing to change here. */
-const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.length === 2
-
-/** The service's own port on a home address: "http://192.168.1.10:7878". */
-const webExample = (service: Service) => about[service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")
 
 /** What the service's own configuration needs before it takes the key (Gluetun's role), when it needs any. */
 function ServiceSetupNote({ service }: { service: Service }) {
@@ -420,6 +380,71 @@ function ServiceSetupNote({ service }: { service: Service }) {
   )
 }
 
+/** What tells a download client's instance (GLOSSARY) from the others: its name, and where its files are. */
+function InstanceFields(
+  { setup, value, onChange }: {
+    setup: ServiceSetup
+    value: InstanceSettings
+    onChange: (value: InstanceSettings) => void
+  }
+) {
+  if (setup.instance === undefined) return null
+  const nameHint = setByVariableHint(setup, "name")
+  const filesHint = setByVariableHint(setup, "filesOnAnotherServer")
+  return (
+    <>
+      <FieldRow label={tell("services.instance.name")} hint={nameHint}>
+        <Input
+          aria-label={tell("services.instance.name")}
+          value={value.name ?? ""}
+          onChange={(event) => onChange({ ...value, name: event.target.value })}
+          placeholder={instanceName(setup.id)}
+          maxLength={longestInstanceName}
+          disabled={nameHint !== undefined}
+          autoComplete="off"
+        />
+      </FieldRow>
+      {value.filesOnAnotherServer !== undefined && (
+        <FieldRow label={tell("services.instance.files")} hint={filesHint}>
+          <Select
+            aria-label={tell("services.instance.files")}
+            value={value.filesOnAnotherServer ? "another" : "this"}
+            disabled={filesHint !== undefined}
+            onChange={(event) => onChange({ ...value, filesOnAnotherServer: event.target.value === "another" })}
+          >
+            <option value="this">{tell("services.instance.thisServer")}</option>
+            <option value="another">{tell("services.instance.anotherServer")}</option>
+          </Select>
+        </FieldRow>
+      )}
+    </>
+  )
+}
+
+/** The same, for an instance whose address the environment sets: saved on its own. */
+function InstanceForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
+  const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
+  const { isSaving, save, saveError } = useSave(async () => {
+    await callHome((api) => api.services.saveInstance({ params: { service: setup.id }, payload: instance }))
+    onSaved()
+  })
+  return (
+    <form onSubmit={save} className="flex flex-col gap-3">
+      <ErrorCallout error={saveError} />
+      <InstanceFields setup={setup} value={instance} onChange={setInstance} />
+      <FormActions>
+        <Button type="submit" variant="secondary" disabled={isSaving}>
+          {isSaving ? tell("services.sites.saving") : tell("services.instance.save")}
+        </Button>
+      </FormActions>
+    </form>
+  )
+}
+
+const editsInstanceAlone = (setup: ServiceSetup) =>
+  setup.source === "environment" && setup.instance !== undefined &&
+  setup.instanceFromEnvironment.length < (setup.instance.filesOnAnotherServer === undefined ? 1 : 2)
+
 function ServiceForm(
   { setup, onSaved, onRemove }: { setup: ServiceSetup; onSaved: (check: ServiceCheck) => void; onRemove: () => void }
 ) {
@@ -427,33 +452,25 @@ function ServiceForm(
   const [secret, setSecret] = useState("")
   const [username, setUsername] = useState(setup.username ?? "")
   const [headers, setHeaders] = useState(() => savedRows(setup))
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
+  const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      const payload = {
-        url,
-        ...(secret === "" ? {} : { secret }),
-        ...(takesUsername(setup.service) ? { username } : {}),
-        // Those the environment sets aren't this page's to send.
-        ...(setup.accessHeadersFromEnvironment ? {} : { accessHeaders: accessHeadersPayload(headers) })
-      }
-      const saved = await callHome((api) => api.services.save({ params: { service: setup.service }, payload }))
-      onSaved(saved.check)
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setSaving(false)
+  const { isSaving, save, saveError } = useSave(async () => {
+    const payload = {
+      url,
+      ...(secret === "" ? {} : { secret }),
+      ...(takesUsername(setup.service) ? { username } : {}),
+      // Those the environment sets aren't this page's to send.
+      ...(setup.accessHeadersFromEnvironment ? {} : { accessHeaders: accessHeadersPayload(headers) }),
+      ...(setup.instance === undefined ? {} : { instance })
     }
-  }
+    const savedService = await callHome((api) => api.services.save({ params: { service: setup.id }, payload }))
+    onSaved(savedService.check)
+  })
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
-      <ErrorCallout error={error} />
+      <ErrorCallout error={saveError} />
+      <InstanceFields setup={setup} value={instance} onChange={setInstance} />
       <FieldRow label={tell("services.address")}>
         <Input
           aria-label={tell("services.address")}
@@ -480,15 +497,18 @@ function ServiceForm(
           type="password"
           value={secret}
           onChange={(event) => setSecret(event.target.value)}
-          placeholder={setup.hasSecret ? savedSecret(setup.service) : undefined}
+          // It is never read back: only that one is saved is said.
+          placeholder={setup.hasSecret
+            ? takesLogin(setup.service) ? tell("services.saved.password") : tell("services.saved.key")
+            : undefined}
           autoComplete="new-password"
         />
       </FieldRow>
       <AccessHeaders setup={setup} rows={headers} onChange={setHeaders} />
       <ServiceSetupNote service={setup.service} />
       <FormActions>
-        <Button type="submit" disabled={saving}>
-          {saving ? tell("services.check.checking") : tell("services.saveAndCheck")}
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? tell("services.check.checking") : tell("services.saveAndCheck")}
         </Button>
         {setup.source === "saved" && (
           <Button type="button" variant="ghost" icon="trash" className="ml-auto" onClick={onRemove}>
@@ -507,10 +527,11 @@ function ServiceForm(
  */
 function ServiceAction({ setup, editing, onToggle }: { setup: ServiceSetup; editing: boolean; onToggle: () => void }) {
   const fromEnvironment = setup.source === "environment"
+  const nothingToEdit = fromEnvironment && setup.webFromEnvironment.length === 2 && !editsInstanceAlone(setup)
   return (
     <span className="flex items-center gap-2">
       {fromEnvironment && <EnvironmentBadge />}
-      {!(fromEnvironment && webAllFromEnvironment(setup)) && (
+      {!nothingToEdit && (
         <Button variant="ghost" size="sm" aria-expanded={editing} onClick={onToggle}>
           {actionLabel(setup, editing)}
           <Icon
@@ -537,57 +558,115 @@ function EnvironmentBadge() {
 const actionLabel = (setup: ServiceSetup, editing: boolean) => {
   if (editing) return tell("services.action.close")
   if (setup.source === "none") return tell("services.action.setUp")
-  return setup.source === "environment" ? tell("services.action.sites") : tell("services.action.edit")
+  return setup.source === "environment" && !editsInstanceAlone(setup)
+    ? tell("services.action.sites")
+    : tell("services.action.edit")
 }
 
-/** One service: its address, whether Quai Home reaches it, and its form when open. */
-function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () => void }) {
-  const [editing, setEditing] = useState(false)
-  const [fresh, setFresh] = useState<ServiceCheck | null>(null)
-  const checked = useLoad(
+/**
+ * One service, or one of its instances (GLOSSARY): its address, whether Quai Home reaches it, and
+ * its form when open. `onDropped`: one being added, whose form is open and which closing it drops.
+ */
+function ServiceRow(
+  { setup, onChanged, onDropped }: { setup: ServiceSetup; onChanged: () => void; onDropped?: () => void }
+) {
+  const [editing, setEditing] = useState(onDropped !== undefined)
+  const [checkAfterSave, setCheckAfterSave] = useState<ServiceCheck | null>(null)
+  const loadedCheck = useLoad(
     () =>
       setup.source === "none"
         ? Promise.resolve(null)
-        : callHome((api) => api.services.check({ params: { service: setup.service } })),
+        : callHome((api) => api.services.check({ params: { service: setup.id } })),
     [setup.source, setup.url]
   )
   const remove = () => {
-    const name = journalSourceNames[setup.service]
+    const name = setupName(setup)
     const question = tell("services.removeQuestion", { name })
     if (!window.confirm(question)) return
-    void callHome((api) => api.services.remove({ params: { service: setup.service } })).then(() => {
+    void callHome((api) => api.services.remove({ params: { service: setup.id } })).then(() => {
       setEditing(false)
-      setFresh(null)
+      setCheckAfterSave(null)
       onChanged()
-    }, checked.setError)
+    }, loadedCheck.setError)
   }
-  const saved = (result: ServiceCheck) => {
-    setFresh(result)
+  const onServiceSaved = (result: ServiceCheck) => {
+    setCheckAfterSave(result)
     setEditing(false)
     onChanged()
   }
 
   return (
     <Item
-      title={journalSourceNames[setup.service]}
+      title={setupName(setup)}
       subtitle={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
-      state={<CheckStatus setup={setup} check={fresh ?? checked.data} />}
-      action={<ServiceAction setup={setup} editing={editing} onToggle={() => setEditing(!editing)} />}
+      state={<CheckStatus setup={setup} check={checkAfterSave ?? loadedCheck.data} />}
+      action={<ServiceAction setup={setup} editing={editing} onToggle={onDropped ?? (() => setEditing(!editing))} />}
       open={editing}
     >
       {editing && (
         <div className="flex flex-col divide-y divide-line [&>*]:py-6 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
           {setup.source !== "environment" && (
             <FormSection title={tell("services.connection.title")}>
-              <ServiceForm setup={setup} onSaved={saved} onRemove={remove} />
+              <ServiceForm setup={setup} onSaved={onServiceSaved} onRemove={remove} />
             </FormSection>
           )}
-          <FormSection title={tell("services.sites.title")}>
-            <WebForm setup={setup} onSaved={onChanged} />
-          </FormSection>
+          {editsInstanceAlone(setup) && (
+            <FormSection title={tell("services.instance.title")}>
+              <InstanceForm setup={setup} onSaved={onChanged} />
+            </FormSection>
+          )}
+          {onDropped === undefined && (
+            <FormSection title={tell("services.sites.title")}>
+              <WebForm setup={setup} onSaved={onChanged} />
+            </FormSection>
+          )}
         </div>
       )}
     </Item>
+  )
+}
+
+/** A group's services and, after them, a button per download client that can have another instance (GLOSSARY). */
+function ServiceGroup(
+  { title, setups, onChanged }: { title: string; setups: ReadonlyArray<ServiceSetup>; onChanged: () => void }
+) {
+  const [instanceToAdd, setInstanceToAdd] = useState<ServiceSetup | null>(null)
+  const dropInstanceToAdd = () => setInstanceToAdd(null)
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className={cx(overline, "px-1")}>{title}</h2>
+      <Panel flush>
+        <ItemList>
+          {setups.map((setup) => <ServiceRow key={setup.id} setup={setup} onChanged={onChanged} />)}
+          {instanceToAdd !== null && (
+            <ServiceRow
+              key={`new ${instanceToAdd.id}`}
+              setup={instanceToAdd}
+              onChanged={() => {
+                dropInstanceToAdd()
+                onChanged()
+              }}
+              onDropped={dropInstanceToAdd}
+            />
+          )}
+        </ItemList>
+      </Panel>
+      {instanceToAdd === null && (
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {nextInstances(setups).map((nextInstance) => (
+            <Button
+              key={nextInstance.id}
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setInstanceToAdd(nextInstance)}
+            >
+              {tell("services.instance.add", { name: instanceName(nextInstance.service) })}
+            </Button>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -606,32 +685,28 @@ export function ServicesPage() {
             </Panel>
           }
         >
-          {(list) => (
+          {(setups) => (
             <>
-              {groupedServices(list).map((group) => (
-                <section key={group.title} className="flex flex-col gap-2">
-                  <h2 className={cx(overline, "px-1")}>{group.title}</h2>
-                  <Panel flush>
-                    <ItemList>
-                      {group.setups.map((setup) => (
-                        <ServiceRow key={setup.service} setup={setup} onChanged={services.refresh} />
-                      ))}
-                    </ItemList>
-                  </Panel>
-                </section>
+              {groupedServices(setups).map((group) => (
+                <ServiceGroup
+                  key={group.title}
+                  title={group.title}
+                  setups={group.setups}
+                  onChanged={services.refresh}
+                />
               ))}
             </>
           )}
         </Async>
-        <DockerSection />
-        <EnvironmentNote list={services.data} />
+        <DockerSection setups={services.data} />
+        <EnvironmentNote setups={services.data} />
       </PageBody>
     </>
   )
 }
 
 /** Docker, which restarts a service's container: whether Quai Home has one to ask, and whose container it found. */
-function DockerSection() {
+function DockerSection({ setups }: { setups: ReadonlyArray<ServiceSetup> | null }) {
   const docker = useLoad(() => callHome((api) => api.services.docker()), [])
   if (docker.data === null) return null
   return (
@@ -639,7 +714,7 @@ function DockerSection() {
       <h2 className={cx(overline, "px-1")}>Docker</h2>
       <Panel flush>
         <ItemList>
-          <Item title="Docker" subtitle={dockerLine(docker.data)} />
+          <Item title="Docker" subtitle={dockerLine(docker.data, setups ?? [])} />
         </ItemList>
       </Panel>
     </section>
@@ -647,8 +722,8 @@ function DockerSection() {
 }
 
 /** A service's address and key set by Quai Home's environment are read-only here: where to change them. Its sites aren't. */
-function EnvironmentNote({ list }: { list: ReadonlyArray<ServiceSetup> | null }) {
-  if (list === null || !list.some((setup) => setup.source === "environment")) return null
+function EnvironmentNote({ setups }: { setups: ReadonlyArray<ServiceSetup> | null }) {
+  if (setups === null || !setups.some((setup) => setup.source === "environment")) return null
   return (
     <p className="flex gap-2 text-caption text-muted">
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />

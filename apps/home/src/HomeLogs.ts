@@ -1,7 +1,7 @@
-import type { HomeLogLine } from "@quai/api"
+import { type HomeLogLine, instanceIds } from "@quai/api"
 import { EnglishLogs, recordLogs, redact } from "@quai/domain/Logs.ts"
 import { Context, Effect, Layer, Logger, PubSub, Redacted } from "effect"
-import { allServices, type Endpoints, HomeConfig } from "./Config.ts"
+import { endpointAt, type Endpoints, HomeConfig } from "./Config.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
 /** Quai Home's logs since it started, kept in memory for a report, beside what it prints. */
@@ -29,9 +29,9 @@ export const secretsOf = (
   consolePassword: Redacted.Redacted<string> | null,
   accessHeaders: HomeConfig["Service"]["accessHeaders"] = {}
 ) => {
-  const secrets = allServices.flatMap((service) => {
-    const access = (accessHeaders[service] ?? []).map((header) => Redacted.value(header.value))
-    const endpoint = endpoints[service]
+  const secrets = instanceIds.flatMap((id) => {
+    const access = (accessHeaders[id] ?? []).map((header) => Redacted.value(header.value))
+    const endpoint = endpointAt(endpoints, id)
     if (endpoint === null) return access
     if ("apiKey" in endpoint) return [Redacted.value(endpoint.apiKey), ...access]
     return endpoint.password === null ? access : [Redacted.value(endpoint.password), ...access]

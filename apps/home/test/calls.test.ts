@@ -5,7 +5,8 @@ import { Effect, Fiber, Layer, Redacted } from "effect"
 import { HttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { Calls, maxBodyBytes } from "../src/Calls.ts"
-import { delugeCookie, delugeHangMs, ServiceAuth, sessionCookie } from "../src/ServiceAuth.ts"
+import { Journal } from "../src/Journal.ts"
+import { delugeHangMs, ServiceAuth, sessionCookie } from "../src/ServiceAuth.ts"
 import { configLayer, journalLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
@@ -436,9 +437,11 @@ describe("qBittorrent session", () => {
   const info = request({ service: "qbittorrent", method: "GET", path: "/api/v2/torrents/info?hashes=a|b" })
 
   it("reads the session cookie of qBittorrent 4 and 5", () => {
-    expect(sessionCookie("SID=abc; HttpOnly; path=/")).toEqual(["SID", "abc"])
-    expect(sessionCookie(["QBT_SID_8080=xyz; HttpOnly; SameSite=Strict; path=/"])).toEqual(["QBT_SID_8080", "xyz"])
-    expect(sessionCookie(undefined)).toBeNull()
+    expect(sessionCookie("qbittorrent", "SID=abc; HttpOnly; path=/")).toBe("SID=abc")
+    expect(sessionCookie("qbittorrent", ["QBT_SID_8080=xyz; HttpOnly; SameSite=Strict; path=/"])).toBe(
+      "QBT_SID_8080=xyz"
+    )
+    expect(sessionCookie("qbittorrent", undefined)).toBeNull()
   })
 
   it.effect("a 403 logs in, then retries with the cookie", () => {
@@ -462,6 +465,42 @@ describe("qBittorrent session", () => {
       expect(seen[1]!.body).toBe("username=admin&password=pw")
       expect(seen[2]!.url.searchParams.get("hashes")).toBe("a|b")
     }).pipe(Effect.provide(callsWith(route, seen)))
+  })
+
+  it.effect("two instances: each its address, its login, its session and its journal line", () => {
+    const seen: Array<Seen> = []
+    const route: Route = (incoming) => {
+      const { host, pathname } = incoming.url
+      if (host === "silent:8080") return { unreachable: true }
+      if (pathname === "/api/v2/auth/login") return { headers: { "set-cookie": `SID=${host}; path=/` } }
+      return incoming.headers["cookie"] === `SID=${host}` ? { json: [host] } : { status: 403 }
+    }
+    const config = configLayer({
+      laterInstances: {
+        "qbittorrent-2": { url: "http://seedbox:8080", username: "me", password: Redacted.make("other") },
+        "qbittorrent-3": { url: "http://silent:8080", username: null, password: null }
+      },
+      instances: { "qbittorrent-3": { name: "Attic" } }
+    })
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      const ask = (id: CallRequest["service"]) => calls.run({ ...info, service: id })
+      for (const _ of [1, 2]) {
+        expect(yield* ask("qbittorrent")).toMatchObject({ body: "[\"qbittorrent:8080\"]" })
+        expect(yield* ask("qbittorrent-2")).toMatchObject({ body: "[\"seedbox:8080\"]" })
+      }
+      // Each logged in once, with its own login: neither's session ends the other's.
+      expect(seen.filter((sent) => sent.url.pathname === "/api/v2/auth/login").map((sent) => sent.body)).toEqual([
+        "username=admin&password=pw",
+        "username=me&password=other"
+      ])
+      expect(yield* ask("qbittorrent-3")).toMatchObject({ _tag: "Failed" })
+      expect(yield* ask("qbittorrent-4")).toMatchObject({ _tag: "Failed", reason: "qbittorrent-4 is not configured" })
+      const { entries } = yield* (yield* Journal).read({ limit: 10 })
+      expect(entries.map((entry) => [entry.source, inLanguage(entry.text, "en")])).toEqual([
+        ["qbittorrent", "Quai Home can't reach Attic: unreachable"]
+      ])
+    }).pipe(Effect.provide(callsWith(route, seen, config)))
   })
 
   it.effect("a body to qBittorrent goes as a form, the only way its API reads it; to the others, JSON", () => {
@@ -773,9 +812,10 @@ describe("Deluge's Web UI", () => {
   })
 
   it("its session cookie, among what a login's answer sets", () => {
-    expect(delugeCookie(`${cookie}; Expires=Tue, 15 Dec 2026 08:54:39 GMT; Path=/json`)).toBe(cookie)
-    expect(delugeCookie(["other=1; Path=/", `${cookie}; Path=/json`])).toBe(cookie)
-    expect([delugeCookie(undefined), delugeCookie("other=1"), delugeCookie([])]).toEqual([null, null, null])
+    expect(sessionCookie("deluge", `${cookie}; Expires=Tue, 15 Dec 2026 08:54:39 GMT; Path=/json`)).toBe(cookie)
+    expect(sessionCookie("deluge", ["other=1; Path=/", `${cookie}; Path=/json`])).toBe(cookie)
+    expect([sessionCookie("deluge", undefined), sessionCookie("deluge", "other=1"), sessionCookie("deluge", [])])
+      .toEqual([null, null, null])
   })
 })
 

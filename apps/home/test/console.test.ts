@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
-import { HomeProtocol, inLanguage, InvalidService, takesLogin } from "@quai/api"
+import { HomeProtocol, inLanguage, instanceName, InvalidService, takesLogin } from "@quai/api"
 import { type ConsoleRequest, HomeLink, isConsolePath } from "@quai/domain/home/HomeLink.ts"
 import { Effect, FileSystem, Layer, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
@@ -17,7 +17,7 @@ import { Link, type LinkDiagnostics } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { checkService, verdict } from "../src/ServiceCheck.ts"
-import { endpointOf, merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
+import { endpointOf, mergedService, mergedWebAddresses, ServiceSettings } from "../src/ServiceSettings.ts"
 import { configLayer, NodeFileSystem, noDocker, tempDir, trackerAccountsLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
@@ -357,31 +357,37 @@ describe("services page", () => {
   })
 
   it("checks what it saves, and keeps the saved key when none is sent", () => {
-    expect(merged("radarr", { url: "radarr:7878", secret: "k" }, undefined)).toMatchObject({ _tag: "InvalidService" })
-    expect(merged("radarr", { url: "http://radarr:7878" }, undefined)).toMatchObject({ _tag: "InvalidService" })
+    expect(mergedService("radarr", { url: "radarr:7878", secret: "k" }, undefined)).toMatchObject({
+      _tag: "InvalidService"
+    })
+    expect(mergedService("radarr", { url: "http://radarr:7878" }, undefined)).toMatchObject({ _tag: "InvalidService" })
     const refusal = (url: string, language: "en" | "fr") => {
-      const refused = merged("radarr", { url }, undefined)
+      const refused = mergedService("radarr", { url }, undefined)
       return refused instanceof InvalidService ? inLanguage(refused.message, language) : ""
     }
     expect(refusal("radarr:7878", "en")).toBe("The address must start with http:// or https://")
     expect(refusal("radarr:7878", "fr")).toBe("L'adresse doit commencer par http:// ou https://")
     expect(refusal("http://radarr:7878", "en")).toBe("The API key is missing")
     expect(refusal("http://radarr:7878", "fr")).toBe("Il manque la clé d'API")
-    expect(merged("radarr", { url: "http://radarr:7878/", secret: "k" }, undefined)).toEqual({
+    expect(mergedService("radarr", { url: "http://radarr:7878/", secret: "k" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
     })
-    expect(merged("radarr", { url: "http://radarr2:7878", secret: "" }, { url: "http://radarr:7878", secret: "k" }))
+    expect(
+      mergedService("radarr", { url: "http://radarr2:7878", secret: "" }, { url: "http://radarr:7878", secret: "k" })
+    )
       .toEqual({ url: "http://radarr2:7878", secret: "k" })
-    expect(merged("qbittorrent", { url: "http://qb:8080", username: " admin " }, undefined)).toEqual({
+    expect(mergedService("qbittorrent", { url: "http://qb:8080", username: " admin " }, undefined)).toEqual({
       url: "http://qb:8080",
       username: "admin"
     })
     // Transmission too takes a login, which it may do without.
-    expect(merged("transmission", { url: "http://transmission:9091/" }, undefined)).toEqual({
+    expect(mergedService("transmission", { url: "http://transmission:9091/" }, undefined)).toEqual({
       url: "http://transmission:9091"
     })
-    expect(merged("transmission", { url: "http://transmission:9091", username: "quai", secret: "pw" }, undefined))
+    expect(
+      mergedService("transmission", { url: "http://transmission:9091", username: "quai", secret: "pw" }, undefined)
+    )
       .toEqual({ url: "http://transmission:9091", username: "quai", secret: "pw" })
     expect(endpointOf("transmission", { url: "http://transmission:9091" })).toEqual({
       url: "http://transmission:9091",
@@ -389,7 +395,7 @@ describe("services page", () => {
       password: null
     })
     // Deluge and rTorrent too.
-    expect(merged("deluge", { url: "http://deluge:8112/", secret: "pw" }, undefined)).toEqual({
+    expect(mergedService("deluge", { url: "http://deluge:8112/", secret: "pw" }, undefined)).toEqual({
       url: "http://deluge:8112",
       secret: "pw"
     })
@@ -404,10 +410,12 @@ describe("services page", () => {
     })
     expect(endpointOf("sabnzbd", { url: "http://sabnzbd:8080" })).toBeNull()
     expect([takesLogin("sabnzbd"), takesLogin("nzbget"), takesLogin("rtorrent")]).toEqual([false, true, true])
-    expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
-      url: "http://radarr:7878",
-      secret: "k"
-    })
+    expect(mergedService("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual(
+      {
+        url: "http://radarr:7878",
+        secret: "k"
+      }
+    )
   })
 
   it.effect("Reclaimerr's key without events:read or tasks:read passes its check, which says what each leaves out", () => {
@@ -454,7 +462,14 @@ describe("services page", () => {
   it.effect("a check says which failure it is by what Quai Home knows of it, whatever its words", () => {
     // Stands for the services' credentials: every request fails the way given.
     const failing = (error: ServiceError) =>
-      Layer.succeed(ServiceAuth, ServiceAuth.of({ configured: Effect.succeed([]), execute: () => Effect.fail(error) }))
+      Layer.succeed(
+        ServiceAuth,
+        ServiceAuth.of({
+          configured: Effect.succeed([]),
+          nameOf: (id) => Effect.succeed(instanceName(id)),
+          execute: () => Effect.fail(error)
+        })
+      )
     const checked = (error: ServiceError) => checkService("radarr").pipe(Effect.provide(failing(error)))
     return Effect.gen(function*() {
       // The words are another module's and may change: the outcome doesn't follow them.
@@ -472,7 +487,11 @@ describe("services page", () => {
   it("checks the access headers it saves: left out they stay, none sent they go, one that can't be used is refused", () => {
     const before = { url: "http://radarr:7878", secret: "k", accessHeaders: [{ name: "X-Token", value: "old" }] }
     const save = (accessHeaders?: ReadonlyArray<{ name: string; value?: string }>) =>
-      merged("radarr", { url: "http://radarr:7878", ...(accessHeaders === undefined ? {} : { accessHeaders }) }, before)
+      mergedService(
+        "radarr",
+        { url: "http://radarr:7878", ...(accessHeaders === undefined ? {} : { accessHeaders }) },
+        before
+      )
     const refused = (message: string) => new InvalidService({ message: `Access headers: ${message}` })
     expect(save()).toEqual(before)
     expect(save([])).toEqual({ url: "http://radarr:7878", secret: "k" })
@@ -491,7 +510,7 @@ describe("services page", () => {
     expect(inLanguage(twice instanceof InvalidService ? twice.message : "", "fr"))
       .toBe("En-têtes d'accès\u00a0: x-token est donné deux fois")
     // The web addresses saved for the service keep its access headers.
-    expect(mergedWeb({ webUrl: "http://umbrel.local:7878" }, before)).toEqual({
+    expect(mergedWebAddresses({ webUrl: "http://umbrel.local:7878" }, before)).toEqual({
       ...before,
       webUrl: "http://umbrel.local:7878"
     })
@@ -542,17 +561,22 @@ describe("services page", () => {
 
   it("checks the web addresses it saves: each http(s) or empty to clear it; the address and key stay", () => {
     const before = { url: "http://radarr:7878", secret: "k", webUrl: "http://umbrel.local:7878" }
-    expect(mergedWeb({ webUrl: "umbrel.local:7878" }, before)).toMatchObject({ _tag: "InvalidService" })
-    expect(mergedWeb({ webUrl: " http://umbrel.local:7878/ ", publicUrl: "https://radarr.example.com" }, undefined))
+    expect(mergedWebAddresses({ webUrl: "umbrel.local:7878" }, before)).toMatchObject({ _tag: "InvalidService" })
+    expect(
+      mergedWebAddresses({ webUrl: " http://umbrel.local:7878/ ", publicUrl: "https://radarr.example.com" }, undefined)
+    )
       .toEqual({ webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" })
-    expect(mergedWeb({ webUrl: "", publicUrl: "https://radarr.example.com" }, before)).toEqual({
+    expect(mergedWebAddresses({ webUrl: "", publicUrl: "https://radarr.example.com" }, before)).toEqual({
       url: "http://radarr:7878",
       secret: "k",
       publicUrl: "https://radarr.example.com"
     })
-    expect(mergedWeb({}, { webUrl: "http://umbrel.local:7878" })).toEqual({})
+    expect(mergedWebAddresses({}, { webUrl: "http://umbrel.local:7878" })).toEqual({})
     // Saving the address and key keeps the web addresses.
-    expect(merged("radarr", { url: "http://radarr2:7878" }, before)).toEqual({ ...before, url: "http://radarr2:7878" })
+    expect(mergedService("radarr", { url: "http://radarr2:7878" }, before)).toEqual({
+      ...before,
+      url: "http://radarr2:7878"
+    })
   })
 
   it.effect("saves web addresses, even for a service the environment sets; the environment's own can't be changed", () => {
@@ -615,7 +639,9 @@ describe("services page", () => {
       expect((yield* settings.current).reclaimerr).toBeNull()
       const list = (yield* request("GET", "/home-api/services", { cookie })).json as ReadonlyArray<{ service: string }>
       expect(list.find((setup) => setup.service === "reclaimerr")).toEqual({
+        id: "reclaimerr",
         service: "reclaimerr",
+        instanceFromEnvironment: [],
         source: "none",
         hasSecret: false,
         web: { publicUrl: "https://reclaimerr.example.com" },
@@ -783,7 +809,9 @@ describe("services page", () => {
       })
       expect(saved.json).toEqual({
         setup: {
+          id: "radarr",
           service: "radarr",
+          instanceFromEnvironment: [],
           source: "saved",
           url: "http://radarr:7878",
           hasSecret: true,
@@ -804,7 +832,9 @@ describe("services page", () => {
       expect(JSON.stringify(list)).not.toContain("good")
       expect(list.find((setup) => setup.service === "radarr")?.source).toBe("saved")
       expect(list.find((setup) => setup.service === "sonarr")).toEqual({
+        id: "sonarr",
         service: "sonarr",
+        instanceFromEnvironment: [],
         source: "none",
         hasSecret: false,
         suggestedUrl: "http://sonarr_server_1:8989",
@@ -833,6 +863,138 @@ describe("services page", () => {
       expect((yield* (yield* ServiceSettings).current).radarr).toBeNull()
     }).pipe(Effect.provide(layer))
   })
+
+  it.effect("a second qBittorrent: added under its number, named, taken out whole; never twice one name or one address", () => {
+    const { layer } = consoleServer({ password: "pw" })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      const put = (path: string, body: unknown) => request("PUT", `/home-api/services/${path}`, { cookie, body })
+      const said = (answer: { json: { message: string } }) => [
+        inLanguage(answer.json.message, "en"),
+        inLanguage(answer.json.message, "fr")
+      ]
+      const instances = Effect.map(
+        request("GET", "/home-api/services", { cookie }),
+        ({ json }) =>
+          (json as ReadonlyArray<{ id: string; service: string; instance?: unknown }>)
+            .filter((setup) => setup.service === "qbittorrent").map((setup) => [setup.id, setup.instance])
+      )
+      expect(yield* instances).toEqual([["qbittorrent", { filesOnAnotherServer: false }]])
+
+      const seedbox = { url: "https://seedbox.example/qbt/", username: "me", secret: "hidden" }
+      const added = yield* put("qbittorrent-2", {
+        ...seedbox,
+        instance: { name: " Seedbox ", filesOnAnotherServer: true }
+      })
+      expect(added.json.setup).toMatchObject({
+        id: "qbittorrent-2",
+        service: "qbittorrent",
+        source: "saved",
+        url: "https://seedbox.example/qbt",
+        instance: { name: "Seedbox", filesOnAnotherServer: true },
+        instanceFromEnvironment: []
+      })
+      expect(JSON.stringify(added.json)).not.toContain("hidden")
+      const settings = yield* ServiceSettings
+      expect(yield* settings.instances).toEqual({
+        qbittorrent: { address: "qbittorrent:8080" },
+        "qbittorrent-2": { address: "seedbox.example:443/qbt", name: "Seedbox", filesOnAnotherServer: true }
+      })
+      // Its address changed alone: its name, its password and where its files are stay.
+      yield* put("qbittorrent-2", { url: "https://seedbox.example/other", username: "me" })
+      expect((yield* settings.instances)["qbittorrent-2"]).toMatchObject({
+        name: "Seedbox",
+        filesOnAnotherServer: true
+      })
+
+      const sameAddress = yield* put("qbittorrent-3", { url: "http://QBITTORRENT:8080/" })
+      expect([sameAddress.status, ...said(sameAddress)]).toEqual([
+        400,
+        "qBittorrent already has this address",
+        "qBittorrent a déjà cette adresse"
+      ])
+      const sameName = yield* put("qbittorrent-3", {
+        url: "http://third:8080",
+        instance: { name: "seedbox", filesOnAnotherServer: false }
+      })
+      expect([sameName.status, ...said(sameName)]).toEqual([
+        400,
+        "There is already a seedbox",
+        "Il y a déjà un seedbox"
+      ])
+      const long = yield* put("qbittorrent-3", {
+        url: "http://third:8080",
+        instance: { name: "a".repeat(31), filesOnAnotherServer: false }
+      })
+      expect(long.status).toBe(400)
+
+      // The environment's own instance has a name from here; another's name is refused.
+      const renamed = yield* put("qbittorrent/instance", { name: "Local", filesOnAnotherServer: false })
+      expect(renamed.json.instance).toEqual({ name: "Local", filesOnAnotherServer: false })
+      expect((yield* put("qbittorrent/instance", { name: "Seedbox", filesOnAnotherServer: false })).status).toBe(400)
+      // Quai's own name back: none kept, and one not set has none to take.
+      yield* put("qbittorrent/instance", { name: "", filesOnAnotherServer: false })
+      expect((yield* settings.instances).qbittorrent).toEqual({ address: "qbittorrent:8080" })
+      expect((yield* put("qbittorrent-5/instance", { name: "x", filesOnAnotherServer: false })).status).toBe(400)
+      expect((yield* put("radarr/instance", { name: "x", filesOnAnotherServer: false })).status).toBe(400)
+      expect((yield* put("qbittorrent-10", { url: "http://ten:8080" })).status).toBe(400)
+
+      // A third, then the second removed: the third keeps its number.
+      yield* put("qbittorrent-3", { url: "http://third:8080" })
+      expect((yield* request("DELETE", "/home-api/services/qbittorrent-2", { cookie })).status).toBe(204)
+      expect((yield* instances).map(([id]) => id)).toEqual(["qbittorrent", "qbittorrent-3"])
+      // Added again under that number, nothing of the one before is left.
+      yield* put("qbittorrent-2", { url: "http://second:8080" })
+      expect((yield* settings.instances)["qbittorrent-2"]).toEqual({ address: "second:8080" })
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("what the environment says of an instance wins, and can't be changed from the page", () => {
+    const config = configLayer({
+      laterInstances: { "qbittorrent-2": { url: "http://second:8080", username: null, password: null } },
+      instances: {
+        qbittorrent: { name: "Local" },
+        "qbittorrent-2": { name: "Seedbox", filesOnAnotherServer: true }
+      }
+    })
+    return Effect.gen(function*() {
+      const settings = yield* ServiceSettings.make(join(yield* tempDir, "services.json"))
+      const setups = (yield* settings.list).filter((setup) => setup.service === "qbittorrent")
+      expect(setups.map((setup) => [setup.id, setup.source, setup.instance, setup.instanceFromEnvironment])).toEqual([
+        ["qbittorrent", "environment", { name: "Local", filesOnAnotherServer: false }, ["name"]],
+        ["qbittorrent-2", "environment", { name: "Seedbox", filesOnAnotherServer: true }, [
+          "name",
+          "filesOnAnotherServer"
+        ]]
+      ])
+      const change = { name: "Other", filesOnAnotherServer: true }
+      const refused = yield* Effect.flip(settings.saveInstance("qbittorrent-2", change))
+      expect(inLanguage(refused.message, "en")).toBe("Set by QUAI_QBITTORRENT_2_* on Quai Home: change it there")
+      expect((yield* Effect.flip(settings.save("qbittorrent-2", { url: "http://x" })))._tag).toBe("SetByEnvironment")
+      // What it leaves unset can be.
+      yield* settings.saveInstance("qbittorrent", change)
+      expect((yield* settings.instances).qbittorrent).toMatchObject({ name: "Local", filesOnAnotherServer: true })
+    }).pipe(Effect.provide([config, NodeFileSystem.layer]))
+  })
+
+  it.effect("a client that seeds nothing isn't asked where its files are; its name takes no other service's place", () =>
+    Effect.gen(function*() {
+      const settings = yield* ServiceSettings.make(join(yield* tempDir, "services.json"))
+      yield* settings.save("sabnzbd", { url: "http://sab:8080", secret: "key", instance: { name: "Radarr" } })
+      expect((yield* settings.list).find((setup) => setup.id === "sabnzbd")!.instance).toEqual({ name: "Radarr" })
+      yield* settings.save("radarr", { url: "http://radarr:7878", secret: "key" })
+      expect((yield* settings.list).find((setup) => setup.id === "radarr")!.source).toBe("saved")
+    }).pipe(Effect.provide([configLayer({ radarr: null, sabnzbd: null }), NodeFileSystem.layer])))
+
+  it.effect("a saved one the environment sets under another number is not reached twice", () =>
+    Effect.gen(function*() {
+      const path = join(yield* tempDir, "services.json")
+      const before = configLayer({ qbittorrent: null })
+      yield* Effect.flatMap(ServiceSettings.make(path), (settings) =>
+        settings.save("qbittorrent-2", { url: "http://qbittorrent:8080" })).pipe(Effect.provide(before))
+      const after = yield* ServiceSettings.make(path).pipe(Effect.provide(configLayer()))
+      expect(Object.keys(yield* after.instances)).toEqual(["qbittorrent"])
+    }).pipe(Effect.provide(NodeFileSystem.layer)))
 
   it.effect("what was saved is back after a restart, in a file only Quai Home's user reads", () =>
     Effect.gen(function*() {

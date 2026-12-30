@@ -1,4 +1,4 @@
-import { type HomeProtocol, type JournalEntry, journalPage, type TrackerId } from "@quai/api"
+import { type InstanceId, type JournalEntry, journalPage, type TrackerId } from "@quai/api"
 import { Alerts } from "@quai/domain/alerts/Alerts.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
@@ -23,6 +23,7 @@ import {
 } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { HomeTime } from "@quai/domain/home/HomeTime.ts"
+import type { HomeInstances } from "@quai/domain/home/Instances.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import type { Integrations } from "@quai/domain/integrations/Integration.ts"
@@ -35,7 +36,7 @@ import { Restart } from "@quai/domain/services/Restart.ts"
 import { TransferReadings } from "@quai/domain/services/TransferReadings.ts"
 import { WatchedShares } from "@quai/domain/spotted/WatchedShares.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
-import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
+import { TorrentReader } from "@quai/domain/storage/TorrentReader.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
 import { Clock, Context, Effect, Layer, Option, Queue } from "effect"
 import { fixture } from "./fixtures.ts"
@@ -63,7 +64,7 @@ export type LinkUse =
   | { readonly _tag: "JournalRead" }
   | { readonly _tag: "TrackerRead"; readonly tracker: TrackerId }
   | { readonly _tag: "FilesRead"; readonly paths: ReadonlyArray<string> }
-  | { readonly _tag: "ContainerRestart"; readonly service: HomeProtocol.HomeService }
+  | { readonly _tag: "ContainerRestart"; readonly service: InstanceId }
 
 /** How the fake home's Docker takes a restart: after how long, and why it refuses when it does. */
 export interface FakeRestart {
@@ -83,7 +84,7 @@ export const settle = Effect.repeat(Effect.yieldNow, { times: 50 })
 export interface FakeHomeOptions {
   /** Answers the domain's calls: a recorded response, or a failure. Default: 404. See `recordedHome`. */
   readonly answer?: (call: Call) => Answer
-  readonly services?: ReadonlyArray<HomeProtocol.HomeService>
+  readonly services?: ReadonlyArray<InstanceId>
   /** Where an iPhone opens Radarr and Sonarr. Default: none. */
   readonly webUrls?: WebUrls
   /** The trackers followed (a key set in Quai Home's console). Default: none. */
@@ -92,10 +93,12 @@ export interface FakeHomeOptions {
   readonly answerTracker?: (tracker: TrackerId) => Answer
   /** The counters of Quai Home's machine at a moment. Default: none, as where it can't read them. */
   readonly machine?: (now: number) => MachineCounters | undefined
+  /** What tells the download clients' instances apart: their names, where their files are, their addresses. */
+  readonly instances?: HomeInstances["instances"]
   /** The services whose container Quai Home found. Default: none, as in a home that gave it no Docker. */
-  readonly containers?: ReadonlyArray<HomeProtocol.HomeService>
+  readonly containers?: ReadonlyArray<InstanceId>
   /** How Docker takes a restart. Default: done at once. */
-  readonly restartContainer?: (service: HomeProtocol.HomeService) => FakeRestart
+  readonly restartContainer?: (id: InstanceId) => FakeRestart
   /** The files Quai Home's disk has, by path. Default: none, as when the downloads aren't mounted. */
   readonly disk?: Readonly<Record<string, Omit<DiskFile, "realPath"> & { readonly realPath?: string }>>
 }
@@ -168,8 +171,8 @@ interface UpHome {
   readonly answerTracker: (tracker: TrackerId) => Answer
   readonly fileAt: (path: string) => DiskFile | undefined
   readonly machine: (now: number) => MachineCounters | undefined
-  readonly containers: ReadonlyArray<HomeProtocol.HomeService>
-  readonly restartContainer: (service: HomeProtocol.HomeService) => FakeRestart
+  readonly containers: ReadonlyArray<InstanceId>
+  readonly restartContainer: (id: InstanceId) => FakeRestart
   readonly linked: () => LinkedHome
   readonly disconnect: Effect.Effect<void>
 }
@@ -199,6 +202,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
     const received: Array<LinkUse> = []
     const state = {
       watches: [] as ReadonlyArray<Watch>,
+      instances: options.instances,
       services: options.services ?? ["radarr", "sonarr", "qbittorrent", "jellyfin"],
       trackers: options.trackers ?? [],
       slot: null as Slot | null
@@ -207,6 +211,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
     const linked = (): LinkedHome => ({
       homeId: testHomeId,
       services: state.services,
+      ...(state.instances === undefined ? {} : { instances: state.instances }),
       ...(state.trackers.length === 0 ? {} : { trackers: state.trackers }),
       ...(options.webUrls === undefined ? {} : { webUrls: options.webUrls })
     })
@@ -232,7 +237,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
       },
       machine: (now: number) => options.machine?.(now),
       containers: options.containers ?? [],
-      restartContainer: (service: HomeProtocol.HomeService): FakeRestart => options.restartContainer?.(service) ?? {},
+      restartContainer: (id: InstanceId): FakeRestart => options.restartContainer?.(id) ?? {},
       /** Connects to the tests' link and tells the domain the home is up. */
       connect: Effect.gen(function*() {
         const slot = yield* FakeLinks
@@ -254,8 +259,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
       /** Quai Home writes a line of its own, and hands it to the journal's live view. */
       note: (entry: JournalEntry) =>
         Effect.andThen(Effect.sync(() => journal.push(entry)), tell({ _tag: "Journal", entries: [entry] })),
-      webhook: (service: HomeProtocol.HomeService, body: unknown) =>
-        tell({ _tag: "Webhook", service, receivedAt: 0, body }),
+      webhook: (id: InstanceId, body: unknown) => tell({ _tag: "Webhook", service: id, receivedAt: 0, body }),
       /** Quai Home says what became of a service's webhook: `missing`, why it has none. */
       webhookSetup: (service: WebhookService, missing?: string) =>
         tell({ _tag: "WebhookSetup", service, ...(missing === undefined ? {} : { missing }) }),
@@ -275,7 +279,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
           return { status: answer.status, json: answer.body === "" ? undefined : JSON.parse(answer.body) as unknown }
         }),
       /** A service was set or removed from Quai Home's console. */
-      servicesChanged: (services: ReadonlyArray<HomeProtocol.HomeService>) =>
+      servicesChanged: (services: ReadonlyArray<InstanceId>) =>
         Effect.andThen(Effect.sync(() => (state.services = services)), tell({ _tag: "Services", home: linked() })),
       /** A tracker followed or left from Quai Home's console. */
       trackersChanged: (trackers: ReadonlyArray<TrackerId>) =>
@@ -347,10 +351,10 @@ const linkOn = (slot: Slot): HomeLink["Service"] => {
       ([home, now]) => Option.fromUndefinedOr(home.machine(now))
     ),
     containers: Effect.map(current, (home) => home.containers),
-    restartContainer: (service) =>
+    restartContainer: (id) =>
       Effect.flatMap(current, (home) => {
-        home.received.push({ _tag: "ContainerRestart", service })
-        const how = home.restartContainer(service)
+        home.received.push({ _tag: "ContainerRestart", service: id })
+        const how = home.restartContainer(id)
         return Effect.andThen(
           Effect.sleep(how.afterMs ?? 0),
           how.refused === undefined
@@ -439,7 +443,7 @@ export const cloud = <E, R>(
         Machine.layerWithoutLoop,
         Restart.layer,
         ShownSpaceBack.layer,
-        FinishedTorrents.layer,
+        TorrentReader.layer,
         AddedToPick.layer,
         WatchedShares.layer
       )

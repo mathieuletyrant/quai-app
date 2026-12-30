@@ -122,8 +122,13 @@ struct TorrentFocus: Hashable {
 }
 
 extension Torrent: Identifiable {
-    /// A hash may be in two download clients.
-    var id: String { "\(client.rawValue):\(hash)" }
+    /// A hash may be in two download clients, or in two instances (GLOSSARY) of one.
+    var id: String { "\(clientId):\(hash)" }
+
+    fileprivate var clientId: String { instance?.id ?? client.rawValue }
+    /// The download client that has it, as Quai Home names it. Its service's name is temporary (docs/temporary-code.md):
+    /// a Quai Home from before several instances says none.
+    var clientName: String { instance?.name ?? ServiceLook.name(client.rawValue) }
 
     fileprivate var activityRank: Int {
         if down > 0 { return 0 }
@@ -159,7 +164,7 @@ extension Torrent: Identifiable {
             Format.bytes(sizeBytes),
             client == .sabnzbd || client == .nzbget ? nil : String(localized: "ratio \(Format.ratio(ratio, locale: locale))"),
             tracker,
-            namesClient ? ServiceLook.name(client.rawValue) : nil,
+            namesClient ? clientName : nil,
         ]
         return parts.compactMap(\.self).joined(separator: " · ")
     }
@@ -213,15 +218,16 @@ extension [Torrent] {
     }
 
     /// Several download clients have them: each row says which.
-    var namesClient: Bool { Set(map(\.client)).count > 1 }
+    var namesClient: Bool { Set(map(\.clientId)).count > 1 }
 }
 
 extension Torrents {
     /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.
     var unavailableLine: String? {
-        guard !unavailable.isEmpty else { return nil }
-        let names = unavailable.map { ServiceLook.name($0.rawValue) }.joined(separator: ", ")
-        if unavailable.count == 1 { return String(localized: "\(names) didn't answer: the torrents it has aren't shown.") }
+        let clients = unavailableNames ?? unavailable.map { ServiceLook.name($0.rawValue) }
+        guard !clients.isEmpty else { return nil }
+        let names = clients.joined(separator: ", ")
+        if clients.count == 1 { return String(localized: "\(names) didn't answer: the torrents it has aren't shown.") }
         return String(localized: "\(names) didn't answer: the torrents they have aren't shown.")
     }
 }

@@ -3,6 +3,7 @@ import {
   type JournalMetadatum,
   type JournalPage as Page,
   type JournalSource,
+  journalSourceNames,
   journalSources,
   metadataBesideText
 } from "@quai/api"
@@ -42,7 +43,6 @@ import {
   levelTone,
   noFilters,
   sourceIcon,
-  sourceName,
   sourcesLabel,
   timeLabel,
   visibleLines
@@ -75,23 +75,23 @@ function useSettled<A>(value: A, ms: number) {
   return settled
 }
 
-/** The lines Quai Cloud took in since the page opened, polled every 2 s: oldest first, `fresh` the last batch. */
+/** The lines Quai Cloud took in since the page opened, polled every 2 s: oldest first, `freshLineIds` the last batch's. */
 function useLiveLines() {
   const [live, setLive] = useState<
-    { readonly lines: ReadonlyArray<JournalEntry>; readonly fresh: ReadonlySet<string> }
-  >({ lines: [], fresh: new Set() })
+    { readonly lines: ReadonlyArray<JournalEntry>; readonly freshLineIds: ReadonlySet<string> }
+  >({ lines: [], freshLineIds: new Set() })
   useEffect(() => {
     let cursor: string | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     let stopped = false
     const poll = () => {
       call((api) => api.consoleJournal.since({ query: cursor === undefined ? {} : { cursor } })).then((tail) => {
-        const first = cursor === undefined
+        const isFirstPoll = cursor === undefined
         cursor = tail.cursor
         if (tail.entries.length === 0 || stopped) return
-        setLive((current) => ({
-          lines: [...current.lines, ...tail.entries].slice(-liveCap),
-          fresh: first ? new Set() : new Set(tail.entries.map((entry) => entry.id))
+        setLive((currentLive) => ({
+          lines: [...currentLive.lines, ...tail.entries].slice(-liveCap),
+          freshLineIds: isFirstPoll ? new Set() : new Set(tail.entries.map((entry) => entry.id))
         }))
       }, () => undefined).finally(() => {
         if (!stopped) timer = setTimeout(poll, pollMs)
@@ -108,13 +108,13 @@ function useLiveLines() {
 
 /** Whether the page is scrolled away from its newest lines. */
 function useScrolledAway() {
-  const [away, setAway] = useState(false)
+  const [isScrolledAway, setIsScrolledAway] = useState(false)
   useEffect(() => {
-    const onScroll = () => setAway(window.scrollY > 400)
+    const onScroll = () => setIsScrolledAway(window.scrollY > 400)
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
-  return away
+  return isScrolledAway
 }
 
 /** The journal: what Quai did, newest on top, live, filtered by source, level, title and words. */
@@ -172,7 +172,7 @@ export function JournalPage() {
           {(page) => (
             <JournalHistory
               key={key}
-              first={page}
+              firstPage={page}
               filters={applied}
               live={live}
               frozenAt={frozenAt}
@@ -273,7 +273,7 @@ function SourcePicker(
               aria-pressed={sources.includes(source)}
               onClick={() => toggle(source)}
             >
-              <span className="flex-1">{sourceName(source)}</span>
+              <span className="flex-1">{journalSourceNames[source]}</span>
               {sources.includes(source) && <Icon name="check" size={14} className="text-accent" />}
             </MenuItem>
           ))}
@@ -288,31 +288,33 @@ function SourcePicker(
 }
 
 /** The first page and the older ones asked for, with what came in live on top. */
-function JournalHistory({ first, filters, live, frozenAt, onSubject }: {
-  first: Page
+function JournalHistory({ firstPage, filters, live, frozenAt, onSubject }: {
+  firstPage: Page
   filters: JournalFilters
-  live: { readonly lines: ReadonlyArray<JournalEntry>; readonly fresh: ReadonlySet<string> }
+  live: { readonly lines: ReadonlyArray<JournalEntry>; readonly freshLineIds: ReadonlySet<string> }
   frozenAt: string | null
   onSubject: (line: JournalEntry) => void
 }) {
   // Until an older page came, whether there is more is the first page's say.
-  const [older, setOlder] = useState<{ readonly entries: ReadonlyArray<JournalEntry>; readonly more: boolean | null }>({
+  const [olderPages, setOlderPages] = useState<
+    { readonly entries: ReadonlyArray<JournalEntry>; readonly more: boolean | null }
+  >({
     entries: [],
     more: null
   })
-  const more = older.more ?? first.more
+  const hasMore = olderPages.more ?? firstPage.more
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const history = [...first.entries, ...older.entries]
+  const history = [...firstPage.entries, ...olderPages.entries]
   const { lines } = visibleLines(live.lines, history, filters, frozenAt)
   const [now] = useState(() => Date.now())
 
   const loadOlder = () => {
     setLoading(true)
-    const before = history.at(-1)?.id
-    call((api) => api.consoleJournal.history({ query: { ...historyQuery(filters, before), limit: pageSize } }))
+    const oldestLineId = history.at(-1)?.id
+    call((api) => api.consoleJournal.history({ query: { ...historyQuery(filters, oldestLineId), limit: pageSize } }))
       .then((page) => {
-        setOlder((current) => ({ entries: [...current.entries, ...page.entries], more: page.more }))
+        setOlderPages((current) => ({ entries: [...current.entries, ...page.entries], more: page.more }))
         setError(null)
       }, setError)
       .finally(() => setLoading(false))
@@ -320,7 +322,7 @@ function JournalHistory({ first, filters, live, frozenAt, onSubject }: {
 
   return (
     <>
-      {first.kept === "memory" && (
+      {firstPage.kept === "memory" && (
         <Callout
           tone="warn"
           icon="unlink"
@@ -331,13 +333,13 @@ function JournalHistory({ first, filters, live, frozenAt, onSubject }: {
       )}
       {/* Clipped, not hidden: the day headings stay sticky. */}
       <Panel flush className="overflow-clip">
-        <JournalLines lines={lines} now={now} fresh={live.fresh} onSubject={onSubject} />
+        <JournalLines lines={lines} now={now} freshLineIds={live.freshLineIds} onSubject={onSubject} />
       </Panel>
       <ErrorCallout
         error={error}
         title={tell("journal.olderFailed")}
       />
-      {more && (
+      {hasMore && (
         <div className="flex justify-center">
           <Button variant="secondary" icon="arrowDown" disabled={loading} onClick={loadOlder}>
             {loading
@@ -350,10 +352,10 @@ function JournalHistory({ first, filters, live, frozenAt, onSubject }: {
   )
 }
 
-function JournalLines({ lines, now, fresh, onSubject }: {
+function JournalLines({ lines, now, freshLineIds, onSubject }: {
   lines: ReadonlyArray<JournalEntry>
   now: number
-  fresh: ReadonlySet<string>
+  freshLineIds: ReadonlySet<string>
   onSubject: (line: JournalEntry) => void
 }) {
   if (lines.length === 0) {
@@ -372,7 +374,7 @@ function JournalLines({ lines, now, fresh, onSubject }: {
             <JournalRow
               key={line.id}
               line={line}
-              fresh={fresh.has(line.id)}
+              isFresh={freshLineIds.has(line.id)}
               onSubject={() => onSubject(line)}
             />
           ))}
@@ -383,14 +385,14 @@ function JournalLines({ lines, now, fresh, onSubject }: {
 }
 
 /** One line: time, level, source, what happened; its title (a click narrows to it) and its iPhone. */
-function JournalRow({ line, fresh, onSubject }: { line: JournalEntry; fresh: boolean; onSubject: () => void }) {
+function JournalRow({ line, isFresh, onSubject }: { line: JournalEntry; isFresh: boolean; onSubject: () => void }) {
   return (
     <LogLine
       time={timeLabel(line.at)}
       tone={levelTone[line.level]}
-      source={sourceName(line.source)}
+      source={journalSourceNames[line.source]}
       icon={sourceIcon[line.source]}
-      fresh={fresh}
+      fresh={isFresh}
       aside={<RowTags line={line} onSubject={onSubject} />}
     >
       {line.text}

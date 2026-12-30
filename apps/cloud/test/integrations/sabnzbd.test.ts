@@ -1,16 +1,17 @@
 import { describe, expect, it } from "@effect/vitest"
 import { inLanguage } from "@quai/api"
+import type { Transfer } from "@quai/domain/integrations/downloadClient.ts"
 import { torrentStateOf, unknownEta } from "@quai/domain/integrations/downloadClient.ts"
 import { canRemove, downloadProgress, movedWithinMs, seeds } from "@quai/domain/integrations/downloadClients.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 import { jobId, sabnzbdClient, secondsLeft } from "@quai/domain/integrations/sabnzbd.ts"
 import { torrentFigures } from "@quai/domain/services/ServiceFigures.ts"
-import { torrentOf, transfersOf } from "@quai/domain/services/Transfers.ts"
+import { torrentOf } from "@quai/domain/services/Transfers.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixtureText } from "../fixtures.ts"
-import { activity, ctx, dune, followed } from "./clients.ts"
+import { activity, alone, ctx, dune, followed } from "./clients.ts"
 
 // The jobs the fixtures were recorded with, as Radarr and Sonarr give their ids to Quai: in lowercase.
 const bunny = "sabnzbd_nzo_qxuqmlqz"
@@ -47,14 +48,14 @@ describe("SABnzbd's downloads", () => {
   it("each client is asked about the downloads that can be its own: a job isn't a torrent's hash", () => {
     const both = ctx([activity(dune), activity(bunny)], ["qbittorrent", "sabnzbd"])
     const paths = (client: typeof sabnzbdClient | typeof qbittorrentClient) =>
-      downloadProgress(client).watcher!.watches(both).map((watch) => watch.path)
+      downloadProgress(client.service).watcher!.watches(both).map((watch) => watch.path)
     expect(paths(qbittorrentClient)).toEqual([`/api/v2/torrents/info?hashes=${dune}`])
     expect(paths(sabnzbdClient)).toEqual([
       "/api?mode=queue&nzo_ids=SABnzbd_nzo_qxuqmlqz&output=json",
       "/api?mode=history&nzo_ids=SABnzbd_nzo_qxuqmlqz&output=json"
     ])
     // No job followed: SABnzbd isn't asked for a torrent.
-    expect(downloadProgress(sabnzbdClient).watcher!.watches(ctx([activity(dune)], ["qbittorrent", "sabnzbd"])))
+    expect(downloadProgress("sabnzbd").watcher!.watches(ctx([activity(dune)], ["qbittorrent", "sabnzbd"])))
       .toEqual([])
   })
 
@@ -131,7 +132,7 @@ describe("SABnzbd's downloads", () => {
   it.effect("in a home without SABnzbd, a job is no client's: never asked for, never removed", () =>
     Effect.gen(function*() {
       const context = ctx([activity(bunny)], ["qbittorrent"])
-      const watcher = downloadProgress(qbittorrentClient).watcher!
+      const watcher = downloadProgress("qbittorrent").watcher!
       expect(watcher.watches(context)).toEqual([])
       yield* TestClock.adjust("1 hour")
       expect(yield* watcher.tick!(context)).toEqual([])
@@ -149,7 +150,7 @@ describe("SABnzbd in Transfers and its service tile", () => {
     )
     expect(paths).toEqual(Array(3).fill("/api?mode=queue&output=json"))
     expect(read(sabnzbdClient.versionRead, "queue")).toBe("4.5.5")
-    const transfer = read<Parameters<typeof transfersOf>[0][number][1] extends Option.Option<infer T> ? T : never>(
+    const transfer = read<Transfer>(
       sabnzbdClient.transferRead,
       "queue"
     )
@@ -163,10 +164,11 @@ describe("SABnzbd in Transfers and its service tile", () => {
       ["Sintel.2010.1080p.BluRay.x264-GRP", "downloading", 0, 57],
       ["Tears.of.Steel.2012.1080p.WEB.x264-GRP", "paused", 0, unknownEta]
     ])
-    expect(torrentOf(sabnzbdClient, listed[0]!)).toEqual({
+    expect(torrentOf(alone(sabnzbdClient), listed[0]!)).toEqual({
       hash: bunny,
       name: "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
       client: "sabnzbd",
+      instance: { id: "sabnzbd", name: "SABnzbd" },
       state: "downloading",
       progress: (715.26 - 393.39) / 715.26,
       sizeBytes: Math.round(715.26 * 1024 * 1024),

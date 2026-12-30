@@ -1,4 +1,4 @@
-import { journalSourceNames, say, type Service } from "@quai/api"
+import { type InstanceId, say, serviceOf } from "@quai/api"
 import type { CallRequest } from "@quai/domain/home/HomeLink.ts"
 import { type Cause, Context, Effect, Layer, Option } from "effect"
 import { type HttpClientError, HttpClientRequest, type HttpClientResponse } from "effect/http"
@@ -56,26 +56,26 @@ export class Calls extends Context.Service<Calls, {
       const auth = yield* ServiceAuth
       const journal = yield* Journal
       /** Why each service doesn't answer, while it doesn't. */
-      const failing = new Map<Service, string>()
-      const reached = (service: Service) =>
-        Effect.suspend(() => {
-          if (!failing.delete(service)) return Effect.void
-          return journal.note({
+      const failing = new Map<InstanceId, string>()
+      const reached = (id: InstanceId) =>
+        Effect.gen(function*() {
+          if (!failing.delete(id)) return
+          yield* journal.note({
             level: "info",
-            source: service,
+            source: serviceOf(id),
             kind: "service.reached",
-            text: say("calls.reachedAgain", { service: journalSourceNames[service] })
+            text: say("calls.reachedAgain", { service: yield* auth.nameOf(id) })
           })
         })
-      const unreached = (service: Service, reason: string) =>
-        Effect.suspend(() => {
-          if (failing.get(service) === reason) return Effect.void
-          failing.set(service, reason)
-          return journal.note({
+      const unreached = (id: InstanceId, reason: string) =>
+        Effect.gen(function*() {
+          if (failing.get(id) === reason) return
+          failing.set(id, reason)
+          yield* journal.note({
             level: "warn",
-            source: service,
+            source: serviceOf(id),
             kind: "service.unreached",
-            text: say("calls.cantReach", { service: journalSourceNames[service], reason })
+            text: say("calls.cantReach", { service: yield* auth.nameOf(id), reason })
           })
         })
 
@@ -93,7 +93,7 @@ export class Calls extends Context.Service<Calls, {
         // rTorrent's XML-RPC: the body is the XML itself.
         if (typeof call.body === "string") return HttpClientRequest.bodyText(request, call.body, "text/xml")
         // qBittorrent reads a POST's parameters from a form only, never JSON nor the query.
-        return call.service === "qbittorrent" && isForm(call.body)
+        return serviceOf(call.service) === "qbittorrent" && isForm(call.body)
           ? HttpClientRequest.bodyUrlParams(request, call.body)
           : HttpClientRequest.bodyJsonUnsafe(request, call.body)
       }

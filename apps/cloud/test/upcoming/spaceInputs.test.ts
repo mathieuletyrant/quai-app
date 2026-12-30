@@ -268,6 +268,16 @@ describe("space back's input", () => {
     expect([...input.titles]).toEqual([["aaa", "movie:55"]])
   })
 
+  it("a torrent two instances have is one, gone with the last of its cleanups, and never while one has none", () => {
+    const cleanup = { torrent: finished, at: now + day, timing: "at", freesFiles: true } as unknown as SeedCleanup
+    const later = { ...cleanup, at: now + 2 * day }
+    const held = [finished, { ...finished, hash: "aaa" }]
+    const inTwo = (cleanups: SpaceReads["cleanups"]) =>
+      spaceInputs(reads({ torrents: held, cleanups })).torrents?.map((one) => one.cleanup?.at)
+    expect(inTwo([later, cleanup])).toEqual([later.at])
+    expect(inTwo([cleanup])).toEqual([undefined])
+  })
+
   it("no qBittorrent reached: no torrent holds anything; reached but silent, or the history silent: nothing is sure", () => {
     expect(spaceInputs(reads({ torrents: null })).torrents).toEqual([])
     expect(spaceInputs(reads({ torrents: undefined })).torrents).toBeUndefined()

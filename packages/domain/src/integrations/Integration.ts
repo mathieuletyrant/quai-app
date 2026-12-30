@@ -3,7 +3,6 @@ import {
   type Flow,
   type GoneKind,
   type HomeAlertSettings,
-  type HomeProtocol,
   type IntegrationSource,
   InvalidAction,
   say
@@ -15,14 +14,13 @@ import type { FlowEvent } from "../flows/Events.ts"
 import type { GoneItem } from "../gone/Gone.ts"
 import type { CallRequest, Watch, WebhookService } from "../home/HomeLink.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
+import type { HomeInstances } from "../home/Instances.ts"
 
 /** What an integration sees to decide what to watch, and to read what comes back. */
-export interface WatchContext {
+export interface WatchContext extends HomeInstances {
   readonly flows: ReadonlyArray<Flow>
   /** Activities still running (not ended). */
   readonly running: ReadonlyArray<Activity>
-  /** The services the connected Quai Home reaches. */
-  readonly services: ReadonlyArray<HomeProtocol.HomeService>
   /** Now, epoch milliseconds (from `Clock`). */
   readonly now: number
   /** The home's time zone (IANA): see `HomeTime`. */

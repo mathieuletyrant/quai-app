@@ -4,7 +4,8 @@ import {
   type DockerSetup,
   HomeConsoleApi,
   type HomeOverview,
-  HomeProtocol
+  HomeProtocol,
+  type InstanceId
 } from "@quai/api"
 import { isConsolePath } from "@quai/domain/home/HomeLink.ts"
 import { homeUpdate } from "@quai/domain/Version.ts"
@@ -111,7 +112,7 @@ const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handl
     const settings = yield* ServiceSettings
     const auth = yield* ServiceAuth
     const containers = yield* Containers
-    const check = (service: HomeProtocol.HomeService) => Effect.provideService(checkService(service), ServiceAuth, auth)
+    const check = (id: InstanceId) => Effect.provideService(checkService(id), ServiceAuth, auth)
     return handlers
       .handle("list", () => settings.list)
       .handle("docker", () =>
@@ -124,7 +125,7 @@ const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handl
       .handle("save", ({ params, payload }) =>
         Effect.gen(function*() {
           yield* settings.save(params.service, payload).pipe(Effect.catchTag("StoreError", storeFailed))
-          const setup = (yield* settings.list).find((entry) => entry.service === params.service)!
+          const setup = (yield* settings.list).find((entry) => entry.id === params.service)!
           return { setup, check: yield* check(params.service) }
         }))
       .handle(
@@ -134,7 +135,12 @@ const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handl
       .handle("saveWeb", ({ params, payload }) =>
         Effect.gen(function*() {
           yield* settings.saveWeb(params.service, payload).pipe(Effect.catchTag("StoreError", storeFailed))
-          return (yield* settings.list).find((entry) => entry.service === params.service)!
+          return (yield* settings.list).find((entry) => entry.id === params.service)!
+        }))
+      .handle("saveInstance", ({ params, payload }) =>
+        Effect.gen(function*() {
+          yield* settings.saveInstance(params.service, payload).pipe(Effect.catchTag("StoreError", storeFailed))
+          return (yield* settings.list).find((entry) => entry.id === params.service)!
         }))
       .handle("check", ({ params }) => check(params.service))
   }))

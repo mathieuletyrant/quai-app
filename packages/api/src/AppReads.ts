@@ -28,7 +28,8 @@ export const appReadsHeader = "x-quai-reads"
  * added after rTorrent. A service's container (`restart`), on its state: an app from before reads a state's fields strictly too.
  * The machine's temperature (`machineTemperature`), in the Machine tile's answer. The files of a title's page
  * (`titleFiles`): their names, and that an interactive search can replace them. A movie's
- * collection (`collections`), on its page and in its title info.
+ * collection (`collections`), on its page and in its title info. A service's instances after its first, and
+ * their names (`instances`).
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -46,7 +47,8 @@ export const appReads = {
   machineTemperature: "machineTemperature",
   restart: "restart",
   titleFiles: "titleFiles",
-  collections: "collections"
+  collections: "collections",
+  instances: "instances"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */

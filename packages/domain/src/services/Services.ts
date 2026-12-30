@@ -1,18 +1,20 @@
 import {
   type ActiveAlert,
   type HomeOffline,
-  type HomeProtocol,
+  type InstanceId,
+  serviceOf,
   type ServicesOverview,
   type ServiceState
 } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
-import { Alerts } from "../alerts/Alerts.ts"
+import { alertId, Alerts } from "../alerts/Alerts.ts"
 import { HomeLink, linkedHome, type WebUrls } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { type HomeInstances, instanceField, toldApart } from "../home/Instances.ts"
 import { healthReads } from "../integrations/arrHealth.ts"
 import { bazarrStatusRead } from "../integrations/bazarr.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
-import { downloadClients } from "../integrations/downloadClients.ts"
+import { downloadClientsOf } from "../integrations/downloadClients.ts"
 import { publicIpRead, readForwardedPort, vpnDetails, vpnStateOf, vpnStatusRead } from "../integrations/gluetun.ts"
 import { mediaServers } from "../integrations/mediaServers.ts"
 import { candidatesRead } from "../integrations/reclaimerr.ts"
@@ -25,12 +27,12 @@ import { readServiceTile } from "./ServiceFigures.ts"
  * The read that says whether each service answers, in the tile's order: a light one, kept a
  * minute at most, most of them made by the Home already (the requests, To fix, the Transfers tile).
  */
-export const answerReads: ReadonlyArray<Read<unknown>> = [
+const answerReadsOf = (home: HomeInstances): ReadonlyArray<Read<unknown>> => [
   // Not their libraries: those are kept 10 minutes, and would say a service answers long after it stopped.
   healthReads.radarr,
   healthReads.sonarr,
   healthReads.prowlarr,
-  ...Object.values(downloadClients).map((client) => client.transferRead),
+  ...downloadClientsOf(home).map((client) => client.transferRead),
   ...Object.values(mediaServers).map((server) => server.playingRead),
   pendingRead,
   candidatesRead,
@@ -40,19 +42,28 @@ export const answerReads: ReadonlyArray<Read<unknown>> = [
   vpnStatusRead
 ]
 
-/** One service: whether it answered, and since when it doesn't while its service down alert is on. */
+/**
+ * One service, or one of its instances (GLOSSARY): whether it answered, and since when it doesn't
+ * while its service down alert is on.
+ */
 export const serviceState = (
-  service: HomeProtocol.HomeService,
+  id: InstanceId,
   answers: boolean,
-  alerts: ReadonlyArray<ActiveAlert>
+  alerts: ReadonlyArray<ActiveAlert>,
+  home: Pick<HomeInstances, "instances"> = {}
 ): ServiceState => {
-  const down = alerts.find((alert) => alert.kind === "serviceDown" && alert.source === service)
-  return { service, answers, ...(answers || down === undefined ? {} : { notAnsweringSince: down.since }) }
+  const down = alerts.find((alert) => alert.id === alertId("serviceDown", id, "down"))
+  return {
+    service: serviceOf(id),
+    ...instanceField(toldApart(home, id)),
+    answers,
+    ...(answers || down === undefined ? {} : { notAnsweringSince: down.since })
+  }
 }
 
 /** Where the tile opens a service's site: its web addresses, when Quai Home gave any. */
-export const siteOf = (service: HomeProtocol.HomeService, webUrls: WebUrls) => {
-  const urls = webUrls[service] ?? []
+export const siteOf = (id: InstanceId, webUrls: WebUrls) => {
+  const urls = webUrls[id] ?? []
   return urls.length === 0 ? {} : { webUrls: urls }
 }
 
@@ -77,7 +88,7 @@ export class Services extends Context.Service<Services, {
         const reached = home.services
         const [answered, vpn] = yield* Effect.all([
           Effect.forEach(
-            answerReads.filter((read) => reached.includes(read.service)),
+            answerReadsOf(home).filter((read) => reached.includes(read.service)),
             (read) => Effect.map(reads.read(read), (value) => [read.service, Option.isSome(value)] as const),
             { concurrency: "unbounded" }
           ),
@@ -103,17 +114,17 @@ export class Services extends Context.Service<Services, {
         const tiles = new Map(
           yield* Effect.forEach(
             answered.filter(([, answers]) => answers),
-            ([service]) => Effect.map(readServiceTile(service, reads), (tile) => [service, tile] as const),
+            ([id]) => Effect.map(readServiceTile(id, reads), (tile) => [id, tile] as const),
             { concurrency: "unbounded" }
           )
         )
         return {
-          items: answered.map(([service, answers]) => ({
-            ...serviceState(service, answers, going),
-            ...tiles.get(service),
-            ...siteOf(service, webUrls),
-            ...(service === "gluetun" && details.length > 0 ? { details } : {}),
-            ...(containers.has(service) ? { container: containers.get(service)! } : {})
+          items: answered.map(([id, answers]) => ({
+            ...serviceState(id, answers, going, home),
+            ...tiles.get(id),
+            ...siteOf(id, webUrls),
+            ...(id === "gluetun" && details.length > 0 ? { details } : {}),
+            ...(containers.has(id) ? { container: containers.get(id)! } : {})
           })),
           ...(Option.isSome(vpnState) ? { vpn: vpnState.value } : {})
         }

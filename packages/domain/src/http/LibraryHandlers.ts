@@ -4,7 +4,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { DeleteTitle } from "../library/DeleteTitle.ts"
 import { Library } from "../library/Library.ts"
 import { TitleSubtitles } from "../library/TitleSubtitles.ts"
-import { AppReads, readableCollection, readableTitle } from "./AppReads.ts"
+import { AppReads, readableCollection, readableNames, readableTitle } from "./AppReads.ts"
 
 export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handlers) =>
   Effect.gen(function*() {
@@ -25,8 +25,12 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
           const appReads = yield* AppReads
           return readableCollection(appReads, readableTitle(appReads, yield* library.title(params.id)))
         }))
-      .handle("torrents", ({ params }) => library.torrents(params.id))
-      .handle("subtitles", ({ params }) => subtitles.read(params.id))
+      .handle("torrents", ({ params }) =>
+        Effect.flatMap(AppReads, (reads) =>
+          Effect.map(library.torrents(params.id), (list) =>
+            readableNames(reads, list))))
+      .handle("subtitles", ({ params }) =>
+        subtitles.read(params.id))
       .handle("searchSubtitles", ({ params }) => subtitles.search(params.id))
       .handle("search", ({ params }) => library.search(params.id))
       .handle("releases", ({ params }) =>
@@ -40,7 +44,8 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
       .handle("setNextSeasons", ({ params, payload }) => library.setNextSeasons(params.id, payload.monitored))
       .handle("edit", ({ params, payload }) => library.edit(params.id, payload))
       .handle("deletion", ({ params }) =>
-        Effect.flatMap(CurrentDevice, (device) => deleteTitle.deletion(device, params.id)))
+        Effect.flatMap(CurrentDevice, (device) =>
+          deleteTitle.deletion(device, params.id)))
       .handle("delete", ({ params, payload }) =>
         Effect.flatMap(CurrentDevice, (device) =>
           deleteTitle.delete(device, params.id, payload)))

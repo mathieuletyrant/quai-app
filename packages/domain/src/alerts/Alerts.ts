@@ -12,17 +12,22 @@ import {
   type HomeAlertSettings,
   type HomeOffline,
   inLanguage,
+  type InstanceId,
   isAlertKind,
+  isInstanceId,
   isSaid,
   type JournalSource,
   journalSourceNames,
   journalSources,
   saidBy,
-  say
+  say,
+  ServiceInstance,
+  serviceOf as instanceService
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
+import { instanceField } from "../home/Instances.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { sendPlain } from "../push/PlainNotification.ts"
@@ -45,6 +50,8 @@ export interface Raised {
   readonly actions?: ReadonlyArray<AlertAction>
   /** The service it's about, when its scope isn't one (an indexer alert is about Prowlarr, or Radarr). */
   readonly source?: typeof AlertService.Type
+  /** Which instance of that service, when its name doesn't say (`aboutInstance`). */
+  readonly instance?: ServiceInstance
   /** What the home's threshold is compared with; absent: an alert as soon as it is raised. */
   readonly measure?: Measure
 }
@@ -85,6 +92,7 @@ const StoredAlert = Schema.Struct({
   silentOver: Schema.optionalKey(Schema.Boolean),
   actions: Schema.optionalKey(Schema.Array(AlertAction)),
   source: Schema.optionalKey(AlertService),
+  instance: Schema.optionalKey(ServiceInstance),
   measure: Schema.optionalKey(Measure),
   since: Schema.Number
 })
@@ -119,12 +127,22 @@ const textsOf = (raised: Raised) => ({
   ...(raised.silentOver === true ? { silentOver: true } : {}),
   ...(raised.actions === undefined || raised.actions.length === 0 ? {} : { actions: raised.actions }),
   ...(raised.source === undefined ? {} : { source: raised.source }),
+  ...instanceField(raised.instance),
   ...(raised.measure === undefined ? {} : { measure: raised.measure })
 })
 
 /** An alert still going: its text follows the reading (the disk's free space), no new notification. */
 const stillGoing = (alert: StoredAlert, raised: Raised): StoredAlert => {
-  const { actions: ___, detail: _, measure: _____, overDetail: ______, silentOver: __, source: ____, ...rest } = alert
+  const {
+    actions: ___,
+    detail: _,
+    instance: _______,
+    measure: _____,
+    overDetail: ______,
+    silentOver: __,
+    source: ____,
+    ...rest
+  } = alert
   return { ...rest, ...textsOf(raised) }
 }
 
@@ -133,14 +151,16 @@ const overText = ({ over, overDetail }: StoredAlert) => overDetail === undefined
 
 /**
  * An alert's text as the journal's headline, without the service the app names right under it: "Radarr
- * isn't answering" is "Isn't answering", "Radarr: fixed" is "Fixed". One about something else stays whole.
+ * isn't answering" is "Isn't answering", "Radarr: fixed" is "Fixed". One about something else stays whole, as
+ * does one about an instance (GLOSSARY) with its own name: the app names its service alone.
  */
-export const headlineOf = (text: string, source: JournalSource): string => {
+export const headlineOf = (text: string, source: JournalSource, instance?: ServiceInstance): string => {
+  if (instance !== undefined) return text
+  const name = journalSourceNames[source]
   // A text in both languages is cut in each: the service's name is looked for in the words, not in the marks.
   if (isSaid(text)) {
     return saidBy((language) => headlineOf(inLanguage(text, language), source))
   }
-  const name = journalSourceNames[source]
   // "Radarr\u00a0: " is how French writes "Radarr: ".
   const said = [`${name}: `, `${name}\u00a0: `, `${name}'s `, `${name} `].find((start) => text.startsWith(start))
   const rest = said === undefined ? text : text.slice(said.length)
@@ -169,6 +189,12 @@ const sourceOf = (scope: string): JournalSource =>
 
 const isService = Schema.is(AlertService)
 
+/** What an alert about one instance (GLOSSARY) says of it, when its scope alone doesn't: its service, and which it is. */
+export const aboutInstance = (
+  id: InstanceId,
+  instance: ServiceInstance | undefined
+): Pick<Raised, "source" | "instance"> => instance === undefined ? {} : { source: instanceService(id), instance }
+
 /** The service an alert is about: its own say, else its scope, unless that is `disk`. */
 const serviceOf = (alert: Pick<StoredAlert, "scope" | "source">) =>
   alert.source ?? (isService(alert.scope) ? alert.scope : undefined)
@@ -183,6 +209,7 @@ export const toActive = (alert: StoredAlert): ActiveAlert => {
     since: alert.since,
     ...(alert.detail === undefined ? {} : { detail: alert.detail }),
     ...(source === undefined ? {} : { source }),
+    ...instanceField(alert.instance),
     ...(alert.actions === undefined ? {} : { actions: alert.actions })
   }
 }
@@ -221,6 +248,11 @@ export class Alerts extends Context.Service<Alerts, {
   readonly conditions: Effect.Effect<ReadonlyArray<ActiveAlert>, HomeOffline>
   /** One reading. Never fails: an offline home or a refused push is logged. */
   readonly apply: (state: AlertState) => Effect.Effect<void>
+  /**
+   * The services Quai Home reaches now: the alerts about one it no longer does (an instance taken
+   * out of Quai) go without a word. It isn't over, nobody looks any more. Never fails, as `apply`.
+   */
+  readonly reached: (services: ReadonlyArray<InstanceId>) => Effect.Effect<void>
 }>()("quai/Alerts") {
   static readonly layer = Layer.effect(
     Alerts,
@@ -265,7 +297,7 @@ export class Alerts extends Context.Service<Alerts, {
           text: detail === undefined
             ? alert.title
             : say("alerts.raisedWithDetail", { title: alert.title, detail }),
-          headline: headlineOf(alert.title, sourceOf(serviceOf(alert) ?? alert.scope)),
+          headline: headlineOf(alert.title, sourceOf(serviceOf(alert) ?? alert.scope), alert.instance),
           ...(detail === undefined ? {} : { subline: detail })
         })
       const logOver = (alert: StoredAlert) =>
@@ -274,7 +306,7 @@ export class Alerts extends Context.Service<Alerts, {
           source: sourceOf(serviceOf(alert) ?? alert.scope),
           kind: "alert.over",
           text: overText(alert),
-          headline: headlineOf(alert.over, sourceOf(serviceOf(alert) ?? alert.scope)),
+          headline: headlineOf(alert.over, sourceOf(serviceOf(alert) ?? alert.scope), alert.instance),
           ...(alert.overDetail === undefined ? {} : { subline: alert.overDetail })
         })
 
@@ -326,6 +358,20 @@ export class Alerts extends Context.Service<Alerts, {
           Effect.catchTag("HomeOffline", (error) => Effect.logWarning(`alert not applied: ${error.message}`))
         )
 
+      const reached = (services: ReadonlyArray<InstanceId>) =>
+        Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
+          const before = yield* stored
+          const kept = before.filter((alert) => !isInstanceId(alert.scope) || services.includes(alert.scope))
+          if (kept.length === before.length) return
+          yield* saveStored(kept)
+          const on = yield* decided
+          if (on === undefined) return
+          const left = new Set(before.filter((alert) => !kept.includes(alert)).map((alert) => alert.id))
+          yield* Effect.mapError(store.put(onKey, on.filter((id) => !left.has(id))), toOffline)
+        })).pipe(
+          Effect.catchTag("HomeOffline", (error) => Effect.logWarning(`alerts not cleared: ${error.message}`))
+        )
+
       const saveSettings = (sent: AlertSettings) =>
         Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
           const next: HomeAlertSettings = { ...(yield* settings), ...sent }
@@ -357,12 +403,15 @@ export class Alerts extends Context.Service<Alerts, {
           return {
             items,
             enabled: alertKinds.filter((kind) => current[kind].enabled),
-            ...(Option.isSome(home) ? { services: [...home.value.services] } : {})
+            ...(Option.isSome(home)
+              ? { services: [...new Set(home.value.services.map((id) => instanceService(id)))] }
+              : {})
           }
         }),
         going: (id) => Effect.map(stored, (all) => Option.fromNullishOr(all.find((alert) => alert.id === id))),
         conditions: Effect.map(stored, (all) => all.map(toActive)),
-        apply
+        apply,
+        reached
       }
     })
   )

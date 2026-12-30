@@ -19,6 +19,7 @@ import { generateKeyPairSync } from "node:crypto"
 import { makeApns } from "../src/push/ApnsClient.ts"
 import { cloud, makeFakeHome } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
+import { alone } from "./integrations/clients.ts"
 import { fakeApns } from "./push/fakeApns.ts"
 
 const keyPem = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey
@@ -620,7 +621,7 @@ describe("alerts", () => {
         yield* home.connect
         yield* pairIphone("Mathieu", "note-mathieu")
         const alerts = yield* Alerts
-        const state = makeConnectionState(qbittorrentClient)
+        const state = makeConnectionState(alone(qbittorrentClient))
         const titles = () => apple.hits.map((hit) => hit.body.aps.alert.title)
         for (const reading of state.observe("connected", -1_200_000)) yield* alerts.apply(reading)
         // Firewalled 10 minutes ago: not yet the default 15.

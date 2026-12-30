@@ -12,7 +12,15 @@ enum ServiceLook {
         "apple": "Apple", "home": "Quai Home", "cloud": "Quai Cloud",
     ]
 
-    static func name(_ service: String) -> String { knownNames[service] ?? service }
+    /// A service's name; for one of its instances after the first ("qbittorrent-2"), "qBittorrent 2".
+    static func name(_ service: String) -> String {
+        let parts = service.split(separator: "-", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let name = knownNames[parts[0]] else { return knownNames[service] ?? service }
+        return "\(name) \(parts[1])"
+    }
+
+    /// The service an instance's id is of: "qbittorrent" for "qbittorrent-2", itself for a service's.
+    static func service(of id: String) -> String { id.split(separator: "-").first.map(String.init) ?? id }
 
     private static let symbols: [String: String] = [
         "radarr": "film", "sonarr": "tv", "prowlarr": "magnifyingglass",
@@ -26,10 +34,10 @@ enum ServiceLook {
     ]
 
     /// What a service does, as a symbol: its service tile's.
-    static func symbol(_ service: String) -> String { symbols[service] ?? "server.rack" }
+    static func symbol(_ service: String) -> String { symbols[Self.service(of: service)] ?? "server.rack" }
 
     /// Quai's own parts (Quai Home, Quai Cloud) and Apple are grey.
-    static func color(_ service: String) -> Color { Palette.services[service] ?? Palette.secondaryText }
+    static func color(_ service: String) -> Color { Palette.services[Self.service(of: service)] ?? Palette.secondaryText }
 
     /// "Radarr, Sonarr"; no service: "Any service".
     static func names(_ services: [String]) -> String {
@@ -71,6 +79,8 @@ struct ServiceDot: View {
 /// The quiet line under a row: who it's about (its dot and name), then when.
 struct ServiceLine: View {
     let services: [String]
+    /// Its instance's own name (GLOSSARY: Instance), in its service's place.
+    var name: String?
     var detail: Text?
 
     var body: some View {
@@ -85,7 +95,7 @@ struct ServiceLine: View {
 
     /// One text, so it wraps as one at a large text size.
     private var line: Text {
-        let names = ServiceLook.names(services)
+        let names = name ?? ServiceLook.names(services)
         return detail.map { Text("\(names) · \($0)") } ?? Text(names)
     }
 }

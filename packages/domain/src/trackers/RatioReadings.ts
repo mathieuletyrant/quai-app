@@ -19,7 +19,7 @@ import { seedingClientsOf } from "../integrations/downloadClients.ts"
 import { indexerState } from "../integrations/indexerAlert.ts"
 import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
-import { allFinished, FinishedTorrents } from "../storage/FinishedTorrents.ts"
+import { TorrentReader } from "../storage/TorrentReader.ts"
 import { inPriorityOrder, trackerAdapters } from "./All.ts"
 import {
   keyRefused,
@@ -218,7 +218,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
     const store = yield* HomeDocuments
     const journal = yield* Journal
     const time = yield* HomeTime
-    const finishedTorrents = yield* FinishedTorrents
+    const torrentReader = yield* TorrentReader
     const lock = yield* Semaphore.make(1)
 
     const followed = Effect.map(
@@ -287,10 +287,10 @@ export class RatioReadings extends Context.Service<RatioReadings, {
       )
 
     /** Every download client's finished torrents; None without a client, or while one didn't answer. */
-    const finished = Effect.gen(function*() {
-      const clients = seedingClientsOf(yield* reads.services)
+    const finishedTorrents = Effect.gen(function*() {
+      const clients = seedingClientsOf(yield* reads.home)
       if (clients.length === 0) return Option.none()
-      return allFinished(yield* finishedTorrents.read(clients))
+      return (yield* torrentReader.finishedTorrents(clients)).all
     })
 
     const read = (period: StoragePeriod, asked?: { readonly now: boolean }) =>
@@ -300,7 +300,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         if (asked?.now === true) yield* pulled
         // Prowlarr not reached or not answering: no order, no state said.
         const [{ indexers: listed, statuses }, torrents] = yield* Effect.all(
-          [prowlarrIndexersAndStatuses(reads), finished],
+          [prowlarrIndexersAndStatuses(reads), finishedTorrents],
           { concurrency: "unbounded" }
         )
         const indexers = listed ?? []
