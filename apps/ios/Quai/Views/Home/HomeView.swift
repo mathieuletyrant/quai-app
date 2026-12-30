@@ -294,7 +294,7 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showsGallery) {
                 TileGallery(
-                    layout: layout, differ: viewsDiffer, offered: offers,
+                    layout: layout, differ: viewsDiffer, offered: offers, instances: laterInstances,
                     // For you once the home has ideas, Collections once one misses a movie.
                     seerr: seerrTiles + [HomeTile.forYou, .collections].filter { has($0) || layout.isOn($0) },
                     sizes: TileSize.allCases.filter(keeps), name: name,
@@ -656,10 +656,13 @@ struct HomeView: View {
     /// The views a tile's menu offers to show it as. A Seerr list's tile: the home's other Seerr
     /// lists with a title to show, not yet on the Home; For you isn't one of them.
     private func menuViews(of tile: HomeTile) -> [HomeTile] {
-        guard tile.seerrListId != nil else { return layout.menuViews(of: tile, differ: viewsDiffer(tile), among: offers) }
+        guard tile.seerrListId != nil else { return layout.menuViews(of: tile, differ: viewsDiffer(tile), instances: laterInstances, among: offers) }
         let lists = seerrTiles.filter { $0 == tile || (!layout.isOn($0) && has($0)) }
         return lists.count > 1 ? lists : []
     }
+
+    /// The tiles of the home's instances (GLOSSARY) after each service's first; none until its services are read.
+    private var laterInstances: [HomeTile] { connection.services?.items.compactMap { HomeTile(laterInstance: $0.id) } ?? [] }
 
     /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
     /// service the home has, Spotted only in a home with Spotarr, Machine only with a Quai Home that reads its own.

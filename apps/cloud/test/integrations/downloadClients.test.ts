@@ -365,6 +365,7 @@ describe("Transfers' torrents", () => {
       hash: "abcdef",
       name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
       client: "qbittorrent",
+      instance: { id: "qbittorrent", name: "qBittorrent" },
       state: "downloading",
       progress: 0.42,
       sizeBytes: 3_000_007,

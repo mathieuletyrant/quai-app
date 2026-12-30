@@ -167,6 +167,7 @@ describe("SABnzbd in Transfers and its service tile", () => {
       hash: bunny,
       name: "Big.Buck.Bunny.2008.1080p.WEB.x264-GRP",
       client: "sabnzbd",
+      instance: { id: "sabnzbd", name: "SABnzbd" },
       state: "downloading",
       progress: (715.26 - 393.39) / 715.26,
       sizeBytes: Math.round(715.26 * 1024 * 1024),

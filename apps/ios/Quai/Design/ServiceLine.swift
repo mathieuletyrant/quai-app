@@ -20,7 +20,7 @@ enum ServiceLook {
     }
 
     /// The service an instance's id is of: "qbittorrent" for "qbittorrent-2", itself for a service's.
-    private static func service(of id: String) -> String { id.split(separator: "-").first.map(String.init) ?? id }
+    static func service(of id: String) -> String { id.split(separator: "-").first.map(String.init) ?? id }
 
     private static let symbols: [String: String] = [
         "radarr": "film", "sonarr": "tv", "prowlarr": "magnifyingglass",

@@ -267,7 +267,7 @@ struct HomeTilesTests {
         #expect(HomeTile.radarr.viewName == "Radarr")
         #expect(HomeTile.services.viewName == "All")
         #expect(HomeTile.services.views.first == .services)
-        #expect(HomeTile.services.views.count(where: { if case .instance = $0 { false } else { true } }) == 20)
+        #expect(HomeTile.services.views.count == 20)
         // Not a kind: on the Home only once added.
         #expect(!HomeTile.kinds.contains(.radarr))
         #expect(!standard.isOn(.radarr))
@@ -300,16 +300,18 @@ struct HomeTilesTests {
         #expect(second.kind == .services && second.isSmallOnly && second.isOtherView)
         #expect(second.viewName == "qBittorrent 2")
         #expect(second.viewSymbol == HomeTile.qbittorrent.viewSymbol)
-        // Kept by name, and read back; a number or a service that can't have one is no tile.
+        // Kept by name, and read back; a first's number, or a service the app doesn't know, is no tile.
         let added = HomeLayout.standard.adding(second, size: .small, toBoard: 0)
         #expect(added.preferences.order.last == "services:qbittorrent-2")
         #expect(HomeLayout(added.preferences) == added)
-        #expect(["services:qbittorrent-1", "services:qbittorrent-10", "services:radarr-2", "services:"].compactMap(HomeTile.init(rawValue:)).isEmpty)
+        #expect(["services:qbittorrent-1", "services:qbittorrent-", "services:qbittorrent-two", "services:unknown-2", "services:-2", "services:"].compactMap(HomeTile.init(rawValue:)).isEmpty)
         // Removed, it is remembered nowhere: added again as any other view.
         #expect(added.hiding(second) == .standard)
         // Offered after the first, only while the home has it.
         let has: (HomeTile) -> Bool = { [.services, .qbittorrent, .deluge, second].contains($0) }
-        #expect(HomeLayout.standard.galleryViews(of: .services, differ: true, among: has) == [.services, .qbittorrent, second, .deluge])
+        #expect(HomeLayout.standard.galleryViews(of: .services, differ: true, instances: [second], among: has) == [.services, .qbittorrent, second, .deluge])
+        #expect(HomeLayout.standard.menuViews(of: .services, differ: true, instances: [second], among: has) == [.services, .qbittorrent, second, .deluge])
+        #expect(HomeTile.transfers.views(with: [second]) == HomeTile.transfers.views)
     }
 
     @Test func machineIsInTheGalleryAndOnNoHomeUntilAdded() {

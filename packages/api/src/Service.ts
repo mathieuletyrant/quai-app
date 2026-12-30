@@ -75,7 +75,7 @@ export const isLaterInstance = (instance: InstanceId): boolean => serviceOf(inst
 
 /**
  * An instance as the app tells it from the service's others: its id, and its name. Absent, wherever
- * it is optional, for a service's first instance that the user didn't name: its service's name says it.
+ * it is optional, for a service's first instance that the user didn't name: its service's name says it (a `Torrent` says it all the same).
  */
 export const ServiceInstance = Schema.Struct({
   /** `qbittorrent-2`: what an action on it sends back. */

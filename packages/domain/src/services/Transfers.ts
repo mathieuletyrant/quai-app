@@ -16,7 +16,6 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { type CallRequest, HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
-import { instanceField } from "../home/Instances.ts"
 import {
   type DownloadClient,
   type ListedTorrent,
@@ -106,7 +105,7 @@ export const torrentOf = (client: ClientInstance, torrent: ListedTorrent): Torre
     hash: torrent.hash.toLowerCase(),
     name: torrent.name,
     client: client.service,
-    ...instanceField(client.instance),
+    instance: { id: client.id, name: client.name },
     state,
     progress: Math.min(1, Math.max(0, torrent.progress)),
     sizeBytes: torrent.size,

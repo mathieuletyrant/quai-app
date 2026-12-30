@@ -80,10 +80,6 @@ enum HomeTile: Hashable, Identifiable {
     private static let names = Dictionary(uniqueKeysWithValues: named.map { ($0.tile, $0.name) })
     private static let seerrListPrefix = "seerr:"
     private static let servicePrefix = "services:"
-    /// The instances a home may have after its first, as Quai Home numbers them.
-    private static let instanceNumbers = 2...9
-    private static let downloadClients: [HomeTile] = [.qbittorrent, .transmission, .deluge, .rtorrent, .sabnzbd, .nzbget]
-    private static let instances = Set(downloadClients.flatMap(\.laterInstances))
 
     /// Every tile the app has by itself: an instance's is known only once its home's services are read, a Seerr list's once
     /// its lists are.
@@ -93,13 +89,21 @@ enum HomeTile: Hashable, Identifiable {
     init?(rawValue: String) {
         if let tile = Self.tiles[rawValue] {
             self = tile
-        } else if rawValue.hasPrefix(Self.servicePrefix), Self.instances.contains(.instance(String(rawValue.dropFirst(Self.servicePrefix.count)))) {
-            self = .instance(String(rawValue.dropFirst(Self.servicePrefix.count)))
+        } else if rawValue.hasPrefix(Self.servicePrefix), let instance = HomeTile(laterInstance: String(rawValue.dropFirst(Self.servicePrefix.count))) {
+            self = instance
         } else if rawValue.hasPrefix(Self.seerrListPrefix), rawValue.count > Self.seerrListPrefix.count {
             self = .seerrList(String(rawValue.dropFirst(Self.seerrListPrefix.count)))
         } else {
             return nil
         }
+    }
+
+    /// The tile of a service's instance (GLOSSARY) after its first ("qbittorrent-2"); nil for a first, which has its
+    /// service's, and for a service the app doesn't know.
+    init?(laterInstance id: String) {
+        let parts = id.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 2, let number = Int(parts[1]), number > 1, Self.tiles[Self.servicePrefix + parts[0]] != nil else { return nil }
+        self = .instance(id)
     }
 
     var rawValue: String {
@@ -116,12 +120,6 @@ enum HomeTile: Hashable, Identifiable {
     /// ("qbittorrent-2"); nil for any other tile.
     var service: String? {
         rawValue.hasPrefix(Self.servicePrefix) ? String(rawValue.dropFirst(Self.servicePrefix.count)) : nil
-    }
-
-    /// The tiles of a download client's instances after its first; none for any other tile.
-    private var laterInstances: [HomeTile] {
-        guard Self.downloadClients.contains(self), let service else { return [] }
-        return Self.instanceNumbers.map { .instance("\(service)-\($0)") }
     }
 
     /// The tile this is a view of: itself, for a kind.
@@ -175,8 +173,15 @@ enum HomeTile: Hashable, Identifiable {
     /// The kinds the tile gallery lists.
     static let galleryKinds = kinds + [.machine]
 
-    /// Every view of this tile's kind, the kind's own first, a download client's instances after it.
-    var views: [HomeTile] { Self.allCases.filter { $0.kind == kind }.flatMap { [$0] + $0.laterInstances } }
+    /// Every view of this tile's kind, the kind's own first.
+    var views: [HomeTile] { Self.allCases.filter { $0.kind == kind } }
+
+    /// `views`, each service's followed by those of `instances`, the tiles of the home's instances after the first, that are its own.
+    func views(with instances: [HomeTile]) -> [HomeTile] {
+        views.flatMap { view in
+            [view] + instances.filter { $0.kind == kind && $0.service.map(ServiceLook.service(of:)) == view.service }
+        }
+    }
 
     var title: String {
         switch kind {
@@ -428,16 +433,16 @@ struct HomeLayout: Equatable {
     /// The views of a kind the gallery offers: each of them, or one alone while they draw the same
     /// (`differ` false): the one on the Home, else the kind's own. Only those `offered`: a service tile
     /// for a service the home has.
-    func galleryViews(of kind: HomeTile, differ: Bool, among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
-        guard !differ else { return kind.views.filter(offered) }
+    func galleryViews(of kind: HomeTile, differ: Bool, instances: [HomeTile] = [], among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
+        guard !differ else { return kind.views(with: instances).filter(offered) }
         let onHome = kind.views.filter(isOn)
         return [onHome.count == 1 ? onHome[0] : kind.kind]
     }
 
     /// The views a tile's menu offers to show it as: its own and those of its kind not on the Home,
     /// in the kind's order. None while they draw the same (`differ` false), or with no other to offer.
-    func menuViews(of tile: HomeTile, differ: Bool, among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
-        let views = tile.views.filter { $0 == tile || (!isOn($0) && offered($0)) }
+    func menuViews(of tile: HomeTile, differ: Bool, instances: [HomeTile] = [], among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
+        let views = tile.views(with: instances).filter { $0 == tile || (!isOn($0) && offered($0)) }
         return differ && views.count > 1 ? views : []
     }
 

@@ -981,6 +981,7 @@ describe("GET /api/transfers/torrents", () => {
         hash: "8bb0fb90441a2c49557697a3f0b5ebf949cd540e",
         name: "Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED",
         client: "qbittorrent",
+        instance: { id: "qbittorrent", name: "qBittorrent" },
         state: "downloading",
         progress: 0.4199,
         sizeBytes: 9_876_543_210,

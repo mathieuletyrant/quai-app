@@ -91,7 +91,7 @@ describe("Transfers, with two instances of a download client", () => {
       const { transfers } = yield* phoneOn({ ...two, answer: recordedHome(torrents) })
       const { torrents: listed } = yield* transfers.torrents()
       expect(listed.map((one) => [one.name, one.client, one.instance])).toEqual([
-        ["Dune", "qbittorrent", undefined],
+        ["Dune", "qbittorrent", { id: "qbittorrent", name: "qBittorrent" }],
         ["Dune", "qbittorrent", seedbox],
         ["Andor", "qbittorrent", seedbox]
       ])

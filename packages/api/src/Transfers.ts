@@ -66,7 +66,7 @@ export const Torrent = Schema.Struct({
   name: Schema.String,
   /** The download client that has it. */
   client: DownloadClientService,
-  /** Which of the home's instances of that client; absent for its first, unnamed. */
+  /** Which of the home's instances of that client, a first unnamed too. Absent from a Quai Home older than them. */
   instance: Schema.optionalKey(ServiceInstance),
   state: TorrentState,
   /** 0 to 1. */

@@ -126,7 +126,8 @@ extension Torrent: Identifiable {
     var id: String { "\(clientId):\(hash)" }
 
     fileprivate var clientId: String { instance?.id ?? client.rawValue }
-    /// The download client that has it, by its instance's name when it has one.
+    /// The download client that has it, as Quai Home names it. Its service's name is temporary (docs/temporary-code.md):
+    /// a Quai Home from before several instances says none.
     var clientName: String { instance?.name ?? ServiceLook.name(client.rawValue) }
 
     fileprivate var activityRank: Int {
