@@ -11059,6 +11059,9 @@
           },
           "since": {
             "type": "number"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "required": [
@@ -12483,6 +12486,12 @@
               "$ref": "#/components/schemas/SeedingOnlyService"
             }
           },
+          "unavailableNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "unavailableSince": {
             "type": "array",
             "items": {
@@ -13308,6 +13317,12 @@
                 "sabnzbd",
                 "nzbget"
               ]
+            }
+          },
+          "unavailableNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         },

@@ -17,7 +17,7 @@ import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { type Asking, signing } from "../home/Signing.ts"
 import { type ArrFile, isStillDownloading } from "../integrations/arr.ts"
-import type { FreeingClient } from "../integrations/downloadClients.ts"
+import { type FreeingClient, inInstance } from "../integrations/downloadClients.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { Seerr } from "../integrations/seerr.ts"
 import { episodesRead } from "../integrations/sonarr.ts"
@@ -294,9 +294,11 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
                   source: client.service,
                   kind: "library.delete",
                   title: title.title,
-                  text: sayCount("deleteTitle.torrentsRemovedOf", theirs.length, { title: title.named }),
+                  text: `${sayCount("deleteTitle.torrentsRemovedOf", theirs.length, { title: title.named })}${
+                    inInstance(client)
+                  }`,
                   headline: title.named,
-                  subline: sayCount("deleteTitle.torrentsRemoved", theirs.length)
+                  subline: `${sayCount("deleteTitle.torrentsRemoved", theirs.length)}${inInstance(client)}`
                 },
                 removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
               )

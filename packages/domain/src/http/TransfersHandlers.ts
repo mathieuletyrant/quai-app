@@ -2,7 +2,7 @@ import { QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Transfers } from "../services/Transfers.ts"
-import { AppReads, readable, readableInstances, readableSilent } from "./AppReads.ts"
+import { AppReads, readable, readableInstances, readableNames, readableSilent } from "./AppReads.ts"
 
 /** The Home's Transfers tile, `/api/transfers`, and the torrents its screen lists, behind the iPhone's token. */
 export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (handlers) =>
@@ -21,13 +21,11 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
       })).handle("torrents", () =>
         Effect.gen(function*() {
           const reads = yield* AppReads
-          const read = yield* transfers.torrents
+          const { silent, ...read } = readableNames(reads, yield* transfers.torrents)
           return {
+            ...read,
             torrents: readableInstances(reads, read.torrents.filter((torrent) => readable(reads)(torrent.client))),
-            unavailable: readableSilent(reads, read.unavailable, read.silent),
-            ...(reads.instances && read.unavailableNames !== undefined
-              ? { unavailableNames: read.unavailableNames }
-              : {})
+            unavailable: readableSilent(reads, read.unavailable, silent)
           }
         })).handle("act", ({ params, payload }) => transfers.act(params.action, payload))
   }))

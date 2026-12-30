@@ -137,7 +137,7 @@ export class Library extends Context.Service<Library, {
   readonly downloaded: Effect.Effect<Downloaded, HomeOffline>
   /** A title's page: a movie's file, a series' seasons. Not found: no such title in Radarr or Sonarr. */
   readonly title: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleDetail, TitleError>
-  /** The title's torrents (GLOSSARY), read in every download client reached. Not found: as `title`. */
+  /** The title's torrents (GLOSSARY), read in every download client that seeds. Not found: as `title`. */
   readonly torrents: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleTorrents, TitleError>
   /**
    * Has Radarr or Sonarr search the indexers now for what a title, a season or an episode misses: a movie
@@ -307,9 +307,6 @@ export class Library extends Context.Service<Library, {
           ], { concurrency: "unbounded" })
           return { ...seriesDetail(series, episodes, files, yield* nowSeconds), ...editOf(series, offered) }
         })
-
-      const torrents = (libraryId: LibraryId.LibraryId) =>
-        Effect.map(titles.seeded(libraryId), ({ torrents, unavailable }) => ({ torrents, unavailable }))
 
       /**
        * What a movie, a series, a season or an episode misses, for the searches: refused when nothing.
@@ -815,7 +812,7 @@ export class Library extends Context.Service<Library, {
         list,
         downloaded,
         title,
-        torrents,
+        torrents: titles.torrents,
         search,
         releases,
         grab,

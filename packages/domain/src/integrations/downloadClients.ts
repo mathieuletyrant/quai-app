@@ -109,6 +109,16 @@ export const downloadClientsOf = (home: HomeInstances): ReadonlyArray<ClientInst
   }))
 }
 
+/** These clients' names, when one of them is an instance (GLOSSARY) its service's name doesn't say; undefined otherwise. */
+export const namesToldApart = (
+  clients: ReadonlyArray<Pick<ClientInstance, "instance" | "name">>
+): ReadonlyArray<string> | undefined =>
+  clients.some((client) => client.instance !== undefined) ? clients.map((client) => client.name) : undefined
+
+/** " · Seedbox", after what the journal says was done in a client; nothing for one its service's name says. */
+export const inInstance = (client: Pick<ClientInstance, "instance" | "name">) =>
+  client.instance === undefined ? "" : ` · ${client.name}`
+
 /** A client that seeds the torrents it finished: every one but Usenet's. */
 export type SeedingClient = ClientInstance & Required<Pick<DownloadClient, "seeding">> & {
   readonly service: SeedingClientService
@@ -266,12 +276,13 @@ const decodeReached = Schema.decodeUnknownOption(ReachedClients)
 
 /**
  * When a download client was last taken out of Quai, from those reached now: undefined when none
- * ever was. Kept as a home document: one taken out of Quai Home's variables is gone at its restart.
+ * ever was. One reached at another address is another client: it may not have what the one before had. Kept as a home document: one taken out of Quai Home's variables is gone at its restart.
  */
 export const makeTakenOut = (documents: Pick<HomeDocuments["Service"], "get" | "put">) => {
   let known: ReachedClients | undefined
-  return (reached: ReadonlyArray<InstanceId>): Effect.Effect<number | undefined> =>
+  return (clients: ReadonlyArray<Pick<ClientInstance, "address" | "id">>): Effect.Effect<number | undefined> =>
     Effect.gen(function*() {
+      const reached = clients.map(({ address, id }) => address === undefined ? id : `${id} ${address}`)
       known ??= Option.getOrUndefined(Option.flatMap(yield* documents.get(reachedClientsKey), decodeReached)) ??
         { reached: [] }
       const left = known.reached.some((id) => !reached.some((still) => still === id))
@@ -313,7 +324,7 @@ export const downloadProgress = (
     Effect.gen(function*() {
       const now = yield* Clock.currentTimeMillis
       const reached = downloadClientsOf(context)
-      const takenOutAt = yield* takenOut(reached.map((client) => client.id))
+      const takenOutAt = yield* takenOut(reached)
       return removedDownloads(
         downloading(context, reached),
         (id) => presence.inNone(id, reached, now),

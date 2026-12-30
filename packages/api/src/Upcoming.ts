@@ -74,7 +74,12 @@ export const UpcomingItem = Schema.Struct({
 export type UpcomingItem = typeof UpcomingItem.Type
 
 /** Since when (epoch seconds) a service Upcoming reads hasn't answered. */
-export const UpcomingUnavailableSince = Schema.Struct({ service: UpcomingService, since: Schema.Finite }).annotate({
+export const UpcomingUnavailableSince = Schema.Struct({
+  service: UpcomingService,
+  since: Schema.Finite,
+  /** Which of its instances, when one that didn't answer has its own name (GLOSSARY: Instance): each has its entry. */
+  name: Schema.optionalKey(Schema.String)
+}).annotate({
   identifier: "UpcomingUnavailableSince"
 })
 export type UpcomingUnavailableSince = typeof UpcomingUnavailableSince.Type

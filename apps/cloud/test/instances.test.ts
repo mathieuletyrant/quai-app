@@ -107,6 +107,11 @@ describe("Transfers, with two instances of a download client", () => {
         payload: { client: "qbittorrent", instance: "qbittorrent-2", hash: dune }
       })
       expect(written()).toEqual([["qbittorrent-2", "/api/v2/torrents/delete"]])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      const removed = entries.filter((entry) => entry.kind === "transfers.remove")
+      expect(removed.map((entry) => inLanguage(entry.text, "en"))).toEqual([
+        "Removed a torrent with its files: Dune · Seedbox"
+      ])
       // An app from before names the service alone: the first instance's torrent.
       yield* transfers.act({ params: { action: "remove" }, payload: { client: "qbittorrent", hash: dune } })
       expect(written().at(-1)).toEqual(["qbittorrent", "/api/v2/torrents/delete"])
@@ -243,6 +248,9 @@ describe("Service down, with two instances", () => {
       const active = yield* route.active()
       expect(active.items.map((alert) => [alert.source, alert.instance])).toEqual([["qbittorrent", seedbox]])
       expect(active.services).toEqual(["qbittorrent"])
+      // The app writes the service under the headline: which of its instances is only said there.
+      const raised = (yield* (yield* Journal).since(undefined)).entries.filter((entry) => entry.kind === "alert.raised")
+      expect(raised.map((entry) => inLanguage(entry.headline ?? "", "en"))).toEqual(["Seedbox isn't answering"])
       yield* alerts.reached(["qbittorrent"])
       expect((yield* alerts.active).items).toEqual([])
       const { entries } = yield* (yield* Journal).since(undefined)
@@ -291,7 +299,13 @@ describe("Free up space, with two instances", () => {
     Effect.gen(function*() {
       const { "qbittorrent-2 GET /api/v2/torrents/info": _, ...first } = torrents
       const read = yield* list(two.instances, first)
-      expect([read.list.items, read.list.unavailable]).toEqual([[], ["qbittorrent"]])
+      expect([read.list.items, read.list.unavailable, read.list.unavailableNames]).toEqual([
+        [],
+        ["qbittorrent"],
+        ["Seedbox"]
+      ])
+      const refused = yield* Effect.flip(read.storage.removeSeedingOnly({ payload: { ids: [dune] } }))
+      expect(refused).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "Seedbox didn't answer" })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the seedbox's files on another server: never asked, never counted, nothing taken out of it", () =>

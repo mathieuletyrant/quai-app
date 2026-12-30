@@ -4,13 +4,19 @@ import { HttpApiError } from "effect/http-api"
 import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
-import { spaceClientsOf } from "../integrations/downloadClients.ts"
+import { namesToldApart, seedingClientsOf, spaceClientsOf } from "../integrations/downloadClients.ts"
 import type { HeldTitle } from "../integrations/libraryService.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
 import { sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
-import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
+import {
+  answeredTorrents,
+  type Finished,
+  FinishedTorrents,
+  silentAmong,
+  silentClients
+} from "../storage/FinishedTorrents.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { importsByTorrent, libraryHoldings, titleTorrents } from "./TitleTorrents.ts"
 
@@ -50,8 +56,13 @@ export class TitleReads extends Context.Service<TitleReads, {
   readonly seriesOf: (id: number) => Effect.Effect<SonarrSeries, TitleError>
   /** A movie or a series, in what its library service says of either. */
   readonly held: (title: Pick<LibraryId.Parsed, "kind" | "id">) => Effect.Effect<HeldTitle, TitleError>
-  /** The title's torrents (GLOSSARY), read in every download client reached. A season isn't found. */
+  /** The title's torrents (GLOSSARY) on the home's own disks, read in every client that has some. A season isn't found. */
   readonly seeded: (libraryId: LibraryId.LibraryId) => Effect.Effect<Seeded, TitleError>
+  /**
+   * The title's torrents as its page lists them: `seeded`'s, then those of the clients whose files are on
+   * another server (GLOSSARY), which no count of space reads. Those are told by the imports alone.
+   */
+  readonly torrents: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleTorrents, TitleError>
 }>()("quai/TitleReads") {
   static readonly layer = Layer.effect(
     TitleReads,
@@ -131,7 +142,29 @@ export class TitleReads extends Context.Service<TitleReads, {
           return { ...told, torrents: [...torrents], onDisk }
         })
 
-      return { required, movieOf, seriesOf, held, seeded }
+      const torrents = (libraryId: LibraryId.LibraryId) =>
+        Effect.gen(function*() {
+          const away = seedingClientsOf(yield* reads.home).filter((client) => client.filesOnAnotherServer)
+          const [here, there] = yield* Effect.all([seeded(libraryId), finishedTorrents.read(away)], {
+            concurrency: "unbounded"
+          })
+          const listed = new Set(here.torrents.map(({ torrent }) => torrent.hash))
+          const others = titleTorrents({
+            imports: importsByTorrent(here.files, here.history),
+            library: new Map(),
+            torrents: answeredTorrents(there),
+            files: new Map()
+          }).filter(({ torrent }) => !listed.has(torrent.hash))
+          const finished = [...here.finished, ...there]
+          const names = namesToldApart(silentAmong(finished))
+          return {
+            torrents: [...here.torrents, ...others],
+            unavailable: silentClients(finished),
+            ...(names === undefined ? {} : { unavailableNames: names })
+          }
+        })
+
+      return { required, movieOf, seriesOf, held, seeded, torrents }
     })
   )
 }

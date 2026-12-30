@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, QuaiApi } from "@quai/api"
 import type { DiskFile } from "@quai/domain/home/HomeLink.ts"
 import type { ArrImports } from "@quai/domain/integrations/arr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
@@ -191,7 +191,7 @@ const routes: Readonly<Record<string, Recording>> = {
   "qbittorrent GET /api/v2/torrents/files": { json: [{ name: "film.mkv", size: 100 }] }
 }
 
-const phoneOn = (options: FakeHomeOptions, overrides: Readonly<Record<string, Recording>> = {}) =>
+const phoneOn = (options: FakeHomeOptions, overrides: Readonly<Record<string, Recording>> = {}, reads = "") =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ answer: recordedHome(routes, overrides), ...options })
     yield* home.connect
@@ -205,7 +205,8 @@ const phoneOn = (options: FakeHomeOptions, overrides: Readonly<Record<string, Re
       Effect.provide(
         HttpApiMiddleware.layerClient(
           DeviceAuth,
-          ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          ({ request, next }) =>
+            next(request.pipe(HttpClientRequest.bearerToken(token), HttpClientRequest.setHeader(appReadsHeader, reads)))
         )
       )
     )
@@ -237,6 +238,47 @@ describe("GET /api/library/:id/torrents", () => {
       const answer = yield* torrents("movie:12")
       expect([answer.torrents.length, answer.unavailable]).toEqual([1, ["deluge"]])
     }).pipe(Effect.provide(TestApp)))
+
+  describe("with a second qBittorrent, its files on another server", () => {
+    const home = {
+      services: ["radarr", "qbittorrent", "qbittorrent-2"],
+      instances: { "qbittorrent-2": { name: "Seedbox", filesOnAnotherServer: true } }
+    } satisfies FakeHomeOptions
+    const listed = { json: [{ ...torrent(film), save_path: "/seedbox" }] }
+
+    it.effect("the torrent it alone seeds is the title's too: never said to be none", () =>
+      Effect.gen(function*() {
+        const { home: asked, torrents } = yield* phoneOn(home, {
+          "qbittorrent GET /api/v2/torrents/info": { json: [] },
+          "qbittorrent-2 GET /api/v2/torrents/info": listed
+        })
+        const answer = yield* torrents("movie:12")
+        expect([answer.torrents.map((one) => one.torrent.hash), answer.unavailable]).toEqual([[film], []])
+        // Its files are no file of this server's: not looked for here.
+        expect(asked.calls.some((call) => call.service === "qbittorrent-2" && call.path.includes("files"))).toBe(false)
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("one both have is listed once", () =>
+      Effect.gen(function*() {
+        const { torrents } = yield* phoneOn(home, { "qbittorrent-2 GET /api/v2/torrents/info": listed })
+        expect((yield* torrents("movie:12")).torrents).toHaveLength(1)
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("silent, it is said by its name", () =>
+      Effect.gen(function*() {
+        const { torrents } = yield* phoneOn(home, {}, appReads.instances)
+        const answer = yield* torrents("movie:12")
+        expect([answer.unavailable, answer.unavailableNames]).toEqual([["qbittorrent"], ["Seedbox"]])
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("silent, an app from before is given no name it can't read", () =>
+      Effect.gen(function*() {
+        const { torrents } = yield* phoneOn(home)
+        const answer = yield* torrents("movie:12")
+        expect(answer.unavailable).toEqual(["qbittorrent"])
+        expect(answer).not.toHaveProperty("unavailableNames")
+      }).pipe(Effect.provide(TestApp)))
+  })
 
   it.effect("nothing without a download client", () =>
     Effect.gen(function*() {

@@ -27,6 +27,7 @@ import { Context, Effect, FileSystem, Layer, PubSub, Redacted, Ref, Schema, type
 import { randomBytes } from "node:crypto"
 import { dirname, join } from "node:path"
 import {
+  clashOf,
   configuredServices,
   endpointAt,
   type Endpoints,
@@ -338,19 +339,15 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
       /** Whether another instance has this address, or this name: said with that instance's name. */
       const taken = (id: InstanceId, all: Saved, next: SavedService): InvalidService | undefined => {
         const now = instances(all)
-        const others = (Object.keys(now) as Array<InstanceId>).filter((other) => other !== id)
+        const own = { ...instanceOf(next), ...config.instances[id] }
         const address = next.url === undefined ? undefined : plainAddress(next.url)
-        const sameAddress = address === undefined
-          ? undefined
-          : others.find((other) => serviceOf(other) === serviceOf(id) && now[other]?.address === address)
-        if (sameAddress !== undefined) {
-          return new InvalidService({
-            message: say("serviceSettings.addressTaken", { name: nameIn({ instances: now }, sameAddress) })
-          })
-        }
-        const name = instanceName(id, { ...instanceOf(next), ...config.instances[id] }.name)
-        const sameName = others.some((other) => nameIn({ instances: now }, other).toLowerCase() === name.toLowerCase())
-        return sameName ? new InvalidService({ message: say("serviceSettings.nameTaken", { name }) }) : undefined
+        const clash = clashOf(id, { ...own, ...(address === undefined ? {} : { address }) }, now)
+        if (clash === undefined) return undefined
+        return new InvalidService({
+          message: clash.same === "address"
+            ? say("serviceSettings.addressTaken", { name: nameIn({ instances: now }, clash.as) })
+            : say("serviceSettings.nameTaken", { name: instanceName(id, own.name) })
+        })
       }
 
       const accessHeadersOf = (id: InstanceId, all: Saved): ReadonlyArray<AccessHeader> =>

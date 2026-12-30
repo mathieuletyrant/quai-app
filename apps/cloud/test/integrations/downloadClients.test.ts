@@ -156,8 +156,8 @@ describe("a download, looked for in every client", () => {
 describe("a download, looked for in every instance of a client", () => {
   const gone = "deadbeef".repeat(5)
   const two: WatchContext["services"] = ["qbittorrent", "qbittorrent-2"]
-  const home = (services = two, takenOut?: TakenOut) => {
-    const context = ctx([activity(gone)], services)
+  const home = (services = two, takenOut?: TakenOut, instances: WatchContext["instances"] = {}) => {
+    const context = { ...ctx([activity(gone)], services), instances }
     const watcher = downloadProgress("qbittorrent", makePresence(), takenOut).watcher!
     const watches = watcher.watches(context)
     return {
@@ -217,6 +217,19 @@ describe("a download, looked for in every instance of a client", () => {
       // A home no instance ever left: gone is gone.
       const other = home(["qbittorrent"], makeTakenOut({ ...documents, get: () => Effect.succeed(Option.none()) }))
       expect(yield* other.read("qbittorrent")).toEqual(["download.removed"])
+    }))
+
+  it.effect("never because its client is reached at another address: the one before may still have it", () =>
+    Effect.gen(function*() {
+      const kept = new Map<string, unknown>()
+      const documents = {
+        get: (key: string) => Effect.sync(() => Option.fromUndefinedOr(kept.get(key))),
+        put: (key: string, value: unknown) => Effect.sync(() => void kept.set(key, value))
+      }
+      const at = (address: string) => home(["qbittorrent"], makeTakenOut(documents), { qbittorrent: { address } })
+      yield* at("old:8080").tick
+      yield* TestClock.adjust("5 minutes")
+      expect(yield* at("new:8080").read("qbittorrent")).toEqual([])
     }))
 
   it.effect("each instance's connection is its own alert, under its name", () =>

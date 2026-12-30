@@ -20,7 +20,12 @@ export const UpcomingHandlers = HttpApiBuilder.group(QuaiApi, "upcoming", (handl
             unavailable: list.unavailable.filter(readable(reads)),
             ...(list.unavailableSince === undefined
               ? {}
-              : { unavailableSince: readableOnly(reads, list.unavailableSince) })
+              : {
+                // Temporary (docs/temporary-code.md): an app from before several instances reads no name.
+                unavailableSince: readableOnly(reads, list.unavailableSince).map(({ name, ...entry }) =>
+                  reads.instances && name !== undefined ? { ...entry, name } : entry
+                )
+              })
           }
         })
     )

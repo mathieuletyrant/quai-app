@@ -35,7 +35,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, dockerLine, groupedServices, nextInstances, setupName, variableOf } from "./services.ts"
+import { checkLabel, dockerLine, groupedServices, nextInstances, seeds, setupName, variableOf } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -463,17 +463,19 @@ function InstanceFields(
           autoComplete="off"
         />
       </FieldRow>
-      <FieldRow label={tell("services.instance.files")} hint={hint("filesOnAnotherServer")}>
-        <Select
-          aria-label={tell("services.instance.files")}
-          value={value.filesOnAnotherServer ? "another" : "this"}
-          disabled={locked("filesOnAnotherServer")}
-          onChange={(event) => onChange({ ...value, filesOnAnotherServer: event.target.value === "another" })}
-        >
-          <option value="this">{tell("services.instance.thisServer")}</option>
-          <option value="another">{tell("services.instance.anotherServer")}</option>
-        </Select>
-      </FieldRow>
+      {seeds(setup.service) && (
+        <FieldRow label={tell("services.instance.files")} hint={hint("filesOnAnotherServer")}>
+          <Select
+            aria-label={tell("services.instance.files")}
+            value={value.filesOnAnotherServer ? "another" : "this"}
+            disabled={locked("filesOnAnotherServer")}
+            onChange={(event) => onChange({ ...value, filesOnAnotherServer: event.target.value === "another" })}
+          >
+            <option value="this">{tell("services.instance.thisServer")}</option>
+            <option value="another">{tell("services.instance.anotherServer")}</option>
+          </Select>
+        </FieldRow>
+      )}
     </>
   )
 }

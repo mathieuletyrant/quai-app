@@ -151,18 +151,23 @@ const overText = ({ over, overDetail }: StoredAlert) => overDetail === undefined
 
 /**
  * An alert's text as the journal's headline, without the service the app names right under it: "Radarr
- * isn't answering" is "Isn't answering", "Radarr: fixed" is "Fixed". One about something else stays whole.
+ * isn't answering" is "Isn't answering", "Radarr: fixed" is "Fixed". One about something else stays whole, as
+ * does one about an instance (GLOSSARY) with its own name: the app names its service alone.
  */
-export const headlineOf = (text: string, source: JournalSource, name = journalSourceNames[source]): string => {
+export const headlineOf = (text: string, source: JournalSource): string => {
+  const name = journalSourceNames[source]
   // A text in both languages is cut in each: the service's name is looked for in the words, not in the marks.
   if (isSaid(text)) {
-    return saidBy((language) => headlineOf(inLanguage(text, language), source, name))
+    return saidBy((language) => headlineOf(inLanguage(text, language), source))
   }
   // "Radarr\u00a0: " is how French writes "Radarr: ".
   const said = [`${name}: `, `${name}\u00a0: `, `${name}'s `, `${name} `].find((start) => text.startsWith(start))
   const rest = said === undefined ? text : text.slice(said.length)
   return rest === "" ? text : rest.charAt(0).toUpperCase() + rest.slice(1)
 }
+
+const headlineIn = (alert: StoredAlert, text: string) =>
+  alert.instance === undefined ? headlineOf(text, sourceOf(serviceOf(alert) ?? alert.scope)) : text
 
 /** What changes when a reading comes in: the alerts that start, those over, and the new list. */
 export const reconcile = (stored: ReadonlyArray<StoredAlert>, state: AlertState, now: number) => {
@@ -294,7 +299,7 @@ export class Alerts extends Context.Service<Alerts, {
           text: detail === undefined
             ? alert.title
             : say("alerts.raisedWithDetail", { title: alert.title, detail }),
-          headline: headlineOf(alert.title, sourceOf(serviceOf(alert) ?? alert.scope), alert.instance?.name),
+          headline: headlineIn(alert, alert.title),
           ...(detail === undefined ? {} : { subline: detail })
         })
       const logOver = (alert: StoredAlert) =>
@@ -303,7 +308,7 @@ export class Alerts extends Context.Service<Alerts, {
           source: sourceOf(serviceOf(alert) ?? alert.scope),
           kind: "alert.over",
           text: overText(alert),
-          headline: headlineOf(alert.over, sourceOf(serviceOf(alert) ?? alert.scope), alert.instance?.name),
+          headline: headlineIn(alert, alert.over),
           ...(alert.overDetail === undefined ? {} : { subline: alert.overDetail })
         })
 

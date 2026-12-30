@@ -149,6 +149,8 @@ export const SeedingOnly = Schema.Struct({
    * removal). Without a download client, nothing is listed.
    */
   unavailable: Schema.Array(SeedingOnlyService),
+  /** The names of those that didn't answer, when one of them is an instance with its own (GLOSSARY: Instance). */
+  unavailableNames: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Since when (epoch seconds) each service of `unavailable` hasn't answered. Only when asked. */
   unavailableSince: Schema.optionalKey(Schema.Array(SeedingOnlyUnavailableSince)),
   /**

@@ -64,31 +64,38 @@ const instancesFromEnvironment = Effect.gen(function*() {
 })
 
 /**
+ * The instance among `others` that has this one's address, of the same service, or its name: no two do. Every
+ * torrent would be there twice, or no one could tell which is which.
+ */
+export const clashOf = (id: InstanceId, own: InstanceInfo, others: Partial<Record<InstanceId, InstanceInfo>>) => {
+  const ids = (Object.keys(others) as Array<InstanceId>).filter((other) => other !== id)
+  const address = own.address === undefined
+    ? undefined
+    : ids.find((other) => serviceOf(other) === serviceOf(id) && others[other]?.address === own.address)
+  if (address !== undefined) return { same: "address", as: address } as const
+  const name = instanceName(id, own.name).toLowerCase()
+  const named = ids.find((other) => instanceName(other, others[other]?.name).toLowerCase() === name)
+  return named === undefined ? undefined : { same: "name", as: named } as const
+}
+
+/**
  * Two instances the environment sets with one address or one name stop Quai Home at startup, as malformed
- * access headers do: every torrent would be there twice, or no one could tell which is which.
+ * access headers do.
  */
 const checkInstances = (endpoints: Endpoints, instances: Partial<Record<InstanceId, EnvironmentInstance>>) => {
-  const addresses = new Map<string, InstanceId>()
-  const names = new Map<string, InstanceId>()
+  const before: Partial<Record<InstanceId, InstanceInfo>> = {}
   for (const id of downloadInstances) {
     const endpoint = endpointAt(endpoints, id)
     if (endpoint === null) continue
-    const address = `${serviceOf(id)} ${plainAddress(endpoint.url) ?? endpoint.url}`
-    const name = instanceName(id, instances[id]?.name).toLowerCase()
-    const sameAddress = addresses.get(address)
-    const sameName = names.get(name)
-    if (sameAddress !== undefined || sameName !== undefined) {
-      const other = `QUAI_${variablePrefix(sameAddress ?? sameName!)}`
+    const own = { ...instances[id], address: plainAddress(endpoint.url) ?? endpoint.url }
+    const clash = clashOf(id, own, before)
+    if (clash !== undefined) {
+      const [mine, other] = [variablePrefix(id), variablePrefix(clash.as)]
       return Effect.fail(
-        new InvalidInstance({
-          message: `QUAI_${variablePrefix(id)}_* has the same ${
-            sameAddress === undefined ? "name" : "address"
-          } as ${other}_*`
-        })
+        new InvalidInstance({ message: `QUAI_${mine}_* has the same ${clash.same} as QUAI_${other}_*` })
       )
     }
-    addresses.set(address, id)
-    names.set(name, id)
+    before[id] = own
   }
   return Effect.void
 }

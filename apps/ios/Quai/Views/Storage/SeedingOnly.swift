@@ -78,7 +78,7 @@ extension Components.Schemas.SeedingOnly {
     var note: String? {
         let needed = unavailable.filter { $0 != .cleanuparr }
         if !needed.isEmpty {
-            let names = needed.map { ServiceLook.name($0.rawValue) }.joined(separator: String(localized: " and "))
+            let names = (unavailableNames ?? needed.map { ServiceLook.name($0.rawValue) }).joined(separator: String(localized: " and "))
             // Silent, a service keeps the titles of the check before: the note says since when.
             let since = (unavailableSince ?? []).filter { needed.contains($0.service) }.map(\.since).min()
             if let since, !items.isEmpty {

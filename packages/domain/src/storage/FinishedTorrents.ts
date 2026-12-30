@@ -21,9 +21,11 @@ export type Finished = ReadonlyArray<FinishedOf>
  */
 export const silentClients = (
   finished: Finished
-): ReadonlyArray<SeedingClientService> => [
-  ...new Set(finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client.service] : []))
-]
+): ReadonlyArray<SeedingClientService> => [...new Set(silentAmong(finished).map((client) => client.service))]
+
+/** The clients that didn't answer, each instance (GLOSSARY) one. */
+export const silentAmong = (finished: Finished): ReadonlyArray<SeedingClient> =>
+  finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client] : [])
 
 /** The finished torrents of the clients that answered. */
 export const answeredTorrents = (finished: Finished): ReadonlyArray<FinishedTorrent> =>

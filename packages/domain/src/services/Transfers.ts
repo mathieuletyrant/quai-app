@@ -24,7 +24,13 @@ import {
   type Transfer,
   unknownEta
 } from "../integrations/downloadClient.ts"
-import { canRemove, type ClientInstance, downloadClientsOf } from "../integrations/downloadClients.ts"
+import {
+  canRemove,
+  type ClientInstance,
+  downloadClientsOf,
+  inInstance,
+  namesToldApart
+} from "../integrations/downloadClients.ts"
 import { Journal } from "../journal/Journal.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
 import { removeWithFiles } from "../storage/TorrentRemoval.ts"
@@ -48,7 +54,7 @@ const silentOf = (said: Said) => {
   const silent = silentClients(said)
   return {
     services: [...new Set(silent.map((client) => client.service))],
-    names: silent.some((client) => client.instance !== undefined) ? silent.map((client) => client.name) : undefined
+    names: namesToldApart(silent)
   }
 }
 
@@ -211,7 +217,7 @@ export class Transfers extends Context.Service<Transfers, {
                 level: "info",
                 source: client.service,
                 kind: "transfers.remove",
-                text: say("transfers.removedWithFiles", { name: torrent.name })
+                text: `${say("transfers.removedWithFiles", { name: torrent.name })}${inInstance(client)}`
               },
               removeWithFiles(reads, client, [torrent.hash], failed)
             )

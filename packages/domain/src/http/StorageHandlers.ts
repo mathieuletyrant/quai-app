@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { FreeUpSpace } from "../storage/FreeUpSpace.ts"
 import { Storage } from "../storage/Storage.ts"
-import { AppReads, readable, readableOnly } from "./AppReads.ts"
+import { AppReads, readable, readableNames, readableOnly } from "./AppReads.ts"
 
 export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handlers) =>
   Effect.gen(function*() {
@@ -21,13 +21,16 @@ export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handler
       .handle("seedingOnly", ({ query }) =>
         Effect.gen(function*() {
           const reads = yield* AppReads
-          const list = yield* freeUpSpace.list({
-            posters: query.with === "posters",
-            now: query.read === "now",
-            checkedAt: query.checked === "at",
-            since: query.unavailable === "since",
-            seedTime: query.seed === "time"
-          })
+          const list = readableNames(
+            reads,
+            yield* freeUpSpace.list({
+              posters: query.with === "posters",
+              now: query.read === "now",
+              checkedAt: query.checked === "at",
+              since: query.unavailable === "since",
+              seedTime: query.seed === "time"
+            })
+          )
           return {
             ...list,
             unavailable: list.unavailable.filter(readable(reads)),

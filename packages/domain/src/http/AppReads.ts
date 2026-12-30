@@ -151,6 +151,16 @@ export const readableSilent = <S extends string>(
 ): ReadonlyArray<S> =>
   services.filter((service) => readable(reads)(service) && (reads.instances || silent.includes(service)))
 
+/**
+ * What didn't answer, without the names an app from before several instances can't read. Temporary
+ * (docs/temporary-code.md).
+ */
+export const readableNames = <A extends { readonly unavailableNames?: unknown }>(reads: AppReads, list: A): A => {
+  if (reads.instances) return list
+  const { unavailableNames: _, ...rest } = list
+  return rest as A
+}
+
 const isLater = ({ id }: ServiceInstance) => isInstanceId(id) && isLaterInstance(id)
 
 /**

@@ -127,16 +127,21 @@ struct UpcomingView: View {
         let since = upcoming.unavailableSince ?? []
         // A silent service keeps what it planned last: the note says since when.
         for service in upcoming.unavailable {
-            let name = service.name
-            if let at = since.first(where: { $0.service == service })?.since {
-                let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
+            // Its instances (GLOSSARY) with a name of their own have an entry each.
+            let entries = since.filter { $0.service == service }
+            for entry in entries {
+                let name = entry.name ?? service.name
+                let time = Date(timeIntervalSince1970: entry.since).formatted(date: .omitted, time: .shortened)
                 // A download client's are its torrents, another service's its plans.
                 if service.isDownloadClient {
                     notes.append(String(localized: "\(name) didn't answer since \(time): its torrents are as they were then. Pull to try again."))
                 } else {
                     notes.append(String(localized: "\(name) didn't answer since \(time): its plans are as they were then. Pull to try again."))
                 }
-            } else if service.isDownloadClient {
+            }
+            guard entries.isEmpty else { continue }
+            let name = service.name
+            if service.isDownloadClient {
                 notes.append(String(localized: "\(name) didn't answer: some of the space back is unknown."))
             } else {
                 notes.append(String(localized: "\(name) didn't answer: its plans are missing. Pull to try again."))

@@ -93,6 +93,31 @@ describe("Upcoming's own reads, worked out", () => {
     ])
   })
 
+  it("since: an instance with its own name says it, each its own time", () => {
+    const [local, seedbox] = seedingClientsOf({
+      services: ["qbittorrent", "qbittorrent-2"],
+      instances: { "qbittorrent-2": { name: "Seedbox" } }
+    })
+    const own = (silent: OwnReads["since"]): OwnReads => ({
+      ...read({
+        ...stackOf({ radarr: true, qbittorrent: true }, "a"),
+        finished: [{ client: local!, torrents: Option.none() }, { client: seedbox!, torrents: Option.none() }]
+      }),
+      silent: silent.map((entry) => entry.service),
+      since: silent
+    })
+    const first = { service: "qbittorrent", at: 60_000 } as const
+    const second = { service: "qbittorrent-2", at: 600_000 } as const
+    expect(upcomingSinceOf(["qbittorrent"], own([first, second]), { since: [] })).toEqual([
+      { service: "qbittorrent", name: "qBittorrent", since: 60 },
+      { service: "qbittorrent", name: "Seedbox", since: 600 }
+    ])
+    // The first alone, unnamed: as it always was.
+    expect(upcomingSinceOf(["qbittorrent"], own([first]), { since: [] })).toEqual([
+      { service: "qbittorrent", since: 60 }
+    ])
+  })
+
   it("each download client reached is read, and the one that didn't answer said silent: its part alone is kept", () => {
     const reach = reachOf({ services: ["radarr", "sonarr", "cleanuparr", "transmission"] })
     expect([reach.clients.map((client) => client.service), reach.cleaning]).toEqual([["transmission"], true])

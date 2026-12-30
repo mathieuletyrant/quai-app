@@ -173,6 +173,8 @@ struct FreeUpSpaceTests {
     @Test func aMissingServiceIsSaidWhyNothingOrLessIsListed() throws {
         let unsure = try list(#"{"items":[],"sizeBytes":0,"unavailable":["radarr","cleanuparr"]}"#)
         #expect(unsure.note == "Radarr didn't answer: nothing is listed, Quai can't be sure what the library holds. Tap Refresh to try again.")
+        let seedbox = try list(#"{"items":[],"sizeBytes":0,"unavailable":["qbittorrent"],"unavailableNames":["Seedbox"]}"#)
+        #expect(seedbox.note == "Seedbox didn't answer: nothing is listed, Quai can't be sure what the library holds. Tap Refresh to try again.")
         let lessSure = try list(#"{"items":[],"sizeBytes":0,"unavailable":["cleanuparr"]}"#)
         #expect(lessSure.note == "Cleanuparr didn't answer: what it found unlinked may be missing.")
     }

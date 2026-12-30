@@ -36,5 +36,7 @@ struct TitleTorrentsTests {
             == "Deluge didn't answer: the torrents it has aren't shown.")
         #expect(try read(#"{"torrents":[],"unavailable":["qbittorrent","deluge"]}"#).unavailableLine
             == "qBittorrent, Deluge didn't answer: the torrents they have aren't shown.")
+        #expect(try read(#"{"torrents":[],"unavailable":["qbittorrent"],"unavailableNames":["Seedbox"]}"#).unavailableLine
+            == "Seedbox didn't answer: the torrents it has aren't shown.")
     }
 }

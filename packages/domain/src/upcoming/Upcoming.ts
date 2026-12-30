@@ -27,7 +27,7 @@ import {
   seedCleanups,
   unlinkedCategory
 } from "../integrations/cleanuparr.ts"
-import { type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
+import { namesToldApart, type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
@@ -451,11 +451,20 @@ export const upcomingSinceOf = (
 ): Array<UpcomingUnavailableSince> =>
   unavailable.flatMap((service) => {
     const fromToFix = service === "reclaimerr" || service === "maintainerr" || service === "cleanuparr"
-    const at = [
-      ...own.since.filter((entry) => serviceOf(entry.service) === service),
-      ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])
-    ].map((entry) => entry.at)
-    return at.length === 0 ? [] : [{ service, since: Math.floor(Math.min(...at) / 1000) }]
+    const mine = own.since.filter((entry) => serviceOf(entry.service) === service)
+    const seconds = (at: ReadonlyArray<number>) => Math.floor(Math.min(...at) / 1000)
+    const silent = mine.flatMap(({ service: id }) => own.stack.finished.filter(({ client }) => client.id === id))
+    // An instance with its own name (GLOSSARY) hasn't been silent since the same time as another: each its own.
+    if (namesToldApart(silent.map(({ client }) => client)) !== undefined) {
+      return silent.map(({ client }) => ({
+        service,
+        name: client.name,
+        since: seconds(mine.filter((entry) => entry.service === client.id).map((entry) => entry.at))
+      }))
+    }
+    const at = [...mine, ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])]
+      .map((entry) => entry.at)
+    return at.length === 0 ? [] : [{ service, since: seconds(at) }]
   })
 
 /**
