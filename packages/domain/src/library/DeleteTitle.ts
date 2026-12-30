@@ -2,10 +2,12 @@ import {
   CantDelete,
   type DeleteTitle as Choice,
   LibraryFailed,
+  type LibraryService,
   say,
   sayCount,
   type TitleDeleted,
   type TitleDeletion,
+  type TitleKind,
   type TitleTorrent
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Result } from "effect"
@@ -42,6 +44,34 @@ interface Going {
   readonly torrents: ReadonlyArray<TitleTorrent>
   /** A season's torrents that hold another season too; none to speak of for a whole title. */
   readonly staying?: ReadonlyArray<TitleTorrent>
+}
+
+/** What Delete is asked for: a movie, a series, or one season of it. */
+interface Title {
+  /** Radarr's or Sonarr's id. */
+  readonly id: number
+  readonly kind: TitleKind
+  readonly service: LibraryService
+  readonly title: string
+  /** What the journal and the disk mark call what goes: a season's says which. */
+  readonly named: string
+  readonly tmdbId: number | undefined
+  /** What its activities are known by. */
+  readonly key: string
+  /** A whole series that may stay for its next seasons. */
+  readonly nextSeasons: boolean
+  /** Undefined for a whole title. */
+  readonly season: number | undefined
+}
+
+/** A deletion worked out: what the app is told of it, and what carrying it out takes. */
+interface WorkedOut {
+  readonly title: Title
+  readonly deletion: TitleDeletion
+  readonly files: ReadonlyArray<ArrFile>
+  readonly owners: Owners
+  /** A copy of its files is neither the library's nor one of its torrents'. */
+  readonly copyElsewhere: boolean
 }
 
 /** Delete, refused to an iPhone that doesn't sign its requests. */
@@ -81,7 +111,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
 
       /** The movie, the series or the one season of it, as Delete needs it. An episode isn't found. */
       const titleOf = (libraryId: LibraryId.LibraryId) =>
-        Effect.gen(function*() {
+        Effect.gen(function*(): Effect.fn.Return<Title, TitleError> {
           const parsed = LibraryId.parse(libraryId)
           if (parsed === undefined || parsed.episode !== undefined) return yield* new HttpApiError.NotFound()
           const { id, kind, season } = parsed
@@ -90,7 +120,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             return {
               id,
               kind,
-              service: "radarr" as const,
+              service: "radarr",
               title,
               named: title,
               tmdbId,
@@ -103,9 +133,8 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           return {
             id,
             kind,
-            service: "sonarr" as const,
+            service: "sonarr",
             title,
-            // What the journal and the disk mark call what goes.
             named: season === undefined ? title : `${title} · ${seasonName(season)}`,
             tmdbId,
             key: seriesKey(tvdbId),
@@ -113,8 +142,6 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             season
           }
         })
-
-      type Title = Effect.Success<ReturnType<typeof titleOf>>
 
       /** Refused while Radarr or Sonarr has a download of it: its import would come after. */
       const notDownloading = (title: Title) =>
@@ -151,7 +178,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         })
 
       const workedOut = (libraryId: LibraryId.LibraryId) =>
-        Effect.gen(function*() {
+        Effect.gen(function*(): Effect.fn.Return<WorkedOut, TitleError | CantDelete> {
           const title = yield* titleOf(libraryId)
           const [seeded] = yield* Effect.all([
             titles.seeded(LibraryId.titleOf(libraryId)),
@@ -193,25 +220,12 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           return { title, deletion, files: going.files, owners, copyElsewhere }
         })
 
-      type WorkedOut = Effect.Success<ReturnType<typeof workedOut>>
-
-      /** The torrents to delete: those chosen that are the title's still. One that isn't stays. */
-      const torrentsToGo = ({ deletion }: WorkedOut, choice: Choice) => {
-        const chosen = new Set(choice.torrents.map((hash) => hash.toLowerCase()))
-        return deletion.torrents.map(({ torrent }) => torrent.hash).filter((hash) => chosen.has(hash.toLowerCase()))
-      }
-
-      /** Why it can't stay for its next seasons. */
-      const noNextSeasons = ({ kind, season }: TitleDeletion) => {
-        if (kind === "movie") return say("deleteTitle.movieNoSeasons")
-        return season === undefined
-          ? say("deleteTitle.seriesOver")
-          : say("deleteTitle.seasonSeriesStays")
-      }
-
       /** Why the choice doesn't fit the title. */
       const misfit = ({ deletion }: WorkedOut, choice: Choice) => {
-        if (choice.keepForNextSeasons && !deletion.nextSeasons) return noNextSeasons(deletion)
+        if (choice.keepForNextSeasons && !deletion.nextSeasons) {
+          if (deletion.kind === "movie") return say("deleteTitle.movieNoSeasons")
+          return deletion.season === undefined ? say("deleteTitle.seriesOver") : say("deleteTitle.seasonSeriesStays")
+        }
         if (choice.torrents.length > 0 && deletion.torrents.length > 0 && !deletion.torrentsCanGo) {
           return say("deleteTitle.torrentFilesStay")
         }
@@ -321,17 +335,21 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           )
         })
 
-      /** The copies that keep its files, when Quai is sure; `torrents`: those of the title that still seed it. */
-      const copiesLeft = ({ copyElsewhere }: WorkedOut, torrents: number | undefined): CopiesLeft | undefined => {
-        if (torrents !== undefined && torrents > 0) return { torrents }
-        return copyElsewhere ? { elsewhere: true } : undefined
-      }
-
-      /** Its gone mark, on the disks that hold its kind. */
-      const mark = ({ deletion, title }: WorkedOut, left: CopiesLeft | undefined, spaceBack: number | undefined) =>
+      /**
+       * Its gone mark, on the disks that hold its kind: the space back, else the copies that keep its files, when
+       * Quai is sure. `gone`: how many of its torrents went, undefined when that isn't sure.
+       */
+      const mark = (
+        { copyElsewhere, deletion, title }: WorkedOut,
+        gone: number | undefined,
+        spaceBack: number | undefined
+      ) =>
         Effect.gen(function*() {
           if (deletion.sizeBytes === 0) return
           const back = spaceBack !== undefined && spaceBack > 0
+          const seeding = gone === undefined ? 0 : deletion.torrents.length - gone
+          const elsewhere: CopiesLeft | undefined = copyElsewhere ? { elsewhere: true } : undefined
+          const left = seeding > 0 ? { torrents: seeding } : elsewhere
           yield* diskReadings.gone({
             service: title.service,
             at: yield* Clock.currentTimeMillis,
@@ -359,7 +377,10 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             const found = yield* workedOut(libraryId)
             const wrong = misfit(found, choice)
             if (wrong !== undefined) return yield* new CantDelete({ message: wrong })
-            const hashes = torrentsToGo(found, choice)
+            const chosen = new Set(choice.torrents.map((hash) => hash.toLowerCase()))
+            // Those chosen that are the title's still: one that isn't stays.
+            const hashes = found.deletion.torrents.map(({ torrent }) => torrent.hash)
+              .filter((hash) => chosen.has(hash.toLowerCase()))
             yield* fromLibrary(found, choice.keepForNextSeasons, device.name)
             const whole = found.title.season === undefined
             // Kept for its next seasons too: what they followed is gone. A new season's grab starts its own.
@@ -377,8 +398,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             // A client refused: which of its torrents went isn't sure.
             const gone = torrentsStill.length === 0 ? hashes.length : undefined
             const spaceBack = spaceBackOf(found, gone)
-            const left = copiesLeft(found, gone === undefined ? undefined : found.deletion.torrents.length - gone)
-            yield* mark(found, left, spaceBack)
+            yield* mark(found, gone, spaceBack)
             return {
               ...(spaceBack === undefined ? {} : { spaceBack }),
               notFollowed: [...torrentsStill, ...seerrStill]
