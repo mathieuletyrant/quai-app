@@ -1,7 +1,7 @@
 import { say, type SearchResult, type SeerrListSort, type TitleKind, type TitleState } from "@quai/api"
 import { Schema } from "effect"
 import type { Read } from "../home/HomeReads.ts"
-import { requestedWhileWaiting, searchResults, type SeerrResult, SeerrSearchResult } from "./seerr.ts"
+import { requestedWhileWaiting, type SeerrResult, seerrResult, SeerrSearchResult } from "./seerr.ts"
 
 /**
  * Seerr lists (GLOSSARY): the rows of titles of Seerr's own home page. `GET /api/v1/settings/discover`
@@ -148,7 +148,10 @@ export const genreTitles = (sliders: ReadonlyArray<SeerrSlider>, id: string): So
   return showsGenres(sliders, kind) ? discovered(kind, { genre: made[2]! }) : undefined
 }
 
-/** Where each type of row an admin makes lists its titles, from what the row is made of. */
+/**
+ * Where each type of row an admin makes lists its titles, from what the row is made of; none for a type
+ * that lists no title, one Quai doesn't know, or one whose `data` isn't what its type takes.
+ */
 const customSources: Readonly<Record<number, (data: string) => Source | undefined>> = {
   [SliderType.movieKeyword]: filteredBy("movie", "keywords"),
   [SliderType.seriesKeyword]: filteredBy("series", "keywords"),
@@ -160,15 +163,6 @@ const customSources: Readonly<Record<number, (data: string) => Source | undefine
   [SliderType.movieStreaming]: streamedOn("movie"),
   [SliderType.seriesStreaming]: streamedOn("series")
 }
-
-/**
- * Where a row its admin made lists its titles, from its type and what it is made of; none for a
- * type that lists no title, one Quai doesn't know, or one whose `data` isn't what its type takes.
- */
-const customSource = (type: number, data: string): Source | undefined => customSources[type]?.(data)
-
-/** The id of a row its admin made: Seerr's number for it. */
-export const customId = (sliderId: number) => `custom-${sliderId}`
 
 /**
  * The Seerr lists of a home, from Seerr's rows: those enabled that list titles, in Seerr's order.
@@ -187,8 +181,8 @@ export const listedRows = (sliders: ReadonlyArray<SeerrSlider>, today: string): 
       const name = slider.title?.trim() ?? ""
       const data = slider.data?.trim() ?? ""
       if (name === "" || data === "") return []
-      const source = customSource(slider.type, data)
-      return source === undefined ? [] : [{ id: customId(slider.id), name, ...source }]
+      const source = customSources[slider.type]?.(data)
+      return source === undefined ? [] : [{ id: `custom-${slider.id}`, name, ...source }]
     })
     // A fixed row listed twice (Seerr never does) is one list.
     .filter((row, index, rows) => rows.findIndex((other) => other.id === row.id) === index)
@@ -218,14 +212,15 @@ export interface ListedTitle {
 
 /** The titles of a page, in Seerr's order. */
 export const listedTitles = (page: SeerrListTitles): ReadonlyArray<ListedTitle> =>
-  page.results.flatMap((result) =>
-    searchResults({ results: [result] }).map((title) => ({
+  page.results.flatMap((result) => {
+    const title = seerrResult(result)
+    return title === undefined ? [] : [{
       title,
       genreIds: result.genreIds ?? [],
       rating: (result.voteCount ?? 0) >= ratedVotes ? title.rating : undefined,
       releaseDate: (title.kind === "movie" ? result.releaseDate : result.firstAirDate) || undefined
-    }))
-  )
+    }]
+  })
 
 /** How an iPhone asks a list's titles: in another order than Seerr's, or some of them only. */
 export interface Narrowing {

@@ -50,14 +50,11 @@ import {
 /** Seerr's request statuses (server/constants/media.ts, MediaRequestStatus). */
 export const RequestStatus = { pending: 1, approved: 2, declined: 3, failed: 4, completed: 5 } as const
 
-/**
- * The requests waiting for approval, oldest first, so a long wait is never cut off the page. 50 is
- * plenty for a household.
- */
-export const pendingPath = "/api/v1/request?take=50&skip=0&filter=pending&sort=added&sortDirection=asc"
-export const requestPath = (id: number) => `/api/v1/request/${id}`
-export const decisionPath = (id: number, decision: "approve" | "decline") => `/api/v1/request/${id}/${decision}`
-export const detailsPath = (kind: "movie" | "tv", tmdbId: number) => `/api/v1/${kind}/${tmdbId}`
+/** Seerr's path segment for a kind of title. */
+const segment = (kind: TitleKind) => kind === "movie" ? "movie" : "tv"
+
+/** A title's page, by its TMDB id. */
+const titlePath = (kind: TitleKind, tmdbId: number) => `/api/v1/${segment(kind)}/${tmdbId}`
 
 /**
  * The poster's public URL: TMDB's, at the width the app shows, from the path Seerr gives. A whole
@@ -119,10 +116,13 @@ export const requestCountRead: Read<typeof RequestCount.Type> = {
   tolerated: true
 }
 
-/** The requests waiting for approval: read when the app asks, and watched while a request flow is on. */
+/**
+ * The requests waiting for approval: read when the app asks, and watched while a request flow is on.
+ * Oldest first, so a long wait is never cut off the page; 50 is plenty for a household.
+ */
 export const pendingRead: Read<typeof SeerrRequestPage.Type> = {
   service: "seerr",
-  path: pendingPath,
+  path: "/api/v1/request?take=50&skip=0&filter=pending&sort=added&sortDirection=asc",
   schema: SeerrRequestPage
 }
 
@@ -314,11 +314,6 @@ export const titleState = (status: number | undefined): TitleState => {
   }
 }
 
-/** Seerr's users, enough for a household. */
-export const usersPath = "/api/v1/user?take=100&skip=0&sort=displayname"
-
-export const createPath = "/api/v1/request"
-
 /** A title of a TMDB list read through Seerr (recommendations): a movie, a series, a person or a collection. */
 export const SeerrSearchResult = Schema.Struct({
   id: Schema.Number,
@@ -340,34 +335,38 @@ export const SeerrSearchResult = Schema.Struct({
     tvdbId: Schema.optional(Schema.NullOr(Schema.Number))
   })))
 })
+type SeerrSearchResult = typeof SeerrSearchResult.Type
 
 /** A title Seerr names: always by its TMDB id. */
 export type SeerrResult = SearchResult & { readonly tmdbId: number }
 
-/** Movies and series only, in Seerr's order (the most relevant first). */
+/** One title Seerr lists, as Quai has it; undefined for a person, a collection, or one without a name. */
+export const seerrResult = (result: SeerrSearchResult): SeerrResult | undefined => {
+  if (result.mediaType !== "movie" && result.mediaType !== "tv") return undefined
+  const title = (result.mediaType === "movie" ? result.title : result.name) ?? result.title ?? result.name
+  if (title === undefined || title === null || title === "") return undefined
+  const date = result.mediaType === "movie" ? result.releaseDate : result.firstAirDate
+  const year = knownYear(date === undefined || date === null || date === "" ? undefined : Number(date.slice(0, 4)))
+  const poster = posterUrl(result.posterPath)
+  const overview = result.overview?.trim()
+  const tvdbId = result.mediaType === "tv" ? result.mediaInfo?.tvdbId : undefined
+  const rating = ratingOf(result.voteAverage, result.voteCount)
+  return {
+    kind: result.mediaType === "movie" ? "movie" : "series",
+    tmdbId: result.id,
+    ...(tvdbId === undefined || tvdbId === null || tvdbId === 0 ? {} : { tvdbId }),
+    title,
+    ...(year === undefined ? {} : { year }),
+    ...(poster === undefined ? {} : { posterUrl: poster }),
+    ...(overview === undefined || overview === "" ? {} : { overview }),
+    state: titleState(result.mediaInfo?.status),
+    ...(rating === undefined ? {} : { rating })
+  }
+}
+
+/** The titles of a page, movies and series only, in Seerr's order (the most relevant first). */
 export const searchResults = (page: typeof SeerrRecommendations.Type): ReadonlyArray<SeerrResult> =>
-  page.results.flatMap((result): ReadonlyArray<SeerrResult> => {
-    if (result.mediaType !== "movie" && result.mediaType !== "tv") return []
-    const title = (result.mediaType === "movie" ? result.title : result.name) ?? result.title ?? result.name
-    if (title === undefined || title === null || title === "") return []
-    const date = result.mediaType === "movie" ? result.releaseDate : result.firstAirDate
-    const year = knownYear(date === undefined || date === null || date === "" ? undefined : Number(date.slice(0, 4)))
-    const poster = posterUrl(result.posterPath)
-    const overview = result.overview?.trim()
-    const tvdbId = result.mediaType === "tv" ? result.mediaInfo?.tvdbId : undefined
-    const rating = ratingOf(result.voteAverage, result.voteCount)
-    return [{
-      kind: result.mediaType === "movie" ? "movie" : "series",
-      tmdbId: result.id,
-      ...(tvdbId === undefined || tvdbId === null || tvdbId === 0 ? {} : { tvdbId }),
-      title,
-      ...(year === undefined ? {} : { year }),
-      ...(poster === undefined ? {} : { posterUrl: poster }),
-      ...(overview === undefined || overview === "" ? {} : { overview }),
-      state: titleState(result.mediaInfo?.status),
-      ...(rating === undefined ? {} : { rating })
-    }]
-  })
+  page.results.flatMap((result) => seerrResult(result) ?? [])
 
 /** `GET /api/v1/tv/{id}`: its seasons, and those Seerr already knows of (there, or asked for). */
 export const SeerrSeries = Schema.Struct({
@@ -419,14 +418,7 @@ export const seasonChoices = (series: typeof SeerrSeries.Type): ReadonlyArray<Se
  * as asked: they can fail while Seerr itself is fine.
  */
 
-/** Seerr's path segment for a kind of title. */
-const segment = (kind: TitleKind) => kind === "movie" ? "movie" : "tv"
-
-export const titlePath = (kind: TitleKind, tmdbId: number) => `/api/v1/${segment(kind)}/${tmdbId}`
-export const recommendationsPath = (kind: TitleKind, tmdbId: number) =>
-  `/api/v1/${segment(kind)}/${tmdbId}/recommendations?page=1`
-export const personPath = (id: number) => `/api/v1/person/${id}`
-export const creditsPath = (id: number) => `/api/v1/person/${id}/combined_credits`
+const recommendationsPath = (kind: TitleKind, tmdbId: number) => `${titlePath(kind, tmdbId)}/recommendations?page=1`
 
 /** A TMDB image's public URL at a width TMDB serves (`w92`, `w185`). */
 export const tmdbImage = (path: string | null | undefined, width: "w92" | "w185") =>
@@ -474,7 +466,6 @@ export type SeerrTitlePage = typeof SeerrTitlePage.Type
 export const SeerrRecommendations = Schema.Struct({ results: Schema.Array(SeerrSearchResult) })
 
 /** `GET /api/v1/collection/{id}`: a collection's movies, each as the search lists it. */
-export const collectionPath = (id: number) => `/api/v1/collection/${id}`
 export const SeerrCollection = Schema.Struct({
   id: Schema.Number,
   name: Schema.String,
@@ -502,16 +493,16 @@ export interface SeerrMovieCollection {
  * with no date yet first: they go last.
  */
 export const collectionMovies = (collection: typeof SeerrCollection.Type): ReadonlyArray<CollectionMovie> => {
-  const movies = collection.parts.flatMap((part) =>
-    searchResults({ results: [part] }).map((title): CollectionMovie => {
-      const backdropUrl = posterUrl(part.backdropPath)
-      return {
-        title,
-        ...(part.releaseDate ? { releaseDate: part.releaseDate } : {}),
-        ...(backdropUrl === undefined ? {} : { backdropUrl })
-      }
-    })
-  )
+  const movies = collection.parts.flatMap((part): ReadonlyArray<CollectionMovie> => {
+    const title = seerrResult(part)
+    if (title === undefined) return []
+    const backdropUrl = posterUrl(part.backdropPath)
+    return [{
+      title,
+      ...(part.releaseDate ? { releaseDate: part.releaseDate } : {}),
+      ...(backdropUrl === undefined ? {} : { backdropUrl })
+    }]
+  })
   return [
     ...movies.filter(({ releaseDate }) => releaseDate !== undefined),
     ...movies.filter(({ releaseDate }) => releaseDate === undefined)
@@ -519,12 +510,11 @@ export const collectionMovies = (collection: typeof SeerrCollection.Type): Reado
 }
 
 /** `GET /api/v1/genres/movie` and `/tv`: TMDB's genres of a kind, each number with its name. */
-export const genresPath = (kind: TitleKind) => `/api/v1/genres/${segment(kind)}`
 export const SeerrGenres = Schema.Array(Schema.Struct({ id: Schema.Number, name: Schema.String }))
 
 /** A kind's genres, read: tolerated, as a title or a list does without. */
 export const genresRead = (kind: TitleKind) =>
-  ({ service: "seerr", path: genresPath(kind), schema: SeerrGenres, tolerated: true }) as const
+  ({ service: "seerr", path: `/api/v1/genres/${segment(kind)}`, schema: SeerrGenres, tolerated: true }) as const
 
 /** A kind's genres, each TMDB number to its name: movies and series don't share them all. */
 export type GenreNames = ReadonlyMap<number, string>
@@ -537,9 +527,10 @@ export interface Recommended {
 
 /** The titles a `/recommendations` page lists, as the search's, each with its genres' numbers. */
 export const recommended = (page: typeof SeerrRecommendations.Type): ReadonlyArray<Recommended> =>
-  page.results.flatMap((result) =>
-    searchResults({ results: [result] }).map((title) => ({ title, genreIds: result.genreIds ?? [] }))
-  )
+  page.results.flatMap((result) => {
+    const title = seerrResult(result)
+    return title === undefined ? [] : [{ title, genreIds: result.genreIds ?? [] }]
+  })
 
 /** A title's genres in words, in TMDB's order, each once; a number without a name is left out. */
 export const genresNamed = (genreIds: ReadonlyArray<number>, names: GenreNames): ReadonlyArray<string> => [
@@ -704,12 +695,10 @@ export const filmography = (credits: SeerrCombinedCredits): ReadonlyArray<Filmog
     if (after === "") return -1
     return after.localeCompare(before)
   })
-  return sorted.flatMap(({ entry, parts: played }) =>
-    searchResults({ results: [entry] }).map((title) => ({
-      title,
-      ...(played.length === 0 ? {} : { role: played.join(", ") })
-    }))
-  ).slice(0, filmographyLimit)
+  return sorted.flatMap(({ entry, parts: played }) => {
+    const title = seerrResult(entry)
+    return title === undefined ? [] : [{ title, ...(played.length === 0 ? {} : { role: played.join(", ") }) }]
+  }).slice(0, filmographyLimit)
 }
 
 /** A string worth showing: trimmed, none when empty. */
@@ -849,19 +838,14 @@ export class Seerr extends Context.Service<Seerr, {
       const cache = new Map<string, TitleDetails>()
       const details = (request: SeerrRequest) =>
         Effect.gen(function*() {
-          const kind = kindOf(request) === "series" ? "tv" as const : "movie" as const
-          const key = `${kind}:${request.media.tmdbId}`
-          const known = cache.get(key)
+          const path = titlePath(kindOf(request), request.media.tmdbId)
+          const known = cache.get(path)
           if (known !== undefined) return known
-          const body = yield* reads.read({
-            service: "seerr",
-            path: detailsPath(kind, request.media.tmdbId),
-            schema: SeerrTitle
-          })
+          const body = yield* reads.read({ service: "seerr", path, schema: SeerrTitle })
           const found = Option.flatMap(body, (title) => Option.fromNullishOr(titleDetails(title)))
           if (Option.isNone(found)) return undefined
           if (cache.size >= 500) cache.clear()
-          cache.set(key, found.value)
+          cache.set(path, found.value)
           return found.value
         })
       const withTitles = (requests: ReadonlyArray<SeerrRequest>) =>
@@ -882,7 +866,7 @@ export class Seerr extends Context.Service<Seerr, {
       const current = (id: number) =>
         reads.read<SeerrRequest | "gone">({
           service: "seerr",
-          path: requestPath(id),
+          path: `/api/v1/request/${id}`,
           schema: SeerrRequest,
           notFound: "gone"
         })
@@ -903,16 +887,23 @@ export class Seerr extends Context.Service<Seerr, {
             if (now.value === "gone" || now.value.status !== RequestStatus.pending) {
               return yield* Effect.fail(new NotPending({ id }))
             }
-            yield* reads.write({ service: "seerr", method: "POST", path: decisionPath(id, decision) }, (message) =>
-              new RequestFailed({ message }))
+            yield* reads.write(
+              { service: "seerr", method: "POST", path: `/api/v1/request/${id}/${decision}` },
+              (message) => new RequestFailed({ message })
+            )
           }),
         seasons: (tmdbId) =>
           Effect.map(
-            reads.read({ service: "seerr", path: detailsPath("tv", tmdbId), schema: SeerrSeries }),
+            reads.read({ service: "seerr", path: titlePath("series", tmdbId), schema: SeerrSeries }),
             Option.map(seasonChoices)
           ),
         users: Effect.map(
-          reads.read({ service: "seerr", path: usersPath, schema: SeerrUserPage }),
+          // Enough for a household.
+          reads.read({
+            service: "seerr",
+            path: "/api/v1/user?take=100&skip=0&sort=displayname",
+            schema: SeerrUserPage
+          }),
           Option.map(seerrUsers)
         ),
         info: (kind, tmdbId, region) =>
@@ -945,14 +936,17 @@ export class Seerr extends Context.Service<Seerr, {
           ),
         person: (id) =>
           Effect.map(
-            Effect.all([tmdbPage(personPath(id), SeerrPerson), optionalPage(creditsPath(id), SeerrCombinedCredits)], {
+            Effect.all([
+              tmdbPage(`/api/v1/person/${id}`, SeerrPerson),
+              optionalPage(`/api/v1/person/${id}/combined_credits`, SeerrCombinedCredits)
+            ], {
               concurrency: 2
             }),
             ([page, credits]) => Option.map(page, (found) => found === "unknown" ? found : personPage(found, credits))
           ),
         collection: (id) =>
           Effect.map(
-            tmdbPage(collectionPath(id), SeerrCollection),
+            tmdbPage(`/api/v1/collection/${id}`, SeerrCollection),
             Option.map((found) => {
               if (found === "unknown") return found
               const backdropUrl = posterUrl(found.backdropPath)
@@ -966,7 +960,7 @@ export class Seerr extends Context.Service<Seerr, {
         create: (request, userId) =>
           Effect.gen(function*() {
             const body = yield* reads.write(
-              { service: "seerr", method: "POST", path: createPath, body: createBody(request, userId) },
+              { service: "seerr", method: "POST", path: "/api/v1/request", body: createBody(request, userId) },
               (message) => new RequestFailed({ message })
             )
             // Seerr made it: an answer it can't read is still a request, waiting as far as Quai knows.
