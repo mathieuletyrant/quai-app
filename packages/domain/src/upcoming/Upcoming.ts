@@ -75,7 +75,7 @@ export const reachOf = (home: HomeInstances): Reach => {
 
 /**
  * The reads Upcoming always makes, at once: the calendars, and what the download cleaner plans.
- * Reclaimerr's planned deletions and Cleanuparr's stuck removals are the To fix list's (`ToFix`).
+ * The planned deletions and Cleanuparr's stuck removals are the To fix list's (`ToFix`).
  */
 const readStack = (
   reads: HomeReads["Service"],
@@ -96,7 +96,7 @@ export type StackReads = Effect.Success<ReturnType<typeof readStack>>
 
 /**
  * What Upcoming takes of the To fix list's last working out: its planned deletions and stuck
- * removals (whatever the home watches or the user hid: they happen all the same), Reclaimerr's
+ * removals (whatever the home watches or the user hid: they happen all the same), the
  * plans, and the services that didn't answer it, since when.
  */
 export type ToFix = Pick<WorkedOut, "detected" | "planned" | "unavailable" | "since">
@@ -154,7 +154,7 @@ export const readCopies = (
     }))
   })
 
-/** What frees space: Reclaimerr's planned deletions and the download cleaner's seed cleanups. */
+/** What frees space: the planned deletions and the download cleaner's seed cleanups. */
 export interface Plans {
   readonly planned: ReadonlyArray<Planned>
   readonly cleanups: ReadonlyArray<SeedCleanup>

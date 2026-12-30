@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { appReads, appReadsHeader, DeviceAuth, QuaiApi } from "@quai/api"
 import { plannedDeletionFixes, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
+import { readBody } from "@quai/domain/integrations/Integration.ts"
 import {
   type CollectionReading,
   Collections,
@@ -9,11 +10,12 @@ import {
   excludedBy,
   ExclusionPage,
   isExcluded,
+  maintainerrPlannedDeletions,
   MediaPage,
   plannedDeletions
 } from "@quai/domain/integrations/maintainerr.ts"
 import { SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -46,6 +48,13 @@ const reading = (index: 0 | 1, media: string, exclusions: string): CollectionRea
 }
 
 describe("Maintainerr's planned deletions", () => {
+  it("its version is its status', none from an answer that has none", () => {
+    const { versionRead } = maintainerrPlannedDeletions
+    expect(readBody(versionRead!, JSON.stringify(fixture("maintainerr/status.json")))).toEqual(Option.some("3.34.0"))
+    expect(readBody(versionRead!, "{\"status\":1}")).toEqual(Option.none())
+    expect(readBody(versionRead!, "<html>")).toEqual(Option.none())
+  })
+
   it("a collection deletes when it is active, its action takes files, and it has a delay", () => {
     expect(collections.map((collection) => [collection.title, deletes(collection)])).toEqual([
       ["Unwatched movies", true],
