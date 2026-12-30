@@ -165,19 +165,19 @@ export class Transfers extends Context.Service<Transfers, {
       const act = (action: TorrentAction, ref: TorrentRef) =>
         Effect.gen(function*() {
           const id = ref.instance ?? ref.client
-          const said = (yield* ask((client) => client.torrentsRead)).each.find(({ client }) =>
+          const clientAnswer = (yield* ask((client) => client.torrentsRead)).answers.find(({ client }) =>
             client.id === id && client.service === ref.client
           )
-          const name = said?.client.name ?? instanceName(isInstanceId(ref.instance) ? ref.instance : ref.client)
-          if (said === undefined) {
+          const name = clientAnswer?.client.name ?? instanceName(isInstanceId(ref.instance) ? ref.instance : ref.client)
+          if (clientAnswer === undefined) {
             return yield* Effect.fail(failed(say("transfers.notReached", { name })))
           }
-          const { answer: listed, client } = said
-          if (Option.isNone(listed)) {
+          const { answer: torrents, client } = clientAnswer
+          if (Option.isNone(torrents)) {
             return yield* Effect.fail(failed(say("transfers.didNotAnswer", { name })))
           }
           const hash = ref.hash.toLowerCase()
-          const torrent = listed.value.find((candidate) => candidate.hash.toLowerCase() === hash)
+          const torrent = torrents.value.find((candidate) => candidate.hash.toLowerCase() === hash)
           if (torrent === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
           if (action === "remove") {
             if (!canRemove(client)) {

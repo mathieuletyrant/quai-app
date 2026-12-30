@@ -46,7 +46,7 @@ export interface TitleTorrentsInput {
   readonly library: LibraryHoldings
   /** Every finished torrent. */
   readonly torrents: ReadonlyArray<FinishedTorrent>
-  /** Each torrent's files on the disk, by lowercase hash (`FinishedTorrents`); undefined for one it can't see. */
+  /** Each torrent's files on the disk, by lowercase hash (`TorrentReader`); undefined for one it can't see. */
   readonly files: ReadonlyMap<string, ReadonlyArray<SeededFile>>
 }
 
