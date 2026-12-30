@@ -22,9 +22,9 @@ import {
   saidBy,
   say,
   ServiceInstance,
-  serviceOf as instanceService
+  serviceOf
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schema, Semaphore, Struct } from "effect"
 import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { instanceField } from "../home/Instances.ts"
@@ -32,29 +32,6 @@ import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { sendPlain } from "../push/PlainNotification.ts"
 import { decideAlerts, detailFor, Measure } from "./Decision.ts"
-
-/** One alert a reading found: `what` tells it apart from the others of its kind and scope. */
-export interface Raised {
-  readonly what: string
-  /** The notification's title, and the alert's on the app's Home: "Radarr isn't answering". */
-  readonly title: string
-  /** The notification's text: "No answer for 5 minutes". */
-  readonly detail?: string
-  /** The notification when it's over: "Radarr answers again". */
-  readonly over: string
-  /** What is over, when `over` alone doesn't say: the problem fixed. */
-  readonly overDetail?: string
-  /** Over without a notification: a planned deletion ends because it was handled, mostly by the user. */
-  readonly silentOver?: boolean
-  /** Its buttons on the app's Home. */
-  readonly actions?: ReadonlyArray<AlertAction>
-  /** The service it's about, when its scope isn't one (an indexer alert is about Prowlarr, or Radarr). */
-  readonly source?: typeof AlertService.Type
-  /** Which instance of that service, when its name doesn't say (`aboutInstance`). */
-  readonly instance?: ServiceInstance
-  /** What the home's threshold is compared with; absent: an alert as soon as it is raised. */
-  readonly measure?: Measure
-}
 
 /**
  * What one reading says about one kind of alert, for one scope (a service, or `disk`): exactly the
@@ -85,18 +62,32 @@ const StoredAlert = Schema.Struct({
   id: Schema.String,
   kind: AlertKindSchema,
   scope: Schema.String,
+  /** The notification's title, and the alert's on the app's Home: "Radarr isn't answering". */
   title: Schema.String,
+  /** The notification's text: "No answer for 5 minutes". */
   detail: Schema.optionalKey(Schema.String),
+  /** The notification when it's over: "Radarr answers again". */
   over: Schema.String,
+  /** What is over, when `over` alone doesn't say: the problem fixed. */
   overDetail: Schema.optionalKey(Schema.String),
+  /** Over without a notification: a planned deletion ends because it was handled, mostly by the user. */
   silentOver: Schema.optionalKey(Schema.Boolean),
+  /** Its buttons on the app's Home. */
   actions: Schema.optionalKey(Schema.Array(AlertAction)),
+  /** The service it's about, when its scope isn't one (an indexer alert is about Prowlarr, or Radarr). */
   source: Schema.optionalKey(AlertService),
+  /** Which instance of that service, when its name doesn't say (`aboutInstance`). */
   instance: Schema.optionalKey(ServiceInstance),
+  /** What the home's threshold is compared with; absent: an alert as soon as it is raised. */
   measure: Schema.optionalKey(Measure),
   since: Schema.Number
 })
 export type StoredAlert = typeof StoredAlert.Type
+
+/** One alert a reading found, before it is stored: `what` tells it apart from the others of its kind and scope. */
+export interface Raised extends Omit<StoredAlert, "id" | "kind" | "scope" | "since"> {
+  readonly what: string
+}
 
 /** An alert stored of a kind that is still an alert's: a planned deletion stored as one is left out. */
 const ofAlertKind = (alert: unknown) =>
@@ -132,19 +123,10 @@ const textsOf = (raised: Raised) => ({
 })
 
 /** An alert still going: its text follows the reading (the disk's free space), no new notification. */
-const stillGoing = (alert: StoredAlert, raised: Raised): StoredAlert => {
-  const {
-    actions: ___,
-    detail: _,
-    instance: _______,
-    measure: _____,
-    overDetail: ______,
-    silentOver: __,
-    source: ____,
-    ...rest
-  } = alert
-  return { ...rest, ...textsOf(raised) }
-}
+const stillGoing = (alert: StoredAlert, raised: Raised): StoredAlert => ({
+  ...Struct.omit(alert, ["actions", "detail", "instance", "measure", "overDetail", "silentOver", "source"]),
+  ...textsOf(raised)
+})
 
 /** "Radarr: fixed — Lists unavailable due to failures", "Radarr answers again". */
 const overText = ({ over, overDetail }: StoredAlert) => overDetail === undefined ? over : `${over} — ${overDetail}`
@@ -184,8 +166,9 @@ export const reconcile = (stored: ReadonlyArray<StoredAlert>, state: AlertState,
   return { started, over, next, changed: JSON.stringify(next) !== JSON.stringify(stored) }
 }
 
-const sourceOf = (scope: string): JournalSource =>
-  (journalSources as ReadonlyArray<string>).includes(scope) ? (scope as JournalSource) : "cloud"
+/** The service an alert is about, as the journal names it: its own say, else its scope, unless that is `disk`. */
+const journalSourceOf = (alert: Pick<StoredAlert, "scope" | "source">): JournalSource =>
+  journalSources.find((journalSource) => journalSource === (alert.source ?? alert.scope)) ?? "cloud"
 
 const isService = Schema.is(AlertService)
 
@@ -193,15 +176,11 @@ const isService = Schema.is(AlertService)
 export const aboutInstance = (
   id: InstanceId,
   instance: ServiceInstance | undefined
-): Pick<Raised, "source" | "instance"> => instance === undefined ? {} : { source: instanceService(id), instance }
-
-/** The service an alert is about: its own say, else its scope, unless that is `disk`. */
-const serviceOf = (alert: Pick<StoredAlert, "scope" | "source">) =>
-  alert.source ?? (isService(alert.scope) ? alert.scope : undefined)
+): Pick<Raised, "source" | "instance"> => instance === undefined ? {} : { source: serviceOf(id), instance }
 
 /** An alert as the app shows it, with the service it's about. */
 export const toActive = (alert: StoredAlert): ActiveAlert => {
-  const source = serviceOf(alert)
+  const source = alert.source ?? (isService(alert.scope) ? alert.scope : undefined)
   return {
     id: alert.id,
     kind: alert.kind,
@@ -292,21 +271,21 @@ export class Alerts extends Context.Service<Alerts, {
       const logRaised = (alert: StoredAlert, detail: string | undefined) =>
         journal.log({
           level: "warn",
-          source: sourceOf(serviceOf(alert) ?? alert.scope),
+          source: journalSourceOf(alert),
           kind: "alert.raised",
           text: detail === undefined
             ? alert.title
             : say("alerts.raisedWithDetail", { title: alert.title, detail }),
-          headline: headlineOf(alert.title, sourceOf(serviceOf(alert) ?? alert.scope), alert.instance),
+          headline: headlineOf(alert.title, journalSourceOf(alert), alert.instance),
           ...(detail === undefined ? {} : { subline: detail })
         })
       const logOver = (alert: StoredAlert) =>
         journal.log({
           level: "info",
-          source: sourceOf(serviceOf(alert) ?? alert.scope),
+          source: journalSourceOf(alert),
           kind: "alert.over",
           text: overText(alert),
-          headline: headlineOf(alert.over, sourceOf(serviceOf(alert) ?? alert.scope), alert.instance),
+          headline: headlineOf(alert.over, journalSourceOf(alert), alert.instance),
           ...(alert.overDetail === undefined ? {} : { subline: alert.overDetail })
         })
 
@@ -404,7 +383,7 @@ export class Alerts extends Context.Service<Alerts, {
             items,
             enabled: alertKinds.filter((kind) => current[kind].enabled),
             ...(Option.isSome(home)
-              ? { services: [...new Set(home.value.services.map((id) => instanceService(id)))] }
+              ? { services: [...new Set(home.value.services.map((id) => serviceOf(id)))] }
               : {})
           }
         }),
