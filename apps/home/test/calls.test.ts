@@ -482,7 +482,7 @@ describe("qBittorrent session", () => {
     })
     return Effect.gen(function*() {
       const calls = yield* Calls
-      const ask = (service: CallRequest["service"]) => calls.run({ ...info, service })
+      const ask = (id: CallRequest["service"]) => calls.run({ ...info, service: id })
       for (const _ of [1, 2]) {
         expect(yield* ask("qbittorrent")).toMatchObject({ body: "[\"qbittorrent:8080\"]" })
         expect(yield* ask("qbittorrent-2")).toMatchObject({ body: "[\"seedbox:8080\"]" })

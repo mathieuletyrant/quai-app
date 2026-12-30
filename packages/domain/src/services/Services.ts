@@ -62,8 +62,8 @@ export const serviceState = (
 }
 
 /** Where the tile opens a service's site: its web addresses, when Quai Home gave any. */
-export const siteOf = (service: InstanceId, webUrls: WebUrls) => {
-  const urls = webUrls[service] ?? []
+export const siteOf = (id: InstanceId, webUrls: WebUrls) => {
+  const urls = webUrls[id] ?? []
   return urls.length === 0 ? {} : { webUrls: urls }
 }
 
@@ -114,17 +114,17 @@ export class Services extends Context.Service<Services, {
         const tiles = new Map(
           yield* Effect.forEach(
             answered.filter(([, answers]) => answers),
-            ([service]) => Effect.map(readServiceTile(service, reads), (tile) => [service, tile] as const),
+            ([id]) => Effect.map(readServiceTile(id, reads), (tile) => [id, tile] as const),
             { concurrency: "unbounded" }
           )
         )
         return {
-          items: answered.map(([service, answers]) => ({
-            ...serviceState(service, answers, going, home),
-            ...tiles.get(service),
-            ...siteOf(service, webUrls),
-            ...(service === "gluetun" && details.length > 0 ? { details } : {}),
-            ...(containers.has(service) ? { container: containers.get(service)! } : {})
+          items: answered.map(([id, answers]) => ({
+            ...serviceState(id, answers, going, home),
+            ...tiles.get(id),
+            ...siteOf(id, webUrls),
+            ...(id === "gluetun" && details.length > 0 ? { details } : {}),
+            ...(containers.has(id) ? { container: containers.get(id)! } : {})
           })),
           ...(Option.isSome(vpnState) ? { vpn: vpnState.value } : {})
         }

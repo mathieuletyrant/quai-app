@@ -26,7 +26,7 @@ export const restarting = (asked: Asked | undefined, answers: boolean, now: numb
  * Never Gluetun's container: the download client behind it loses its network with it, and Restart
  * the VPN is there for a VPN down.
  */
-const restartable = (service: InstanceId): boolean => service !== "gluetun"
+const restartable = (id: InstanceId): boolean => id !== "gluetun"
 
 /**
  * Restart (GLOSSARY): Docker restarts a service's container, found by Quai Home. Only for an
@@ -42,7 +42,7 @@ export class Restart extends Context.Service<Restart, {
   ) => Effect.Effect<ReadonlyMap<InstanceId, ServiceContainer>>
   readonly restart: (
     device: Pick<Asking, "signs">,
-    service: InstanceId
+    id: InstanceId
   ) => Effect.Effect<void, CantRestart | HttpApiError.NotFound>
 }>()("quai/Restart") {
   static readonly layer = Layer.effect(
@@ -61,25 +61,25 @@ export class Restart extends Context.Service<Restart, {
         (services) => services.filter(restartable)
       )
 
-      const start = (service: InstanceId, since: number) =>
+      const start = (id: InstanceId, since: number) =>
         Effect.gen(function*() {
-          asked.set(service, { since, done: false })
-          const restart = link.restartContainer(service).pipe(
+          asked.set(id, { since, done: false })
+          const restart = link.restartContainer(id).pipe(
             Effect.mapError((error) =>
               new CantRestart({ message: say("restart.dockerSaid", { message: error.message }) })
             ),
             // What it answered before is of the container that is gone.
-            Effect.andThen(reads.forget(service)),
+            Effect.andThen(reads.forget(id)),
             Effect.onExit((exit) =>
               Effect.sync(() => {
-                going.delete(service)
-                if (Exit.isSuccess(exit)) asked.set(service, { since, done: true })
-                else asked.delete(service)
+                going.delete(id)
+                if (Exit.isSuccess(exit)) asked.set(id, { since, done: true })
+                else asked.delete(id)
               })
             )
           )
           const running = yield* Effect.forkIn(restart, scope)
-          going.set(service, running)
+          going.set(id, running)
           return running
         })
 
@@ -87,25 +87,25 @@ export class Restart extends Context.Service<Restart, {
         containers: (answers) =>
           Effect.gen(function*() {
             const now = yield* Clock.currentTimeMillis
-            return new Map((yield* found).map((service): [InstanceId, ServiceContainer] => {
-              const ask = asked.get(service)
-              if (restarting(ask, answers.get(service) === true, now)) return [service, { restartingSince: ask.since }]
-              asked.delete(service)
-              return [service, {}]
+            return new Map((yield* found).map((id): [InstanceId, ServiceContainer] => {
+              const ask = asked.get(id)
+              if (restarting(ask, answers.get(id) === true, now)) return [id, { restartingSince: ask.since }]
+              asked.delete(id)
+              return [id, {}]
             }))
           }),
-        restart: (device, service) =>
+        restart: (device, id) =>
           Effect.gen(function*() {
             yield* signing(device, () => new CantRestart({ message: say("restart.pairAgain") }))
-            if (!(yield* found).includes(service)) return yield* new HttpApiError.NotFound()
+            if (!(yield* found).includes(id)) return yield* new HttpApiError.NotFound()
             // Asked twice at once (two iPhones, the row and the alert): Docker restarts it once, and each hears how it went.
-            const restart = going.get(service) ?? (yield* start(service, yield* Clock.currentTimeMillis))
+            const restart = going.get(id) ?? (yield* start(id, yield* Clock.currentTimeMillis))
             const noted = journal.outcome(
               {
                 level: "info",
-                source: serviceOf(service),
+                source: serviceOf(id),
                 kind: "service.restart",
-                text: say("restart.restarted", { service: yield* nameOf(link, service) })
+                text: say("restart.restarted", { service: yield* nameOf(link, id) })
               },
               Fiber.join(restart)
             )

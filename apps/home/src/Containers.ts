@@ -83,10 +83,10 @@ export const containersOf = (
   own = ""
 ): ReadonlyMap<InstanceId, string> => {
   const kept = [...lending(listed), ...listed.filter((container) => isCalled(container, own))]
-  const named = configuredServices(endpoints).flatMap((service): ReadonlyArray<readonly [InstanceId, string]> => {
-    const host = hostOf(endpointAt(endpoints, service)!.url)
+  const named = configuredServices(endpoints).flatMap((id): ReadonlyArray<readonly [InstanceId, string]> => {
+    const host = hostOf(endpointAt(endpoints, id)!.url)
     const answering = listed.filter((container) => host !== undefined && hostsOf(container).includes(host))
-    return answering.length === 1 && !kept.includes(answering[0]!) ? [[service, nameOf(answering[0]!)]] : []
+    return answering.length === 1 && !kept.includes(answering[0]!) ? [[id, nameOf(answering[0]!)]] : []
   })
   return new Map(named.filter(([, name]) => named.filter(([, other]) => other === name).length === 1))
 }
@@ -120,7 +120,7 @@ export class Containers extends Context.Service<Containers, {
   /** The services whose container was found. */
   readonly found: Effect.Effect<ReadonlyArray<InstanceId>>
   /** Restarts a service's container and waits for Docker to be done; fails with Docker's reason. */
-  readonly restart: (service: InstanceId) => Effect.Effect<void, HomeError>
+  readonly restart: (id: InstanceId) => Effect.Effect<void, HomeError>
 }>()("quai-home/Containers") {
   static readonly layer = Layer.effect(
     Containers,
@@ -179,10 +179,10 @@ export class Containers extends Context.Service<Containers, {
       return {
         state,
         found: Effect.map(state, (docker) => docker._tag === "Answering" ? [...docker.containers.keys()] : []),
-        restart: (service) =>
+        restart: (id) =>
           Effect.gen(function*() {
             const docker = yield* state
-            const name = docker._tag === "Answering" ? docker.containers.get(service) : undefined
+            const name = docker._tag === "Answering" ? docker.containers.get(id) : undefined
             if (dockerUrl === null || name === undefined) {
               return yield* failed(docker._tag === "NotAnswering" ? docker.reason : say("docker.noContainer"))
             }

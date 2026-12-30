@@ -29,9 +29,9 @@ export const secretsOf = (
   consolePassword: Redacted.Redacted<string> | null,
   accessHeaders: HomeConfig["Service"]["accessHeaders"] = {}
 ) => {
-  const secrets = instanceIds.flatMap((service) => {
-    const access = (accessHeaders[service] ?? []).map((header) => Redacted.value(header.value))
-    const endpoint = endpointAt(endpoints, service)
+  const secrets = instanceIds.flatMap((id) => {
+    const access = (accessHeaders[id] ?? []).map((header) => Redacted.value(header.value))
+    const endpoint = endpointAt(endpoints, id)
     if (endpoint === null) return access
     if ("apiKey" in endpoint) return [Redacted.value(endpoint.apiKey), ...access]
     return endpoint.password === null ? access : [Redacted.value(endpoint.password), ...access]

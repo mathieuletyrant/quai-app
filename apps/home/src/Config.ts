@@ -99,11 +99,11 @@ const checkInstances = (endpoints: Endpoints, instances: Partial<Record<Instance
  */
 const accessHeadersFromEnvironment = Effect.gen(function*() {
   const accessHeaders: Partial<Record<InstanceId, ReadonlyArray<AccessHeader>>> = {}
-  for (const service of instanceIds) {
-    const variable = `QUAI_${variablePrefix(service)}_HEADERS`
+  for (const id of instanceIds) {
+    const variable = `QUAI_${variablePrefix(id)}_HEADERS`
     const text = yield* Config.option(Config.String(variable))
     const headers = Option.isSome(text) ? yield* parseAccessHeaders(text.value, variable) : []
-    if (headers.length > 0) accessHeaders[service] = headers
+    if (headers.length > 0) accessHeaders[id] = headers
   }
   return accessHeaders
 })
@@ -111,12 +111,12 @@ const accessHeadersFromEnvironment = Effect.gen(function*() {
 /** Each instance's web addresses, from its `QUAI_<SERVICE>_WEB_URL` and `_PUBLIC_URL`. */
 const webAddressesFromEnvironment = Effect.gen(function*() {
   const webAddresses: Partial<Record<InstanceId, WebAddresses>> = {}
-  for (const service of instanceIds) {
-    const prefix = variablePrefix(service)
+  for (const id of instanceIds) {
+    const prefix = variablePrefix(id)
     const webUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_WEB_URL`)))
     const publicUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_PUBLIC_URL`)))
     if (webUrl !== undefined || publicUrl !== undefined) {
-      webAddresses[service] = {
+      webAddresses[id] = {
         ...(webUrl === undefined ? {} : { webUrl }),
         ...(publicUrl === undefined ? {} : { publicUrl })
       }
@@ -239,12 +239,12 @@ export class HomeConfig extends Context.Service<HomeConfig, {
             : null
         })
       const suggestedUrls: Partial<Record<InstanceId, string>> = {}
-      for (const service of instanceIds.filter((id) => !takesLogin(serviceOf(id)))) {
-        const prefix = variablePrefix(service)
+      for (const id of instanceIds.filter((id) => !takesLogin(serviceOf(id)))) {
+        const prefix = variablePrefix(id)
         const url = yield* opt(`QUAI_${prefix}_URL`)
         const apiKey = yield* opt(`QUAI_${prefix}_API_KEY`)
         if (Option.isSome(url) && url.value.trim() !== "" && Option.isNone(apiKey)) {
-          suggestedUrls[service] = trimSlash(url.value.trim())
+          suggestedUrls[id] = trimSlash(url.value.trim())
         }
       }
       const login = (prefix: string) =>

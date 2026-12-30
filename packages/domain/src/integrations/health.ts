@@ -54,7 +54,7 @@ export const probes: Record<
   spotarr: { path: spotarrStatusRead.path, body: spotarrStatusRead.body }
 }
 
-export const healthWatchId = (service: InstanceId) => `health:${service}`
+export const healthWatchId = (id: InstanceId) => `health:${id}`
 
 /** A service failing since `since`: an alert for each iPhone once it fails for that iPhone's minutes. */
 const down = (id: InstanceId, since: number, home: Pick<HomeInstances, "instances">): AlertState => {

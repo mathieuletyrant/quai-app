@@ -33,8 +33,8 @@ export interface Read<A> {
 }
 
 /** The call a read makes: a GET, or a POST of its body. */
-export const readCall = ({ body, path, service }: Pick<Read<unknown>, "service" | "path" | "body">): CallRequest =>
-  body === undefined ? { service, method: "GET", path } : { service, method: "POST", path, body }
+export const readCall = ({ body, path, service: id }: Pick<Read<unknown>, "service" | "path" | "body">): CallRequest =>
+  body === undefined ? { service: id, method: "GET", path } : { service: id, method: "POST", path, body }
 
 /** What a read asks, on its service: its path, and its body when it has one. Two reads of one target share an answer. */
 export const readTarget = ({ body, path }: Pick<Read<unknown>, "path" | "body">) =>
@@ -137,7 +137,7 @@ interface KeptGet<A> {
  */
 export const makeKeptGets = <A>() => {
   const gets = new Map<string, KeptGet<A>>()
-  const keyOf = (service: InstanceId, path: string) => `${service} ${path}`
+  const keyOf = (id: InstanceId, path: string) => `${id} ${path}`
   let sweptAt = Number.NEGATIVE_INFINITY
   let left = 0
   return {
@@ -147,11 +147,11 @@ export const makeKeptGets = <A>() => {
      * The GET on its way, or its answer while it is kept (`kept`); for a pull, only one that left after `since`.
      */
     find: (
-      service: InstanceId,
+      id: InstanceId,
       path: string,
       { now, since = null }: { readonly now: number; readonly since?: ReadMark | null }
     ): { readonly answer: A; readonly kept: boolean } | undefined => {
-      const found = gets.get(keyOf(service, path))
+      const found = gets.get(keyOf(id, path))
       if (found === undefined || (since !== null && found.number <= since)) return undefined
       if (found.at === null) return { answer: found.answer, kept: false }
       return now - found.at < found.keptMs ? { answer: found.answer, kept: true } : undefined
@@ -162,19 +162,19 @@ export const makeKeptGets = <A>() => {
      * (nothing, if another GET of the same took its place meanwhile).
      */
     begin: (
-      service: InstanceId,
+      id: InstanceId,
       path: string,
       answer: A,
       { keptMs = answerKeptMs, now }: { readonly now: number; readonly keptMs?: number }
     ) => {
-      const key = keyOf(service, path)
+      const key = keyOf(id, path)
       // A sweep at most every second: a burst of GETs (Free up space's file lists, thousands) isn't quadratic.
       if (now - sweptAt >= 1_000) {
         sweptAt = now
         for (const [other, kept] of gets) if (kept.at !== null && now - kept.at >= kept.keptMs) gets.delete(other)
       }
       left += 1
-      const leaving: KeptGet<A> = { service, answer, keptMs, number: left, at: null }
+      const leaving: KeptGet<A> = { service: id, answer, keptMs, number: left, at: null }
       gets.set(key, leaving)
       return (settledAt: number, keep: boolean) => {
         if (gets.get(key) !== leaving) return
@@ -183,9 +183,9 @@ export const makeKeptGets = <A>() => {
       }
     },
     /** Forgets a service's answers, or every answer. */
-    forget: (service?: InstanceId) => {
+    forget: (id?: InstanceId) => {
       for (const [key, kept] of gets) {
-        if (service === undefined || kept.service === service) gets.delete(key)
+        if (id === undefined || kept.service === id) gets.delete(key)
       }
     },
     size: () => gets.size
@@ -277,7 +277,7 @@ export class HomeReads extends Context.Service<HomeReads, {
     options?: { readonly timeoutMs?: number }
   ) => Effect.Effect<string, HomeOffline | E>
   /** Forgets the answers kept of a service: it said something changed (a webhook), or Quai changed it without a write. */
-  readonly forget: (service: InstanceId) => Effect.Effect<void>
+  readonly forget: (id: InstanceId) => Effect.Effect<void>
   /** Where the reads stand now, for a pull's `ReadSince`. */
   readonly readSoFar: Effect.Effect<ReadMark>
   /**
@@ -296,25 +296,25 @@ export class HomeReads extends Context.Service<HomeReads, {
       /** The services whose last read failed. */
       const failing = new Set<InstanceId>()
       const observed = (
-        service: InstanceId,
+        id: InstanceId,
         failed: { readonly why: string; readonly path: string } | null
       ) =>
         Effect.gen(function*() {
-          const changed = failed === null ? failing.delete(service) : !failing.has(service)
+          const changed = failed === null ? failing.delete(id) : !failing.has(id)
           if (!changed) return
-          if (failed !== null) failing.add(service)
-          const name = yield* nameOf(link, service)
+          if (failed !== null) failing.add(id)
+          const name = yield* nameOf(link, id)
           yield* journal.log(
             failed === null
               ? {
                 level: "info",
-                source: serviceOf(service),
+                source: serviceOf(id),
                 kind: "service.available",
                 text: say("homeReads.answersAgain", { name })
               }
               : {
                 level: "warn",
-                source: serviceOf(service),
+                source: serviceOf(id),
                 kind: "service.unavailable",
                 text: say("homeReads.didNotAnswer", { name, why: failed.why, path: failed.path })
               }
@@ -340,17 +340,17 @@ export class HomeReads extends Context.Service<HomeReads, {
        * A GET's outcome, from the call already on its way, or from its last answer while it is kept. The call runs on its own: a read given up (an iPhone that stopped
        * waiting) leaves it to the others. A 2xx answer is kept; anything else is forgotten.
        */
-      const get = ({ body, keptMs, path, service }: Pick<Read<unknown>, "service" | "path" | "body" | "keptMs">) =>
+      const get = ({ body, keptMs, path, service: id }: Pick<Read<unknown>, "service" | "path" | "body" | "keptMs">) =>
         Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
           const asked = readTarget({ path, body })
-          const found = gets.find(service, asked, { now, since: yield* ReadSince })
+          const found = gets.find(id, asked, { now, since: yield* ReadSince })
           if (found !== undefined) return { outcome: yield* Deferred.await(found.answer), kept: found.kept }
           const answer = yield* Deferred.make<Outcome, HomeOffline>()
-          const settle = gets.begin(service, asked, answer, { now, ...(keptMs === undefined ? {} : { keptMs }) })
+          const settle = gets.begin(id, asked, answer, { now, ...(keptMs === undefined ? {} : { keptMs }) })
           yield* Effect.forkIn(
             Effect.gen(function*() {
-              const exit = yield* Effect.exit(call(readCall({ service, path, body })))
+              const exit = yield* Effect.exit(call(readCall({ service: id, path, body })))
               const keep = Exit.isSuccess(exit) && exit.value._tag === "Answered" && isSuccess(exit.value.status)
               settle(yield* Clock.currentTimeMillis, keep)
               yield* Deferred.done(answer, exit)
@@ -394,12 +394,12 @@ export class HomeReads extends Context.Service<HomeReads, {
             }
           )
           const unavailable: Array<ServiceOf<R>> = []
-          for (const [key, service, value] of results) {
+          for (const [key, id, value] of results) {
             if (
               Option.isNone(value) && options?.optional?.includes(key) !== true &&
-              !unavailable.includes(service as ServiceOf<R>)
+              !unavailable.includes(id as ServiceOf<R>)
             ) {
-              unavailable.push(service as ServiceOf<R>)
+              unavailable.push(id as ServiceOf<R>)
             }
           }
           const found = new Map(results.map(([key, , value]) => [key, value]))
@@ -415,14 +415,14 @@ export class HomeReads extends Context.Service<HomeReads, {
        * change unless the service refused it (it answered, and not 2xx): one that failed on its way
        * may have got there.
        */
-      const forgetting = <E>(service: InstanceId, effect: Effect.Effect<Outcome, E>) =>
+      const forgetting = <E>(id: InstanceId, effect: Effect.Effect<Outcome, E>) =>
         Effect.suspend(() => {
           gets.forget()
           return Effect.onExit(effect, (exit) =>
             Effect.sync(() => {
               gets.forget()
               const refused = Exit.isSuccess(exit) && exit.value._tag === "Answered" && !isSuccess(exit.value.status)
-              if (!refused) writes.set(service, (writes.get(service) ?? 0) + 1)
+              if (!refused) writes.set(id, (writes.get(id) ?? 0) + 1)
             }))
         })
 
@@ -441,12 +441,12 @@ export class HomeReads extends Context.Service<HomeReads, {
               : Effect.fail(refused(serviceError(answer.status, answer.body), answer.body))
         )
 
-      const forget = (service: InstanceId) => Effect.sync(() => gets.forget(service))
+      const forget = (id: InstanceId) => Effect.sync(() => gets.forget(id))
 
       const writtenSoFar = (services?: ReadonlyArray<Service>) =>
         Effect.sync(() => {
           let count = 0
-          for (const [service, times] of writes) if (services?.includes(serviceOf(service)) !== false) count += times
+          for (const [id, times] of writes) if (services?.includes(serviceOf(id)) !== false) count += times
           return count
         })
 

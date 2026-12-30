@@ -112,7 +112,7 @@ const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handl
     const settings = yield* ServiceSettings
     const auth = yield* ServiceAuth
     const containers = yield* Containers
-    const check = (service: InstanceId) => Effect.provideService(checkService(service), ServiceAuth, auth)
+    const check = (id: InstanceId) => Effect.provideService(checkService(id), ServiceAuth, auth)
     return handlers
       .handle("list", () => settings.list)
       .handle("docker", () =>

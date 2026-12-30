@@ -380,7 +380,7 @@ export const silentOf = (reach: Reach, stack: StackReads): Array<OwnService> => 
     ["cleanuparr", reach.cleaning && Option.isNone(stack.cleaner)],
     ...stack.finished.map(({ client, torrents }) => [client.id, Option.isNone(torrents)] as const)
   ]
-  return silent.flatMap(([service, isSilent]) => isSilent ? [service] : [])
+  return silent.flatMap(([id, isSilent]) => isSilent ? [id] : [])
 }
 
 const orBefore = <A>(silent: boolean, now: Option.Option<A>, before: Option.Option<A> | undefined) =>
@@ -396,7 +396,7 @@ export const carryOverReads = (
   silent: ReadonlyArray<OwnService>,
   startedAt: number
 ): OwnReads => {
-  const is = (service: OwnService) => silent.includes(service)
+  const is = (id: OwnService) => silent.includes(id)
   const last = before?.stack
   const stack: StackReads = {
     calendars: {
@@ -436,7 +436,7 @@ export const carryOverReads = (
     // Never the disk as it was before: a copy may have gone since, and nothing would be sure.
     copies: reading.copies,
     silent,
-    since: silent.map((service) => ({ service, at: sinceBefore.get(service) ?? startedAt }))
+    since: silent.map((id) => ({ service: id, at: sinceBefore.get(id) ?? startedAt }))
   }
 }
 

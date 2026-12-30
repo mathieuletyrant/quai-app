@@ -57,25 +57,25 @@ export class Calls extends Context.Service<Calls, {
       const journal = yield* Journal
       /** Why each service doesn't answer, while it doesn't. */
       const failing = new Map<InstanceId, string>()
-      const reached = (service: InstanceId) =>
+      const reached = (id: InstanceId) =>
         Effect.gen(function*() {
-          if (!failing.delete(service)) return
+          if (!failing.delete(id)) return
           yield* journal.note({
             level: "info",
-            source: serviceOf(service),
+            source: serviceOf(id),
             kind: "service.reached",
-            text: say("calls.reachedAgain", { service: yield* auth.nameOf(service) })
+            text: say("calls.reachedAgain", { service: yield* auth.nameOf(id) })
           })
         })
-      const unreached = (service: InstanceId, reason: string) =>
+      const unreached = (id: InstanceId, reason: string) =>
         Effect.gen(function*() {
-          if (failing.get(service) === reason) return
-          failing.set(service, reason)
+          if (failing.get(id) === reason) return
+          failing.set(id, reason)
           yield* journal.note({
             level: "warn",
-            source: serviceOf(service),
+            source: serviceOf(id),
             kind: "service.unreached",
-            text: say("calls.cantReach", { service: yield* auth.nameOf(service), reason })
+            text: say("calls.cantReach", { service: yield* auth.nameOf(id), reason })
           })
         })
 

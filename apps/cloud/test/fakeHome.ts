@@ -98,7 +98,7 @@ export interface FakeHomeOptions {
   /** The services whose container Quai Home found. Default: none, as in a home that gave it no Docker. */
   readonly containers?: ReadonlyArray<InstanceId>
   /** How Docker takes a restart. Default: done at once. */
-  readonly restartContainer?: (service: InstanceId) => FakeRestart
+  readonly restartContainer?: (id: InstanceId) => FakeRestart
   /** The files Quai Home's disk has, by path. Default: none, as when the downloads aren't mounted. */
   readonly disk?: Readonly<Record<string, Omit<DiskFile, "realPath"> & { readonly realPath?: string }>>
 }
@@ -172,7 +172,7 @@ interface UpHome {
   readonly fileAt: (path: string) => DiskFile | undefined
   readonly machine: (now: number) => MachineCounters | undefined
   readonly containers: ReadonlyArray<InstanceId>
-  readonly restartContainer: (service: InstanceId) => FakeRestart
+  readonly restartContainer: (id: InstanceId) => FakeRestart
   readonly linked: () => LinkedHome
   readonly disconnect: Effect.Effect<void>
 }
@@ -237,7 +237,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
       },
       machine: (now: number) => options.machine?.(now),
       containers: options.containers ?? [],
-      restartContainer: (service: InstanceId): FakeRestart => options.restartContainer?.(service) ?? {},
+      restartContainer: (id: InstanceId): FakeRestart => options.restartContainer?.(id) ?? {},
       /** Connects to the tests' link and tells the domain the home is up. */
       connect: Effect.gen(function*() {
         const slot = yield* FakeLinks
@@ -259,7 +259,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
       /** Quai Home writes a line of its own, and hands it to the journal's live view. */
       note: (entry: JournalEntry) =>
         Effect.andThen(Effect.sync(() => journal.push(entry)), tell({ _tag: "Journal", entries: [entry] })),
-      webhook: (service: InstanceId, body: unknown) => tell({ _tag: "Webhook", service, receivedAt: 0, body }),
+      webhook: (id: InstanceId, body: unknown) => tell({ _tag: "Webhook", service: id, receivedAt: 0, body }),
       /** Quai Home says what became of a service's webhook: `missing`, why it has none. */
       webhookSetup: (service: WebhookService, missing?: string) =>
         tell({ _tag: "WebhookSetup", service, ...(missing === undefined ? {} : { missing }) }),
@@ -351,10 +351,10 @@ const linkOn = (slot: Slot): HomeLink["Service"] => {
       ([home, now]) => Option.fromUndefinedOr(home.machine(now))
     ),
     containers: Effect.map(current, (home) => home.containers),
-    restartContainer: (service) =>
+    restartContainer: (id) =>
       Effect.flatMap(current, (home) => {
-        home.received.push({ _tag: "ContainerRestart", service })
-        const how = home.restartContainer(service)
+        home.received.push({ _tag: "ContainerRestart", service: id })
+        const how = home.restartContainer(id)
         return Effect.andThen(
           Effect.sleep(how.afterMs ?? 0),
           how.refused === undefined

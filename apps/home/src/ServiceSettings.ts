@@ -358,9 +358,9 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
 
       const accessHeaders = (all: Saved): ServiceAccessHeaders =>
         Object.fromEntries(
-          instanceIds.flatMap((service) => {
-            const headers = accessHeadersOf(service, all)
-            return headers.length === 0 ? [] : [[service, headers]]
+          instanceIds.flatMap((id) => {
+            const headers = accessHeadersOf(id, all)
+            return headers.length === 0 ? [] : [[id, headers]]
           })
         )
 
@@ -383,9 +383,9 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
 
       const webUrls = (all: Saved): WebUrls =>
         Object.fromEntries(
-          instanceIds.flatMap((service) => {
-            const urls = webUrlsOf(webSetupOf(service, all).web)
-            return urls.length === 0 ? [] : [[service, urls]]
+          instanceIds.flatMap((id) => {
+            const urls = webUrlsOf(webSetupOf(id, all).web)
+            return urls.length === 0 ? [] : [[id, urls]]
           })
         )
 

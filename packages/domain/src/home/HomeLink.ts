@@ -241,7 +241,7 @@ export class HomeLink extends Context.Service<HomeLink, {
    */
   readonly containers: Effect.Effect<ReadonlyArray<InstanceId>, HomeError>
   /** Has Docker restart that service's container, and waits until it has; fails with Docker's reason. */
-  readonly restartContainer: (service: InstanceId) => Effect.Effect<void, HomeError>
+  readonly restartContainer: (id: InstanceId) => Effect.Effect<void, HomeError>
   /** Replaces what Quai Home polls: what is new is read at once, and what is to be read `again`. */
   readonly setWatches: (watches: ReadonlyArray<Watch>, again?: ReadAgain) => Effect.Effect<void, HomeError>
   /** Hands Quai Home lines for its journal. */

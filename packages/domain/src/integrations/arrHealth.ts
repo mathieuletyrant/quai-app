@@ -332,21 +332,21 @@ export const arrHealth = Effect.sync(() => {
   /** Keeps what the snapshot says; false when it isn't one of these watches. */
   const remember = (snapshot: Snapshot) =>
     Effect.gen(function*() {
-      const service = snapshot.watch.service
-      if (!isArr(service)) return false
-      const id = snapshot.watch.id
-      if (id === arrHealthWatchId(service)) {
-        const checks = yield* readSnapshot(healthReads[service], snapshot)
+      const id = snapshot.watch.service
+      if (!isArr(id)) return false
+      const watchId = snapshot.watch.id
+      if (watchId === arrHealthWatchId(id)) {
+        const checks = yield* readSnapshot(healthReads[id], snapshot)
         // Not answering: what it said before no longer holds, and its alerts stay as they are.
-        if (Option.isSome(checks)) health.set(service, checks.value)
-        else health.delete(service)
+        if (Option.isSome(checks)) health.set(id, checks.value)
+        else health.delete(id)
         return true
       }
-      if (id === prowlarrIndexerStatusWatchId) {
+      if (watchId === prowlarrIndexerStatusWatchId) {
         prowlarr.statuses = (yield* readout(prowlarrIndexerStatusRead, snapshot)) ?? prowlarr.statuses
         return true
       }
-      if (id === prowlarrIndexersWatchId) {
+      if (watchId === prowlarrIndexersWatchId) {
         prowlarr.indexers = (yield* readout(prowlarrIndexersRead, snapshot)) ?? prowlarr.indexers
         return true
       }
