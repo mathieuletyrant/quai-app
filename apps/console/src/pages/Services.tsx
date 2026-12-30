@@ -1,14 +1,12 @@
 import {
   type HomeProtocol,
-  type InstanceField,
   instanceName,
   type InstanceSettings,
   longestInstanceName,
   type ServiceCheck,
   type ServiceSetup,
   takesLogin,
-  type WebAddresses,
-  type WebAddressField
+  type WebAddresses
 } from "@quai/api"
 import { type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
@@ -36,7 +34,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, dockerLine, groupedServices, nextInstances, setupName, variableOf } from "./services.ts"
+import { checkLabel, dockerLine, groupedServices, nextInstances, setByVariable, setupName } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -204,16 +202,14 @@ function AccessHeaders(
     onChange: (rows: ReadonlyArray<HeaderRow>) => void
   }
 ) {
-  const locked = setup.accessHeadersFromEnvironment
+  const hint = setByVariable(setup, "accessHeaders")
+  const locked = hint !== undefined
   const change = (id: number, changed: Partial<HeaderRow>) =>
     onChange(
       rows.map((row) => row.id === id ? { ...row, ...changed, saved: row.saved && changed.name === undefined } : row)
     )
   return (
-    <FieldRow
-      label={tell("services.headers.label")}
-      hint={locked ? setByVariable(`${variableOf(setup.id)}_HEADERS`) : undefined}
-    >
+    <FieldRow label={tell("services.headers.label")} hint={hint}>
       {rows.map((row) => (
         <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Select
@@ -327,7 +323,8 @@ function ServiceAddress({ setup }: { setup: ServiceSetup }): ReactNode {
 function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
   const [webUrl, setWebUrl] = useState(setup.web.webUrl ?? "")
   const [publicUrl, setPublicUrl] = useState(setup.web.publicUrl ?? "")
-  const fromEnvironment = (field: WebAddressField) => setup.webFromEnvironment.includes(field)
+  const webHint = setByVariable(setup, "webUrl")
+  const publicHint = setByVariable(setup, "publicUrl")
 
   const { error, save, saving } = useSave(async () => {
     // Each one as typed: empty clears it.
@@ -339,34 +336,28 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
       <ErrorCallout error={error} />
-      <FieldRow
-        label={tell("services.sites.atHome")}
-        hint={webHint(setup, "webUrl", fromEnvironment("webUrl"))}
-      >
+      <FieldRow label={tell("services.sites.atHome")} hint={webHint}>
         <Input
           aria-label={tell("services.sites.siteAtHome")}
           value={webUrl}
           onChange={(event) => setWebUrl(event.target.value)}
           // The service's own port on a home address: "http://192.168.1.10:7878".
           placeholder={about[setup.service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")}
-          disabled={fromEnvironment("webUrl")}
+          disabled={webHint !== undefined}
           autoComplete="off"
         />
       </FieldRow>
-      <FieldRow
-        label={tell("services.sites.fromOutside")}
-        hint={webHint(setup, "publicUrl", fromEnvironment("publicUrl"))}
-      >
+      <FieldRow label={tell("services.sites.fromOutside")} hint={publicHint}>
         <Input
           aria-label={tell("services.sites.siteFromOutside")}
           value={publicUrl}
           onChange={(event) => setPublicUrl(event.target.value)}
           placeholder={`https://${setup.id}.example.com`}
-          disabled={fromEnvironment("publicUrl")}
+          disabled={publicHint !== undefined}
           autoComplete="off"
         />
       </FieldRow>
-      {!webAllFromEnvironment(setup) && (
+      {(webHint === undefined || publicHint === undefined) && (
         <FormActions>
           <Button type="submit" variant="secondary" disabled={saving}>
             {saving ? tell("services.sites.saving") : tell("services.sites.save")}
@@ -376,20 +367,6 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
     </form>
   )
 }
-
-const webVariables: Record<WebAddressField, string> = { webUrl: "WEB_URL", publicUrl: "PUBLIC_URL" }
-
-/** The variable that sets the field, when Quai Home's environment does. */
-const webHint = (setup: ServiceSetup, field: WebAddressField, fromEnvironment: boolean) =>
-  fromEnvironment
-    ? setByVariable(`${variableOf(setup.id)}_${webVariables[field]}`)
-    : undefined
-
-/** What a field Quai Home's environment sets says under it: the variable to change. */
-const setByVariable = (variable: string) => tell("services.setByVariable", { variable })
-
-/** Both web addresses set by Quai Home's environment: nothing to change here. */
-const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.length === 2
 
 /** What the service's own configuration needs before it takes the key (Gluetun's role), when it needs any. */
 function ServiceSetupNote({ service }: { service: Service }) {
@@ -403,11 +380,6 @@ function ServiceSetupNote({ service }: { service: Service }) {
   )
 }
 
-const instanceVariables: Record<InstanceField, string> = {
-  name: "NAME",
-  filesOnAnotherServer: "FILES_ON_ANOTHER_SERVER"
-}
-
 /** What tells a download client's instance (GLOSSARY) from the others: its name, and where its files are. */
 function InstanceFields(
   { setup, value, onChange }: {
@@ -417,30 +389,28 @@ function InstanceFields(
   }
 ) {
   if (setup.instance === undefined) return null
-  const locked = (field: InstanceField) => setup.instanceFromEnvironment.includes(field)
-  const hint = (field: InstanceField) =>
-    locked(field) ? setByVariable(`${variableOf(setup.id)}_${instanceVariables[field]}`) : undefined
+  const nameHint = setByVariable(setup, "name")
+  const filesHint = setByVariable(setup, "filesOnAnotherServer")
   return (
     <>
-      <FieldRow label={tell("services.instance.name")} hint={hint("name")}>
+      <FieldRow label={tell("services.instance.name")} hint={nameHint}>
         <Input
           aria-label={tell("services.instance.name")}
           value={value.name ?? ""}
           onChange={(event) => onChange({ ...value, name: event.target.value })}
           placeholder={instanceName(setup.id)}
           maxLength={longestInstanceName}
-          disabled={locked("name")}
+          disabled={nameHint !== undefined}
           autoComplete="off"
         />
       </FieldRow>
       {value.filesOnAnotherServer !== undefined && (
-        <FieldRow label={tell("services.instance.files")} hint={hint("filesOnAnotherServer")}>
+        <FieldRow label={tell("services.instance.files")} hint={filesHint}>
           <Select
             aria-label={tell("services.instance.files")}
             value={value.filesOnAnotherServer ? "another" : "this"}
-            disabled={locked("filesOnAnotherServer")}
-            onChange={(event) =>
-              onChange({ ...value, filesOnAnotherServer: event.target.value === "another" })}
+            disabled={filesHint !== undefined}
+            onChange={(event) => onChange({ ...value, filesOnAnotherServer: event.target.value === "another" })}
           >
             <option value="this">{tell("services.instance.thisServer")}</option>
             <option value="another">{tell("services.instance.anotherServer")}</option>
@@ -558,10 +528,11 @@ function ServiceForm(
  */
 function ServiceAction({ setup, editing, onToggle }: { setup: ServiceSetup; editing: boolean; onToggle: () => void }) {
   const fromEnvironment = setup.source === "environment"
+  const nothingToEdit = fromEnvironment && setup.webFromEnvironment.length === 2 && !editsInstanceAlone(setup)
   return (
     <span className="flex items-center gap-2">
       {fromEnvironment && <EnvironmentBadge />}
-      {!(fromEnvironment && webAllFromEnvironment(setup) && !editsInstanceAlone(setup)) && (
+      {!nothingToEdit && (
         <Button variant="ghost" size="sm" aria-expanded={editing} onClick={onToggle}>
           {actionLabel(setup, editing)}
           <Icon

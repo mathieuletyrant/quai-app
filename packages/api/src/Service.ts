@@ -125,3 +125,17 @@ export type SpottingService = typeof SpottingService.Type
 
 /** An instance's variables, between `QUAI_` and what each says: `QBITTORRENT_2` for `QUAI_QBITTORRENT_2_URL`. */
 export const variablePrefix = (id: InstanceId) => id.toUpperCase().replace("-", "_")
+
+/** What a variable says of an instance beside its address and login, by the setting it holds: how each name ends. */
+const variableEndings = {
+  name: "NAME",
+  filesOnAnotherServer: "FILES_ON_ANOTHER_SERVER",
+  webUrl: "WEB_URL",
+  publicUrl: "PUBLIC_URL",
+  accessHeaders: "HEADERS"
+} as const
+export type EnvironmentSetting = keyof typeof variableEndings
+
+/** The variable that sets this of an instance on Quai Home: `QUAI_QBITTORRENT_2_NAME`. */
+export const variableOf = (id: InstanceId, setting: EnvironmentSetting) =>
+  `QUAI_${variablePrefix(id)}_${variableEndings[setting]}`

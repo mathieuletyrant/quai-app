@@ -1,14 +1,14 @@
 import {
   type DockerSetup,
   DownloadClientService,
+  type EnvironmentSetting,
   type HomeProtocol,
-  type InstanceId,
   instanceIdsOf,
   instanceName,
   type ServiceCheck,
   type ServiceSetup,
   takesLogin,
-  variablePrefix
+  variableOf
 } from "@quai/api"
 import { tell, type TextKey } from "../text.ts"
 
@@ -82,8 +82,17 @@ export const nextInstances = (setups: ReadonlyArray<ServiceSetup>): ReadonlyArra
     }]
   })
 
-/** The start of an instance's variables on Quai Home: `QUAI_QBITTORRENT_2`. */
-export const variableOf = (id: InstanceId) => `QUAI_${variablePrefix(id)}`
+/** What a setting Quai Home's environment holds says under it: the variable to change. None for one this page sets. */
+export const setByVariable = (setup: ServiceSetup, setting: EnvironmentSetting) => {
+  const fromEnvironment: ReadonlyArray<EnvironmentSetting> = [
+    ...setup.instanceFromEnvironment,
+    ...setup.webFromEnvironment,
+    ...(setup.accessHeadersFromEnvironment ? ["accessHeaders"] as const : [])
+  ]
+  return fromEnvironment.includes(setting)
+    ? tell("services.setByVariable", { variable: variableOf(setup.id, setting) })
+    : undefined
+}
 
 /** Docker's line on the Services page: not set, why it doesn't answer, or the services whose container it found. */
 export const dockerLine = (docker: DockerSetup, list: ReadonlyArray<ServiceSetup> = []) =>

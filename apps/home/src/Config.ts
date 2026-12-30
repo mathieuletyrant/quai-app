@@ -8,6 +8,7 @@ import {
   isLaterInstance,
   serviceOf,
   takesLogin,
+  variableOf,
   variablePrefix,
   type WebAddresses
 } from "@quai/api"
@@ -51,9 +52,8 @@ const yesOrNo = (variable: string) =>
 const instancesFromEnvironment = Effect.gen(function*() {
   const instances: Partial<Record<InstanceId, EnvironmentInstance>> = {}
   for (const id of downloadInstances) {
-    const prefix = variablePrefix(id)
-    const name = Option.getOrElse(yield* Config.option(Config.String(`QUAI_${prefix}_NAME`)), () => "").trim()
-    const filesOnAnotherServer = yield* yesOrNo(`QUAI_${prefix}_FILES_ON_ANOTHER_SERVER`)
+    const name = Option.getOrElse(yield* Config.option(Config.String(variableOf(id, "name"))), () => "").trim()
+    const filesOnAnotherServer = yield* yesOrNo(variableOf(id, "filesOnAnotherServer"))
     if (name === "" && filesOnAnotherServer === undefined) continue
     instances[id] = {
       ...(name === "" ? {} : { name }),
@@ -107,7 +107,7 @@ const checkInstances = (endpoints: Endpoints, instances: Partial<Record<Instance
 const accessHeadersFromEnvironment = Effect.gen(function*() {
   const accessHeaders: Partial<Record<InstanceId, ReadonlyArray<AccessHeader>>> = {}
   for (const id of instanceIds) {
-    const variable = `QUAI_${variablePrefix(id)}_HEADERS`
+    const variable = variableOf(id, "accessHeaders")
     const text = yield* Config.option(Config.String(variable))
     const headers = Option.isSome(text) ? yield* parseAccessHeaders(text.value, variable) : []
     if (headers.length > 0) accessHeaders[id] = headers
@@ -119,9 +119,8 @@ const accessHeadersFromEnvironment = Effect.gen(function*() {
 const webAddressesFromEnvironment = Effect.gen(function*() {
   const webAddresses: Partial<Record<InstanceId, WebAddresses>> = {}
   for (const id of instanceIds) {
-    const prefix = variablePrefix(id)
-    const webUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_WEB_URL`)))
-    const publicUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_PUBLIC_URL`)))
+    const webUrl = webAddressOf(yield* Config.option(Config.String(variableOf(id, "webUrl"))))
+    const publicUrl = webAddressOf(yield* Config.option(Config.String(variableOf(id, "publicUrl"))))
     if (webUrl !== undefined || publicUrl !== undefined) {
       webAddresses[id] = {
         ...(webUrl === undefined ? {} : { webUrl }),
