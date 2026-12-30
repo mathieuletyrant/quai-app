@@ -138,15 +138,11 @@ struct CollectionBar: View {
             if collection.total <= Self.segments {
                 HStack(spacing: 3) {
                     ForEach(0..<collection.total, id: \.self) { place in
-                        Capsule().fill(place < collection.have ? Palette.ok : Palette.raised)
+                        Capsule().fill(place < collection.have ? Palette.ok : Palette.barTrack)
                     }
                 }
             } else {
-                GeometryReader { bar in
-                    Capsule().fill(Palette.raised)
-                    Capsule().fill(Palette.ok)
-                        .frame(width: bar.size.width * Double(collection.have) / Double(collection.total))
-                }
+                ProgressBar(value: Double(collection.have) / Double(collection.total), color: Palette.ok, height: 5)
             }
         }
         .frame(height: 5)
@@ -157,11 +153,6 @@ struct CollectionBar: View {
 /// "New": the missing movie shown just came out.
 struct NewMovieMark: View {
     var body: some View {
-        Text(String(localized: "New.movie", defaultValue: "New"))
-            .font(TileFont.captionEmphasized)
-            .foregroundStyle(Palette.background)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(ServiceLook.color("seerr"), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        Badge(text: String(localized: "New.movie", defaultValue: "New"), fill: ServiceLook.color("seerr"), color: Palette.background)
     }
 }

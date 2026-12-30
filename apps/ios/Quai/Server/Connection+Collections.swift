@@ -3,7 +3,7 @@ import OpenAPIRuntime
 
 // The home's collections with a movie missing (GLOSSARY: Collection), for their tile.
 extension Connection {
-    /// Whether this Quai Home lists them: one from before isn't asked, and the tile isn't offered.
+    /// Temporary (docs/temporary-code.md): whether this Quai Home lists them. One from before isn't asked, and the tile isn't offered.
     var readsCollections: Bool { WhatsNew.home(health?.version, has: WhatsNew.collectionsHome) }
 
     /// As Quai Home last worked them out; `now` (a pull), the library and the requests read anew.

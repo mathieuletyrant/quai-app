@@ -5,13 +5,20 @@ import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
-import { type CollectionMovie, Seerr, type SeerrMovieCollection } from "../integrations/seerr.ts"
+import { type CollectionMovie, Seerr, type SeerrMovieCollection, versionRead } from "../integrations/seerr.ts"
 import { Requests } from "../requests/Requests.ts"
 
 /** How long the list serves once worked out, unless a movie is added, deleted or requested before. */
 export const collectionsKeptMs = 3600_000
+/** How long it serves when Radarr or Seerr didn't answer: not the hour, or a service restarting would empty the tile for one. */
+export const unansweredKeptMs = 60_000
 /** How long what Seerr said of one collection serves: a movie joins one a few times a year. */
 export const collectionKeptMs = 24 * 3600_000
+/** How long a collection Seerr couldn't read isn't asked again. */
+export const unreadKeptMs = 3600_000
+/** How many collections in a row Seerr fails to read before it is asked no more: TMDB is out of its reach. */
+const failuresInARow = 8
+
 /** How long after it came out a missing movie is new. */
 export const newDays = 30
 
@@ -29,6 +36,16 @@ export const shownMissing = (
     .toSorted((left, right) => left.releaseDate!.localeCompare(right.releaseDate!))
   return dated.findLast((movie) => movie.releaseDate! <= today) ?? dated[0] ?? missing[0]
 }
+
+/** Quai's place for a title: by its library and the requests waiting, else as Seerr said. */
+type Place = (title: CollectionMovie["title"]) => CollectionMovie["title"]
+
+/**
+ * Whether a movie isn't free to request by what Seerr said alone: neither the library nor the requests
+ * waiting know it. True of one only a media server has; outdated once it was deleted, or its request declined.
+ */
+const bySeerrAlone = (place: Place) => ({ title }: CollectionMovie): boolean =>
+  title.state !== "requestable" && place({ ...title, state: "requestable" }).state === "requestable"
 
 /** A collection with a movie free to request, as the list has it, and that movie's release date to sort it by. */
 interface Sortable {
@@ -89,34 +106,89 @@ export class Collections extends Context.Service<Collections, {
       const seerr = yield* Seerr
       const requests = yield* Requests
 
-      /** What Seerr last said of each collection, and when; `"unknown"` for one TMDB doesn't have. */
-      let kept = new Map<number, { readonly read: SeerrMovieCollection | "unknown"; readonly at: number }>()
+      const scope = yield* Effect.scope
 
-      /** The collections by id, as Seerr says them. Silent once, it is asked nothing more: the last known serve. */
-      const readAll = (ids: ReadonlyArray<number>, now: number) =>
+      /** What Seerr last said of each collection (`"unknown"`: TMDB doesn't have it), when, and how much Quai had changed. */
+      const kept = new Map<
+        number,
+        { readonly read: SeerrMovieCollection | "unknown"; readonly at: number; readonly changed: number }
+      >()
+      /** The collections Seerr couldn't read, and when. */
+      const unread = new Map<number, number>()
+      const changedSoFar = reads.writtenSoFar(["radarr", "seerr"])
+
+      /**
+       * Reads these collections; `true` when Seerr didn't answer, and was asked no more. Seerr fails for one
+       * TMDB no longer has as when it can't reach TMDB: while it says its version, only that collection is left out.
+       */
+      const readAll = (ids: ReadonlyArray<number>, at: number) =>
         Effect.gen(function*() {
+          const changed = yield* changedSoFar
+          const failed: Array<number> = []
+          let inARow = 0
           let silent = false
           yield* Effect.forEach(ids, (id) =>
             Effect.gen(function*() {
-              const before = kept.get(id)
-              if (silent || (before !== undefined && now - before.at < collectionKeptMs)) return
+              if (silent) return
               const read = yield* seerr.collection(id)
-              if (Option.isNone(read)) silent = true
-              else kept.set(id, { read: read.value, at: now })
+              if (Option.isSome(read)) {
+                inARow = 0
+                kept.set(id, { read: read.value, at, changed })
+                return
+              }
+              failed.push(id)
+              inARow += 1
+              if (inARow >= failuresInARow || Option.isNone(yield* reads.read(versionRead))) silent = true
             }), { concurrency: 4, discard: true })
-          // Those no movie of the library is part of any more are forgotten.
-          kept = new Map(ids.flatMap((id) => {
-            const known = kept.get(id)
-            return known === undefined ? [] : [[id, known] as const]
-          }))
-          return { silent, known: kept }
+          if (!silent) { for (const id of failed) unread.set(id, at) }
+          return silent
+        })
+
+      let refreshing = false
+      /** Reads again those kept over a day, without the reader waiting: what was kept serves until then. */
+      const refresh = (ids: ReadonlyArray<number>, at: number) =>
+        Effect.suspend(() => {
+          if (refreshing || ids.length === 0) return Effect.void
+          refreshing = true
+          return readAll(ids, at).pipe(
+            Effect.ignore,
+            Effect.ensuring(Effect.sync(() => (refreshing = false))),
+            Effect.forkIn(scope),
+            Effect.asVoid
+          )
+        })
+
+      /**
+       * What Seerr says of these collections, `silent` when some is missing or outdated for want of an answer. One never
+       * read is waited for, and one a movie of which may no longer stand where Seerr said, after a change or on a pull.
+       */
+      const known = (ids: ReadonlyArray<number>, place: Place, pull: boolean, now: number) =>
+        Effect.gen(function*() {
+          for (const id of kept.keys()) if (!ids.includes(id)) kept.delete(id)
+          const changed = yield* changedSoFar
+          const isOutdated = (id: number) => {
+            const last = kept.get(id)
+            if (last === undefined) return true
+            return last.read !== "unknown" && (pull || last.changed !== changed) &&
+              last.read.movies.some(bySeerrAlone(place))
+          }
+          const asked = ids.filter((id) => now - (unread.get(id) ?? Number.NEGATIVE_INFINITY) >= unreadKeptMs)
+          const silent = yield* readAll(asked.filter(isOutdated), now)
+          if (!silent) yield* refresh(asked.filter((id) => now - (kept.get(id)?.at ?? now) >= collectionKeptMs), now)
+          return {
+            silent,
+            collections: ids.flatMap((id) => {
+              const read = kept.get(id)?.read
+              return read === undefined || read === "unknown" ? [] : [{ id, read }]
+            })
+          }
         })
 
       const workedOut = yield* workedOutList<IncompleteCollections, HomeOffline, never>({
         name: "collections",
-        everyMs: collectionsKeptMs,
-        changed: reads.writtenSoFar(["radarr", "seerr"]),
-        workOut: (_why, before, startedAt) =>
+        everyMs: ({ status }) => status === "unavailable" ? unansweredKeptMs : collectionsKeptMs,
+        changed: changedSoFar,
+        workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             const services = yield* reads.services
             if (!services.includes("seerr") || !services.includes("radarr")) {
@@ -125,15 +197,13 @@ export class Collections extends Context.Service<Collections, {
             const library = yield* reads.read(radarrMoviesRead)
             if (Option.isNone(library)) return { items: before?.value.items ?? [], status: "unavailable" as const }
             const ids = [...new Set(library.value.map((movie) => movie.collection?.tmdbId ?? 0))].filter((id) => id > 0)
-            const [{ known, silent }, place, zone] = yield* Effect.all([
-              readAll(ids, startedAt),
-              requests.placing("movie"),
-              time.zone
-            ], { concurrency: "unbounded" })
+            const [place, zone] = yield* Effect.all([requests.placing("movie"), time.zone], {
+              concurrency: "unbounded"
+            })
+            const { collections, silent } = yield* known(ids, place, why === "pull", startedAt)
             const today = dayOf(startedAt, zone)
             const newSince = dayOf(startedAt - newDays * dayMs, zone)
-            const items = [...known].flatMap(([id, { read }]) => {
-              if (read === "unknown") return []
+            const items = collections.flatMap(({ id, read }) => {
               const movies = read.movies.map((movie) => ({ ...movie, title: place(movie.title) }))
               return incompleteCollection(id, { ...read, movies }, today, newSince) ?? []
             }).toSorted(latestOutFirst(today)).map(({ item }) => item)

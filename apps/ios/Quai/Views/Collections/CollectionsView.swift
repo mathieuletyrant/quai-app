@@ -12,6 +12,18 @@ struct CollectionsView: View {
         Screen {
             ScreenHeader(title: HomeTile.collections.title)
         } content: {
+            ReadStates(\.collections, failing: String(localized: "Can't load the collections"), isEmpty: collections.isEmpty) {
+                if connection.collections?.status == .unavailable {
+                    ScreenNote(String(localized: "Not up to date: Radarr or Seerr didn't answer."))
+                }
+            } empty: {
+                if connection.collections?.status == .ok {
+                    MessageTile(
+                        title: String(localized: "All complete"), message: String(localized: "No collection misses a movie."),
+                        systemImage: "checkmark.circle.fill", color: Palette.ok
+                    )
+                }
+            }
             LazyVStack(spacing: Metrics.tileSpacing) {
                 ForEach(collections) { collection in
                     Button { opened = collection.ref } label: { row(collection) }
@@ -57,9 +69,8 @@ private struct CollectionSheet: ViewModifier {
             // What was just added or requested there is no longer missing.
             Task { await connection.loadCollections() }
         } content: { collection in
-            CollectionStack(collection: collection)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+            TitleSheet(showsBar: true) { CollectionView(collection: collection) { opened = nil } }
+                .presentationSizing(.page)
         }
     }
 }

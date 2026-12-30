@@ -3368,6 +3368,16 @@
         }
       }
     },
+    "All complete" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes complètes"
+          }
+        }
+      }
+    },
     "All paid back" : {
       "localizations" : {
         "fr" : {
@@ -3910,6 +3920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calendrier"
+          }
+        }
+      }
+    },
+    "Can't load the collections" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les collections"
           }
         }
       }
@@ -7192,6 +7212,16 @@
         }
       }
     },
+    "No collection misses a movie." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne manque de film à aucune collection."
+          }
+        }
+      }
+    },
     "NOT READ" : {
       "localizations" : {
         "fr" : {
@@ -7916,6 +7946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non envoyée : %@"
+          }
+        }
+      }
+    },
+    "Not up to date: Radarr or Seerr didn't answer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas à jour : Radarr ou Seerr n'a pas répondu."
           }
         }
       }

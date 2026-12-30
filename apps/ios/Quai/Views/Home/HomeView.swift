@@ -296,7 +296,7 @@ struct HomeView: View {
                 TileGallery(
                     layout: layout, differ: viewsDiffer, offered: offers,
                     // For you once the home has ideas, Collections once one misses a movie.
-                    seerr: seerrTiles + [.forYou, .collections].filter { has($0) || layout.isOn($0) },
+                    seerr: seerrTiles + [HomeTile.forYou, .collections].filter { has($0) || layout.isOn($0) },
                     sizes: TileSize.allCases.filter(keeps), name: name,
                     add: { edit(.add($0, $1)) }, preview: galleryPreview
                 )

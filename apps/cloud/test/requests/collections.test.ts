@@ -1,6 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
-import { collectionKeptMs, collectionsKeptMs, shownMissing } from "@quai/domain/collections/Collections.ts"
+import {
+  collectionKeptMs,
+  collectionsKeptMs,
+  shownMissing,
+  unansweredKeptMs,
+  unreadKeptMs
+} from "@quai/domain/collections/Collections.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -149,43 +155,133 @@ describe("the collections to complete", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("asks Seerr for a collection once a day, whatever is read again; one TMDB lost is left out", () =>
+  it.effect("asks Seerr for a collection once a day, whatever is read again, and serves the one kept meanwhile", () =>
     Effect.gen(function*() {
+      let ten: Answer = collection(10, [{ id: 1 }, { id: 2 }, { id: 3 }])
       const { asked, list } = yield* setUp({
         services,
-        answer: recordedHome({
-          "radarr GET /api/v3/movie": library([1, 10], [2, 10], [21, 20]),
-          "seerr GET /api/v1/collection/10": collection(10, [{ id: 1 }, { id: 2 }, { id: 3 }]),
-          "seerr GET /api/v1/collection/20": { status: 404 }
-        })
+        answer: (call) =>
+          recordedHome({
+            "radarr GET /api/v3/movie": library([1, 10], [2, 10]),
+            "seerr GET /api/v1/collection/10": ten
+          })(call)
       })
-      expect((yield* list()).items.map(({ id }) => id)).toEqual([10])
-      expect(asked()).toBe(2)
+      expect((yield* list()).items).toMatchObject([{ id: 10, total: 3 }])
       yield* list("now")
       yield* TestClock.adjust(collectionsKeptMs)
       yield* list()
-      expect(asked()).toBe(2)
+      expect(asked()).toBe(1)
+      // The day over: what was kept is served at once, and read again behind it.
+      ten = collection(10, [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])
       yield* TestClock.adjust(collectionKeptMs)
-      yield* list()
-      expect(asked()).toBe(4)
+      expect((yield* list()).items).toMatchObject([{ total: 3 }])
+      yield* TestClock.adjust(collectionsKeptMs)
+      expect(asked()).toBe(2)
+      expect((yield* list()).items).toMatchObject([{ total: 4 }])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("Seerr or Radarr silent: the last ones known, unavailable", () =>
+  it.effect("a collection Seerr can't read is left out, and those after it are read; asked again an hour later", () =>
     Effect.gen(function*() {
-      let radarr: Answer = library([1, 10])
+      const ids = Array.from({ length: 12 }, (_, index) => index + 1)
+      const { asked, list } = yield* setUp({
+        services,
+        answer: recordedHome({
+          "radarr GET /api/v3/movie": library(...ids.map((id) => [id, id * 10] as const)),
+          "seerr GET /api/v1/status": { json: { version: "3.0.1" } },
+          ...Object.fromEntries(ids.map((id) => [
+            `seerr GET /api/v1/collection/${id * 10}`,
+            // Seerr answers a 500, not a 404, for one TMDB no longer has.
+            id === 2 ? { status: 500 } : collection(id * 10, [{ id }, { id: id + 100 }])
+          ]))
+        })
+      })
+      const { items, status } = yield* list()
+      expect(items).toHaveLength(11)
+      expect(status).toBe("ok")
+      yield* list("now")
+      expect(asked()).toBe(12)
+      yield* TestClock.adjust(unreadKeptMs)
+      yield* list()
+      expect(asked()).toBe(13)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr reaching TMDB no more isn't asked for every collection, and is asked again a minute later", () =>
+    Effect.gen(function*() {
+      const ids = Array.from({ length: 40 }, (_, index) => index + 1)
+      const { asked, list } = yield* setUp({
+        services,
+        answer: recordedHome({
+          "radarr GET /api/v3/movie": library(...ids.map((id) => [id, id * 10] as const)),
+          "seerr GET /api/v1/status": { json: { version: "3.0.1" } },
+          ...Object.fromEntries(ids.map((id) => [`seerr GET /api/v1/collection/${id * 10}`, { status: 500 }]))
+        })
+      })
+      expect(yield* list()).toEqual({ items: [], status: "unavailable" })
+      expect(asked()).toBeLessThan(15)
+      const before = asked()
+      yield* TestClock.adjust(unansweredKeptMs)
+      yield* list()
+      expect(asked()).toBeGreaterThan(before)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Radarr or Seerr silent: the last ones known, unavailable, read again a minute later", () =>
+    Effect.gen(function*() {
+      let radarr: Answer = { status: 500 }
       let seerr: Answer = collection(10, [{ id: 1 }, { id: 2 }])
       const { list } = yield* setUp({
         services,
         answer: (call) =>
-          recordedHome({ "radarr GET /api/v3/movie": radarr, "seerr GET /api/v1/collection/10": seerr })(call)
+          recordedHome({
+            "radarr GET /api/v3/movie": radarr,
+            "seerr GET /api/v1/collection/10": seerr,
+            "seerr GET /api/v1/collection/20": seerr,
+            "seerr GET /api/v1/status": { status: 500 }
+          })(call)
       })
+      expect(yield* list()).toEqual({ items: [], status: "unavailable" })
+      radarr = library([1, 10])
+      yield* TestClock.adjust(unansweredKeptMs)
       expect(yield* list()).toMatchObject({ items: [{ id: 10 }], status: "ok" })
       seerr = { status: 500 }
-      yield* TestClock.adjust(collectionKeptMs)
-      expect(yield* list()).toMatchObject({ items: [{ id: 10 }], status: "unavailable" })
+      radarr = library([1, 10], [21, 20])
+      expect(yield* list("now")).toMatchObject({ items: [{ id: 10 }], status: "unavailable" })
       radarr = { status: 500 }
       expect(yield* list("now")).toMatchObject({ items: [{ id: 10 }], status: "unavailable" })
     }).pipe(Effect.provide(TestApp)))
+
+  // Seerr's 5: available, 3: on its way.
+  it.effect.each([["deleted", 5], ["declined", 3]] as const)(
+    "a movie Seerr alone still says is there or requested is asked again on a pull: %s since, it is missing",
+    ([, state]) =>
+      Effect.gen(function*() {
+        const parts = (second: object) => ({
+          json: {
+            id: 10,
+            name: "Collection 10",
+            parts: [
+              { id: 1, mediaType: "movie", title: "Movie 1" },
+              { id: 2, mediaType: "movie", title: "Movie 2", ...second }
+            ]
+          }
+        })
+        let seerr: Answer = parts({ mediaInfo: { tmdbId: 2, status: state } })
+        const { asked, list } = yield* setUp({
+          services,
+          answer: (call) =>
+            recordedHome({
+              "radarr GET /api/v3/movie": library([1, 10]),
+              "seerr GET /api/v1/collection/10": seerr
+            })(call)
+        })
+        expect((yield* list()).items).toEqual([])
+        seerr = parts({})
+        expect((yield* list("now")).items).toMatchObject([{ have: 1, total: 2, missing: "Movie 2" }])
+        // Free to request since: nothing in doubt, so not asked again.
+        const before = asked()
+        yield* list("now")
+        expect(asked()).toBe(before)
+      }).pipe(Effect.provide(TestApp))
+  )
 
   it.effect("none, and nothing asked, in a home without Seerr", () =>
     Effect.gen(function*() {
