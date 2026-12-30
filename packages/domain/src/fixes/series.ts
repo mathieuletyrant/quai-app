@@ -1,5 +1,6 @@
 import { type EpisodeChoice, FixFailed, InvalidFix, say, sayCount, type UnmonitoredSeason } from "@quai/api"
 import { Effect, Option, Result } from "effect"
+import { hourOf } from "../home/Day.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { type HomeReads, movingAnswerKeptMs, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import {
@@ -7,6 +8,7 @@ import {
   epochSeconds,
   fileOf,
   grabbedSince,
+  grabLookbackMs,
   isImportBlocked,
   knownYear,
   latestGrabs,
@@ -45,7 +47,6 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { grabsLookedBackFrom } from "./WorkedOut.ts"
 
 /** What a series' problem acts on: its blocked download, or a season's episodes without a source. */
 export type SeriesTarget =
@@ -401,7 +402,7 @@ export const series: MediaFixes<SeriesTarget> = {
         reads.all({
           // What's missing moves as little as the grabs and the library.
           missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing, keptMs: slowAnswerKeptMs },
-          grabs: sonarrGrabsRead(grabsLookedBackFrom(nowMs)),
+          grabs: sonarrGrabsRead(hourOf(nowMs - grabLookbackMs)),
           series: sonarrSeriesRead
         })
       ], { concurrency: "unbounded" })

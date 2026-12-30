@@ -13,7 +13,7 @@ import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import { type Planned, plannedFixId } from "../fixes/PlannedDeletion.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
-import { dayOf } from "../home/Day.ts"
+import { dayOf, hourOf } from "../home/Day.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
@@ -47,7 +47,7 @@ export const grabsSince = (addedOn: ReadonlyArray<number>, now: number) => {
     Math.min(now, ...addedOn.map((seconds) => seconds * 1000)) - 24 * 3600_000,
     now - maxGrabLookbackMs
   )
-  return Math.floor(since / 3600_000) * 3600_000
+  return hourOf(since)
 }
 
 /** A read's value as space back takes it: `null` when its service isn't reached, `undefined` when it didn't answer. */

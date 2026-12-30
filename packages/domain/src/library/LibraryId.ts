@@ -45,3 +45,13 @@ export const titleOf = (libraryId: LibraryId): LibraryId => {
   if (parsed === undefined) return libraryId
   return parsed.kind === "movie" ? movie(parsed.id) : series(parsed.id)
 }
+
+/** The title a row of Radarr's or Sonarr's history is of: a movie, a series, or the season of it when one is said. */
+export const ofHistory = (
+  row: { readonly movieId?: number | undefined; readonly seriesId?: number | undefined },
+  seasonNumber?: number
+): LibraryId | undefined => {
+  if (row.movieId !== undefined) return movie(row.movieId)
+  if (row.seriesId === undefined) return undefined
+  return seasonNumber === undefined ? series(row.seriesId) : season(row.seriesId, seasonNumber)
+}

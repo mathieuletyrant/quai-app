@@ -32,7 +32,7 @@ export class Owners {
   }
 
   /** What each client is asked to remove of these torrents, each once; one that can't be removed is in none. */
-  removalsOf(hashes: ReadonlyArray<string>): ReadonlyArray<Removal> {
+  removalsOf(hashes: ReadonlyArray<string>): ReadonlyArray<TorrentRemoval> {
     const removals = [...new Set(hashes)].flatMap((hash) =>
       (this.removersOf(hash) ?? []).map((client) => ({ client, hash }))
     )
@@ -42,7 +42,7 @@ export class Owners {
 }
 
 /** The torrents one client is asked to remove, by hash. */
-export interface Removal {
+export interface TorrentRemoval {
   readonly client: SeedingClient & FreeingClient
   readonly hashes: ReadonlyArray<string>
 }

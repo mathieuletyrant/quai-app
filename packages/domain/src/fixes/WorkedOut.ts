@@ -1,5 +1,4 @@
 import type { Fix, FixService, UnavailableSince } from "@quai/api"
-import { grabLookbackMs } from "../integrations/arr.ts"
 import type { Detected } from "./Detected.ts"
 import type { Planned } from "./PlannedDeletion.ts"
 
@@ -9,12 +8,6 @@ import type { Planned } from "./PlannedDeletion.ts"
  * either can be; a pull and an action work it out at once.
  */
 export const workedOutEveryMs = 2 * 60_000
-
-/**
- * Since when To fix reads the grabs: `grabLookbackMs` back, on the hour. The grabs' path holds
- * that instant, and an answer is kept by its path: one moving each working out would never be.
- */
-export const grabsLookedBackFrom = (nowMs: number) => Math.floor((nowMs - grabLookbackMs) / 3600_000) * 3600_000
 
 /** One reading of the services by the To fix rules: what each found, or that it didn't answer. */
 export interface Detection {

@@ -198,14 +198,20 @@ interface Going {
   readonly latest: number
 }
 
-/** When a torrent's files go: never (Infinity) when they stay, or when Quai can't bound it. */
+/** When a torrent's files go with its cleanup: never (Infinity) when they stay, or when Quai can't bound it. */
+export const filesGoAt = (cleanup: TorrentInput["cleanup"]): number =>
+  cleanup === undefined || !cleanup.freesFiles || cleanup.at === undefined || cleanup.timing === "from"
+    ? Infinity
+    : cleanup.at
+
+/** A torrent as one copy of its files going. */
 export const torrentGoing = (torrent: TorrentInput): Going => {
-  const cleanup = torrent.cleanup
-  const row = { torrent: torrent.hash.toLowerCase() }
-  if (cleanup === undefined || !cleanup.freesFiles || cleanup.at === undefined || cleanup.timing === "from") {
-    return { row, earliest: Infinity, latest: Infinity }
+  const latest = filesGoAt(torrent.cleanup)
+  return {
+    row: { torrent: torrent.hash.toLowerCase() },
+    earliest: latest === Infinity || torrent.cleanup?.timing === "at" ? latest : -Infinity,
+    latest
   }
-  return { row, earliest: cleanup.timing === "at" ? cleanup.at : -Infinity, latest: cleanup.at }
 }
 
 const rowKey = (row: Going["row"]) => "deletion" in row ? `deletion:${row.deletion}` : `torrent:${row.torrent}`

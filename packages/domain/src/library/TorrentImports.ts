@@ -36,15 +36,11 @@ export const importsOf = <Holding>(
   holdings: ReadonlyMap<string, Holding>,
   history: ArrImports
 ): ReadonlyMap<string, ReadonlyArray<Imported<Holding>>> => {
-  const imports = new Map<string, Array<Imported<Holding>>>()
-  for (const { fileId, hash, name } of importedFiles(history)) {
+  const imports = importedFiles(history).flatMap(({ fileId, hash, name }) => {
     const holding = holdings.get(fileId)
-    if (holding === undefined) continue
-    const known = imports.get(hash)
-    if (known === undefined) imports.set(hash, [{ holding, name }])
-    else known.push({ holding, name })
-  }
-  return imports
+    return holding === undefined ? [] : [{ hash, holding, name }]
+  })
+  return Map.groupBy(imports, ({ hash }) => hash)
 }
 
 /** The titles (a movie, a season) a torrent's files were imported as. */
@@ -53,14 +49,6 @@ export interface ImportedTitles {
   readonly now: ReadonlySet<LibraryId.LibraryId>
   /** Every one, those whose files were all replaced since too. */
   readonly ever: ReadonlySet<LibraryId.LibraryId>
-}
-
-type LibraryImport = LibraryImports[number]
-
-const titleOfImport = ({ episode, movieId, seriesId }: LibraryImport): LibraryId.LibraryId | undefined => {
-  if (movieId !== undefined) return LibraryId.movie(movieId)
-  if (seriesId === undefined) return undefined
-  return episode == null ? LibraryId.series(seriesId) : LibraryId.season(seriesId, episode.seasonNumber)
 }
 
 /**
@@ -84,7 +72,7 @@ export const importedTitles = (history: LibraryImports): ReadonlyMap<string, Imp
   const latest = latestFiles(history)
   const ever = new Map<string, LibraryId.LibraryId>()
   for (const row of history.filter(isImport)) {
-    const title = titleOfImport(row)
+    const title = LibraryId.ofHistory(row, row.episode?.seasonNumber)
     if (title !== undefined && row.data?.fileId) ever.set(row.data.fileId, title)
   }
   const now = importsOf(new Map([...ever].filter(([fileId]) => latest.has(fileId))), history)

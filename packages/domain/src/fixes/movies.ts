@@ -1,11 +1,13 @@
 import { InvalidFix, say } from "@quai/api"
 import { Effect, Option, Result } from "effect"
+import { hourOf } from "../home/Day.ts"
 import { movingAnswerKeptMs, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import {
   echoed,
   epochSeconds,
   fileOf,
   grabbedSince,
+  grabLookbackMs,
   isImportBlocked,
   knownYear,
   latestGrabs,
@@ -37,7 +39,6 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { grabsLookedBackFrom } from "./WorkedOut.ts"
 
 /** What a movie's problem acts on: its blocked download, the movie without a source, or not monitored. */
 export type MovieTarget =
@@ -232,7 +233,7 @@ export const movies: MediaFixes<MovieTarget> = {
         reads.all({
           // What's missing moves as little as the grabs and the library.
           missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing, keptMs: slowAnswerKeptMs },
-          grabs: radarrGrabsRead(grabsLookedBackFrom(nowMs)),
+          grabs: radarrGrabsRead(hourOf(nowMs - grabLookbackMs)),
           movies: radarrMoviesRead
         })
       ], { concurrency: "unbounded" }),

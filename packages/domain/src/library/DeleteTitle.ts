@@ -47,7 +47,7 @@ interface Going {
 }
 
 /** What Delete is asked for: a movie, a series, or one season of it. */
-interface Title {
+interface TitleToDelete {
   /** Radarr's or Sonarr's id. */
   readonly id: number
   readonly kind: TitleKind
@@ -65,8 +65,8 @@ interface Title {
 }
 
 /** A deletion worked out: what the app is told of it, and what carrying it out takes. */
-interface WorkedOut {
-  readonly title: Title
+interface WorkedOutDeletion {
+  readonly title: TitleToDelete
   readonly deletion: TitleDeletion
   readonly files: ReadonlyArray<ArrFile>
   readonly owners: Owners
@@ -111,7 +111,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
 
       /** The movie, the series or the one season of it, as Delete needs it. An episode isn't found. */
       const titleOf = (libraryId: LibraryId.LibraryId) =>
-        Effect.gen(function*(): Effect.fn.Return<Title, TitleError> {
+        Effect.gen(function*(): Effect.fn.Return<TitleToDelete, TitleError> {
           const parsed = LibraryId.parse(libraryId)
           if (parsed === undefined || parsed.episode !== undefined) return yield* new HttpApiError.NotFound()
           const { id, kind, season } = parsed
@@ -144,7 +144,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         })
 
       /** Refused while Radarr or Sonarr has a download of it: its import would come after. */
-      const notDownloading = (title: Title) =>
+      const notDownloading = (title: TitleToDelete) =>
         Effect.gen(function*() {
           const library = libraryServiceOf(title.kind)
           const queue = yield* titles.required(library.queueRowsRead)
@@ -164,7 +164,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
        * A season goes only once nothing of it is still to come: Sonarr stops monitoring it, which would
        * cut the episodes it has yet to download as they air. One Sonarr doesn't know isn't found.
        */
-      const seasonOver = (title: Title) =>
+      const seasonOver = (title: TitleToDelete) =>
         Effect.gen(function*() {
           if (title.season === undefined) return
           const all = yield* titles.required(episodesRead(title.id))
@@ -178,7 +178,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         })
 
       const workedOut = (libraryId: LibraryId.LibraryId) =>
-        Effect.gen(function*(): Effect.fn.Return<WorkedOut, TitleError | CantDelete> {
+        Effect.gen(function*(): Effect.fn.Return<WorkedOutDeletion, TitleError | CantDelete> {
           const title = yield* titleOf(libraryId)
           const [seeded] = yield* Effect.all([
             titles.seeded(LibraryId.titleOf(libraryId)),
@@ -221,7 +221,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         })
 
       /** Why the choice doesn't fit the title. */
-      const misfit = ({ deletion }: WorkedOut, choice: Choice) => {
+      const misfit = ({ deletion }: WorkedOutDeletion, choice: Choice) => {
         if (choice.keepForNextSeasons && !deletion.nextSeasons) {
           if (deletion.kind === "movie") return say("deleteTitle.movieNoSeasons")
           return deletion.season === undefined ? say("deleteTitle.seriesOver") : say("deleteTitle.seasonSeriesStays")
@@ -233,14 +233,14 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       }
 
       /** What Radarr or Sonarr is asked, the files' deletion last. */
-      const libraryCalls = ({ files, title }: WorkedOut, keep: boolean): ReadonlyArray<CallRequest> => {
+      const libraryCalls = ({ files, title }: WorkedOutDeletion, keep: boolean): ReadonlyArray<CallRequest> => {
         if (title.season !== undefined) return deleteSeason(title.id, title.season, files)
         if (keep) return keepForNextSeasons(title.id, files)
         return [libraryServiceOf(title.kind).delete(title.id, { files: true })]
       }
 
       /** Out of Radarr or Sonarr, with its files; or only its files, for its next seasons or of one season. */
-      const fromLibrary = (found: WorkedOut, keep: boolean, device: string) => {
+      const fromLibrary = (found: WorkedOutDeletion, keep: boolean, device: string) => {
         const { title } = found
         const calls = libraryCalls(found, keep)
         return journal.outcome(
@@ -287,7 +287,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         )
 
       /** Each client's torrents, out with their files. Gives those that went, and what is still there. */
-      const removeTorrents = ({ owners, title }: WorkedOut, hashes: ReadonlyArray<string>) =>
+      const removeTorrents = ({ owners, title }: WorkedOutDeletion, hashes: ReadonlyArray<string>) =>
         Effect.forEach(owners.removalsOf(hashes), ({ client, hashes: theirs }) =>
           following(
             say("deleteTitle.clientStillHas", {
@@ -310,7 +310,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             )
           ))
 
-      const fromSeerr = ({ deletion, title }: WorkedOut) =>
+      const fromSeerr = ({ deletion, title }: WorkedOutDeletion) =>
         Effect.gen(function*() {
           if (!deletion.seerr) return
           if (title.tmdbId === undefined || title.tmdbId <= 0) {
@@ -337,31 +337,31 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
 
       /**
        * Its gone mark, on the disks that hold its kind: the space back, else the copies that keep its files, when
-       * Quai is sure. `gone`: how many of its torrents went, undefined when that isn't sure.
+       * Quai is sure. `torrentsGone`: how many of its torrents went, undefined when that isn't sure.
        */
       const mark = (
-        { copyElsewhere, deletion, title }: WorkedOut,
-        gone: number | undefined,
+        { copyElsewhere, deletion, title }: WorkedOutDeletion,
+        torrentsGone: number | undefined,
         spaceBack: number | undefined
       ) =>
         Effect.gen(function*() {
           if (deletion.sizeBytes === 0) return
           const back = spaceBack !== undefined && spaceBack > 0
-          const seeding = gone === undefined ? 0 : deletion.torrents.length - gone
-          const elsewhere: CopiesLeft | undefined = copyElsewhere ? { elsewhere: true } : undefined
-          const left = seeding > 0 ? { torrents: seeding } : elsewhere
+          const torrentsSeeding = torrentsGone === undefined ? 0 : deletion.torrents.length - torrentsGone
+          const copyLeft: CopiesLeft | undefined = copyElsewhere ? { elsewhere: true } : undefined
+          const copiesLeft = torrentsSeeding > 0 ? { torrents: torrentsSeeding } : copyLeft
           yield* diskReadings.gone({
             service: title.service,
             at: yield* Clock.currentTimeMillis,
             title: title.named,
-            detail: `${say("deleteTitle.deleted")}${back ? "" : copiesLeftWords(left)}`,
+            detail: `${say("deleteTitle.deleted")}${back ? "" : copiesLeftWords(copiesLeft)}`,
             ...(back ? { bytes: spaceBack } : {}),
             holds: holdsOf[title.service]
           })
         })
 
       /** The space surely back, `gone` of its torrents gone with it; undefined: which of them went isn't sure. */
-      const spaceBackOf = ({ deletion: { spaceBack, torrents } }: WorkedOut, gone: number | undefined) => {
+      const spaceBackOf = ({ deletion: { spaceBack, torrents } }: WorkedOutDeletion, gone: number | undefined) => {
         if (spaceBack === undefined || gone === 0) return spaceBack?.leaveSeeding
         if (gone === torrents.length) return spaceBack.withTorrents
         // Some gone, not all: what the library alone held is back, and maybe more. Nothing isn't said.
@@ -377,10 +377,10 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             const found = yield* workedOut(libraryId)
             const wrong = misfit(found, choice)
             if (wrong !== undefined) return yield* new CantDelete({ message: wrong })
-            const chosen = new Set(choice.torrents.map((hash) => hash.toLowerCase()))
+            const chosenHashes = new Set(choice.torrents.map((hash) => hash.toLowerCase()))
             // Those chosen that are the title's still: one that isn't stays.
             const hashes = found.deletion.torrents.map(({ torrent }) => torrent.hash)
-              .filter((hash) => chosen.has(hash.toLowerCase()))
+              .filter((hash) => chosenHashes.has(hash.toLowerCase()))
             yield* fromLibrary(found, choice.keepForNextSeasons, device.name)
             const whole = found.title.season === undefined
             // Kept for its next seasons too: what they followed is gone. A new season's grab starts its own.

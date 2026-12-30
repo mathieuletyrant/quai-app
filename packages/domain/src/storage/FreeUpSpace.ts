@@ -287,14 +287,14 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const back = removals.length === 1 ? say("freeUpSpace.spaceBack", { size }) : ""
         // Each client its own removal, journaled as its own: one refusing stops there, what the others removed is gone.
         yield* Effect.forEach(removals, ({ client, hashes: theirs }) => {
-          const named = titles.filter((item) => item.torrents.some((torrent) => theirs.includes(torrent.hash)))
+          const titlesRemoved = titles.filter((item) => item.torrents.some((torrent) => theirs.includes(torrent.hash)))
           return journal.outcome(
             {
               level: "info",
               source: client.service,
               kind: "storage.freeUpSpace",
               text: `${onlySeededRemoved(theirs.length)}${
-                titlesText([...new Set(named.map((item) => item.title))])
+                titlesText([...new Set(titlesRemoved.map((item) => item.title))])
               }${client.journaled}${back}`
             },
             // With the files: what frees the space.
@@ -304,16 +304,16 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         // Each title a gone mark, on every media disk: Quai can't tell which disk the client keeps it on.
         // Items of one title (two of its releases, each with its cross-seeds) are one mark, its first client's.
         const at = yield* Clock.currentTimeMillis
-        const byTitle = new Map<string, { bytes: number; readonly service: SeedingClientService }>()
-        for (const item of titles) {
-          const service = owners.removersOf(item.torrents[0]!.hash)![0]!.service
-          const mark = byTitle.get(item.title) ?? { bytes: 0, service }
-          mark.bytes += item.sizeBytes
-          byTitle.set(item.title, mark)
-        }
         yield* Effect.forEach(
-          byTitle,
-          ([title, { bytes, service }]) => diskReadings.gone({ service, at, title, detail: freeUpSpaceWords, bytes }),
+          Map.groupBy(titles, (item) => item.title),
+          ([title, items]) =>
+            diskReadings.gone({
+              service: owners.removersOf(items[0]!.torrents[0]!.hash)![0]!.service,
+              at,
+              title,
+              detail: freeUpSpaceWords,
+              bytes: items.reduce((total, item) => total + item.sizeBytes, 0)
+            }),
           { discard: true }
         )
         // A torrent two clients had is two removed.

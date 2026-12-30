@@ -140,6 +140,12 @@ export const dayOf = (ms: number, zone: string): string => {
   return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
 }
 
+/**
+ * The hour an instant is in, by its start: what a read since some time ago asks. An answer is kept by its
+ * path, which holds that instant: one moving at each read would never be.
+ */
+export const hourOf = (ms: number): number => Math.floor(ms / 3600_000) * 3600_000
+
 /** Minutes past local midnight at that instant. */
 export const minuteOfDay = (ms: number, zone: string): number => {
   const parts = partsOf(ms, zone)

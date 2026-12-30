@@ -10,6 +10,7 @@ import { type ImportedTitles, importedTitles } from "../library/TorrentImports.t
 import { dueAt } from "./Rows.ts"
 import {
   covers,
+  filesGoAt,
   type ReleaseInput,
   type SharedFiles,
   type SpaceBackInput,
@@ -63,12 +64,8 @@ export const grabKey = (
     readonly seriesId?: number | undefined
     readonly sourceTitle?: string | undefined
   }
-): TitleKey | undefined => {
-  if (grab.movieId !== undefined) return LibraryId.movie(grab.movieId)
-  if (grab.seriesId === undefined) return undefined
-  const season = grab.sourceTitle === undefined ? undefined : seasonOfRelease(grab.sourceTitle)
-  return season === undefined ? LibraryId.series(grab.seriesId) : LibraryId.season(grab.seriesId, season)
-}
+): TitleKey | undefined =>
+  LibraryId.ofHistory(grab, grab.sourceTitle === undefined ? undefined : seasonOfRelease(grab.sourceTitle))
 
 /** Each torrent's hash (lowercase) to the title it was grabbed for. */
 const grabsByHash = (reads: GrabReads): ReadonlyMap<string, TitleKey> => {
@@ -154,10 +151,6 @@ const byId = <A extends { readonly id: number }>(list: ReadonlyArray<A>): Readon
   for (const item of list) if (!found.has(item.id)) found.set(item.id, item)
   return found
 }
-
-/** When a torrent's files go with a cleanup: never (Infinity) when they stay, or without a sure date. */
-const filesGoAt = ({ at, freesFiles, timing }: SeedCleanup) =>
-  freesFiles && timing !== "from" && at !== undefined ? at : Infinity
 
 /**
  * The torrents as space back takes them, with what the download cleaner plans for each. One that

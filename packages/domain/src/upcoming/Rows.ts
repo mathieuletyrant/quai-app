@@ -30,16 +30,16 @@ export const releaseRows = (
   /** The episodes, as one: "S01E07", "S01E07–E08". */
   readonly episode?: string
 }> => {
-  const rows = new Map<string, { readonly day: string; readonly releases: [DayRelease, ...Array<DayRelease>] }>()
-  for (const { release, day } of dated) {
-    const key = release.kind === "episode" ? `${release.libraryId}@${day}` : release.id
-    const row = rows.get(key)
-    if (row === undefined) rows.set(key, { day, releases: [release] })
-    else row.releases.push(release)
-  }
-  return [...rows.values()].map(({ day, releases }) => {
-    const episode = episodeRange(releases.flatMap((release) => release.episode === undefined ? [] : [release.episode]))
-    return { day, first: releases[0], ...(episode === undefined ? {} : { episode }) }
+  const rows = Map.groupBy(
+    dated,
+    ({ day, release }) => release.kind === "episode" ? `${release.libraryId}@${day}` : release.id
+  )
+  return [...rows.values()].map((sameRow) => {
+    const { day, release: first } = sameRow[0]!
+    const episode = episodeRange(
+      sameRow.flatMap(({ release }) => release.episode === undefined ? [] : [release.episode])
+    )
+    return { day, first, ...(episode === undefined ? {} : { episode }) }
   })
 }
 
@@ -163,14 +163,10 @@ export const seedItems = (
     const hash = cleanup.torrent.hash.toLowerCase()
     return lastOf.get(hash) === cleanup ? frees.get(hash) ?? 0 : 0
   }
-  const weeks = new Map<string, Array<SeedCleanup>>()
-  for (const cleanup of cleanups) {
-    if (cleanup.atOnce) continue
-    const key = cleanup.at === undefined ? "ratio" : mondayOf(dayOf(cleanup.at, zone))
-    const week = weeks.get(key)
-    if (week === undefined) weeks.set(key, [cleanup])
-    else week.push(cleanup)
-  }
+  const weeks = Map.groupBy(
+    cleanups.filter((cleanup) => !cleanup.atOnce),
+    (cleanup) => cleanup.at === undefined ? "ratio" : mondayOf(dayOf(cleanup.at, zone))
+  )
   return [...weeks].map(([week, members]): UpcomingItem => {
     const dates = members.flatMap((member) => member.at === undefined ? [] : [member.at])
     const freed = members.reduce((sum, member) => sum + freedBy(member), 0)

@@ -76,15 +76,10 @@ const titlesOf = (listed: ReadonlyArray<Listed>): Titles => {
   const known = indexes.get(listed)
   if (known !== undefined) return known
   const byTmdbId = new Map<number, Listed>()
-  const byTitle = new Map<string, Array<Listed>>()
   for (const entry of listed) {
     if (entry.tmdbId !== undefined && !byTmdbId.has(entry.tmdbId)) byTmdbId.set(entry.tmdbId, entry)
-    const title = normalized(entry.title)
-    const named = byTitle.get(title)
-    if (named === undefined) byTitle.set(title, [entry])
-    else named.push(entry)
   }
-  const titles = { byTmdbId, byTitle }
+  const titles = { byTmdbId, byTitle: Map.groupBy(listed, (entry) => normalized(entry.title)) }
   indexes.set(listed, titles)
   return titles
 }
@@ -144,12 +139,12 @@ const deletedWhole = (planned: Planned, listed: Listed): LibraryId.LibraryId | u
 /** The Radarr movie or Sonarr series the planned deletion is of; undefined when it isn't found. */
 export const plannedTitle = (planned: Planned, sources: PosterSources): PlannedTitle | undefined => {
   const titles = planned.media === "movie" ? sources.movies : sources.series
-  const listed = titles === undefined ? undefined : matching(planned, titles)
-  if (listed === undefined) return undefined
+  const listedTitle = titles === undefined ? undefined : matching(planned, titles)
+  if (listedTitle === undefined) return undefined
   return {
-    libraryId: planned.media === "movie" ? LibraryId.movie(listed.id) : LibraryId.series(listed.id),
-    deletedWhole: deletedWhole(planned, listed),
-    posterUrl: posterOf(listed.images)
+    libraryId: planned.media === "movie" ? LibraryId.movie(listedTitle.id) : LibraryId.series(listedTitle.id),
+    deletedWhole: deletedWhole(planned, listedTitle),
+    posterUrl: posterOf(listedTitle.images)
   }
 }
 
