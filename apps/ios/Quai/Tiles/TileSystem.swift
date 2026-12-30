@@ -398,7 +398,7 @@ struct TilePosters: View {
     nonisolated static func rows(_ size: TileSize) -> Int { size == .extraLarge ? 2 : 1 }
 
     /// The posters row by row, `row` in each: a row only once it has one.
-    nonisolated static func lines<Title>(of titles: [Title], rows: Int, row: Int = row) -> [[Title]] {
+    nonisolated static func lines<Title>(of titles: [Title], rows: Int, row: Int = TilePosters.row) -> [[Title]] {
         let shown = Array(titles.prefix(row * max(rows, 1)))
         return stride(from: 0, to: shown.count, by: row).map { Array(shown[$0..<min($0 + row, shown.count)]) }
     }
