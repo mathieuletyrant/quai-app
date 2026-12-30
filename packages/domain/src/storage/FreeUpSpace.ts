@@ -26,16 +26,6 @@ import { Finished, FinishedTorrents } from "./FinishedTorrents.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 import { Owners, removeWithFiles } from "./TorrentRemoval.ts"
 
-/** The services of `unavailable` that Free up space reads, in order. */
-const ofSeedingOnly = (services: ReadonlyArray<string>): Array<SeedingOnlyService> =>
-  SeedingOnlyService.literals.filter((service) => services.includes(service))
-
-const nothing = (unavailable: ReadonlyArray<SeedingOnlyService>): SeedingOnlyList => ({
-  items: [],
-  sizeBytes: 0,
-  unavailable: [...unavailable]
-})
-
 /**
  * How long what only seeds serves once worked out: 15 minutes, then the next reader has it worked
  * out again. Nothing is notified from it, so nothing is read while nobody looks.
@@ -108,16 +98,6 @@ const titlesText = (titles: ReadonlyArray<string>) => {
   if (titles.length === 2) return say("freeUpSpace.twoTitles", { first: titles[0]!, second: titles[1]! })
   return say("freeUpSpace.titlesAndMore", { first: titles[0]!, more: titles.length - 1 })
 }
-
-/** "qbittorrent didn't answer", "qbittorrent, deluge didn't answer". */
-const didNotAnswer = (services: ReadonlyArray<string>) =>
-  sayCount("freeUpSpace.didNotAnswer", services.length, { services: services.join(", ") })
-
-/** "Removed 4 torrents that only seeded: ", before their titles. */
-const onlySeededRemoved = (torrents: number) => sayCount("freeUpSpace.onlySeededRemoved", torrents)
-
-/** A gone mark's words for what Free up space removed. */
-const freeUpSpaceWords = say("freeUpSpace.words")
 
 /** The hashes of the downloads in a queue, lowercase. */
 const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | null | undefined }>) =>
@@ -195,8 +175,14 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const home = yield* reads.home
         const reached = home.services
         const clients = spaceClientsOf(home)
-        const none = { ...nothing([]), checkedAt: now, owners: new Owners(new Finished([])) }
-        if (!clients.some(canRemove)) return none
+        const nothingListed: SeedingOnlyList & { readonly owners: Owners } = {
+          items: [],
+          sizeBytes: 0,
+          unavailable: [],
+          checkedAt: now,
+          owners: new Owners(new Finished([]))
+        }
+        if (!clients.some(canRemove)) return nothingListed
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
         const [read, finished] = yield* Effect.all([
           reads.all({
@@ -207,12 +193,13 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
         const silent = finished.notAnswering
-        const unavailable = ofSeedingOnly([...read.unavailable, ...silent.unavailable])
+        const servicesSilent: ReadonlyArray<string> = [...read.unavailable, ...silent.unavailable]
+        const unavailable = SeedingOnlyService.literals.filter((service) => servicesSilent.includes(service))
         const names = silent.unavailableNames
         if (unavailable.length > 0) {
           return {
-            ...none,
-            ...nothing(unavailable),
+            ...nothingListed,
+            unavailable,
             ...(names === undefined
               ? {}
               : { unavailableNames: [...read.unavailable.map((service) => instanceName(service)), ...names] })
@@ -275,7 +262,12 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         }
         const { items, owners, unavailable, unavailableNames } = yield* workOut({ posters: false })
         if (unavailable.length > 0) {
-          return yield* Effect.fail(new FreeUpSpaceFailed({ message: didNotAnswer(unavailableNames ?? unavailable) }))
+          const silentNames = unavailableNames ?? unavailable
+          return yield* Effect.fail(
+            new FreeUpSpaceFailed({
+              message: sayCount("freeUpSpace.didNotAnswer", silentNames.length, { services: silentNames.join(", ") })
+            })
+          )
         }
         const chosen = [...new Set(ids)].map((id) => items.find((item) => item.id === id))
         if (chosen.some((item) => item === undefined)) return yield* Effect.fail(new HttpApiError.NotFound())
@@ -293,7 +285,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               level: "info",
               source: client.service,
               kind: "storage.freeUpSpace",
-              text: `${onlySeededRemoved(theirs.length)}${
+              text: `${sayCount("freeUpSpace.onlySeededRemoved", theirs.length)}${
                 titlesText([...new Set(titlesRemoved.map((item) => item.title))])
               }${client.journaled}${back}`
             },
@@ -311,7 +303,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               service: owners.removersOf(items[0]!.torrents[0]!.hash)![0]!.service,
               at,
               title,
-              detail: freeUpSpaceWords,
+              detail: say("freeUpSpace.words"),
               bytes: items.reduce((total, item) => total + item.sizeBytes, 0)
             }),
           { discard: true }

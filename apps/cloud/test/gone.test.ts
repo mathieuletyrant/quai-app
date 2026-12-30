@@ -1,15 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type DeviceId, type GoneKind, inLanguage, inLanguageDeep } from "@quai/api"
 import {
-  copiesLeftText,
   copiesLeftWords,
   goneItem,
   goneTitle,
   isFresh,
   outcomeMetadata,
   outcomeText,
-  sizeText,
-  spaceBackText
+  sizeText
 } from "@quai/domain/gone/Gone.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
@@ -59,16 +57,16 @@ describe("gone: the words", () => {
     expect(sizeText(1_234_000_000_000)).toEqual("1.2 TB")
     expect(sizeText(650_000_000)).toEqual("650 MB")
     expect(sizeText(1000)).toEqual("1 MB")
-    expect(spaceBackText(24_491_050_987)).toEqual(" · 24 GB back")
-    expect(spaceBackText(undefined)).toEqual("")
-    expect(spaceBackText(0)).toEqual("")
+    expect(outcomeText(24_491_050_987, undefined)).toEqual(" · 24 GB back")
+    expect(outcomeText(undefined, undefined)).toEqual("")
+    expect(outcomeText(0, undefined)).toEqual("")
   })
 
   it("the copies left, said only when no space came back", () => {
-    expect(copiesLeftText({ torrents: 1 })).toEqual(" · 1 torrent still seeds its files")
-    expect(copiesLeftText({ torrents: 3 })).toEqual(" · 3 torrents still seed its files")
-    expect(copiesLeftText({ elsewhere: true })).toEqual(" · a copy still holds its files")
-    expect(copiesLeftText(undefined)).toEqual("")
+    expect(outcomeText(undefined, { torrents: 1 })).toEqual(" · 1 torrent still seeds its files")
+    expect(outcomeText(undefined, { torrents: 3 })).toEqual(" · 3 torrents still seed its files")
+    expect(outcomeText(undefined, { elsewhere: true })).toEqual(" · a copy still holds its files")
+    expect(outcomeText(undefined, undefined)).toEqual("")
     expect(copiesLeftWords({ torrents: 1 })).toEqual(" · 1 torrent left")
     expect(copiesLeftWords({ torrents: 3 })).toEqual(" · 3 torrents left")
     expect(copiesLeftWords({ elsewhere: true })).toEqual(" · a copy left")
@@ -89,12 +87,12 @@ describe("gone: the words", () => {
     expect(french(sizeText(24_491_050_987))).toBe("24\u00a0Go")
     expect(french(sizeText(1_234_000_000_000))).toBe("1,2\u00a0To")
     expect(french(sizeText(650_000_000))).toBe("650\u00a0Mo")
-    expect(french(spaceBackText(24_491_050_987))).toBe(" · 24\u00a0Go récupérés")
-    expect(french(spaceBackText(0))).toBe("")
-    expect(french(copiesLeftText({ torrents: 0 }))).toBe(" · 0 torrent garde encore ses fichiers en seed")
-    expect(french(copiesLeftText({ torrents: 1 }))).toBe(" · 1 torrent garde encore ses fichiers en seed")
-    expect(french(copiesLeftText({ torrents: 2 }))).toBe(" · 2 torrents gardent encore ses fichiers en seed")
-    expect(french(copiesLeftText({ elsewhere: true }))).toBe(" · une copie contient encore ses fichiers")
+    expect(french(outcomeText(24_491_050_987, undefined))).toBe(" · 24\u00a0Go récupérés")
+    expect(french(outcomeText(0, undefined))).toBe("")
+    expect(french(outcomeText(undefined, { torrents: 0 }))).toBe(" · 0 torrent garde encore ses fichiers en seed")
+    expect(french(outcomeText(undefined, { torrents: 1 }))).toBe(" · 1 torrent garde encore ses fichiers en seed")
+    expect(french(outcomeText(undefined, { torrents: 2 }))).toBe(" · 2 torrents gardent encore ses fichiers en seed")
+    expect(french(outcomeText(undefined, { elsewhere: true }))).toBe(" · une copie contient encore ses fichiers")
     expect(french(copiesLeftWords({ torrents: 0 }))).toBe(" · 0 torrent restant")
     expect(french(copiesLeftWords({ torrents: 1 }))).toBe(" · 1 torrent restant")
     expect(french(copiesLeftWords({ torrents: 2 }))).toBe(" · 2 torrents restants")

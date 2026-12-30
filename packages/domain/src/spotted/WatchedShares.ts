@@ -67,15 +67,13 @@ const linkFrom = (source: string) =>
     ? say("watchedShares.aLink")
     : say("watchedShares.aLinkFrom", { source })
 
-const aLink = () => say("watchedShares.aLinkHeadline")
-
 /** The journal's line of a Share sent: "Julie's iPhone shared a link from instagram.com". */
 export const sharedNote = (share: Pick<Share, "source">, deviceName: string): JournalNote => ({
   level: "info",
   source: spotarrService,
   kind: "spotted.shared",
   text: say("watchedShares.shared", { device: deviceName, link: linkFrom(share.source) }),
-  headline: share.source === "" ? aLink() : share.source,
+  headline: share.source === "" ? say("watchedShares.aLinkHeadline") : share.source,
   subline: say("watchedShares.sharedSubline"),
   deviceName
 })
@@ -97,7 +95,7 @@ export const identifiedNote = (
     source: spotarrService,
     kind: "spotted.identified",
     text: why === "" ? spotted : say("watchedShares.spottedBecause", { spotted, why }),
-    headline: share.source === "" ? aLink() : share.source,
+    headline: share.source === "" ? say("watchedShares.aLinkHeadline") : share.source,
     subline: spottedCount(names)
   }
 }

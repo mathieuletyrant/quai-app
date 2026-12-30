@@ -81,18 +81,14 @@ const copiesHoldingWords = (left: CopiesLeft | undefined) => {
   return sayCount("gone.torrentsSeed", left.torrents)
 }
 
-/** Words after others: " · 24 GB back". Nothing stays nothing. */
-const after = (words: string) => words === "" ? "" : ` · ${words}`
-
-/** " · 24 GB back" when space surely came back, nothing otherwise. */
-export const spaceBackText = (bytes: number | undefined) => after(spaceBackWords(bytes))
-
-/** " · 2 torrents still seed its files", " · a copy still holds its files": nothing when Quai can't say. */
-export const copiesLeftText = (left: CopiesLeft | undefined) => after(copiesHoldingWords(left))
-
-/** What a gone says after who did it: the space back when sure, else the copies left when sure. */
-export const outcomeText = (spaceBack: number | undefined, left: CopiesLeft | undefined) =>
-  spaceBackText(spaceBack) || copiesLeftText(left)
+/**
+ * What a gone says after who did it: " · 24 GB back" when space surely came back, else " · 2 torrents still seed
+ * its files" when Quai is sure of the copies left. Nothing otherwise.
+ */
+export const outcomeText = (spaceBack: number | undefined, left: CopiesLeft | undefined) => {
+  const words = spaceBackWords(spaceBack) || copiesHoldingWords(left)
+  return words === "" ? "" : ` · ${words}`
+}
 
 /** The same, as the journal's metadata: `Space` · `24 GB back`, `Files` · `2 torrents still seed its files`. */
 export const outcomeMetadata = (

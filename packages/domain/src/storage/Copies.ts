@@ -35,7 +35,8 @@ export interface Copies {
   readonly files: ReadonlyArray<CopiedFile>
 }
 
-const hashOf = (torrent: FinishedTorrent) => torrent.hash.toLowerCase()
+/** A torrent's hash as Quai compares them: lowercase. */
+export const hashOf = (torrent: FinishedTorrent) => torrent.hash.toLowerCase()
 
 /** The torrents whose every file Quai Home sees, with those files. */
 const seenTorrents = (input: CopiesInput) =>
