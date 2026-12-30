@@ -33,6 +33,11 @@ Transmission, Deluge, rTorrent, SABnzbd, NZBGet, Jellyfin, Plex, Silo, Seerr, Re
 Gluetun, Bazarr, Spotarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
+**Instance**. One of several of the same **service** in a home, such as its second qBittorrent: it has its own
+address and login or key, and a name that tells it from the others. A service the home has once has one
+instance, and the app never says the word for it.
+_Avoid_: copy, duplicate, server (a **media server** is a service), container (what an instance runs in)
+
 **Container** (`ServiceContainer`, `apps/home/src/Containers.ts`). What Docker runs a **service** in. Quai Home finds
 a service's from its address: the one container the address's host names, by its name, its Compose service, an alias or
 its address on a Docker network. None for a host two containers answer to, for a container two services' addresses name,
