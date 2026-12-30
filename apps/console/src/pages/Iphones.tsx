@@ -4,7 +4,7 @@ import QRCode from "qrcode"
 import { type ReactNode, useEffect, useState } from "react"
 import { call, isNotReady, useLink } from "../client.ts"
 import { duration } from "../format.ts"
-import { useLoad } from "../load.ts"
+import { useLoad, useSave } from "../load.ts"
 import { tell } from "../text.ts"
 import {
   Async,
@@ -79,32 +79,21 @@ const subtitle = (devices: ReadonlyArray<Device> | null, offline: boolean) => {
 function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, consolePublicUrl: string | undefined) {
   const [pairing, setPairing] = useState<Pairing | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const [error, setError] = useState<unknown>(null)
-  const [starting, setStarting] = useState(false)
-
-  const start = async () => {
-    setError(null)
-    setStarting(true)
-    try {
-      const result = await call((api) => api.console.createPairingCode({ payload: { serverUrls: cloudUrls } }))
-      const link = withConsoleAddresses(result.link, window.location.origin, consolePublicUrl)
-      const qrSvg = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: qrColors })
-      const expiresAt = DateTime.toEpochMillis(result.expiresAt)
-      setPairing({
-        code: result.code,
-        expiresAt,
-        lifetime: expiresAt - Date.now(),
-        qrSvg,
-        link,
-        accessHeaderNames: result.accessHeaderNames
-      })
-      setNow(Date.now())
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setStarting(false)
-    }
-  }
+  const { error, save: start, saving: starting } = useSave(async () => {
+    const result = await call((api) => api.console.createPairingCode({ payload: { serverUrls: cloudUrls } }))
+    const link = withConsoleAddresses(result.link, window.location.origin, consolePublicUrl)
+    const qrSvg = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: qrColors })
+    const expiresAt = DateTime.toEpochMillis(result.expiresAt)
+    setPairing({
+      code: result.code,
+      expiresAt,
+      lifetime: expiresAt - Date.now(),
+      qrSvg,
+      link,
+      accessHeaderNames: result.accessHeaderNames
+    })
+    setNow(Date.now())
+  })
 
   useEffect(() => {
     if (pairing === null) return

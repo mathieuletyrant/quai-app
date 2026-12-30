@@ -1,7 +1,7 @@
 import type { TrackerCheck, TrackerSetup, TrackerSetups } from "@quai/api"
-import { type FormEvent, useState } from "react"
+import { useState } from "react"
 import { callHome } from "../client.ts"
-import { useLoad } from "../load.ts"
+import { useLoad, useSave } from "../load.ts"
 import { tell } from "../text.ts"
 import {
   Async,
@@ -50,21 +50,10 @@ function TrackerForm({ setup, tracker, onSaved, onRemoved }: {
   onRemoved: () => void
 }) {
   const [secret, setSecret] = useState("")
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      onSaved(await callHome((api) => api.trackers.save({ params: { tracker }, payload: { secret } })))
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const { error, save, saving, setError } = useSave(async () => {
+    onSaved(await callHome((api) => api.trackers.save({ params: { tracker }, payload: { secret } })))
+  })
   const remove = () => {
     setError(null)
     void stopFollowing(setup, tracker).then((removed) => removed && onRemoved(), setError)

@@ -10,9 +10,9 @@ import {
   type WebAddresses,
   type WebAddressField
 } from "@quai/api"
-import { type FormEvent, type ReactNode, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
-import { useLoad } from "../load.ts"
+import { useLoad, useSave } from "../load.ts"
 import { tell, tellCount, type TextKey } from "../text.ts"
 import {
   Async,
@@ -327,25 +327,14 @@ function ServiceAddress({ setup }: { setup: ServiceSetup }): ReactNode {
 function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
   const [webUrl, setWebUrl] = useState(setup.web.webUrl ?? "")
   const [publicUrl, setPublicUrl] = useState(setup.web.publicUrl ?? "")
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
   const fromEnvironment = (field: WebAddressField) => setup.webFromEnvironment.includes(field)
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      // Each one as typed: empty clears it.
-      const payload: WebAddresses = { webUrl, publicUrl }
-      await callHome((api) => api.services.saveWeb({ params: { service: setup.id }, payload }))
-      onSaved()
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const { error, save, saving } = useSave(async () => {
+    // Each one as typed: empty clears it.
+    const payload: WebAddresses = { webUrl, publicUrl }
+    await callHome((api) => api.services.saveWeb({ params: { service: setup.id }, payload }))
+    onSaved()
+  })
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
@@ -465,21 +454,10 @@ function InstanceFields(
 /** The same, for an instance whose address the environment sets: saved on its own. */
 function InstanceForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
   const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      await callHome((api) => api.services.saveInstance({ params: { service: setup.id }, payload: instance }))
-      onSaved()
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const { error, save, saving } = useSave(async () => {
+    await callHome((api) => api.services.saveInstance({ params: { service: setup.id }, payload: instance }))
+    onSaved()
+  })
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
       <ErrorCallout error={error} />
@@ -506,30 +484,19 @@ function ServiceForm(
   const [username, setUsername] = useState(setup.username ?? "")
   const [headers, setHeaders] = useState(() => savedRows(setup))
   const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      const payload = {
-        url,
-        ...(secret === "" ? {} : { secret }),
-        ...(takesUsername(setup.service) ? { username } : {}),
-        // Those the environment sets aren't this page's to send.
-        ...(setup.accessHeadersFromEnvironment ? {} : { accessHeaders: accessHeadersPayload(headers) }),
-        ...(setup.instance === undefined ? {} : { instance })
-      }
-      const saved = await callHome((api) => api.services.save({ params: { service: setup.id }, payload }))
-      onSaved(saved.check)
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setSaving(false)
+  const { error, save, saving } = useSave(async () => {
+    const payload = {
+      url,
+      ...(secret === "" ? {} : { secret }),
+      ...(takesUsername(setup.service) ? { username } : {}),
+      // Those the environment sets aren't this page's to send.
+      ...(setup.accessHeadersFromEnvironment ? {} : { accessHeaders: accessHeadersPayload(headers) }),
+      ...(setup.instance === undefined ? {} : { instance })
     }
-  }
+    const saved = await callHome((api) => api.services.save({ params: { service: setup.id }, payload }))
+    onSaved(saved.check)
+  })
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
