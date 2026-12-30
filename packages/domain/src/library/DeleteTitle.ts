@@ -191,7 +191,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               message: say("deleteTitle.seasonNoFile", { season: seasonName(title.season) })
             })
           }
-          const owners = new Owners(seeded.finished)
+          const owners = new Owners(seeded.finishedTorrents)
           const space = deletionSpace({
             ...seeded,
             files: going.files,
@@ -212,7 +212,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               ? {}
               : { spaceBack: { leaveSeeding: space.leaveSeeding, withTorrents: space.withTorrents } }),
             othersMaySeed: (space === undefined || copyElsewhere) && going.files.length > 0 &&
-              seeded.finished.each.length > 0,
+              seeded.finishedTorrents.answers.length > 0,
             nextSeasons: title.nextSeasons,
             // A season's series stays in Seerr.
             seerr: title.season === undefined && (yield* reads.services).includes("seerr")

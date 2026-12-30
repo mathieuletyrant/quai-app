@@ -19,7 +19,7 @@ import { libraryMovie } from "@quai/domain/integrations/radarr.ts"
 import { plannedDeletions } from "@quai/domain/integrations/reclaimerr.ts"
 import { librarySeries } from "@quai/domain/integrations/sonarr.ts"
 import { rangeReleases } from "@quai/domain/releases/ReleaseDays.ts"
-import { Finished } from "@quai/domain/storage/FinishedTorrents.ts"
+import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
 import { plannedDeletionItems, releaseItems, seedItems } from "@quai/domain/upcoming/Rows.ts"
 import { spaceBack } from "@quai/domain/upcoming/SpaceBack.ts"
 import { spaceInputs, type SpaceReads } from "@quai/domain/upcoming/SpaceInputs.ts"
@@ -95,7 +95,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
     },
     cleaner: Option.some(home.downloadCleaner),
     job: Option.some({ nextRunTime: new Date(nextRunAt).toISOString() }),
-    finished: new Finished([{ client: qbittorrent, answer: Option.some(home.torrents) }])
+    finishedTorrents: new FinishedTorrents([{ client: qbittorrent, answer: Option.some(home.torrents) }])
   }
   const planned = plannedDeletions(home.candidates, undefined)
   // The To fix list's working out: its planned deletions with their posters, its stuck removals.

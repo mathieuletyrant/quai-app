@@ -22,8 +22,9 @@ import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { Finished, FinishedTorrents } from "./FinishedTorrents.ts"
+import { FinishedTorrents } from "./FinishedTorrents.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
+import { TorrentReader } from "./TorrentReader.ts"
 import { Owners, removeWithFiles } from "./TorrentRemoval.ts"
 
 /**
@@ -130,7 +131,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const reads = yield* HomeReads
     const journal = yield* Journal
     const diskReadings = yield* DiskReadings
-    const finishedTorrents = yield* FinishedTorrents
+    const torrentReader = yield* TorrentReader
 
     /**
      * Each lookup's poster (none when the title wasn't found), kept once Radarr or Sonarr
@@ -180,19 +181,19 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           sizeBytes: 0,
           unavailable: [],
           checkedAt: now,
-          owners: new Owners(new Finished([]))
+          owners: new Owners(new FinishedTorrents([]))
         }
         if (!clients.some(canRemove)) return nothingListed
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
-        const [read, finished] = yield* Effect.all([
+        const [read, finishedTorrents] = yield* Effect.all([
           reads.all({
             radarrQueue: reached.includes("radarr") ? radarrQueueRowsRead : null,
             sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
           }),
-          finishedTorrents.read(clients)
+          torrentReader.finishedTorrents(clients)
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
-        const silent = finished.notAnswering
+        const silent = finishedTorrents.notAnswering
         const servicesSilent: ReadonlyArray<string> = [...read.unavailable, ...silent.unavailable]
         const unavailable = SeedingOnlyService.literals.filter((service) => servicesSilent.includes(service))
         const names = silent.unavailableNames
@@ -205,12 +206,12 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               : { unavailableNames: [...read.unavailable.map((service) => instanceName(service)), ...names] })
           }
         }
-        const owners = new Owners(finished)
+        const owners = new Owners(finishedTorrents)
         const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
           Option.isSome(queue) ? queuedHashes(queue.value.records) : []
         )
         const items = seedingOnly({
-          copies: (yield* finishedTorrents.onDisk(finished)).copies(),
+          copies: (yield* torrentReader.filesOnDisk(finishedTorrents)).copies(),
           queued: new Set(queued),
           now
         }).filter((item) => item.torrents.every((torrent) => owners.removersOf(torrent.hash) !== undefined))

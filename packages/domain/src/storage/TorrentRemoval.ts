@@ -5,7 +5,7 @@
 import { Effect } from "effect"
 import type { HomeReads } from "../home/HomeReads.ts"
 import { canRemove, type FreeingClient, type SeedingClient } from "../integrations/downloadClients.ts"
-import type { Finished } from "./FinishedTorrents.ts"
+import type { FinishedTorrents } from "./FinishedTorrents.ts"
 
 /**
  * The download clients that have each finished torrent: one, unless two were given the same torrent.
@@ -13,11 +13,11 @@ import type { Finished } from "./FinishedTorrents.ts"
  */
 export class Owners {
   /** By lowercase hash. */
-  private readonly byHash: ReadonlyMap<string, ReadonlyArray<{ readonly client: SeedingClient }>>
+  private readonly clientsByHash: ReadonlyMap<string, ReadonlyArray<{ readonly client: SeedingClient }>>
 
-  constructor(finished: Finished) {
-    this.byHash = Map.groupBy(
-      finished.answered.flatMap(({ answer, client }) =>
+  constructor(finishedTorrents: FinishedTorrents) {
+    this.clientsByHash = Map.groupBy(
+      finishedTorrents.answered.flatMap(({ answer, client }) =>
         answer.map((torrent) => ({ client, hash: torrent.hash.toLowerCase() }))
       ),
       ({ hash }) => hash
@@ -26,7 +26,7 @@ export class Owners {
 
   /** The clients to take a torrent out of; undefined when one that has it can't remove with the files. */
   removersOf(hash: string): ReadonlyArray<SeedingClient & FreeingClient> | undefined {
-    const owners = this.byHash.get(hash.toLowerCase()) ?? []
+    const owners = this.clientsByHash.get(hash.toLowerCase()) ?? []
     const removing = owners.flatMap(({ client }) => canRemove(client) ? [client] : [])
     return owners.length > 0 && removing.length === owners.length ? removing : undefined
   }

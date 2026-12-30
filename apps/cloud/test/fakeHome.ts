@@ -36,7 +36,7 @@ import { Restart } from "@quai/domain/services/Restart.ts"
 import { TransferReadings } from "@quai/domain/services/TransferReadings.ts"
 import { WatchedShares } from "@quai/domain/spotted/WatchedShares.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
-import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
+import { TorrentReader } from "@quai/domain/storage/TorrentReader.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
 import { Clock, Context, Effect, Layer, Option, Queue } from "effect"
 import { fixture } from "./fixtures.ts"
@@ -443,7 +443,7 @@ export const cloud = <E, R>(
         Machine.layerWithoutLoop,
         Restart.layer,
         ShownSpaceBack.layer,
-        FinishedTorrents.layer,
+        TorrentReader.layer,
         AddedToPick.layer,
         WatchedShares.layer
       )

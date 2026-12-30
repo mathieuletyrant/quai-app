@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { InstanceId } from "@quai/api"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
-import { Finished } from "@quai/domain/storage/FinishedTorrents.ts"
+import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
 import { Owners } from "@quai/domain/storage/TorrentRemoval.ts"
 import { Option } from "effect"
 
@@ -14,7 +14,7 @@ const removalsBy = (owners: Owners, hashes: ReadonlyArray<string>) =>
 
 describe("who takes a torrent out", () => {
   const owners = new Owners(
-    new Finished([
+    new FinishedTorrents([
       answerOf("qbittorrent", "AAA", "bbb"),
       answerOf("deluge", "aaa", "ccc"),
       answerOf("rtorrent", "ccc", "ddd"),
@@ -32,6 +32,6 @@ describe("who takes a torrent out", () => {
     expect(owners.removersOf("ddd")).toBeUndefined()
     expect(owners.removersOf("eee")).toBeUndefined()
     expect(removalsBy(owners, ["ccc", "ddd", "eee"])).toEqual([])
-    expect(new Owners(new Finished([])).removalsOf(["aaa"])).toEqual([])
+    expect(new Owners(new FinishedTorrents([])).removalsOf(["aaa"])).toEqual([])
   })
 })
