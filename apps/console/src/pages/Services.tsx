@@ -493,7 +493,6 @@ function InstanceForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => 
   )
 }
 
-/** Its name or where its files are can be changed here, though the environment sets its address. */
 const editsInstanceAlone = (setup: ServiceSetup) =>
   setup.source === "environment" && setup.instance !== undefined &&
   setup.instanceFromEnvironment.length < (setup.instance.filesOnAnotherServer === undefined ? 1 : 2)

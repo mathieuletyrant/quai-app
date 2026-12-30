@@ -157,9 +157,14 @@ describe("a download, looked for in every client", () => {
 describe("a download, looked for in every instance of a client", () => {
   const gone = "deadbeef".repeat(5)
   const two: WatchContext["services"] = ["qbittorrent", "qbittorrent-2"]
-  const home = (services = two, takenOut?: TakenOut, instances: WatchContext["instances"] = {}) => {
+  const home = (
+    services = two,
+    takenOut?: TakenOut,
+    instances: WatchContext["instances"] = {},
+    presence = makePresence()
+  ) => {
     const context = { ...ctx([activity(gone)], services), instances }
-    const watcher = downloadProgress("qbittorrent", makePresence(), takenOut).watcher!
+    const watcher = downloadProgress("qbittorrent", presence, takenOut).watcher!
     const watches = watcher.watches(context)
     return {
       watches,
@@ -218,6 +223,28 @@ describe("a download, looked for in every instance of a client", () => {
       // A home no instance ever left: gone is gone.
       const other = home(["qbittorrent"], makeTakenOut({ ...documents, get: () => Effect.succeed(Option.none()) }))
       expect(yield* other.read("qbittorrent")).toEqual(["download.removed"])
+    }))
+
+  it.effect("removed from the instance that has it, though another was taken out of Quai while it downloaded", () =>
+    Effect.gen(function*() {
+      const kept = new Map<string, unknown>()
+      const takenOut = makeTakenOut({
+        get: (key: string) => Effect.sync(() => Option.fromUndefinedOr(kept.get(key))),
+        put: (key: string, value: unknown) => Effect.sync(() => void kept.set(key, value))
+      })
+      const presence = makePresence()
+      const having = { hash: gone, progress: 0.5, dlspeed: 1, eta: 10, state: "downloading" }
+      const before = home(two, takenOut, {}, presence)
+      yield* before.read("qbittorrent", [having])
+      yield* TestClock.adjust("5 minutes")
+      const after = home(["qbittorrent"], takenOut, {}, presence)
+      yield* after.tick
+      // Seen only before the other left: not enough, it may have been there.
+      expect(yield* after.read("qbittorrent")).toEqual([])
+      yield* TestClock.adjust("5 seconds")
+      expect(yield* after.read("qbittorrent", [having])).toEqual(["download.progress"])
+      yield* TestClock.adjust("5 seconds")
+      expect(yield* after.read("qbittorrent")).toEqual(["download.removed"])
     }))
 
   it.effect("never because its client is reached at another address: the one before may still have it", () =>
