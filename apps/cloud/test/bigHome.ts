@@ -13,7 +13,10 @@
  */
 import { LibraryImports, QueuePage } from "@quai/domain/integrations/arr.ts"
 import { settingsRead, slowRulesRead, stallRulesRead, strikesRead } from "@quai/domain/integrations/cleanuparr.ts"
-import { DownloadCleaner, DownloadCleanerSettings } from "@quai/domain/integrations/DownloadCleaner.ts"
+import {
+  CleanuparrDownloadCleaner,
+  DownloadCleanerSettings
+} from "@quai/domain/integrations/cleanuparrDownloadCleaner.ts"
 import { finishedTorrentsRead } from "@quai/domain/integrations/qbittorrent.ts"
 import { RadarrCalendar, RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { candidatesRead } from "@quai/domain/integrations/reclaimerr.ts"
@@ -223,7 +226,7 @@ export const bigHome = (factor: number | Copies) => {
     queueCleaner: decode(settingsRead.schema, raw("real/cleanuparr/queue-cleaner")),
     stallRules: decode(stallRulesRead.schema, raw("real/cleanuparr/stall-rules")),
     slowRules: decode(slowRulesRead.schema, raw("real/cleanuparr/slow-rules")),
-    downloadCleaner: new DownloadCleaner(decode(DownloadCleanerSettings, raw("cleanuparr/download-cleaner")))
+    downloadCleaner: new CleanuparrDownloadCleaner(decode(DownloadCleanerSettings, raw("cleanuparr/download-cleaner")))
   }
 }
 
