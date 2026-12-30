@@ -166,8 +166,6 @@ const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
       language: languageOf(device.language)
     })
 
-/** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
-/** The fixes an iPhone wants notified when a new one appears: its choice, else the defaults. */
 /**
  * The kinds of alert one iPhone is notified of: its choice; before it made one, each kind it had on
  * while alerts were per iPhone, else every kind but those it muted.
@@ -180,9 +178,11 @@ export const notifiedAlertKinds = (preferences: DevicePreferences): ReadonlyArra
   return alertKinds.filter((kind) => !muted.has(kind))
 }
 
+/** The fixes an iPhone wants notified when a new one appears: its choice, else the defaults. */
 export const notifiedFixKinds = (preferences: DevicePreferences): ReadonlyArray<FixKind> =>
   preferences.fixes ?? defaultNotifiedFixKinds
 
+/** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
 const notified = (
   devices: ReadonlyArray<DeviceDocument>,
   wants: (device: DeviceDocument) => boolean
@@ -224,7 +224,6 @@ const closing = (
   }
 }
 
-const decodeDevice = decodeDeviceDocument
 const decodePairing = Schema.decodeUnknownOption(PairingDocument)
 
 const toDevice = (device: DeviceDocument): Device => ({
@@ -337,11 +336,11 @@ export class Devices extends Context.Service<Devices, {
       const exclusive = <A, E>(effect: Effect.Effect<A, E>) => Semaphore.withPermits(lock, 1)(effect)
 
       const all = store.list("devices/").pipe(
-        Effect.map((docs) => docs.flatMap((document) => Option.toArray(decodeDevice(document.value)))),
+        Effect.map((docs) => docs.flatMap((document) => Option.toArray(decodeDeviceDocument(document.value)))),
         Effect.mapError(toOffline)
       )
       const one = (id: DeviceId) =>
-        store.get(deviceKey(id)).pipe(Effect.map(Option.flatMap(decodeDevice)), Effect.mapError(toOffline))
+        store.get(deviceKey(id)).pipe(Effect.map(Option.flatMap(decodeDeviceDocument)), Effect.mapError(toOffline))
       const save = (device: DeviceDocument) => Effect.mapError(store.put(deviceKey(device.id), device), toOffline)
       /** Applies `change` to one iPhone; nothing when it isn't paired (anymore). */
       const change = (id: DeviceId, update: (device: DeviceDocument) => DeviceDocument) =>

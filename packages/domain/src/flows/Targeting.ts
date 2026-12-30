@@ -9,6 +9,7 @@ import {
   type StepShow,
   stepShows
 } from "@quai/api"
+import type { Dismissed, PushTarget } from "../home/Devices.ts"
 import type { Activity, Push } from "./Engine.ts"
 import { takesButton, type Values } from "./Events.ts"
 import { ownId } from "./Owned.ts"
@@ -118,22 +119,10 @@ export type Delivery =
     readonly dismissAt: number
   }
 
-/** Where the activity was when an iPhone's user swiped it away. */
-interface Dismissed {
-  readonly stepIndex: number
-  readonly paused: boolean | null
-}
-
-/** The iPhone whose flow it is, as a push reaches it. */
-interface Target {
-  readonly pushToStartToken: string | null
-  /** The channel the activity's Live Activity started on here: none, it isn't on this iPhone's screen. */
-  readonly channel: string | null
-  /** Where the activity was when this iPhone's user swiped it away, if they did. */
-  readonly dismissed?: Dismissed | null
-  /** A Focus with Quai's filter is on. */
-  readonly quiet?: boolean
-}
+/** The iPhone whose flow it is, by what decides how a push reaches it. */
+type DeliveryTarget =
+  & Pick<PushTarget, "pushToStartToken" | "channel">
+  & Partial<Pick<PushTarget, "dismissed" | "quiet">>
 
 const none: Delivery = { _tag: "None" }
 
@@ -161,7 +150,7 @@ export const lastStepDone = (flow: Flow): ActivityContent => ({ step: flow.steps
  * Decides what an engine push becomes on the iPhone whose flow it is: a start, updates while
  * shown, the end with the flow's linger (none for a title deleted); nothing while it stays swiped away, or quiet for a start.
  */
-export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number): Delivery => {
+export const deliveryFor = (push: Push, flow: Flow, target: DeliveryTarget, now: number): Delivery => {
   const content = contentFor(flow, push.activity)
   const dismissed = target.dismissed ?? null
   const startToken = startsQuietly(flow, target) ? null : target.pushToStartToken
@@ -182,14 +171,14 @@ export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number)
  * A quiet iPhone starts no download Live Activity: it gets the ready notification instead. One
  * already on screen goes on to its end.
  */
-const startsQuietly = (flow: Flow, target: Target) => target.quiet === true && flow.subject === "media"
+const startsQuietly = (flow: Flow, target: DeliveryTarget) => target.quiet === true && flow.subject === "media"
 
 /**
  * Whether a download that ended ready becomes this iPhone's notification: no Live Activity of it is
  * on this iPhone to say so (quiet, no push-to-start token, Apple refused the start), and its user
  * didn't swipe one away. A Live Activity that started always gets its end: on its channel.
  */
-export const notifiesReady = (push: Push, flow: Flow, target: Target, delivery: Delivery): boolean =>
+export const notifiesReady = (push: Push, flow: Flow, target: DeliveryTarget, delivery: Delivery): boolean =>
   push._tag === "End" && delivery._tag === "None" && flow.subject === "media" &&
   push.activity.tone === "done" && push.activity.stepIndex === flow.steps.length - 1 &&
   (target.dismissed ?? null) === null
