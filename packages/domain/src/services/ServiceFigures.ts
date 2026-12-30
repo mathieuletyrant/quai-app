@@ -105,8 +105,8 @@ interface TileReads {
 }
 
 /** What one read's answer says on the tile. */
-const tileRead = <A, B>(read: Read<A>, says: (answer: A) => B | undefined): TileRead<B> => (reads) =>
-  Effect.map(reads.read(read), Option.flatMapNullishOr(says))
+const tileRead = <A, B>(read: Read<A>, toTile: (answer: A) => B | undefined): TileRead<B> => (reads) =>
+  Effect.map(reads.read(read), Option.flatMapNullishOr(toTile))
 
 const arrVersions = (service: ArrService): TileReads => ({
   version: tileRead(arrApis[service].versionRead, ({ version }) => plainVersion(version)),
@@ -136,9 +136,12 @@ const serviceTiles: Partial<Record<Service, TileReads>> = {
           reads.read(prowlarrIndexerStatusRead),
           Clock.currentTimeMillis
         ], { concurrency: "unbounded" })
-        return Option.map(indexers, (list) => {
-          const failures = indexerFailures({ indexers: list, statuses: Option.getOrUndefined(statuses) }, now)
-          return indexerFigures(list, failures._tag === "Read" ? failures.failures.length : undefined)
+        return Option.map(indexers, (prowlarrIndexers) => {
+          const failures = indexerFailures(
+            { indexers: prowlarrIndexers, statuses: Option.getOrUndefined(statuses) },
+            now
+          )
+          return indexerFigures(prowlarrIndexers, failures._tag === "Read" ? failures.failures.length : undefined)
         })
       })
   },
@@ -189,7 +192,7 @@ const serviceTiles: Partial<Record<Service, TileReads>> = {
   spotarr: { version: tileRead(spotarrStatusRead, ({ version }) => plainVersion(version)) }
 }
 
-const notSaid = () => Effect.succeed(Option.none<never>())
+const noAnswer = () => Effect.succeed(Option.none<never>())
 
 /** What a service's tile adds to whether it answers: its version, a later one, its figures, each when it said it. */
 export const readServiceTile = (id: InstanceId, reads: Reads) => {
@@ -197,9 +200,9 @@ export const readServiceTile = (id: InstanceId, reads: Reads) => {
   const tile = client === undefined ? serviceTiles[serviceOf(id)] : downloadClientTile(client)
   return Effect.map(
     Effect.all([
-      (tile?.version ?? notSaid)(reads),
-      (tile?.newVersion ?? notSaid)(reads),
-      (tile?.figures ?? notSaid)(reads)
+      (tile?.version ?? noAnswer)(reads),
+      (tile?.newVersion ?? noAnswer)(reads),
+      (tile?.figures ?? noAnswer)(reads)
     ], { concurrency: "unbounded" }),
     ([version, newVersion, figures]) => ({
       ...(Option.isSome(version) ? { version: version.value } : {}),

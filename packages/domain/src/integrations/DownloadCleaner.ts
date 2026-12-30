@@ -311,13 +311,13 @@ export class DownloadCleaner {
     return torrents.flatMap((torrent): ReadonlyArray<SeedCleanup<T>> => {
       if (torrent.progress < 1 || torrent.state === pausedByHand || this.ignores(torrent, client.service)) return []
       const rule = cleaningRule(clientSettings.seedingRules, torrent)
-      const when = rule && whenTaken(rule, torrent, now)
-      if (rule === undefined || when === undefined) return []
+      const cleanupMoment = rule && whenTaken(rule, torrent, now)
+      if (rule === undefined || cleanupMoment === undefined) return []
       return [{
         torrent,
         rule,
-        ...when,
-        at: when.at === undefined ? undefined : firstRun(when.at),
+        ...cleanupMoment,
+        at: cleanupMoment.at === undefined ? undefined : firstRun(cleanupMoment.at),
         freesFiles: rule.action === "Delete" && rule.deleteSourceFiles
       }]
     })
