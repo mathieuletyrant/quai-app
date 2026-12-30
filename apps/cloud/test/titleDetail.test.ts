@@ -149,11 +149,15 @@ describe("GET /api/library/:id", () => {
         ...movie,
         collection: collections[movie.id] ?? null
       }))
-      const { api } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": { json: movies } }) })
+      const answer = answering({ "radarr GET /api/v3/movie": { json: movies } })
+      const { api } = yield* phoneOn({ answer, reads: `${appReads.titleFiles},${appReads.collections}` })
       const named = (id: string) => Effect.map(api.title({ params: { id } }), (title) => title.collection)
       expect(yield* named("movie:12")).toEqual({ id: 726871, name: "Dune Collection" })
       expect(yield* named("movie:48")).toBeUndefined()
       expect(yield* named("movie:51")).toBeUndefined()
+      // An app from before reads its page without it.
+      const { api: older } = yield* phoneOn({ answer })
+      expect("collection" in (yield* older.title({ params: { id: "movie:12" } }))).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie Radarr waits for: no file to read, Search now offered", () =>

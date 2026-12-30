@@ -27,7 +27,8 @@ export const appReadsHeader = "x-quai-reads"
  * an app that says it asks `read=now` when its Library is pulled; one from before can't. The Usenet download clients (`usenetClients`): SABnzbd and NZBGet,
  * added after rTorrent. A service's container (`restart`), on its state: an app from before reads a state's fields strictly too.
  * The machine's temperature (`machineTemperature`), in the Machine tile's answer. The files of a title's page
- * (`titleFiles`): their names, and that an interactive search can replace them.
+ * (`titleFiles`): their names, and that an interactive search can replace them. A movie's
+ * collection (`collections`), on its page and in its title info.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -44,7 +45,8 @@ export const appReads = {
   usenetClients: "usenetClients",
   machineTemperature: "machineTemperature",
   restart: "restart",
-  titleFiles: "titleFiles"
+  titleFiles: "titleFiles",
+  collections: "collections"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */

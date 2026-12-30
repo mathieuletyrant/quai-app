@@ -80,12 +80,10 @@ struct CollectionTile: View {
     var body: some View {
         if !hidden {
             NavigationLink(value: DiscoverPage.collection(collection, read: read)) {
-                VStack(alignment: .leading, spacing: 14) {
+                Card {
                     heading
                     posters
                 }
-                .padding(16)
-                .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
                 .accessibilityElement(children: .combine)
             }
@@ -201,7 +199,7 @@ struct CollectionView: View {
     private var picked: [SearchResult] { picks?.picked ?? [] }
     private var hasMissing: Bool { picks?.missing.isEmpty == false }
     private var needsSettings: Bool { !requests && hasMissing }
-    private var canSend: Bool { !picked.isEmpty && !sending.isWaiting && (requests || form?.isLoaded == true) }
+    private var canSend: Bool { !picked.isEmpty && !sending.isWaiting && (requests || form != nil) }
 
     var body: some View {
         ScrollView {
@@ -252,7 +250,7 @@ struct CollectionView: View {
     }
 
     @ViewBuilder private var settings: some View {
-        if let form = Binding($form), form.wrappedValue.isLoaded {
+        if let form = Binding($form) {
             AddMonitorAndSearch(form: form)
             AddServiceSettings(form: form)
         } else if let formError {
@@ -275,7 +273,7 @@ struct CollectionView: View {
     }
 
     private var sendLabel: String {
-        if picked.isEmpty { return requests ? String(localized: "Request") : String(localized: "Add") }
+        if picked.isEmpty { return RequestButton.request.label(requests: requests) }
         return requests ? String(localized: "Request \(picked.count) movies") : String(localized: "Add \(picked.count) movies")
     }
 

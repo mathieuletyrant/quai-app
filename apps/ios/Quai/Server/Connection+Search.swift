@@ -65,9 +65,8 @@ extension Connection {
         // Read once, behind, however it ends: the movies already say where they stand.
         defer {
             Task {
-                async let library: Void = loadLibrary()
-                async let requests: Void = loadRequests()
-                _ = await (library, requests)
+                await loadLibrary()
+                if choice == nil { await loadRequests() }
             }
         }
         var refused: [String] = []
@@ -83,7 +82,7 @@ extension Connection {
                 throw error
             } catch {
                 refused.append("\(movie.title) · \(error.quaiMessage)")
-                if error.isConnectionFailure { break }
+                if error.isServerFailure { break }
             }
         }
         if !refused.isEmpty { throw ConnectionError.refused(refused.joined(separator: "\n")) }

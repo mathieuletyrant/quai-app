@@ -216,7 +216,7 @@ describe("the demo home", () => {
             HttpClientRequest.setHeader(
               signed,
               appReadsHeader,
-              `${appReads.restart},${appReads.titleFiles}`
+              [appReads.restart, appReads.titleFiles, appReads.collections].join()
             )
         }))
       )
@@ -325,7 +325,14 @@ describe("the demo home", () => {
         Effect.provide(
           HttpApiMiddleware.layerClient(
             DeviceAuth,
-            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+            ({ request, next }) =>
+              next(
+                HttpClientRequest.setHeader(
+                  HttpClientRequest.bearerToken(request, token),
+                  appReadsHeader,
+                  appReads.collections
+                )
+              )
           )
         )
       )

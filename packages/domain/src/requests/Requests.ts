@@ -94,8 +94,16 @@ export class Requests extends Context.Service<Requests, {
    * is requested. Each service that doesn't answer adds nothing.
    */
   readonly search: (query: string) => Effect.Effect<SearchResults, HomeOffline>
-  /** The titles waiting for approval in Seerr, by `waitingKey`, as last worked out: none without Seerr. */
-  readonly requested: Effect.Effect<ReadonlySet<string>, HomeOffline>
+  /**
+   * Places titles Seerr lists: the library's and the requests waiting, as they are now. Of one `kind`, only its
+   * library service is asked.
+   */
+  readonly placing: (
+    kind?: TitleKind
+  ) => Effect.Effect<
+    <Title extends SearchResult & { readonly tmdbId: number }>(title: Title) => Title,
+    HomeOffline
+  >
   readonly seasons: (tmdbId: string) => Effect.Effect<SeriesSeasons, RequestError>
   readonly users: Effect.Effect<SeerrUsers, HomeOffline>
   /** A title's info, with where it streams in `region` (the iPhone's). */
@@ -204,6 +212,13 @@ export class Requests extends Context.Service<Requests, {
         )
       })
 
+      const placing = (kind?: TitleKind) =>
+        Effect.map(
+          Effect.all([heldInLibrary(reads, kind), requested], { concurrency: "unbounded" }),
+          ([{ held }, asked]) => <Title extends SearchResult & { readonly tmdbId: number }>(title: Title): Title =>
+            placed(title, held, asked)
+        )
+
       const users = Effect.gen(function*(): Effect.fn.Return<SeerrUsers, HomeOffline> {
         const status = yield* searchable
         if (status !== "ok") return { items: [], status }
@@ -242,7 +257,7 @@ export class Requests extends Context.Service<Requests, {
             yield* hub.refresh("seerr")
           })),
 
-        requested,
+        placing,
         search: (raw) =>
           Effect.gen(function*() {
             const services = yield* reads.services
@@ -290,12 +305,11 @@ export class Requests extends Context.Service<Requests, {
         collection: (raw) =>
           Effect.gen(function*() {
             const id = yield* tmdbIdOf(raw)
-            const [read, { held }, asked] = yield* Effect.all([
+            const [read, place] = yield* Effect.all([
               Effect.flatMap(seerr.collection(id), answered),
-              heldInLibrary(reads, "movie"),
-              requested
+              placing("movie")
             ], { concurrency: "unbounded" })
-            const titles = read.titles.map((title) => placed(title, held, asked))
+            const titles = read.titles.map(place)
             remember(titles)
             return { id, name: read.name, titles }
           }),

@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Requests } from "../requests/Requests.ts"
 import { Suggestions } from "../suggestions/Suggestions.ts"
+import { AppReads, readableCollection } from "./AppReads.ts"
 
 /** Seerr for the app: `/api/requests`, `/api/search` and For you (`/api/suggestions`), behind the iPhone's token. */
 export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handlers) =>
@@ -24,7 +25,10 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
       .handle("users", () => requests.users)
       .handle("search", ({ query }) => requests.search(query.query))
       .handle("seasons", ({ params }) => requests.seasons(params.tmdbId))
-      .handle("titleInfo", ({ params, query }) => requests.info(params.kind, params.tmdbId, query.region))
+      .handle("titleInfo", ({ params, query }) =>
+        Effect.gen(function*() {
+          return readableCollection(yield* AppReads, yield* requests.info(params.kind, params.tmdbId, query.region))
+        }))
       .handle("person", ({ params }) => requests.person(params.id))
       .handle("collection", ({ params }) => requests.collection(params.id))
       .handle(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { searchResults } from "@quai/domain/integrations/seerr.ts"
 import {
   collectionTitles,
@@ -161,7 +161,7 @@ describe("a person's page, read from Seerr", () => {
 
 describe("title info and person routes", () => {
   const iphone = { name: "iPhone de Julie", apnsEnvironment: "development" as const }
-  const setUp = (options: FakeHomeOptions) =>
+  const setUp = ({ reads = appReads.collections, ...options }: FakeHomeOptions & { readonly reads?: string }) =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
       const home = yield* makeFakeHome(options)
@@ -172,8 +172,13 @@ describe("title info and person routes", () => {
         payload: { ...iphone, code: qr.code }
       })
       const api = yield* HttpApiTest.groups(QuaiApi, ["requests"]).pipe(
-        Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-          next(HttpClientRequest.bearerToken(request, token))))
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) =>
+              next(HttpClientRequest.setHeader(HttpClientRequest.bearerToken(request, token), appReadsHeader, reads))
+          )
+        )
       )
       return { home, api: api.requests }
     })
@@ -193,6 +198,7 @@ describe("title info and person routes", () => {
       const { api, home } = yield* setUp({ services, answer: seerr() })
       const info = yield* api.titleInfo({ params: { kind: "movie", tmdbId: "438631" }, query: { region: "fr" } })
       expect(info.cast).toHaveLength(4)
+      expect(info.collection).toEqual({ id: 726871, name: "Dune Collection" })
       expect(info.streaming.map((service) => service.name)).toEqual(["Netflix", "Max"])
       expect(info.trailerUrl).toBe("https://www.youtube.com/watch?v=n9xhJrPXop4")
       expect(info.recommendations.map((title) => title.tmdbId)).toEqual([693134, 329865, 1225914])
@@ -207,6 +213,14 @@ describe("title info and person routes", () => {
       expect(info.recommendations).toEqual([])
       expect(info.streaming).toEqual([])
       expect(info.trailerUrl).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before collections reads a movie's info without it", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({ services, answer: seerr(), reads: appReads.titleFiles })
+      const info = yield* api.titleInfo({ params: { kind: "movie", tmdbId: "438631" }, query: {} })
+      expect("collection" in info).toBe(false)
+      expect(info.cast).toHaveLength(4)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a person's page with their filmography", () =>

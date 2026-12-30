@@ -10,9 +10,10 @@ struct BearerMiddleware: ClientMiddleware {
     /// The server's `appReadsHeader`, and what this app reads: the download clients after qBittorrent,
     /// the media servers after Jellyfin, the VPN (Gluetun, the VPN down alert and its button), the subtitles (Bazarr),
     /// Silo, the No webhook alert, Maintainerr, Downloaded (a flow's event), Spotarr, a service's container (Restart),
-    /// the machine's temperature, the files of a title's page (their names, and that they can be replaced); and that its Library's pull says so (`libraryPull`).
+    /// the machine's temperature, the files of a title's page (their names, and that they can be replaced),
+    /// a movie's collection; and that its Library's pull says so (`libraryPull`).
     static let readsHeader = "x-quai-reads"
-    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded,flowFollows,spotarr,libraryPull,usenetClients,restart,machineTemperature,titleFiles"
+    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded,flowFollows,spotarr,libraryPull,usenetClients,restart,machineTemperature,titleFiles,collections"
 
     /// The language the app is shown in ("fr"): the iPhone's, or the one chosen for Quai in its Settings. Quai Home
     /// writes its answers in it, and its notifications once told (`Connection.reportDevice`).

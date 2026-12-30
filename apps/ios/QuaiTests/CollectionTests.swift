@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 @testable import Quai
 
@@ -66,5 +68,71 @@ struct CollectionTests {
 
     @Test func nothingIsMissingFromACollectionAllThere() {
         #expect(CollectionPicks(collection([movie(1, .available), movie(2, .requested)])).missing.isEmpty)
+    }
+}
+
+/// The missing movies of a collection sent one after the other.
+@MainActor struct CollectionSendTests {
+    /// Refuses the sends numbered in `refusals`, takes the others.
+    private final class Home: ClientTransport, @unchecked Sendable {
+        var refusals: [Int: (status: HTTPResponse.Status, body: String)] = [:]
+        var sends: [String] = []
+
+        func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            let json: HTTPFields = [.contentType: "application/json"]
+            guard operationID == "createRequest" || operationID == "addTitle" else {
+                return (HTTPResponse(status: .badGateway, headerFields: json), HTTPBody("{}"))
+            }
+            sends.append(operationID)
+            if let refusal = refusals[sends.count] {
+                return (HTTPResponse(status: refusal.status, headerFields: json), HTTPBody(refusal.body))
+            }
+            let answer = operationID == "addTitle" ? #"{"id":"movie:1"}"# : #"{"status":"approved"}"#
+            return (HTTPResponse(status: .ok, headerFields: json), HTTPBody(answer))
+        }
+    }
+
+    private let home = Home()
+    private let movies = (1...3).map { SearchResult(kind: .movie, tmdbId: $0, title: "Movie \($0)", state: .requestable) }
+
+    private func paired() -> Connection {
+        let session = ServerSession(token: "julie", urls: [URL(string: "http://quai")!])
+        let client = Client(serverURL: session.urls[0], transport: home, middlewares: [QuaiErrorsMiddleware()])
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        return Connection(session: session, client: client, lastReadRoot: root)
+    }
+
+    @Test func requestsOrAddsEachMovieAsAsked() async throws {
+        var done: [Int?] = []
+        try await paired().send(movies, adding: nil) { done.append($0.tmdbId) }
+        #expect(home.sends == ["createRequest", "createRequest", "createRequest"])
+        #expect(done == [1, 2, 3])
+        home.sends = []
+        try await paired().send(movies, adding: AddChoice()) { _ in }
+        #expect(home.sends == ["addTitle", "addTitle", "addTitle"])
+    }
+
+    @Test func oneRefusedDoesNotStopTheOthersAndSaysWhy() async {
+        home.refusals = [2: (.badGateway, #"{"_tag":"RequestFailed","message":"Quota reached"}"#)]
+        var done: [Int?] = []
+        await #expect(throws: ConnectionError.refused("Movie 2 · Quota reached")) {
+            try await paired().send(movies, adding: nil) { done.append($0.tmdbId) }
+        }
+        #expect(done == [1, 3])
+    }
+
+    /// The home gone after a refusal: the others aren't tried, and what was refused before is still said.
+    @Test func theHomeGoneStopsThere() async throws {
+        home.refusals = [
+            1: (.badGateway, #"{"_tag":"RequestFailed","message":"Quota reached"}"#),
+            2: (.serviceUnavailable, #"{"_tag":"HomeOffline"}"#),
+        ]
+        var done: [Int?] = []
+        let offline = try #require(ConnectionError.homeOffline.errorDescription)
+        await #expect(throws: ConnectionError.refused("Movie 1 · Quota reached\nMovie 2 · \(offline)")) {
+            try await paired().send(movies, adding: nil) { done.append($0.tmdbId) }
+        }
+        #expect(home.sends.count == 2)
+        #expect(done.isEmpty)
     }
 }
