@@ -3,7 +3,7 @@ import { defaultFixSettings, DeviceAuth, type DeviceId, inLanguage, QuaiApi } fr
 import { noSourceAfterMs, noSourceForMs } from "@quai/domain/fixes/Detected.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
-import { plannedDeletionFixes, plannedPoster, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
+import { plannedDeletionFixes, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { blockedEpisodes, episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import { fixSettingsKey } from "@quai/domain/fixes/settings.ts"
 import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
@@ -396,22 +396,22 @@ describe("To fix rules", () => {
     const [up] = decode(CandidatePage, "reclaimerr/candidates.json").items
     const movies = Schema.decodeUnknownSync(RadarrMovies)(moviesWithCandidates())
     const unknownId = { ...up!, tmdb_id: null }
-    expect(plannedPoster(plan(unknownId), { movies })).toBe(upPoster)
+    expect(plannedTitle(plan(unknownId), { movies })?.posterUrl).toBe(upPoster)
     // Another year, or two movies of that name: not this one.
-    expect(plannedPoster(plan({ ...unknownId, year: 1980 }), { movies })).toBeUndefined()
+    expect(plannedTitle(plan({ ...unknownId, year: 1980 }), { movies })?.posterUrl).toBeUndefined()
     const twice = Schema.decodeUnknownSync(RadarrMovies)([...moviesWithCandidates(), {
       ...(moviesWithCandidates().find((movie) => (movie as { title: string }).title === "Up") as object),
       id: 999,
       tmdbId: 1
     }])
-    expect(plannedPoster(plan(unknownId), { movies: twice })).toBeUndefined()
+    expect(plannedTitle(plan(unknownId), { movies: twice })?.posterUrl).toBeUndefined()
     // A movie is never matched with a series, and nothing listed means no poster.
     expect(
-      plannedPoster(plan(unknownId), {
+      plannedTitle(plan(unknownId), {
         series: Schema.decodeUnknownSync(SonarrSeries)(fixture("sonarr/series.json"))
-      })
+      })?.posterUrl
     ).toBeUndefined()
-    expect(plannedPoster(plan(up!), {})).toBeUndefined()
+    expect(plannedTitle(plan(up!), {})?.posterUrl).toBeUndefined()
   })
 
   it("scheduled deletion: a series takes its poster from Sonarr, by TMDB id", () => {
@@ -431,11 +431,11 @@ describe("To fix rules", () => {
         images: [{ coverType: "poster", remoteUrl: lostPoster }]
       }
     ])
-    expect(plannedPoster(plan(lost), { series })).toBe(lostPoster)
-    expect(plannedPoster(plan({ ...lost, tmdb_id: null }), { series })).toBe(lostPoster)
+    expect(plannedTitle(plan(lost), { series })?.posterUrl).toBe(lostPoster)
+    expect(plannedTitle(plan({ ...lost, tmdb_id: null }), { series })?.posterUrl).toBe(lostPoster)
     // The page its row opens: the whole series, even when a season goes.
-    expect(plannedTitle(plan(lost), { series })).toBe("series:30")
-    expect(plannedTitle(plan({ ...lost, scope: "season", season_number: 2 }), { series })).toBe("series:30")
+    expect(plannedTitle(plan(lost), { series })?.libraryId).toBe("series:30")
+    expect(plannedTitle(plan({ ...lost, scope: "season", season_number: 2 }), { series })?.libraryId).toBe("series:30")
   })
 
   it("scheduled deletion: the Radarr movie it is, the title its row opens; none when it isn't found", () => {
@@ -443,8 +443,8 @@ describe("To fix rules", () => {
     const movies = Schema.decodeUnknownSync(RadarrMovies)(moviesWithCandidates())
     const [up] = candidates
     const radarrUp = movies.find((movie) => movie.title === "Up")!
-    expect(plannedTitle(plan(up!), { movies })).toBe(`movie:${radarrUp.id}`)
-    expect(plannedTitle(plan(up!), {})).toBeUndefined()
+    expect(plannedTitle(plan(up!), { movies })?.libraryId).toBe(`movie:${radarrUp.id}`)
+    expect(plannedTitle(plan(up!), {})?.libraryId).toBeUndefined()
     const deletions = plannedDeletionFixes(plannedDeletions(candidates, undefined), { movies })
     expect(deletions.find((detected) => detected.fix.id === "deletion-42")?.target).toMatchObject({
       libraryId: `movie:${radarrUp.id}`

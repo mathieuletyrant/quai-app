@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type Planned, plannedTitleKey } from "@quai/domain/fixes/PlannedDeletion.ts"
+import { type Planned, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { epochSeconds, type LibraryImports, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
 import type { SeedCleanup } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
@@ -206,14 +206,16 @@ const planned = (candidate: Candidate): Planned =>
 
 describe("the title a Reclaimerr deletion takes", () => {
   it("a movie version is the Radarr movie only when it weighs the same", () => {
-    expect(plannedTitleKey(planned(runner()), { movies: radarrMovie() })).toBe("movie:55")
-    expect(plannedTitleKey(planned(runner()), { movies: radarrMovie({ sizeOnDisk: 2 * 7268360548 }) }))
+    expect(plannedTitle(planned(runner()), { movies: radarrMovie() })?.deletedWhole).toBe("movie:55")
+    expect(plannedTitle(planned(runner()), { movies: radarrMovie({ sizeOnDisk: 2 * 7268360548 }) })?.deletedWhole)
       .toBeUndefined()
-    expect(plannedTitleKey(planned({ ...runner(), scope: "movie" }), { movies: radarrMovie({ sizeOnDisk: 1 }) }))
+    expect(
+      plannedTitle(planned({ ...runner(), scope: "movie" }), { movies: radarrMovie({ sizeOnDisk: 1 }) })?.deletedWhole
+    )
       .toBe("movie:55")
-    expect(plannedTitleKey(planned({ ...runner(), delete_operation: "move" }), { movies: radarrMovie() }))
+    expect(plannedTitle(planned({ ...runner(), delete_operation: "move" }), { movies: radarrMovie() })?.deletedWhole)
       .toBeUndefined()
-    expect(plannedTitleKey(planned(runner()), {})).toBeUndefined()
+    expect(plannedTitle(planned(runner()), {})?.deletedWhole).toBeUndefined()
   })
 
   it("a season, or the whole series; an episode is only part of it", () => {
@@ -224,9 +226,9 @@ describe("the title a Reclaimerr deletion takes", () => {
       tvdbId: 1,
       tmdbId: vampire.tmdb_id
     }])
-    expect(plannedTitleKey(planned(vampire), { series })).toBe(`series:12:s${vampire.season_number}`)
-    expect(plannedTitleKey(planned({ ...vampire, scope: "series" }), { series })).toBe("series:12")
-    expect(plannedTitleKey(planned({ ...vampire, scope: "episode" }), { series })).toBeUndefined()
+    expect(plannedTitle(planned(vampire), { series })?.deletedWhole).toBe(`series:12:s${vampire.season_number}`)
+    expect(plannedTitle(planned({ ...vampire, scope: "series" }), { series })?.deletedWhole).toBe("series:12")
+    expect(plannedTitle(planned({ ...vampire, scope: "episode" }), { series })?.deletedWhole).toBeUndefined()
   })
 })
 

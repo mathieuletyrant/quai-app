@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { appReads, appReadsHeader, DeviceAuth, QuaiApi } from "@quai/api"
-import { plannedDeletionFixes, plannedTitleKey } from "@quai/domain/fixes/PlannedDeletion.ts"
+import { plannedDeletionFixes, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
 import {
   type CollectionReading,
@@ -112,10 +112,16 @@ describe("Maintainerr's planned deletions", () => {
       tvdbId: 371980,
       tmdbId: 95396
     }])
-    expect(planned.map((entry) => plannedTitleKey(entry, { series }))).toEqual(["series:12:s1", "series:12:s2"])
+    expect(planned.map((entry) => plannedTitle(entry, { series })?.deletedWhole)).toEqual([
+      "series:12:s1",
+      "series:12:s2"
+    ])
     // No TMDB id on the season: its series is found by its title all the same.
     const unnumbered = planned.map((entry) => ({ ...entry, tmdbId: undefined }))
-    expect(unnumbered.map((entry) => plannedTitleKey(entry, { series }))).toEqual(["series:12:s1", "series:12:s2"])
+    expect(unnumbered.map((entry) => plannedTitle(entry, { series })?.deletedWhole)).toEqual([
+      "series:12:s1",
+      "series:12:s2"
+    ])
     expect(plannedDeletionFixes(unnumbered, { series }).map((detected) => [detected.fix.title, detected.target]))
       .toMatchObject([["Severance S01", { libraryId: "series:12" }], ["Severance S02", { libraryId: "series:12" }]])
     expect(plannedDeletionFixes(planned, { series }).map((detected) => [detected.fix.id, detected.target])).toEqual([

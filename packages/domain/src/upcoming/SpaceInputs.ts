@@ -1,5 +1,5 @@
 import { Array as Arr } from "effect"
-import { type Planned, plannedFixId, plannedTitleKey } from "../fixes/PlannedDeletion.ts"
+import { type Planned, plannedFixId, plannedTitle } from "../fixes/PlannedDeletion.ts"
 import { type LibraryImports, seasonOfRelease } from "../integrations/arr.ts"
 import type { SeedCleanup } from "../integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
@@ -193,7 +193,7 @@ export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
     deletions: reads.planned.map((planned) => ({
       id: plannedFixId(planned),
       title: planned.title,
-      key: plannedTitleKey(planned, sources),
+      key: plannedTitle(planned, sources)?.deletedWhole,
       at: dueAt(planned.deletesAt, reads.now) * 1000,
       sizeBytes: planned.sizeBytes
     })),
