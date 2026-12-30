@@ -165,8 +165,8 @@ export type WebAddressField = typeof WebAddressField.Type
  */
 export const InstanceSettings = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
-  /** GLOSSARY: Files on another server. */
-  filesOnAnotherServer: Schema.Boolean
+  /** GLOSSARY: Files on another server. Absent for a client that seeds nothing: no space is counted of its files. */
+  filesOnAnotherServer: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "InstanceSettings" })
 export type InstanceSettings = typeof InstanceSettings.Type
 

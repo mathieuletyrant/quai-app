@@ -48,6 +48,8 @@ export interface ClientInstance extends DownloadClient {
   readonly address: string | undefined
   /** As the app tells it from the others (`toldApart`). */
   readonly instance: ServiceInstance | undefined
+  /** " · Seedbox", after what the journal says was done in it; nothing for one its service's name says. */
+  readonly journaled: string
   /** The home's only instance of its service. */
   readonly alone: boolean
 }
@@ -98,26 +100,31 @@ export const downloadClientOf = (id: InstanceId): DownloadClient | undefined =>
  */
 export const downloadClientsOf = (home: HomeInstances): ReadonlyArray<ClientInstance> => {
   const reached = everyInstance.filter(({ id }) => home.services.includes(id))
-  return reached.map(({ client, id }): ClientInstance => ({
-    ...client,
-    id,
-    name: nameIn(home, id),
-    instance: toldApart(home, id),
-    filesOnAnotherServer: home.instances?.[id]?.filesOnAnotherServer === true,
-    address: home.instances?.[id]?.address,
-    alone: reached.filter((other) => other.client.service === client.service).length === 1
-  }))
+  return reached.map(({ client, id }): ClientInstance => {
+    const instance = toldApart(home, id)
+    return {
+      ...client,
+      id,
+      name: nameIn(home, id),
+      instance,
+      journaled: instance === undefined ? "" : ` · ${instance.name}`,
+      filesOnAnotherServer: home.instances?.[id]?.filesOnAnotherServer === true,
+      address: home.instances?.[id]?.address,
+      alone: reached.filter((other) => other.client.service === client.service).length === 1
+    }
+  })
 }
 
-/** These clients' names, when one of them is an instance (GLOSSARY) its service's name doesn't say; undefined otherwise. */
-export const namesToldApart = (
-  clients: ReadonlyArray<Pick<ClientInstance, "instance" | "name">>
-): ReadonlyArray<string> | undefined =>
-  clients.some((client) => client.instance !== undefined) ? clients.map((client) => client.name) : undefined
-
-/** " · Seedbox", after what the journal says was done in a client; nothing for one its service's name says. */
-export const inInstance = (client: Pick<ClientInstance, "instance" | "name">) =>
-  client.instance === undefined ? "" : ` · ${client.name}`
+/**
+ * The clients that didn't answer, as the app is told them: each service once, and their names when one of
+ * them is an instance (GLOSSARY) its service's name doesn't say.
+ */
+export const notAnswering = <C extends ClientInstance>(silent: ReadonlyArray<C>) => ({
+  unavailable: [...new Set(silent.map((client): C["service"] => client.service))],
+  ...(silent.some((client) => client.instance !== undefined)
+    ? { unavailableNames: silent.map((client) => client.name) }
+    : {})
+})
 
 /** A client that seeds the torrents it finished: every one but Usenet's. */
 export type SeedingClient = ClientInstance & Required<Pick<DownloadClient, "seeding">> & {

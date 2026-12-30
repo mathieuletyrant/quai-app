@@ -6,7 +6,6 @@ import {
   dockerLine,
   groupedServices,
   nextInstances,
-  seeds,
   serviceGroups,
   setupName,
   variableOf
@@ -98,10 +97,6 @@ describe("Docker's line on the Services page", () => {
 })
 
 describe("a download client's instances", () => {
-  it("where its files are is asked of those that seed alone", () => {
-    expect((["qbittorrent", "rtorrent", "sabnzbd", "nzbget"] as const).map(seeds)).toEqual([true, true, false, false])
-  })
-
   const setup = (id: InstanceId, changed: Partial<ServiceSetup> = {}): ServiceSetup => ({
     service: serviceOf(id) as HomeProtocol.HomeService,
     id,

@@ -11,6 +11,7 @@ import {
   isLaterInstance,
   longestInstanceName,
   say,
+  SeedingClientService,
   type ServiceInput,
   serviceOf,
   type ServiceSetup,
@@ -151,7 +152,7 @@ const instanceOf = (saved: SavedService | undefined): EnvironmentInstance => ({
 })
 
 /** The service may have several instances: a download client's have a name and say where their files are. */
-const hasInstances = (service: HomeProtocol.HomeService) => instanceIdsOf(service).length > 1
+const hasInstances = (id: InstanceId) => instanceIdsOf(serviceOf(id)).length > 1
 
 /** An instance's name and where its files are, as the Services page sends them; Quai's own name is none, and what the environment sets is left out. */
 const instanceToSave = (
@@ -235,23 +236,13 @@ const withoutConnection = (all: Saved, id: InstanceId): Saved => {
 /** An address as it tells two instances of a service apart. */
 const addressKey = (id: InstanceId, url: string) => `${serviceOf(id)} ${plainAddress(url) ?? url}`
 
-/** Every instance's endpoint, each worked out by `at`. */
-const endpointsOf = (at: (id: InstanceId) => ServiceEndpoint | LoginEndpoint | null): Endpoints => {
-  const first = Object.fromEntries(HomeProtocol.HomeService.literals.map((service) => [service, at(service)]))
-  const later = instanceIds.filter(isLaterInstance).flatMap((id) => {
-    const endpoint = at(id)
-    return endpoint === null ? [] : [[id, endpoint]]
-  })
-  return { ...first, laterInstances: Object.fromEntries(later) } as unknown as Endpoints
-}
-
 /** What tells each download client's instance reached from the others: its name, where its files are, its address. */
 const instancesOf = (
   endpoints: Endpoints,
   settingsOf: (id: InstanceId) => EnvironmentInstance
 ): Partial<Record<InstanceId, InstanceInfo>> =>
   Object.fromEntries(
-    configuredServices(endpoints).filter((id) => hasInstances(serviceOf(id))).map((id) => {
+    configuredServices(endpoints).filter((id) => hasInstances(id)).map((id) => {
       const address = plainAddress(endpointAt(endpoints, id)!.url)
       return [id, { ...settingsOf(id), ...(address === undefined ? {} : { address }) }]
     })
@@ -315,7 +306,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
       const environmentAddresses = new Set(
         instanceIds.flatMap((id) => {
           const endpoint = endpointAt(config, id)
-          return endpoint === null || !hasInstances(serviceOf(id)) ? [] : [addressKey(id, endpoint.url)]
+          return endpoint === null || !hasInstances(id) ? [] : [addressKey(id, endpoint.url)]
         })
       )
       const reachedAt = (id: InstanceId, all: Saved): ServiceEndpoint | LoginEndpoint | null => {
@@ -326,7 +317,15 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         return saved !== null && environmentAddresses.has(addressKey(id, saved.url)) ? null : saved
       }
 
-      const endpoints = (all: Saved): Endpoints => endpointsOf((id) => reachedAt(id, all))
+      const endpoints = (all: Saved): Endpoints => {
+        const reached = instanceIds.map((id) => [id, reachedAt(id, all)] as const)
+        return {
+          ...Object.fromEntries(reached.filter(([id]) => !isLaterInstance(id))),
+          laterInstances: Object.fromEntries(
+            reached.filter(([id, endpoint]) => isLaterInstance(id) && endpoint !== null)
+          )
+        } as unknown as Endpoints
+      }
 
       /** An instance's name and where its files are: the environment's, each winning over the saved one. */
       const instanceSetupOf = (id: InstanceId, all: Saved): EnvironmentInstance => ({
@@ -418,10 +417,13 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         id: InstanceId,
         all: Saved
       ): Pick<ServiceSetup, "instance" | "instanceFromEnvironment"> => {
-        if (!hasInstances(serviceOf(id))) return { instanceFromEnvironment: [] }
+        if (!hasInstances(id)) return { instanceFromEnvironment: [] }
         const { filesOnAnotherServer = false, name } = instanceSetupOf(id, all)
         return {
-          instance: { ...(name === undefined ? {} : { name }), filesOnAnotherServer },
+          instance: {
+            ...(name === undefined ? {} : { name }),
+            ...(Schema.is(SeedingClientService)(serviceOf(id)) ? { filesOnAnotherServer } : {})
+          },
           instanceFromEnvironment: instanceFromEnvironment(id)
         }
       }
@@ -466,6 +468,20 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         }
       }
 
+      /** Saves an instance: its connection, and what tells it from the others, `connection`'s own when the page sent none. */
+      const saveInstance = (id: InstanceId, all: Saved, connection: SavedService, input?: InstanceSettings) =>
+        Effect.gen(function*() {
+          const named = input === undefined
+            ? instanceOf(connection)
+            : instanceToSave(id, input, instanceFromEnvironment(id))
+          if (named instanceof InvalidService) return yield* named
+          const { filesOnAnotherServer: _files, name: _name, ...rest } = connection
+          const next = { ...rest, ...named }
+          const conflict = hasInstances(id) ? taken(id, all, next) : undefined
+          if (conflict !== undefined) return yield* conflict
+          yield* update(id, (current) => ({ ...current, [id]: next }))
+        })
+
       return {
         current: Effect.map(Ref.get(saved), endpoints),
         accessHeaders: Effect.map(Ref.get(saved), accessHeaders),
@@ -483,31 +499,17 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
             const all = yield* Ref.get(saved)
             const next = merged(serviceOf(id), input, all[id])
             if (next instanceof InvalidService) return yield* next
-            const named = input.instance === undefined || !hasInstances(serviceOf(id))
-              ? instanceOf(next)
-              : instanceToSave(id, input.instance, instanceFromEnvironment(id))
-            if (named instanceof InvalidService) return yield* named
-            const { filesOnAnotherServer: _files, name: _name, ...connection } = next
-            const instance = { ...connection, ...named }
-            const conflict = hasInstances(serviceOf(id)) ? taken(id, all, instance) : undefined
-            if (conflict !== undefined) return yield* conflict
-            yield* update(id, (current) => ({ ...current, [id]: instance }))
+            yield* saveInstance(id, all, next, hasInstances(id) ? input.instance : undefined)
           }),
         saveInstance: (id, input) =>
           Effect.gen(function*() {
             const fromEnv = instanceFromEnvironment(id)
             if (fromEnv.length === instanceFields.length) return yield* setByEnvironment(id)
             const all = yield* Ref.get(saved)
-            if (!hasInstances(serviceOf(id)) || !configuredServices(endpoints(all)).includes(id)) {
+            if (!hasInstances(id) || !configuredServices(endpoints(all)).includes(id)) {
               return yield* new InvalidService({ message: say("serviceAuth.notConfigured") })
             }
-            const named = instanceToSave(id, input, fromEnv)
-            if (named instanceof InvalidService) return yield* named
-            const { filesOnAnotherServer: _files, name: _name, ...rest } = all[id] ?? {}
-            const next = { ...rest, ...named }
-            const conflict = taken(id, all, next)
-            if (conflict !== undefined) return yield* conflict
-            yield* update(id, (current) => ({ ...current, [id]: next }))
+            yield* saveInstance(id, all, all[id] ?? {}, input)
           }),
         saveWeb: (id, input) =>
           Effect.gen(function*() {

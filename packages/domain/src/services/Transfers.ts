@@ -23,13 +23,7 @@ import {
   type Transfer,
   unknownEta
 } from "../integrations/downloadClient.ts"
-import {
-  canRemove,
-  type ClientInstance,
-  downloadClientsOf,
-  inInstance,
-  namesToldApart
-} from "../integrations/downloadClients.ts"
+import { canRemove, type ClientInstance, downloadClientsOf, notAnswering } from "../integrations/downloadClients.ts"
 import { Journal } from "../journal/Journal.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
 import { removeWithFiles } from "../storage/TorrentRemoval.ts"
@@ -46,18 +40,6 @@ interface SilentInstances {
 const silentInstances = (said: Said): SilentInstances => ({ silent: silentClients(said).map((client) => client.id) })
 
 /**
- * The download clients that didn't answer: each service once, and their names when one of them is an
- * instance (GLOSSARY) its service's name doesn't say.
- */
-const silentOf = (said: Said) => {
-  const silent = silentClients(said)
-  return {
-    services: [...new Set(silent.map((client) => client.service))],
-    names: namesToldApart(silent)
-  }
-}
-
-/**
  * The download clients' speeds as one: those that answered added up, and the ones that didn't by
  * name. No speeds when none answered.
  */
@@ -65,8 +47,11 @@ export const transfersOf = (
   said: ReadonlyArray<readonly [ClientInstance, Option.Option<Transfer>]>
 ): TransfersRead => {
   const answered = said.flatMap(([, transfer]) => Option.toArray(transfer))
-  const { names, services } = silentOf(said)
-  const silent = { notAnswering: services, ...(names === undefined ? {} : { notAnsweringNames: names }) }
+  const { unavailable, unavailableNames } = notAnswering(silentClients(said))
+  const silent = {
+    notAnswering: unavailable,
+    ...(unavailableNames === undefined ? {} : { notAnsweringNames: unavailableNames })
+  }
   if (answered.length === 0) return silent
   return {
     speeds: {
@@ -125,16 +110,12 @@ export const torrentOf = (client: ClientInstance, torrent: ListedTorrent): Torre
  */
 export const torrentsOf = (
   said: ReadonlyArray<readonly [ClientInstance, Option.Option<ReadonlyArray<ListedTorrent>>]>
-): Torrents => {
-  const { names, services } = silentOf(said)
-  return {
-    torrents: said.flatMap(([client, torrents]) =>
-      Option.getOrElse(torrents, () => []).map((torrent) => torrentOf(client, torrent))
-    ),
-    unavailable: services,
-    ...(names === undefined ? {} : { unavailableNames: names })
-  }
-}
+): Torrents => ({
+  torrents: said.flatMap(([client, torrents]) =>
+    Option.getOrElse(torrents, () => []).map((torrent) => torrentOf(client, torrent))
+  ),
+  ...notAnswering(silentClients(said))
+})
 
 /**
  * Transfers (GLOSSARY): what the home's download clients take and send now and how many torrents
@@ -216,7 +197,7 @@ export class Transfers extends Context.Service<Transfers, {
                 level: "info",
                 source: client.service,
                 kind: "transfers.remove",
-                text: `${say("transfers.removedWithFiles", { name: torrent.name })}${inInstance(client)}`
+                text: `${say("transfers.removedWithFiles", { name: torrent.name })}${client.journaled}`
               },
               removeWithFiles(reads, client, [torrent.hash], failed)
             )

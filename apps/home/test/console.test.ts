@@ -948,6 +948,15 @@ describe("services page", () => {
     }).pipe(Effect.provide([config, NodeFileSystem.layer]))
   })
 
+  it.effect("a client that seeds nothing isn't asked where its files are; its name takes no other service's place", () =>
+    Effect.gen(function*() {
+      const settings = yield* ServiceSettings.make(join(yield* tempDir, "services.json"))
+      yield* settings.save("sabnzbd", { url: "http://sab:8080", secret: "key", instance: { name: "Radarr" } })
+      expect((yield* settings.list).find((setup) => setup.id === "sabnzbd")!.instance).toEqual({ name: "Radarr" })
+      yield* settings.save("radarr", { url: "http://radarr:7878", secret: "key" })
+      expect((yield* settings.list).find((setup) => setup.id === "radarr")!.source).toBe("saved")
+    }).pipe(Effect.provide([configLayer({ radarr: null, sabnzbd: null }), NodeFileSystem.layer])))
+
   it.effect("a saved one the environment sets under another number is not reached twice", () =>
     Effect.gen(function*() {
       const path = join(yield* tempDir, "services.json")

@@ -20,8 +20,7 @@ import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts
 import {
   canRemove,
   type FreeingClient,
-  inInstance,
-  namesToldApart,
+  notAnswering,
   type SeedingClient,
   spaceClientsOf
 } from "../integrations/downloadClients.ts"
@@ -29,7 +28,7 @@ import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { type Finished, FinishedTorrents, silentAmong, silentClients } from "./FinishedTorrents.ts"
+import { FinishedTorrents, silentClients } from "./FinishedTorrents.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 import { noOwner, type Owners, ownersOf, removersOf, removeWithFiles } from "./TorrentRemoval.ts"
 
@@ -42,14 +41,6 @@ const nothing = (unavailable: ReadonlyArray<SeedingOnlyService>): SeedingOnlyLis
   sizeBytes: 0,
   unavailable: [...unavailable]
 })
-
-/** The names of what didn't answer, when one is an instance (GLOSSARY) with its own. */
-const silentNames = (services: ReadonlyArray<InstanceId>, finished: Finished) => {
-  const clients = namesToldApart(silentAmong(finished))
-  return clients === undefined
-    ? {}
-    : { unavailableNames: [...services.map((service) => instanceName(service)), ...clients] }
-}
 
 /**
  * How long what only seeds serves once worked out: 15 minutes, then the next reader has it worked
@@ -247,9 +238,17 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           finishedTorrents.read(clients)
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
-        const unavailable = ofSeedingOnly([...read.unavailable, ...silentClients(finished)])
+        const silent = notAnswering(silentClients(finished))
+        const unavailable = ofSeedingOnly([...read.unavailable, ...silent.unavailable])
+        const names = silent.unavailableNames
         if (unavailable.length > 0) {
-          return { ...none, ...nothing(unavailable), ...silentNames(read.unavailable, finished) }
+          return {
+            ...none,
+            ...nothing(unavailable),
+            ...(names === undefined
+              ? {}
+              : { unavailableNames: [...read.unavailable.map((service) => instanceName(service)), ...names] })
+          }
         }
         const owners = ownersOf(finished)
         const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
@@ -325,7 +324,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               level: "info",
               source: client.service,
               kind: "storage.freeUpSpace",
-              text: `${onlySeededRemoved(theirs.length)}${titlesText(named)}${inInstance(client)}${back}`
+              text: `${onlySeededRemoved(theirs.length)}${titlesText(named)}${client.journaled}${back}`
             },
             // With the files: what frees the space.
             removeWithFiles(reads, client, theirs, (message) => new FreeUpSpaceFailed({ message }))

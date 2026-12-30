@@ -5,17 +5,12 @@ import {
   type InstanceId,
   instanceIdsOf,
   instanceName,
-  SeedingClientService,
   type ServiceCheck,
   type ServiceSetup,
   takesLogin,
   variablePrefix
 } from "@quai/api"
 import { tell, type TextKey } from "../text.ts"
-
-/** Whether a client seeds what it finished: where its files are says nothing of a Usenet one's, which count no space. */
-export const seeds = (service: HomeProtocol.HomeService) =>
-  SeedingClientService.literals.some((client) => client === service)
 
 /** What each outcome reads as, in a pill. */
 const checkLabels: Record<ServiceCheck["outcome"], TextKey> = {

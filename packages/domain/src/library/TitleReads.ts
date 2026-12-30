@@ -4,19 +4,13 @@ import { HttpApiError } from "effect/http-api"
 import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
-import { namesToldApart, seedingClientsOf, spaceClientsOf } from "../integrations/downloadClients.ts"
+import { notAnswering, seedingClientsOf, spaceClientsOf } from "../integrations/downloadClients.ts"
 import type { HeldTitle } from "../integrations/libraryService.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
 import { sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
-import {
-  answeredTorrents,
-  type Finished,
-  FinishedTorrents,
-  silentAmong,
-  silentClients
-} from "../storage/FinishedTorrents.ts"
+import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { importsByTorrent, libraryHoldings, titleTorrents } from "./TitleTorrents.ts"
 
@@ -128,7 +122,7 @@ export class TitleReads extends Context.Service<TitleReads, {
             finishedTorrents.read(clients)
           ], { concurrency: "unbounded" })
           const library = yield* libraryOnDisk(files)
-          const told = { files, library, history, finished, unavailable: [...silentClients(finished)] }
+          const told = { files, library, history, finished, ...notAnswering(silentClients(finished)) }
           const imports = importsByTorrent(files, history)
           // Nothing to find its torrents by: the disk isn't asked for theirs.
           if (imports.size === 0 && library.size === 0) return { ...told, torrents: [], onDisk: nothingOnDisk }
@@ -156,11 +150,9 @@ export class TitleReads extends Context.Service<TitleReads, {
             files: new Map()
           }).filter(({ torrent }) => !listed.has(torrent.hash))
           const finished = [...here.finished, ...there]
-          const names = namesToldApart(silentAmong(finished))
           return {
             torrents: [...here.torrents, ...others],
-            unavailable: silentClients(finished),
-            ...(names === undefined ? {} : { unavailableNames: names })
+            ...notAnswering(silentClients(finished))
           }
         })
 

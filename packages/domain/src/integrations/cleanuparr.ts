@@ -898,11 +898,9 @@ export const cleanuparr = Effect.gen(function*() {
       const atHome = Option.isNone(settings)
         ? []
         : clients.map((client) => cleanedClient(settings.value, client)?.downloadClientId)
-      const isAtHome = ({ downloadClientId }: CleanedEvent) =>
-        clients.length === seeding.length ||
-        (typeof downloadClientId === "string" && atHome.includes(downloadClientId))
       const seeds = events.flatMap((event) =>
-        event.itemHash && isAtHome(event)
+        event.itemHash && (clients.length === seeding.length ||
+            (typeof event.downloadClientId === "string" && atHome.includes(event.downloadClientId)))
           ? [{
             hash: event.itemHash,
             alone: Option.isSome(settings) && cleanedAlone(settings.value, clients, event.cleanedCategory)

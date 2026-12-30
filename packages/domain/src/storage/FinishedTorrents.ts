@@ -1,4 +1,4 @@
-import type { HomeOffline, SeedingClientService } from "@quai/api"
+import type { HomeOffline } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -16,15 +16,10 @@ export interface FinishedOf {
 export type Finished = ReadonlyArray<FinishedOf>
 
 /**
- * The clients that didn't answer, by their service. Any of them may seed the very files another's torrent does: each
+ * The clients that didn't answer. Any of them may seed the very files another's torrent does: each
  * reader decides what it can still say without them.
  */
-export const silentClients = (
-  finished: Finished
-): ReadonlyArray<SeedingClientService> => [...new Set(silentAmong(finished).map((client) => client.service))]
-
-/** The clients that didn't answer, each instance (GLOSSARY) one. */
-export const silentAmong = (finished: Finished): ReadonlyArray<SeedingClient> =>
+export const silentClients = (finished: Finished): ReadonlyArray<SeedingClient> =>
   finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client] : [])
 
 /** The finished torrents of the clients that answered. */

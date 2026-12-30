@@ -2,6 +2,7 @@ import {
   type HomeProtocol,
   type InstanceField,
   instanceName,
+  type InstanceSettings,
   longestInstanceName,
   type ServiceCheck,
   type ServiceSetup,
@@ -35,7 +36,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, dockerLine, groupedServices, nextInstances, seeds, setupName, variableOf } from "./services.ts"
+import { checkLabel, dockerLine, groupedServices, nextInstances, setupName, variableOf } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -159,17 +160,12 @@ const takesUsername = (service: Service) => takesLogin(service) && service !== "
 const secretName = (service: Service) =>
   takesLogin(service) ? tell("services.secret.password") : tell("services.secret.key")
 
-/** What the field of a secret already saved says: it is never read back. */
-const savedSecret = (service: Service) =>
-  takesLogin(service) ? tell("services.saved.password") : tell("services.saved.key")
-
 /** The access headers the usual proxies ask for, by proxy: what the list of names offers. */
 const accessHeaderPresets: ReadonlyArray<{ readonly proxy: string; readonly names: ReadonlyArray<string> }> = [
   { proxy: "Cloudflare Access", names: ["CF-Access-Client-Id", "CF-Access-Client-Secret"] },
   { proxy: "Pangolin", names: ["P-Access-Token-Id", "P-Access-Token"] }
 ]
 const presetNames = accessHeaderPresets.flatMap((preset) => preset.names)
-const isPreset = (name: string) => presetNames.includes(name)
 /** The list's last choice: a name typed by hand. */
 const otherName = "other"
 
@@ -184,7 +180,7 @@ interface HeaderRow {
 }
 
 const savedRows = (setup: ServiceSetup): ReadonlyArray<HeaderRow> =>
-  setup.accessHeaderNames.map((name, id) => ({ id, name, typed: !isPreset(name), value: "", saved: true }))
+  setup.accessHeaderNames.map((name, id) => ({ id, name, typed: !presetNames.includes(name), value: "", saved: true }))
 
 /** The next header to add: the first of the list not there yet, else one to type. */
 const nextRow = (rows: ReadonlyArray<HeaderRow>): HeaderRow => {
@@ -327,9 +323,6 @@ function ServiceAddress({ setup }: { setup: ServiceSetup }): ReactNode {
   )
 }
 
-/** The web addresses as the form sends them: each one typed, empty clears it. */
-const webPayload = (webUrl: string, publicUrl: string): WebAddresses => ({ webUrl, publicUrl })
-
 /** Where the iPhone app opens the service's site: at home first, then from outside. */
 function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
   const [webUrl, setWebUrl] = useState(setup.web.webUrl ?? "")
@@ -343,7 +336,8 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
     setSaving(true)
     setError(null)
     try {
-      const payload = webPayload(webUrl, publicUrl)
+      // Each one as typed: empty clears it.
+      const payload: WebAddresses = { webUrl, publicUrl }
       await callHome((api) => api.services.saveWeb({ params: { service: setup.id }, payload }))
       onSaved()
     } catch (failure) {
@@ -364,7 +358,8 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
           aria-label={tell("services.sites.siteAtHome")}
           value={webUrl}
           onChange={(event) => setWebUrl(event.target.value)}
-          placeholder={webExample(setup.service)}
+          // The service's own port on a home address: "http://192.168.1.10:7878".
+          placeholder={about[setup.service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")}
           disabled={fromEnvironment("webUrl")}
           autoComplete="off"
         />
@@ -407,9 +402,6 @@ const setByVariable = (variable: string) => tell("services.setByVariable", { var
 /** Both web addresses set by Quai Home's environment: nothing to change here. */
 const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.length === 2
 
-/** The service's own port on a home address: "http://192.168.1.10:7878". */
-const webExample = (service: Service) => about[service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")
-
 /** What the service's own configuration needs before it takes the key (Gluetun's role), when it needs any. */
 function ServiceSetupNote({ service }: { service: Service }) {
   const note = about[service].setup
@@ -422,17 +414,6 @@ function ServiceSetupNote({ service }: { service: Service }) {
   )
 }
 
-/** An instance's settings as its form edits them. */
-interface EditedInstance {
-  readonly name: string
-  readonly filesOnAnotherServer: boolean
-}
-
-const editedInstance = ({ instance }: ServiceSetup): EditedInstance => ({
-  name: instance?.name ?? "",
-  filesOnAnotherServer: instance?.filesOnAnotherServer ?? false
-})
-
 const instanceVariables: Record<InstanceField, string> = {
   name: "NAME",
   filesOnAnotherServer: "FILES_ON_ANOTHER_SERVER"
@@ -442,8 +423,8 @@ const instanceVariables: Record<InstanceField, string> = {
 function InstanceFields(
   { setup, value, onChange }: {
     setup: ServiceSetup
-    value: EditedInstance
-    onChange: (value: EditedInstance) => void
+    value: InstanceSettings
+    onChange: (value: InstanceSettings) => void
   }
 ) {
   if (setup.instance === undefined) return null
@@ -455,7 +436,7 @@ function InstanceFields(
       <FieldRow label={tell("services.instance.name")} hint={hint("name")}>
         <Input
           aria-label={tell("services.instance.name")}
-          value={value.name}
+          value={value.name ?? ""}
           onChange={(event) => onChange({ ...value, name: event.target.value })}
           placeholder={instanceName(setup.id)}
           maxLength={longestInstanceName}
@@ -463,13 +444,14 @@ function InstanceFields(
           autoComplete="off"
         />
       </FieldRow>
-      {seeds(setup.service) && (
+      {value.filesOnAnotherServer !== undefined && (
         <FieldRow label={tell("services.instance.files")} hint={hint("filesOnAnotherServer")}>
           <Select
             aria-label={tell("services.instance.files")}
             value={value.filesOnAnotherServer ? "another" : "this"}
             disabled={locked("filesOnAnotherServer")}
-            onChange={(event) => onChange({ ...value, filesOnAnotherServer: event.target.value === "another" })}
+            onChange={(event) =>
+              onChange({ ...value, filesOnAnotherServer: event.target.value === "another" })}
           >
             <option value="this">{tell("services.instance.thisServer")}</option>
             <option value="another">{tell("services.instance.anotherServer")}</option>
@@ -482,7 +464,7 @@ function InstanceFields(
 
 /** The same, for an instance whose address the environment sets: saved on its own. */
 function InstanceForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
-  const [instance, setInstance] = useState(() => editedInstance(setup))
+  const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const save = async (event: FormEvent) => {
@@ -513,7 +495,8 @@ function InstanceForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => 
 
 /** Its name or where its files are can be changed here, though the environment sets its address. */
 const editsInstanceAlone = (setup: ServiceSetup) =>
-  setup.source === "environment" && setup.instance !== undefined && setup.instanceFromEnvironment.length < 2
+  setup.source === "environment" && setup.instance !== undefined &&
+  setup.instanceFromEnvironment.length < (setup.instance.filesOnAnotherServer === undefined ? 1 : 2)
 
 function ServiceForm(
   { setup, onSaved, onRemove }: { setup: ServiceSetup; onSaved: (check: ServiceCheck) => void; onRemove: () => void }
@@ -522,7 +505,7 @@ function ServiceForm(
   const [secret, setSecret] = useState("")
   const [username, setUsername] = useState(setup.username ?? "")
   const [headers, setHeaders] = useState(() => savedRows(setup))
-  const [instance, setInstance] = useState(() => editedInstance(setup))
+  const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -578,7 +561,10 @@ function ServiceForm(
           type="password"
           value={secret}
           onChange={(event) => setSecret(event.target.value)}
-          placeholder={setup.hasSecret ? savedSecret(setup.service) : undefined}
+          // It is never read back: only that one is saved is said.
+          placeholder={setup.hasSecret
+            ? takesLogin(setup.service) ? tell("services.saved.password") : tell("services.saved.key")
+            : undefined}
           autoComplete="new-password"
         />
       </FieldRow>
