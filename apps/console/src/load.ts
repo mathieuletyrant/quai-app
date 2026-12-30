@@ -32,10 +32,10 @@ export const viewOf = <A>({ data, error }: Loaded<A>): View<A> =>
  */
 export function useLoad<A>(load: () => Promise<A>, deps: DependencyList) {
   const [state, setState] = useState<Loaded<A>>({ data: null, error: null })
-  const latest = useRef(load)
-  latest.current = load
+  const latestLoad = useRef(load)
+  latestLoad.current = load
   const refresh = useCallback(() => {
-    latest.current().then(
+    latestLoad.current().then(
       (data) => setState({ data, error: null }),
       (error: unknown) => setState((current) => ({ ...current, error }))
     )

@@ -144,12 +144,12 @@ const checkTones: Record<ServiceCheck["outcome"], Tone> = {
 }
 
 /** "3 of 8 set" */
-const subtitle = (list: ReadonlyArray<ServiceSetup> | null) => {
-  if (list === null) {
+const subtitle = (setups: ReadonlyArray<ServiceSetup> | null) => {
+  if (setups === null) {
     return tell("services.subtitle.loading")
   }
-  const set = list.filter((setup) => setup.source !== "none").length
-  return tellCount("services.subtitle.set", set, { total: list.length })
+  const configuredCount = setups.filter((setup) => setup.source !== "none").length
+  return tellCount("services.subtitle.set", configuredCount, { total: setups.length })
 }
 
 /** Deluge's Web UI has a password and no user. */
@@ -464,8 +464,8 @@ function ServiceForm(
       ...(setup.accessHeadersFromEnvironment ? {} : { accessHeaders: accessHeadersPayload(headers) }),
       ...(setup.instance === undefined ? {} : { instance })
     }
-    const saved = await callHome((api) => api.services.save({ params: { service: setup.id }, payload }))
-    onSaved(saved.check)
+    const savedService = await callHome((api) => api.services.save({ params: { service: setup.id }, payload }))
+    onSaved(savedService.check)
   })
 
   return (
@@ -572,8 +572,8 @@ function ServiceRow(
   { setup, onChanged, onDropped }: { setup: ServiceSetup; onChanged: () => void; onDropped?: () => void }
 ) {
   const [editing, setEditing] = useState(onDropped !== undefined)
-  const [fresh, setFresh] = useState<ServiceCheck | null>(null)
-  const checked = useLoad(
+  const [checkAfterSave, setCheckAfterSave] = useState<ServiceCheck | null>(null)
+  const loadedCheck = useLoad(
     () =>
       setup.source === "none"
         ? Promise.resolve(null)
@@ -586,12 +586,12 @@ function ServiceRow(
     if (!window.confirm(question)) return
     void callHome((api) => api.services.remove({ params: { service: setup.id } })).then(() => {
       setEditing(false)
-      setFresh(null)
+      setCheckAfterSave(null)
       onChanged()
-    }, checked.setError)
+    }, loadedCheck.setError)
   }
-  const saved = (result: ServiceCheck) => {
-    setFresh(result)
+  const onServiceSaved = (result: ServiceCheck) => {
+    setCheckAfterSave(result)
     setEditing(false)
     onChanged()
   }
@@ -600,7 +600,7 @@ function ServiceRow(
     <Item
       title={setupName(setup)}
       subtitle={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
-      state={<CheckStatus setup={setup} check={fresh ?? checked.data} />}
+      state={<CheckStatus setup={setup} check={checkAfterSave ?? loadedCheck.data} />}
       action={<ServiceAction setup={setup} editing={editing} onToggle={onDropped ?? (() => setEditing(!editing))} />}
       open={editing}
     >
@@ -608,7 +608,7 @@ function ServiceRow(
         <div className="flex flex-col divide-y divide-line [&>*]:py-6 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
           {setup.source !== "environment" && (
             <FormSection title={tell("services.connection.title")}>
-              <ServiceForm setup={setup} onSaved={saved} onRemove={remove} />
+              <ServiceForm setup={setup} onSaved={onServiceSaved} onRemove={remove} />
             </FormSection>
           )}
           {editsInstanceAlone(setup) && (
@@ -631,38 +631,38 @@ function ServiceRow(
 function ServiceGroup(
   { title, setups, onChanged }: { title: string; setups: ReadonlyArray<ServiceSetup>; onChanged: () => void }
 ) {
-  const [adding, setAdding] = useState<ServiceSetup | null>(null)
-  const drop = () => setAdding(null)
+  const [instanceToAdd, setInstanceToAdd] = useState<ServiceSetup | null>(null)
+  const dropInstanceToAdd = () => setInstanceToAdd(null)
   return (
     <section className="flex flex-col gap-2">
       <h2 className={cx(overline, "px-1")}>{title}</h2>
       <Panel flush>
         <ItemList>
           {setups.map((setup) => <ServiceRow key={setup.id} setup={setup} onChanged={onChanged} />)}
-          {adding !== null && (
+          {instanceToAdd !== null && (
             <ServiceRow
-              key={`new ${adding.id}`}
-              setup={adding}
+              key={`new ${instanceToAdd.id}`}
+              setup={instanceToAdd}
               onChanged={() => {
-                drop()
+                dropInstanceToAdd()
                 onChanged()
               }}
-              onDropped={drop}
+              onDropped={dropInstanceToAdd}
             />
           )}
         </ItemList>
       </Panel>
-      {adding === null && (
+      {instanceToAdd === null && (
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {nextInstances(setups).map((next) => (
+          {nextInstances(setups).map((nextInstance) => (
             <Button
-              key={next.id}
+              key={nextInstance.id}
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => setAdding(next)}
+              onClick={() => setInstanceToAdd(nextInstance)}
             >
-              {tell("services.instance.add", { name: instanceName(next.service) })}
+              {tell("services.instance.add", { name: instanceName(nextInstance.service) })}
             </Button>
           ))}
         </div>
@@ -686,9 +686,9 @@ export function ServicesPage() {
             </Panel>
           }
         >
-          {(list) => (
+          {(setups) => (
             <>
-              {groupedServices(list).map((group) => (
+              {groupedServices(setups).map((group) => (
                 <ServiceGroup
                   key={group.title}
                   title={group.title}
@@ -699,15 +699,15 @@ export function ServicesPage() {
             </>
           )}
         </Async>
-        <DockerSection list={services.data} />
-        <EnvironmentNote list={services.data} />
+        <DockerSection setups={services.data} />
+        <EnvironmentNote setups={services.data} />
       </PageBody>
     </>
   )
 }
 
 /** Docker, which restarts a service's container: whether Quai Home has one to ask, and whose container it found. */
-function DockerSection({ list }: { list: ReadonlyArray<ServiceSetup> | null }) {
+function DockerSection({ setups }: { setups: ReadonlyArray<ServiceSetup> | null }) {
   const docker = useLoad(() => callHome((api) => api.services.docker()), [])
   if (docker.data === null) return null
   return (
@@ -715,7 +715,7 @@ function DockerSection({ list }: { list: ReadonlyArray<ServiceSetup> | null }) {
       <h2 className={cx(overline, "px-1")}>Docker</h2>
       <Panel flush>
         <ItemList>
-          <Item title="Docker" subtitle={dockerLine(docker.data, list ?? [])} />
+          <Item title="Docker" subtitle={dockerLine(docker.data, setups ?? [])} />
         </ItemList>
       </Panel>
     </section>
@@ -723,8 +723,8 @@ function DockerSection({ list }: { list: ReadonlyArray<ServiceSetup> | null }) {
 }
 
 /** A service's address and key set by Quai Home's environment are read-only here: where to change them. Its sites aren't. */
-function EnvironmentNote({ list }: { list: ReadonlyArray<ServiceSetup> | null }) {
-  if (list === null || !list.some((setup) => setup.source === "environment")) return null
+function EnvironmentNote({ setups }: { setups: ReadonlyArray<ServiceSetup> | null }) {
+  if (setups === null || !setups.some((setup) => setup.source === "environment")) return null
   return (
     <p className="flex gap-2 text-caption text-muted">
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />

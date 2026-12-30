@@ -73,8 +73,8 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
             endpoint.password === null ? null : Redacted.value(endpoint.password),
             (accessHeaders ?? []).map((header) => [header.name, Redacted.value(header.value)])
           ])
-          const open = qbSessions.get(id)
-          if (open !== undefined && open.login === login) return open.send
+          const openSession = qbSessions.get(id)
+          if (openSession !== undefined && openSession.login === login) return openSession.send
           // qBittorrent logs in and is called through the same client: its access headers go on both.
           const send = yield* qbittorrentSession(id, withAccessHeaders(plain, accessHeaders), endpoint)
           qbSessions.set(id, { login, send })
@@ -210,8 +210,8 @@ const qbittorrentSession = (id: InstanceId, client: HttpClient.HttpClient, confi
       Effect.gen(function*() {
         // A 403 means the session expired (or never existed): log in once and retry.
         const session = yield* Ref.get(cookie)
-        const first = yield* send(request, session)
-        if (first.status !== 403) return first
+        const firstResponse = yield* send(request, session)
+        if (firstResponse.status !== 403) return firstResponse
         yield* login(session)
         return yield* send(request, yield* Ref.get(cookie))
       })
@@ -309,7 +309,8 @@ export const delugeExchange =
     const inSession = (ask: HttpClientRequest.HttpClientRequest) =>
       Effect.flatMap(
         asked(ask),
-        (first) => first.answer?.error?.code === 1 ? Effect.flatMap(login, () => asked(ask)) : Effect.succeed(first)
+        (firstAnswer) =>
+          firstAnswer.answer?.error?.code === 1 ? Effect.flatMap(login, () => asked(ask)) : Effect.succeed(firstAnswer)
       )
 
     /** Has the Web UI connect to its daemon: the first it knows, as its own page offers. */
@@ -323,11 +324,11 @@ export const delugeExchange =
     })
 
     return Effect.gen(function*() {
-      const first = yield* Effect.timeoutOption(inSession(request), delugeHangMs)
-      if (Option.isSome(first) && first.value.answer?.error?.code !== 2) return first.value.response
-      if (Option.isNone(first)) {
-        const connected = (yield* inSession(post(jsonRpcBody("web.connected", [])))).answer?.result
-        if (connected !== false) return yield* Effect.fail(error(say("serviceAuth.timedOut")))
+      const firstAnswer = yield* Effect.timeoutOption(inSession(request), delugeHangMs)
+      if (Option.isSome(firstAnswer) && firstAnswer.value.answer?.error?.code !== 2) return firstAnswer.value.response
+      if (Option.isNone(firstAnswer)) {
+        const hasDaemon = (yield* inSession(post(jsonRpcBody("web.connected", [])))).answer?.result
+        if (hasDaemon !== false) return yield* Effect.fail(error(say("serviceAuth.timedOut")))
       }
       yield* connect
       return (yield* inSession(request)).response
@@ -344,20 +345,22 @@ export const transmissionSessionHeader = "x-transmission-session-id"
  */
 export const transmissionExchange = (
   endpoint: LoginEndpoint,
-  ids: Map<string, string>,
+  sessionIds: Map<string, string>,
   send: Send
 ) =>
 (request: HttpClientRequest.HttpClientRequest) => {
-  const attempt = (id: string | undefined) =>
+  const attempt = (sessionId: string | undefined) =>
     send(request.pipe(
       atRpcAddress(endpoint.url),
       withLogin(endpoint),
-      id === undefined ? (unchanged) => unchanged : HttpClientRequest.setHeader(transmissionSessionHeader, id)
+      sessionId === undefined
+        ? (unchanged) => unchanged
+        : HttpClientRequest.setHeader(transmissionSessionHeader, sessionId)
     ))
-  return Effect.flatMap(attempt(ids.get(endpoint.url)), (first) => {
-    const given = first.headers[transmissionSessionHeader]
-    if (first.status !== 409 || given === undefined) return Effect.succeed(first)
-    ids.set(endpoint.url, given)
-    return attempt(given)
+  return Effect.flatMap(attempt(sessionIds.get(endpoint.url)), (firstResponse) => {
+    const newSessionId = firstResponse.headers[transmissionSessionHeader]
+    if (firstResponse.status !== 409 || newSessionId === undefined) return Effect.succeed(firstResponse)
+    sessionIds.set(endpoint.url, newSessionId)
+    return attempt(newSessionId)
   })
 }

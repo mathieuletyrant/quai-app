@@ -105,18 +105,18 @@ function TrackerRow(
   { setup, tracker, onChanged }: { setup: TrackerSetup; tracker: string; onChanged: () => void }
 ) {
   const [open, setOpen] = useState(false)
-  const [fresh, setFresh] = useState<TrackerCheck | null>(null)
-  const checked = useLoad(
+  const [checkAfterSave, setCheckAfterSave] = useState<TrackerCheck | null>(null)
+  const loadedCheck = useLoad(
     () => setup.followed ? callHome((api) => api.trackers.check({ params: { tracker } })) : Promise.resolve(null),
     [setup.followed, tracker]
   )
-  const saved = (check: TrackerCheck) => {
-    setFresh(check)
+  const onKeySaved = (check: TrackerCheck) => {
+    setCheckAfterSave(check)
     setOpen(false)
     onChanged()
   }
-  const removed = () => {
-    setFresh(null)
+  const onTrackerRemoved = () => {
+    setCheckAfterSave(null)
     setOpen(false)
     onChanged()
   }
@@ -125,11 +125,11 @@ function TrackerRow(
     <Item
       title={setup.name}
       subtitle={trackerSubtitle(setup)}
-      state={<TrackerStatus setup={setup} check={fresh ?? checked.data} failure={checked.error} />}
+      state={<TrackerStatus setup={setup} check={checkAfterSave ?? loadedCheck.data} failure={loadedCheck.error} />}
       action={<TrackerAction setup={setup} open={open} onToggle={() => setOpen(!open)} />}
       open={open}
     >
-      {open && <TrackerForm setup={setup} tracker={tracker} onSaved={saved} onRemoved={removed} />}
+      {open && <TrackerForm setup={setup} tracker={tracker} onSaved={onKeySaved} onRemoved={onTrackerRemoved} />}
     </Item>
   )
 }

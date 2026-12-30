@@ -105,10 +105,10 @@ function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, cons
     }
   }, [pairing, onPaired])
 
-  const left = pairing === null ? 0 : Math.max(0, Math.round((pairing.expiresAt - now) / 1000))
+  const secondsLeft = pairing === null ? 0 : Math.max(0, Math.round((pairing.expiresAt - now) / 1000))
   return {
-    pairing: left > 0 ? pairing : null,
-    left,
+    pairing: secondsLeft > 0 ? pairing : null,
+    secondsLeft,
     pairingError,
     isCreatingCode,
     createCode,
@@ -124,7 +124,12 @@ const steps = [
 
 /** The steps to pair beside the QR code, while a code is live. */
 function PairingPanel(
-  { pairing, left, onNew, onDone }: { pairing: Pairing; left: number; onNew: () => void; onDone: () => void }
+  { pairing, secondsLeft, onNew, onDone }: {
+    pairing: Pairing
+    secondsLeft: number
+    onNew: () => void
+    onDone: () => void
+  }
 ) {
   return (
     <Panel>
@@ -154,7 +159,7 @@ function PairingPanel(
             </Button>
           </div>
         </div>
-        <PairingCode pairing={pairing} left={left} />
+        <PairingCode pairing={pairing} secondsLeft={secondsLeft} />
       </div>
     </Panel>
   )
@@ -189,8 +194,8 @@ function PairingSteps() {
 }
 
 /** The QR code, the code in letters, and the time it has left. */
-function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
-  const share = Math.min(1, (left * 1000) / Math.max(pairing.lifetime, 1))
+function PairingCode({ pairing, secondsLeft }: { pairing: Pairing; secondsLeft: number }) {
+  const share = Math.min(1, (secondsLeft * 1000) / Math.max(pairing.lifetime, 1))
   const cloudAddress = cloudAddressToType(pairing.link, pairing.accessHeaderNames.length > 0)
   return (
     <div className="flex shrink-0 flex-col items-center gap-4 rounded-card border border-line bg-bg/60 p-6 md:w-75">
@@ -229,7 +234,7 @@ function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
         </div>
         <p className="flex items-center justify-center gap-1.5 text-caption text-muted tabular-nums">
           <Icon name="clock" size={13} />
-          {tell("iphones.code.expires", { time: countdown(left) })}
+          {tell("iphones.code.expires", { time: countdown(secondsLeft) })}
         </p>
       </div>
     </div>
@@ -329,7 +334,7 @@ export function IphonesPage() {
   const { epoch } = useLink()
   const devices = useLoad(() => call((api) => api.console.devices()), [epoch])
   const overview = useLoad(loadOverview, [epoch])
-  const { createCode, isCreatingCode, left, pairing, pairingError, stop } = usePairing(
+  const { createCode, isCreatingCode, secondsLeft, pairing, pairingError, stop } = usePairing(
     devices.refresh,
     cloudUrlsOf(overview.data),
     overview.data?.consolePublicUrl
@@ -370,7 +375,7 @@ export function IphonesPage() {
           title={tell("iphones.error")}
         />
         {overview.data && <CloudChanged cloud={overview.data.cloud} onDone={overview.refresh} />}
-        {pairing && <PairingPanel pairing={pairing} left={left} onNew={createCode} onDone={stop} />}
+        {pairing && <PairingPanel pairing={pairing} secondsLeft={secondsLeft} onNew={createCode} onDone={stop} />}
 
         <Panel
           flush

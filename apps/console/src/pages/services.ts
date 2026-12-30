@@ -46,11 +46,11 @@ export const serviceGroups: ReadonlyArray<
 ]
 
 /** The services by group, each group in its own order; a group none of them is in is left out. */
-export const groupedServices = (list: ReadonlyArray<ServiceSetup>) =>
+export const groupedServices = (setups: ReadonlyArray<ServiceSetup>) =>
   serviceGroups
     .map((group) => ({
       title: tell(group.title),
-      setups: group.services.flatMap((service) => list.filter((setup) => setup.service === service))
+      setups: group.services.flatMap((service) => setups.filter((setup) => setup.service === service))
     }))
     .filter((group) => group.setups.length > 0)
 
@@ -93,7 +93,7 @@ export const setByVariableHint = (setup: ServiceSetup, setting: EnvironmentSetti
 }
 
 /** Docker's line on the Services page: not set, why it doesn't answer, or the services whose container it found. */
-export const dockerLine = (docker: DockerSetup, list: ReadonlyArray<ServiceSetup> = []) =>
+export const dockerLine = (docker: DockerSetup, setups: ReadonlyArray<ServiceSetup> = []) =>
   docker.state === "notSet"
     ? tell("services.docker.notSet")
     : docker.state === "notAnswering"
@@ -101,5 +101,5 @@ export const dockerLine = (docker: DockerSetup, list: ReadonlyArray<ServiceSetup
     : docker.services.length === 0
     ? tell("services.docker.noContainer")
     : tell("services.docker.containers", {
-      services: docker.services.map((id) => setupName(list.find((setup) => setup.id === id) ?? { id })).join(", ")
+      services: docker.services.map((id) => setupName(setups.find((setup) => setup.id === id) ?? { id })).join(", ")
     })

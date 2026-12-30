@@ -118,10 +118,13 @@ export const verdict = (
       message: say("serviceCheck.answered", { service: name, status })
     }
   }
-  return Option.match(Option.map(serviceCheckReads[service].readVersion(body), (raw) => raw.replace(/^v/, "")), {
-    onNone: () => ({ outcome: "ok", message: say("serviceCheck.reached", { service: name }) }),
-    onSome: (versionNumber) => ({ outcome: "ok", message: `${name} ${versionNumber}`, version: versionNumber })
-  })
+  return Option.match(
+    Option.map(serviceCheckReads[service].readVersion(body), (versionText) => versionText.replace(/^v/, "")),
+    {
+      onNone: () => ({ outcome: "ok", message: say("serviceCheck.reached", { service: name }) }),
+      onSome: (versionNumber) => ({ outcome: "ok", message: `${name} ${versionNumber}`, version: versionNumber })
+    }
+  )
 }
 
 /** A scope a key may lack, the call that needs it, and what Quai can't do without it (a said text). */
@@ -165,12 +168,12 @@ export const checkService = (id: InstanceId) =>
   Effect.flatMap(reachService(id), (check) => {
     const scopes = scopePaths[serviceOf(id)] ?? []
     if (scopes.length === 0 || check.outcome !== "ok") return Effect.succeed(check)
-    return Effect.reduce(scopes, () => check, (checked: ServiceCheck, scope) =>
+    return Effect.reduce(scopes, () => check, (checkSoFar: ServiceCheck, scope) =>
       Effect.gen(function*() {
         const auth = yield* ServiceAuth
         const response = yield* auth.execute(id, HttpClientRequest.get(scope.path))
-        return withScope(checked, scope, response.status)
-      }).pipe(Effect.timeout("10 seconds"), Effect.orElseSucceed(() => checked)))
+        return withScope(checkSoFar, scope, response.status)
+      }).pipe(Effect.timeout("10 seconds"), Effect.orElseSucceed(() => checkSoFar)))
   })
 
 const reachService = (id: InstanceId) =>
