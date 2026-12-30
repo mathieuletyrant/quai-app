@@ -71,6 +71,7 @@ class ArrApi {
   }
 }
 
+/** Each *arr's API, by its service. */
 export const arrApis: Readonly<Record<ArrService, ArrApi>> = {
   radarr: new ArrApi("radarr", "/api/v3"),
   sonarr: new ArrApi("sonarr", "/api/v3"),
