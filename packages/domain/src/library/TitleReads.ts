@@ -10,7 +10,8 @@ import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
 import { sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
-import { Finished, FinishedTorrents } from "../storage/FinishedTorrents.ts"
+import { FinishedTorrents } from "../storage/FinishedTorrents.ts"
+import { TorrentReader } from "../storage/TorrentReader.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { importsByTorrent, libraryHoldings, titleTorrents } from "./TitleTorrents.ts"
 
@@ -34,7 +35,7 @@ export interface Seeded extends TitleTorrents {
   /** Those files on the disk, by their id; missing for one Quai Home can't see (a library it isn't given). */
   readonly library: ReadonlyMap<number, DiskFile>
   /** Every download client's finished torrents. */
-  readonly finished: Finished
+  readonly finishedTorrents: FinishedTorrents
   /** Those torrents' files on the disk; none read when nothing of the title could tie one to it. */
   readonly onDisk: OnDisk
 }
@@ -62,7 +63,7 @@ export class TitleReads extends Context.Service<TitleReads, {
     TitleReads,
     Effect.gen(function*() {
       const reads = yield* HomeReads
-      const finishedTorrents = yield* FinishedTorrents
+      const torrentReader = yield* TorrentReader
       const link = yield* HomeLink
 
       const required = <A>(read: Read<A> & { readonly service: keyof typeof serviceName }) =>
@@ -117,29 +118,29 @@ export class TitleReads extends Context.Service<TitleReads, {
       const seeded = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const clients = spaceClientsOf(yield* reads.home)
-          const [{ files, history }, finished] = yield* Effect.all([
+          const [{ files, history }, finishedTorrents] = yield* Effect.all([
             filesOf(libraryId),
-            finishedTorrents.read(clients)
+            torrentReader.finishedTorrents(clients)
           ], { concurrency: "unbounded" })
           const library = yield* libraryOnDisk(files)
-          const told = { files, library, history, finished, ...finished.notAnswering }
+          const titleReads = { files, library, history, finishedTorrents, ...finishedTorrents.notAnswering }
           const imports = importsByTorrent(files, history)
           // Nothing to find its torrents by: the disk isn't asked for theirs.
-          if (imports.size === 0 && library.size === 0) return { ...told, torrents: [], onDisk: nothingOnDisk }
-          const onDisk = yield* finishedTorrents.onDisk(finished)
+          if (imports.size === 0 && library.size === 0) return { ...titleReads, torrents: [], onDisk: nothingOnDisk }
+          const onDisk = yield* torrentReader.filesOnDisk(finishedTorrents)
           const torrents = titleTorrents({
             imports,
             library: libraryHoldings(files, library),
-            torrents: finished.torrents,
+            torrents: finishedTorrents.torrents,
             files: onDisk.files
           })
-          return { ...told, torrents: [...torrents], onDisk }
+          return { ...titleReads, torrents: [...torrents], onDisk }
         })
 
       const torrents = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const away = seedingClientsOf(yield* reads.home).filter((client) => client.filesOnAnotherServer)
-          const [here, there] = yield* Effect.all([seeded(libraryId), finishedTorrents.read(away)], {
+          const [here, there] = yield* Effect.all([seeded(libraryId), torrentReader.finishedTorrents(away)], {
             concurrency: "unbounded"
           })
           const listed = new Set(here.torrents.map(({ torrent }) => torrent.hash))
@@ -151,7 +152,7 @@ export class TitleReads extends Context.Service<TitleReads, {
           }).filter(({ torrent }) => !listed.has(torrent.hash))
           return {
             torrents: [...here.torrents, ...others],
-            ...new Finished([...here.finished.each, ...there.each]).notAnswering
+            ...new FinishedTorrents([...here.finishedTorrents.answers, ...there.answers]).notAnswering
           }
         })
 

@@ -12,10 +12,10 @@ export interface ClientAnswer<A, C extends ClientInstance = ClientInstance> {
  * how the app is told so. Kept in memory only, never in a document: a copy would lose what it can say.
  */
 export class ClientAnswers<A, C extends ClientInstance = ClientInstance> {
-  readonly each: ReadonlyArray<ClientAnswer<A, C>>
+  readonly answers: ReadonlyArray<ClientAnswer<A, C>>
 
-  constructor(each: ReadonlyArray<ClientAnswer<A, C>>) {
-    this.each = each
+  constructor(answers: ReadonlyArray<ClientAnswer<A, C>>) {
+    this.answers = answers
   }
 
   /** Every client asked at once. */
@@ -32,12 +32,12 @@ export class ClientAnswers<A, C extends ClientInstance = ClientInstance> {
 
   /** The clients that answered, with what they said. */
   get answered(): ReadonlyArray<{ readonly client: C; readonly answer: A }> {
-    return this.each.flatMap(({ answer, client }) => Option.isSome(answer) ? [{ client, answer: answer.value }] : [])
+    return this.answers.flatMap(({ answer, client }) => Option.isSome(answer) ? [{ client, answer: answer.value }] : [])
   }
 
   /** The clients that didn't answer. */
   get silent(): ReadonlyArray<C> {
-    return this.each.flatMap(({ answer, client }) => Option.isNone(answer) ? [client] : [])
+    return this.answers.flatMap(({ answer, client }) => Option.isNone(answer) ? [client] : [])
   }
 
   /**
