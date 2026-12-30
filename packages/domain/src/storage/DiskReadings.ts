@@ -121,7 +121,6 @@ export const arrivedMark = (arrival: Arrival, day: string, knownMark: StoredMark
     kind: "arrived",
     service: arrival.service,
     title: arrival.title,
-    // The size is the mark's `bytes`, shown beside it.
     detail: say("diskReadings.imported"),
     ...(bytes > 0 ? { bytes } : {}),
     holds: arrival.service === "radarr" ? "movies" : "shows"
