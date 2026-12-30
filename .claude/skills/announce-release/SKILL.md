@@ -38,15 +38,17 @@ must say where to find it), understood at first read by someone who never opened
 screens. Reread each sentence: one that would fit any app's announcement ("Here's what's new", "Tell us what you think",
 "right at your fingertips") is cut, and so is an adjective that sells.
 
-**What it needs**: name the service a feature depends on (Seerr, Radarr…). The Quai Home line gives the highest
-`needsHome` among the items (a constant in `WhatsNew.swift`), without its `.0`; no `needsHome`, no line.
+**What it needs**: name the service a feature depends on (Seerr, Radarr…). The Quai Home line gives one version,
+the newest `needsHome` among the items, without its `.0`: `needsHome` is often a constant (`collectionsHome`), whose value
+is lower in `WhatsNew.swift`. Items that need an older Quai Home, or none, get no line of their own: "to get all of this"
+and "some features" cover them. No `needsHome` at all, no Quai Home line.
 
 ### Discord
 
 The example's layout, 2,000 characters at most:
 
-- `## ` title with 🚢, then one line saying the version is on its way to TestFlight and the App Store. Already out: it
-  says so instead.
+- `## ` title with 🚢, then one line saying the version is on its way to TestFlight and the App Store. When
+  the App Store's version (step 1) is this one or a later one, it says the version is out instead.
 - An item: one emoji that pictures it, its name in bold, then its sentence on the same line. An emoji serves once.
 - 🐛 for the fixes, on one line, when there are any.
 - 🏠 for Quai Home: it is out before the app, so people can update it now.
