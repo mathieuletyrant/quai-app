@@ -81,7 +81,7 @@ enum HomeTile: Hashable, Identifiable {
     private static let seerrListPrefix = "seerr:"
     private static let servicePrefix = "services:"
     /// The instances a home may have after its first, as Quai Home numbers them.
-    private static let instanceNumbers = 2 ... 9
+    private static let instanceNumbers = 2...9
     private static let downloadClients: [HomeTile] = [.qbittorrent, .transmission, .deluge, .rtorrent, .sabnzbd, .nzbget]
     private static let instances = Set(downloadClients.flatMap(\.laterInstances))
 
