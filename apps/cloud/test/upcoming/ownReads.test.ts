@@ -222,8 +222,7 @@ describe("Upcoming's own reads, worked out", () => {
       service,
       seedCleanups: ({ nextRunAt, torrents }) =>
         torrents.map((torrent) => ({ torrent, service, at: nextRunAt, timing: "at", atOnce: false, freesFiles: true })),
-      unlinkedCategory: () => undefined,
-      cleanedAlone: () => false
+      unlinkedCategory: () => undefined
     }
     const reader: DownloadCleanerReader = {
       service,

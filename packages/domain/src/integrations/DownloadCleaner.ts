@@ -62,11 +62,6 @@ export interface DownloadCleaner {
   }) => ReadonlyArray<SeedCleanup<T>>
   /** The category it gives a client's torrents outside the library, when it does. */
   readonly unlinkedCategory: (client: CleanedClient) => string | undefined
-  /**
-   * Whether a torrent it cleaned in `category`, in one of these clients, surely had its files to itself and took
-   * them with it.
-   */
-  readonly cleanedAlone: (clients: ReadonlyArray<CleanedClient>, category: string | null | undefined) => boolean
 }
 
 /**
