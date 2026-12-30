@@ -3,7 +3,7 @@ import type { SeedingClientService } from "@quai/api"
 import { DownloadCleanerSettings } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
-import { nothingOnDisk } from "@quai/domain/storage/Copies.ts"
+import { nothingOnDisk, onDiskOf } from "@quai/domain/storage/Copies.ts"
 import { allFinished, type Finished } from "@quai/domain/storage/FinishedTorrents.ts"
 import {
   carryOverReads,
@@ -184,5 +184,24 @@ describe("Upcoming's own reads, worked out", () => {
       ]
       expect(yield* readCopies(finishedTorrents, reachOf({ services: ["qbittorrent"] }), before)).toEqual([])
       expect(asked).toEqual(["qbittorrent"])
+    }))
+
+  it.effect("a torrent two clients have is one of those sharing its files", () =>
+    Effect.gen(function*() {
+      const home = { services: ["qbittorrent", "qbittorrent-2"] } as const
+      const torrents = [{ hash: "AAA" }] as unknown as ReadonlyArray<FinishedTorrent>
+      const finished = seedingClientsOf(home).map((client) => ({ client, torrents: Option.some(torrents) }))
+      const file = { id: "a", links: 1, realPath: "/downloads/a.mkv" }
+      const finishedTorrents = {
+        read: () => Effect.succeed([]),
+        onDisk: (asked: Finished) =>
+          Effect.succeed(onDiskOf({
+            torrents: asked.flatMap((one) => Option.getOrElse(one.torrents, () => [])),
+            files: new Map([["aaa", [file, file]]])
+          }))
+      }
+      expect(yield* readCopies(finishedTorrents, reachOf(home), finished)).toEqual([
+        { hashes: ["aaa"], elsewhere: false }
+      ])
     }))
 })

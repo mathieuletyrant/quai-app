@@ -149,7 +149,8 @@ export const readCopies = (
     const onDisk = yield* Effect.option(finishedTorrents.onDisk(reached))
     if (Option.isNone(onDisk)) return undefined
     return onDisk.value.copies().map((set) => ({
-      hashes: set.torrents.map((torrent) => torrent.hash.toLowerCase()),
+      // Once for a torrent two clients have: listed by each.
+      hashes: [...new Set(set.torrents.map((torrent) => torrent.hash.toLowerCase()))],
       elsewhere: !onlyTorrents(set)
     }))
   })

@@ -543,7 +543,10 @@ export interface CleanedSeed {
   readonly alone: boolean
 }
 
-/** The torrents cleaned (lowercase hashes) that surely no download client has any more: one in two may still be in the other. */
+/**
+ * The torrents cleaned (lowercase hashes) that surely no download client has any more: in none at the
+ * last read, or cleaned as many times as clients had it at once (`SeenSeed.clients`).
+ */
 const goneFrom = (cleaned: ReadonlyArray<CleanedSeed>, seen: ReadonlyMap<string, SeenSeed>): ReadonlySet<string> => {
   const times = new Map<string, number>()
   for (const { hash } of cleaned) times.set(hash.toLowerCase(), (times.get(hash.toLowerCase()) ?? 0) + 1)

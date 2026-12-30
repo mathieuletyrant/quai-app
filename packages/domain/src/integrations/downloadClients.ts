@@ -370,7 +370,6 @@ export interface ConnectionSaid {
 export const makeConnectionState = (client: Pick<ClientInstance, "id" | "name" | "notConnectable" | "instance">) => {
   /** `silenced`: ending next without a notification, the client no longer answering (Service down's). */
   const notConnectable = (since: number, { status, why }: ConnectionSaid, silenced: boolean): AlertState => {
-    // Read as it is said: the client may have been renamed since.
     const title = client.name
     const detail = client.notConnectable[status]?.detail ??
       say("downloadClients.saysItIs", { title, status })
