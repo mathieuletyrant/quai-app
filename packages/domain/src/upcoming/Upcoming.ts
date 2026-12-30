@@ -238,7 +238,7 @@ export const spaceFreed = ({ copies: sharedFiles, library, now, plans, reach, st
     torrents: readValue(reach.clients.length > 0, stack.finishedTorrents.all),
     cleanups: plans.cleanups,
     copies: sharedFiles,
-    // One category for the home: the first client's that has one (the download cleaner names it the same on each).
+    // One category for the home: the first client's that has one.
     unlinkedCategory: Option.getOrUndefined(
       Option.map(
         stack.downloadCleaner,

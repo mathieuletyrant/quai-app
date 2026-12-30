@@ -65,8 +65,9 @@ export interface DownloadCleaner {
 }
 
 /**
- * How a service's download cleaner is read. Adding a service is writing this for it and listing it in
- * `downloadCleaners.ts`; Upcoming and its space back follow.
+ * How a service's download cleaner is read. Adding a service is naming it in the contract
+ * (`UpcomingService`), writing this for it and listing it in `downloadCleaners.ts`; Upcoming and its
+ * space back follow.
  */
 export interface DownloadCleanerReader {
   readonly service: UpcomingService
