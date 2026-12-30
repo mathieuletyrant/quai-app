@@ -97,12 +97,6 @@ export const endpointOf = (
 /** Each service's access headers, for those that have some. */
 export type ServiceAccessHeaders = Partial<Record<InstanceId, ReadonlyArray<AccessHeader>>>
 
-/** The access headers saved for a service; a file edited by hand into something unreadable has none. */
-const savedAccessHeaders = (saved: SavedService | undefined): ReadonlyArray<AccessHeader> => {
-  const read = checkAccessHeaders(saved?.accessHeaders ?? [])
-  return typeof read === "string" ? [] : read
-}
-
 /**
  * The access headers the Services page sends, as they are saved: left out, the saved ones; none, none;
  * else those sent, each without a value keeping the one saved under its name, refused when one can't be used.
@@ -145,8 +139,8 @@ const webOf = (saved: WebAddresses | undefined): WebAddresses => ({
   ...(saved?.publicUrl === undefined ? {} : { publicUrl: saved.publicUrl })
 })
 
-/** What a saved service says of its instance (GLOSSARY). */
-const instanceOf = (saved: SavedService | undefined): EnvironmentInstance => ({
+/** What a saved service says of its instance (GLOSSARY): its name, and where its files are. */
+const savedInstanceSettings = (saved: SavedService | undefined): EnvironmentInstance => ({
   ...(saved?.name === undefined ? {} : { name: saved.name }),
   ...(saved?.filesOnAnotherServer === true ? { filesOnAnotherServer: true } : {})
 })
@@ -218,7 +212,7 @@ export const merged = (
   const username = input.username?.trim()
   return {
     ...webOf(before),
-    ...instanceOf(before),
+    ...savedInstanceSettings(before),
     url,
     ...(secret === undefined ? {} : { secret }),
     ...(takesLogin(service) && username !== undefined && username !== "" ? { username } : {}),
@@ -247,6 +241,106 @@ const instancesOf = (
       return [id, { ...settingsOf(id), ...(address === undefined ? {} : { address }) }]
     })
   )
+
+/**
+ * An instance (GLOSSARY) as this home has it: what the environment sets for it, which wins, over what the
+ * Services page saved. In memory only, its key with it: private, so that nothing prints it, and `setup` is
+ * all of it the page is told.
+ */
+class Instance {
+  readonly id: InstanceId
+  readonly #homeConfig: HomeConfig["Service"]
+  readonly #savedService: SavedService | undefined
+
+  constructor(id: InstanceId, homeConfig: HomeConfig["Service"], savedService: SavedService | undefined) {
+    this.id = id
+    this.#homeConfig = homeConfig
+    this.#savedService = savedService
+  }
+
+  /** Where its address and key come from. */
+  get source(): ServiceSetup["source"] {
+    if (endpointAt(this.#homeConfig, this.id) !== null) return "environment"
+    return this.#savedService?.url === undefined ? "none" : "saved"
+  }
+
+  /** Where it is reached, and with what; null while it isn't set, or not whole. */
+  get endpoint(): ServiceEndpoint | LoginEndpoint | null {
+    const environmentEndpoint = endpointAt(this.#homeConfig, this.id)
+    if (environmentEndpoint !== null || this.#savedService === undefined) return environmentEndpoint
+    return endpointOf(serviceOf(this.id), this.#savedService)
+  }
+
+  /** Its name and where its files are, each from the environment or saved. */
+  get instanceSettings(): EnvironmentInstance {
+    return { ...savedInstanceSettings(this.#savedService), ...this.#homeConfig.instances[this.id] }
+  }
+
+  get instanceFromEnvironment(): ReadonlyArray<InstanceField> {
+    return instanceFields.filter((field) => this.#homeConfig.instances[this.id]?.[field] !== undefined)
+  }
+
+  /** Its web addresses, each from the environment or saved. */
+  get webAddresses(): WebAddresses {
+    return { ...webOf(this.#savedService), ...webOf(this.#homeConfig.webAddresses[this.id]) }
+  }
+
+  get webFromEnvironment(): ReadonlyArray<WebAddressField> {
+    return webFields.filter((field) => this.#homeConfig.webAddresses[this.id]?.[field] !== undefined)
+  }
+
+  /** Its access headers, all the environment's or all saved; a file edited by hand into something unreadable has none. */
+  get accessHeaders(): ReadonlyArray<AccessHeader> {
+    const environmentHeaders = this.#homeConfig.accessHeaders[this.id]
+    if (environmentHeaders !== undefined) return environmentHeaders
+    const savedHeaders = checkAccessHeaders(this.#savedService?.accessHeaders ?? [])
+    return typeof savedHeaders === "string" ? [] : savedHeaders
+  }
+
+  /** What the Services page shows of it, as plain data: never its key, nor an access header's value. */
+  get setup(): ServiceSetup {
+    const { filesOnAnotherServer = false, name } = this.instanceSettings
+    return {
+      service: serviceOf(this.id),
+      id: this.id,
+      source: this.source,
+      ...this.#connectionSetup,
+      ...(hasInstances(this.id)
+        ? {
+          instance: {
+            ...(name === undefined ? {} : { name }),
+            ...(Schema.is(SeedingClientService)(serviceOf(this.id)) ? { filesOnAnotherServer } : {})
+          }
+        }
+        : {}),
+      instanceFromEnvironment: this.instanceFromEnvironment,
+      web: this.webAddresses,
+      webFromEnvironment: this.webFromEnvironment,
+      accessHeaderNames: this.accessHeaders.map((header) => header.name),
+      accessHeadersFromEnvironment: this.#homeConfig.accessHeaders[this.id] !== undefined
+    }
+  }
+
+  /** Its address and user name, and whether it has a key; not set yet, the address to suggest. */
+  get #connectionSetup(): Pick<ServiceSetup, "url" | "username" | "hasSecret" | "suggestedUrl"> {
+    const environmentEndpoint = endpointAt(this.#homeConfig, this.id)
+    if (environmentEndpoint !== null) {
+      return {
+        url: environmentEndpoint.url,
+        ...("username" in environmentEndpoint && environmentEndpoint.username !== null
+          ? { username: environmentEndpoint.username }
+          : {}),
+        hasSecret: "apiKey" in environmentEndpoint || environmentEndpoint.password !== null
+      }
+    }
+    const { secret, url, username } = this.#savedService ?? {}
+    if (url === undefined) {
+      const suggestedUrl = this.#homeConfig.suggestedUrls[this.id]
+      return { hasSecret: false, ...(suggestedUrl === undefined ? {} : { suggestedUrl }) }
+    }
+    return { url, ...(username === undefined ? {} : { username }), hasSecret: secret !== undefined }
+  }
+}
 
 /**
  * The services' addresses, keys and access headers, and their web addresses: the environment's
@@ -300,7 +394,11 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
       const saved = yield* Ref.make<Saved>(initial)
       const pubsub = yield* PubSub.unbounded<InstanceId>()
 
-      const fromEnvironment = (id: InstanceId) => endpointAt(config, id) !== null
+      const instanceIn = (savedServices: Saved, id: InstanceId) => new Instance(id, config, savedServices[id])
+      const allInstances = Effect.map(
+        Ref.get(saved),
+        (savedServices) => instanceIds.map((id) => instanceIn(savedServices, id))
+      )
 
       /** The addresses the environment gives a service's instances: one saved at the same address would be it twice. */
       const environmentAddresses = new Set(
@@ -309,95 +407,47 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           return endpoint === null || !hasInstances(id) ? [] : [addressKey(id, endpoint.url)]
         })
       )
-      const reachedAt = (id: InstanceId, all: Saved): ServiceEndpoint | LoginEndpoint | null => {
-        const set = endpointAt(config, id)
-        if (set !== null) return set
-        const own = all[id]
-        const saved = own === undefined ? null : endpointOf(serviceOf(id), own)
-        return saved !== null && environmentAddresses.has(addressKey(id, saved.url)) ? null : saved
-      }
 
-      const endpoints = (all: Saved): Endpoints => {
-        const reached = instanceIds.map((id) => [id, reachedAt(id, all)] as const)
+      const endpoints = (savedServices: Saved): Endpoints => {
+        const endpointsById = instanceIds.map((id) => {
+          const { endpoint, source } = instanceIn(savedServices, id)
+          const isEnvironmentsTwin = source === "saved" && endpoint !== null &&
+            environmentAddresses.has(addressKey(id, endpoint.url))
+          return [id, isEnvironmentsTwin ? null : endpoint] as const
+        })
         return {
-          ...Object.fromEntries(reached.filter(([id]) => !isLaterInstance(id))),
+          ...Object.fromEntries(endpointsById.filter(([id]) => !isLaterInstance(id))),
           laterInstances: Object.fromEntries(
-            reached.filter(([id, endpoint]) => isLaterInstance(id) && endpoint !== null)
+            endpointsById.filter(([id, endpoint]) => isLaterInstance(id) && endpoint !== null)
           )
         } as unknown as Endpoints
       }
 
-      /** An instance's name and where its files are: the environment's, each winning over the saved one. */
-      const instanceSetupOf = (id: InstanceId, all: Saved): EnvironmentInstance => ({
-        ...instanceOf(all[id]),
-        ...config.instances[id]
-      })
-
-      const instances = (all: Saved) => instancesOf(endpoints(all), (id) => instanceSetupOf(id, all))
+      const instances = (savedServices: Saved) =>
+        instancesOf(endpoints(savedServices), (id) => instanceIn(savedServices, id).instanceSettings)
 
       /** Whether another instance has this address, or this name: said with that instance's name. */
-      const taken = (id: InstanceId, all: Saved, next: SavedService): InvalidService | undefined => {
-        const now = instances(all)
-        const own = { ...instanceOf(next), ...config.instances[id] }
-        const address = next.url === undefined ? undefined : plainAddress(next.url)
-        const clash = clashOf(id, { ...own, ...(address === undefined ? {} : { address }) }, now)
+      const takenProblem = (id: InstanceId, savedServices: Saved, toSave: SavedService): InvalidService | undefined => {
+        const instancesNow = instances(savedServices)
+        const settingsToSave = new Instance(id, config, toSave).instanceSettings
+        const address = toSave.url === undefined ? undefined : plainAddress(toSave.url)
+        const clash = clashOf(id, { ...settingsToSave, ...(address === undefined ? {} : { address }) }, instancesNow)
         if (clash === undefined) return undefined
         return new InvalidService({
           message: clash.same === "address"
-            ? say("serviceSettings.addressTaken", { name: nameIn({ instances: now }, clash.as) })
-            : say("serviceSettings.nameTaken", { name: instanceName(id, own.name) })
+            ? say("serviceSettings.addressTaken", { name: nameIn({ instances: instancesNow }, clash.as) })
+            : say("serviceSettings.nameTaken", { name: instanceName(id, settingsToSave.name) })
         })
       }
 
-      const accessHeadersOf = (id: InstanceId, all: Saved): ReadonlyArray<AccessHeader> =>
-        config.accessHeaders[id] ?? savedAccessHeaders(all[id])
-
-      const accessHeaders = (all: Saved): ServiceAccessHeaders =>
-        Object.fromEntries(
-          instanceIds.flatMap((id) => {
-            const headers = accessHeadersOf(id, all)
-            return headers.length === 0 ? [] : [[id, headers]]
-          })
-        )
-
-      const accessSetupOf = (
-        id: InstanceId,
-        all: Saved
-      ): Pick<ServiceSetup, "accessHeaderNames" | "accessHeadersFromEnvironment"> => ({
-        accessHeaderNames: accessHeadersOf(id, all).map((header) => header.name),
-        accessHeadersFromEnvironment: config.accessHeaders[id] !== undefined
-      })
-
-      /** The web addresses the environment sets for a service: each one wins over the saved one. */
-      const webFromEnvironment = (id: InstanceId) =>
-        webFields.filter((field) => config.webAddresses[id]?.[field] !== undefined)
-
-      const webSetupOf = (id: InstanceId, all: Saved): Pick<ServiceSetup, "web" | "webFromEnvironment"> => ({
-        web: { ...webOf(all[id]), ...webOf(config.webAddresses[id]) },
-        webFromEnvironment: webFromEnvironment(id)
-      })
-
-      const webUrls = (all: Saved): WebUrls =>
-        Object.fromEntries(
-          instanceIds.flatMap((id) => {
-            const urls = webUrlsOf(webSetupOf(id, all).web)
-            return urls.length === 0 ? [] : [[id, urls]]
-          })
-        )
-
-      const write = (all: Saved) =>
+      const update = (id: InstanceId, change: (savedServices: Saved) => Saved) =>
         Effect.gen(function*() {
-          const text = yield* Schema.encodeEffect(SavedJson)(all).pipe(
+          const changedServices = change(yield* Ref.get(saved))
+          const text = yield* Schema.encodeEffect(SavedJson)(changedServices).pipe(
             Effect.mapError(fail("could not encode the services"))
           )
           yield* writePrivateFile(fs, path, text)
-        })
-
-      const update = (id: InstanceId, change: (all: Saved) => Saved) =>
-        Effect.gen(function*() {
-          const next = change(yield* Ref.get(saved))
-          yield* write(next)
-          yield* Ref.set(saved, next)
+          yield* Ref.set(saved, changedServices)
           yield* PubSub.publish(pubsub, id)
         })
 
@@ -406,106 +456,53 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           message: say("serviceSettings.setByVariables", { service: variablePrefix(id) })
         })
 
-      const setupOf = (id: InstanceId, all: Saved): ServiceSetup => ({
-        ...connectionOf(id, all),
-        ...instancePartOf(id, all),
-        ...webSetupOf(id, all),
-        ...accessSetupOf(id, all)
-      })
-
-      const instancePartOf = (
-        id: InstanceId,
-        all: Saved
-      ): Pick<ServiceSetup, "instance" | "instanceFromEnvironment"> => {
-        if (!hasInstances(id)) return { instanceFromEnvironment: [] }
-        const { filesOnAnotherServer = false, name } = instanceSetupOf(id, all)
-        return {
-          instance: {
-            ...(name === undefined ? {} : { name }),
-            ...(Schema.is(SeedingClientService)(serviceOf(id)) ? { filesOnAnotherServer } : {})
-          },
-          instanceFromEnvironment: instanceFromEnvironment(id)
-        }
-      }
-
-      const instanceFromEnvironment = (id: InstanceId) =>
-        instanceFields.filter((field) => config.instances[id]?.[field] !== undefined)
-
-      const connectionOf = (
-        id: InstanceId,
-        all: Saved
-      ): Pick<ServiceSetup, "service" | "id" | "source" | "url" | "username" | "hasSecret" | "suggestedUrl"> => {
-        const service = serviceOf(id)
-        const env = endpointAt(config, id)
-        if (env !== null) {
-          return {
-            service,
-            id,
-            source: "environment",
-            url: env.url,
-            ...("username" in env && env.username !== null ? { username: env.username } : {}),
-            hasSecret: "apiKey" in env || env.password !== null
-          }
-        }
-        const own = all[id]
-        if (own?.url === undefined) {
-          const suggestedUrl = config.suggestedUrls[id]
-          return {
-            service,
-            id,
-            source: "none",
-            hasSecret: false,
-            ...(suggestedUrl === undefined ? {} : { suggestedUrl })
-          }
-        }
-        return {
-          service,
-          id,
-          source: "saved",
-          url: own.url,
-          ...(own.username === undefined ? {} : { username: own.username }),
-          hasSecret: own.secret !== undefined
-        }
-      }
-
       /** Saves an instance: its connection, and what tells it from the others, `connection`'s own when the page sent none. */
       const saveInstance = (id: InstanceId, all: Saved, connection: SavedService, input?: InstanceSettings) =>
         Effect.gen(function*() {
           const named = input === undefined
-            ? instanceOf(connection)
-            : instanceToSave(id, input, instanceFromEnvironment(id))
+            ? savedInstanceSettings(connection)
+            : instanceToSave(id, input, instanceIn(all, id).instanceFromEnvironment)
           if (named instanceof InvalidService) return yield* named
           const { filesOnAnotherServer: _files, name: _name, ...rest } = connection
           const next = { ...rest, ...named }
-          const conflict = hasInstances(id) ? taken(id, all, next) : undefined
+          const conflict = hasInstances(id) ? takenProblem(id, all, next) : undefined
           if (conflict !== undefined) return yield* conflict
           yield* update(id, (current) => ({ ...current, [id]: next }))
         })
 
       return {
         current: Effect.map(Ref.get(saved), endpoints),
-        accessHeaders: Effect.map(Ref.get(saved), accessHeaders),
-        webUrls: Effect.map(Ref.get(saved), webUrls),
+        accessHeaders: Effect.map(allInstances, (homeInstances): ServiceAccessHeaders =>
+          Object.fromEntries(
+            homeInstances.map(({ accessHeaders, id }) => [id, accessHeaders] as const)
+              .filter(([, headers]) => headers.length > 0)
+          )),
+        webUrls: Effect.map(allInstances, (homeInstances): WebUrls =>
+          Object.fromEntries(
+            homeInstances.map(({ id, webAddresses }) => [id, webUrlsOf(webAddresses)] as const)
+              .filter(([, urls]) => urls.length > 0)
+          )),
         instances: Effect.map(Ref.get(saved), instances),
-        list: Effect.map(Ref.get(saved), (all) =>
-          instanceIds.map((id) => setupOf(id, all))
+        list: Effect.map(allInstances, (homeInstances) =>
+          homeInstances.map((instance) => instance.setup)
             // A service is there to set up; its instances after the first, once they are, or once the environment gives one's address.
             .filter((setup) =>
               !isLaterInstance(setup.id) || setup.source !== "none" || setup.suggestedUrl !== undefined
             )),
         save: (id, input) =>
           Effect.gen(function*() {
-            if (fromEnvironment(id)) return yield* setByEnvironment(id)
             const all = yield* Ref.get(saved)
+            if (instanceIn(all, id).source === "environment") return yield* setByEnvironment(id)
             const next = merged(serviceOf(id), input, all[id])
             if (next instanceof InvalidService) return yield* next
             yield* saveInstance(id, all, next, hasInstances(id) ? input.instance : undefined)
           }),
         saveInstance: (id, input) =>
           Effect.gen(function*() {
-            const fromEnv = instanceFromEnvironment(id)
-            if (fromEnv.length === instanceFields.length) return yield* setByEnvironment(id)
             const all = yield* Ref.get(saved)
+            if (instanceIn(all, id).instanceFromEnvironment.length === instanceFields.length) {
+              return yield* setByEnvironment(id)
+            }
             if (!hasInstances(id) || !configuredServices(endpoints(all)).includes(id)) {
               return yield* new InvalidService({ message: say("serviceAuth.notConfigured") })
             }
@@ -513,8 +510,8 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           }),
         saveWeb: (id, input) =>
           Effect.gen(function*() {
-            const fromEnv = webFromEnvironment(id)
-            if (fromEnv.length === webFields.length) {
+            const { webFromEnvironment } = instanceIn(yield* Ref.get(saved), id)
+            if (webFromEnvironment.length === webFields.length) {
               return yield* Effect.fail(
                 new SetByEnvironment({
                   message: say("serviceSettings.addressesSetByVariables", { service: variablePrefix(id) })
@@ -526,7 +523,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
             }
             // What the environment sets is left out: it wins anyway.
             const own = Object.fromEntries(
-              webFields.filter((field) => !fromEnv.includes(field)).map((field) => [field, input[field]])
+              webFields.filter((field) => !webFromEnvironment.includes(field)).map((field) => [field, input[field]])
             )
             const next = mergedWeb(own, (yield* Ref.get(saved))[id])
             if (next instanceof InvalidService) return yield* Effect.fail(next)
@@ -537,8 +534,9 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           }),
         remove: (id) =>
           Effect.gen(function*() {
-            if (fromEnvironment(id)) return yield* Effect.fail(setByEnvironment(id))
-            if ((yield* Ref.get(saved))[id]?.url === undefined) return
+            const { source } = instanceIn(yield* Ref.get(saved), id)
+            if (source === "environment") return yield* Effect.fail(setByEnvironment(id))
+            if (source === "none") return
             yield* update(id, (all) => withoutConnection(all, id))
           }),
         changes: PubSub.subscribe(pubsub)
