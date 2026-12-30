@@ -70,7 +70,7 @@ struct TransfersView: View {
         }
         .refreshable { await connection.loadTorrents() }
         .confirmationDialog(
-            "Remove “\(removing?.name ?? "")” from \(ServiceLook.name(removing?.client.rawValue ?? ""))?",
+            "Remove “\(removing?.name ?? "")” from \(removing?.clientName ?? "")?",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible,
             presenting: removing

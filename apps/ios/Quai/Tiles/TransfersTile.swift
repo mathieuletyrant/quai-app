@@ -13,8 +13,8 @@ enum TransfersReading: Equatable {
     init?(_ transfers: Components.Schemas.Transfers) {
         if let speeds = transfers.speeds {
             self = speeds.down > 0 || speeds.up > 0 ? .moving(down: speeds.down, up: speeds.up) : .idle
-        } else if let first = transfers.notAnswering.first {
-            self = .notAnswering(ServiceLook.name(first.rawValue))
+        } else if let first = transfers.notAnsweringNames?.first ?? transfers.notAnswering.first.map({ ServiceLook.name($0.rawValue) }) {
+            self = .notAnswering(first)
         } else {
             return nil
         }

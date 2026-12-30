@@ -139,6 +139,11 @@ struct ServiceLookTests {
         #expect(ServiceLook.names(["radarr", "sonarr"]) == "Radarr, Sonarr")
         #expect(ServiceLook.names([]) == "Any service")
         #expect(ServiceLook.name("home") == "Quai Home")
+        // An instance after the first: its number, its service's look.
+        #expect(ServiceLook.name("qbittorrent-2") == "qBittorrent 2")
+        #expect(ServiceLook.symbol("qbittorrent-2") == ServiceLook.symbol("qbittorrent"))
+        #expect(ServiceLook.color("qbittorrent-2") == ServiceLook.color("qbittorrent"))
+        #expect(ServiceLook.name("some-thing") == "some-thing")
     }
 }
 

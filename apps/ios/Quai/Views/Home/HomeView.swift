@@ -230,7 +230,7 @@ struct HomeView: View {
         guard connection.knowsHomeTiles, connection.lastError == nil, !layout.shown.contains(where: awaitsState) else { return nil }
         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
         return HomeShown(tiles: layout.shown.filter(has), counts: !counts.isEmpty) { tile in
-            tile.seerrListId.flatMap { connection.seerrList($0)?.name }
+            ownName(tile)
         }.names
     }
 
@@ -630,9 +630,15 @@ struct HomeView: View {
 
     private func trackersShownAs(_ tile: HomeTile) -> TrackersShownAs { tile == .trackersRatio ? .ratio : .downloads }
 
-    /// What a tile is called: its Seerr list's name, its view's, or its kind's.
+    /// The name the home gives a tile: its Seerr list's, or its service's instance's (GLOSSARY).
+    private func ownName(_ tile: HomeTile) -> String? {
+        if let id = tile.seerrListId { return connection.seerrList(id)?.name }
+        return tile.service.flatMap { id in connection.services?.items.first { $0.id == id }?.instance?.name }
+    }
+
+    /// What a tile is called: the home's own name for it, its view's, or its kind's.
     private func name(_ tile: HomeTile) -> String {
-        tile.seerrListId.flatMap { connection.seerrList($0)?.name } ?? tile.viewName ?? tile.title
+        ownName(tile) ?? tile.viewName ?? tile.title
     }
 
     /// Whether a size is one this Quai Home keeps: one from before the Seerr lists drops extra large at the next read.
@@ -724,11 +730,11 @@ struct HomeView: View {
     /// A tile's shape under its own header, while Quai Home is waited for.
     private func waitingTile(_ tile: HomeTile, small: Bool) -> WaitingTile {
         if let service = tile.service {
-            return WaitingTile(title: ServiceLook.name(service), systemImage: ServiceLook.symbol(service), color: ServiceLook.color(service), small: small)
+            return WaitingTile(title: shownBefore.givenName(of: tile) ?? ServiceLook.name(service), systemImage: ServiceLook.symbol(service), color: ServiceLook.color(service), small: small)
         }
         let header = Self.headers[tile.kind]
         // Its kind's title, as its header says once drawn ("Storage"), not its view's name ("Trend").
-        let title = shownBefore.listName(of: tile) ?? tile.title
+        let title = shownBefore.givenName(of: tile) ?? tile.title
         return WaitingTile(title: title, systemImage: header?.0 ?? "square", color: header?.1 ?? Palette.ok, small: small)
     }
 

@@ -148,6 +148,17 @@ struct TorrentsTests {
         #expect(one.id != other.id)
     }
 
+    @Test func twoInstancesOfAClientAreTwoClientsEachUnderItsName() throws {
+        let first = try torrent("A")
+        let second = try torrent("A", more: #","instance":{"id":"qbittorrent-2","name":"Seedbox"}"#)
+        #expect(first.id != second.id)
+        #expect([first, second].namesClient)
+        #expect(![second].namesClient)
+        #expect(first.clientName == "qBittorrent")
+        #expect(second.detail(namesClient: true, locale: english) == "\(Format.bytes(1000)) · ratio 1.00 · Seedbox")
+        #expect([first, second].shown(.all, by: .name).count == 2)
+    }
+
     @Test func aTorrentIsPausedWhileItGoesResumedOnceStoppedAndRemovedWhereItsClientCan() throws {
         #expect(try torrent("A", "downloading", progress: 0.4).actions == [.pause, .remove])
         #expect(try torrent("A").actions == [.pause, .remove])
@@ -192,6 +203,9 @@ struct TorrentsTests {
         #expect(try read(#"{"torrents":[],"unavailable":[]}"#).unavailableLine == nil)
         #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).unavailableLine
             == "Deluge didn't answer: the torrents it has aren't shown.")
+        // Two instances of one client: each by its name.
+        #expect(try read(#"{"torrents":[],"unavailable":["qbittorrent"],"unavailableNames":["Local","Seedbox"]}"#).unavailableLine
+            == "Local, Seedbox didn't answer: the torrents they have aren't shown.")
     }
 
     @Test func theTileOpensTransfersOnlyWithAQuaiHomeThatListsTheTorrents() {

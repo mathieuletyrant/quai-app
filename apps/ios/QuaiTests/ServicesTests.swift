@@ -35,6 +35,17 @@ struct ServicesTests {
         #expect(ids(services) == [["sonarr", "radarr"], ["plex", "jellyfin"], ["qbittorrent"]])
     }
 
+    @Test func eachInstanceOfAServiceHasItsRowUnderItsName() throws {
+        let services = try overview(#"""
+        {"items":[{"service":"qbittorrent","answers":true},{"service":"radarr","answers":true},
+                  {"service":"qbittorrent","instance":{"id":"qbittorrent-2","name":"Seedbox"},"answers":false}]}
+        """#)
+        #expect(ids(services) == [["qbittorrent-2", "qbittorrent"], ["radarr"]])
+        #expect(services.items.map(\.name) == ["qBittorrent", "Radarr", "Seedbox"])
+        #expect(services.downloadClients == "2 clients")
+        #expect(services.spoken.contains("Seedbox down"))
+    }
+
     @Test func aServiceThatRestartsKeepsItsPlaceAnsweringOrNot() throws {
         let services = try overview(#"{"items":[{"service":"radarr","answers":true},{"service":"jellyfin","answers":false,"container":{"restartingSince":\#(Date().timeIntervalSince1970 * 1000)}}]}"#)
         #expect(ids(services) == [["radarr"], ["jellyfin"]])

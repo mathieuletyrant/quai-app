@@ -350,6 +350,7 @@ struct AppScreenshots {
             state(.seerr, version: "3.0.1", [.init(what: "toAnswer", count: 1024), .init(what: "approved", count: 31_400), .init(what: "available", count: 28_700)]),
             state(.sonarr, answers: false, version: "4.0.16.2944", []),
             state(.silo, []),
+            ServiceState(service: .qbittorrent, instance: .init(id: "qbittorrent-2", name: "Seedbox"), answers: true, version: "5.1.2", figures: [.init(what: "torrents", count: 412), .init(what: "seeding", count: 409)]),
         ]
         let vpn = Components.Schemas.VpnState(status: "running", up: true, place: "Amsterdam, Netherlands", address: "185.107.56.20", forwardedPort: 51_413)
         let tiles = ScrollView {
