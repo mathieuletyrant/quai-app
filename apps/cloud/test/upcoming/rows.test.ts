@@ -1,10 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Detected } from "@quai/domain/fixes/Detected.ts"
-import {
-  DownloadCleanerSettings,
-  type SeedCleanup,
-  type SeedingTorrent
-} from "@quai/domain/integrations/DownloadCleaner.ts"
+import type { SeedCleanup, SeedingTorrent } from "@quai/domain/integrations/DownloadCleaner.ts"
 import type { DayRelease } from "@quai/domain/releases/ReleaseDays.ts"
 import {
   episodeRange,
@@ -14,15 +10,10 @@ import {
   seedItems,
   stuckRemovalItems
 } from "@quai/domain/upcoming/Rows.ts"
-import { Schema } from "effect"
-import { fixture } from "../fixtures.ts"
 
 const paris = "Europe/Paris"
 const day = 24 * 3600_000
 const now = Date.parse("2026-11-25T10:00:00Z")
-const rule = () =>
-  Schema.decodeUnknownSync(DownloadCleanerSettings)(fixture("cleanuparr/download-cleaner.json")).clients[0]!
-    .seedingRules[1]!
 
 describe("release rows", () => {
   it("says a run of episodes as one range", () => {
@@ -187,7 +178,7 @@ describe("seed cleanup rows", () => {
   })
   const cleanup = (hash: string, at: number | undefined, overrides: Partial<SeedCleanup> = {}): SeedCleanup => ({
     torrent: torrent(hash),
-    rule: rule(),
+    service: "cleanuparr",
     at,
     timing: "at",
     atOnce: false,

@@ -173,7 +173,7 @@ export const seedItems = (
     return {
       id: `seed-${week}`,
       kind: "seedCleanup",
-      service: "cleanuparr",
+      service: weekCleanups[0]!.service,
       title: torrents(weekCleanups.length),
       ...(dates.length === 0
         ? {}

@@ -1,8 +1,9 @@
-import type { HomeOffline } from "@quai/api"
+import { FixFailed, say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
-import type { Planned } from "../fixes/PlannedDeletion.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
+import type { Planned, PlannedDeletionService } from "../fixes/PlannedDeletion.ts"
+import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds } from "./arr.ts"
+import { readAs } from "./Integration.ts"
 import { episodeCode } from "./sonarr.ts"
 
 /**
@@ -28,9 +29,6 @@ export const mediaPath = (collectionId: number) => `/api/collections/media/${col
 export const exclusionsPath = (collectionId: number) =>
   `/api/collections/exclusions/${collectionId}/content/1?size=${pageSize}`
 
-/** Excludes a media (POST), or takes its exclusion back. */
-export const exclusionPath = "/api/rules/exclusion"
-
 /**
  * What a collection does to its media once their delay is over (`ServarrAction`, a number). The ones
  * that take files off the disk: delete, unmonitor and delete (all, or the existing ones), delete and
@@ -55,11 +53,10 @@ export type Collection = typeof Collection.Type
 export const Collections = Schema.Array(Collection)
 
 /** `GET /app/status`, read for its version alone. Its API takes no key. */
-const Status = Schema.Struct({ version: Schema.String })
-export const statusRead: Read<typeof Status.Type> = {
+const versionRead: Read<string> = {
   service: "maintainerr",
   path: "/api/app/status",
-  schema: Status,
+  schema: readAs(Schema.Struct({ version: Schema.String }), Schema.String, (status) => status.version),
   tolerated: true
 }
 
@@ -210,35 +207,6 @@ export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): Re
     .sort((left, right) => left.deletesAt - right.deletesAt)
 
 /**
- * Maintainerr's planned deletions, read: its collections, then the media and the exclusions of each
- * one that deletes. None when it didn't answer one of them: a collection half read would say a kept
- * title goes.
- */
-export const plannedDeletionsRead = (
-  reads: HomeReads["Service"]
-): Effect.Effect<Option.Option<ReadonlyArray<Planned>>, HomeOffline> =>
-  Effect.gen(function*() {
-    const collections = yield* reads.read(collectionsRead)
-    if (Option.isNone(collections)) return Option.none()
-    const readings = yield* Effect.forEach(collections.value.filter(deletes), (collection) =>
-      Effect.map(
-        Effect.all([reads.read(mediaRead(collection.id)), reads.read(exclusionsRead(collection.id))], {
-          concurrency: "unbounded"
-        }),
-        ([media, exclusions]) =>
-          Option.map(Option.all([media, exclusions]), ([page, excluded]): CollectionReading => ({
-            collection,
-            media: page.items,
-            excluded: new Set(excluded.items.map((exclusion) => exclusion.mediaServerId))
-          }))
-      ), { concurrency: "unbounded" })
-    return Option.map(Option.all(readings), plannedDeletions)
-  })
-
-/** What excluding a media asks: for every rule, so no collection takes it again. */
-export const exclusionBody = (mediaServerId: string) => ({ mediaId: mediaServerId })
-
-/**
  * Maintainerr answers 201 to an exclusion it didn't make (a media its media server doesn't know:
  * `{"code":0,"result":"Failed - no metadata"}`): only `code` 1 says it did.
  */
@@ -250,3 +218,46 @@ export const excludedBy = (body: string): boolean =>
     onNone: () => false,
     onSome: (answer) => answer.code === 1
   })
+
+/**
+ * Its planned deletions: its collections, then the media and the exclusions of each one that deletes.
+ * None when it didn't answer one of them: a collection half read would say a kept title goes. Keep
+ * excludes the media from every rule, so no collection takes it again.
+ */
+export const maintainerrPlannedDeletions: PlannedDeletionService = {
+  service: "maintainerr",
+  planned: (reads) =>
+    Effect.gen(function*() {
+      const collections = yield* reads.read(collectionsRead)
+      if (Option.isNone(collections)) return Option.none()
+      const readings = yield* Effect.forEach(collections.value.filter(deletes), (collection) =>
+        Effect.map(
+          Effect.all([reads.read(mediaRead(collection.id)), reads.read(exclusionsRead(collection.id))], {
+            concurrency: "unbounded"
+          }),
+          ([media, exclusions]) =>
+            Option.map(Option.all([media, exclusions]), ([page, excluded]): CollectionReading => ({
+              collection,
+              media: page.items,
+              excluded: new Set(excluded.items.map((exclusion) => exclusion.mediaServerId))
+            }))
+        ), { concurrency: "unbounded" })
+      return Option.map(Option.all(readings), plannedDeletions)
+    }),
+  keep: (reads, { mediaServerId }) =>
+    Effect.gen(function*() {
+      if (mediaServerId === undefined) {
+        return yield* Effect.fail(new FixFailed({ message: say("fixes.maintainerrNothingToExclude") }))
+      }
+      const answered = yield* reads.write({
+        service: "maintainerr",
+        method: "POST",
+        path: "/api/rules/exclusion",
+        body: { mediaId: mediaServerId }
+      }, (message) => new FixFailed({ message }))
+      if (!excludedBy(answered)) {
+        return yield* Effect.fail(new FixFailed({ message: say("fixes.maintainerrDidNotExclude") }))
+      }
+    }),
+  versionRead
+}

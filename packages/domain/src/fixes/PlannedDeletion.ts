@@ -1,19 +1,21 @@
-import type { PlannedDeletion } from "@quai/api"
+import type { FixFailed, HomeOffline, PlannedDeletion, PlannedDeletionServiceName } from "@quai/api"
+import type { Effect, Option } from "effect"
+import type { HomeReads, Read } from "../home/HomeReads.ts"
 import { knownYear, posterOf } from "../integrations/arr.ts"
 import type { RadarrMovie } from "../integrations/radarr.ts"
 import type { SonarrSeries } from "../integrations/sonarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
-import type { Detected } from "./Detected.ts"
+import type { DeletionTarget, Detected } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 
 /**
  * A planned deletion as the domain reads it, whichever service plans it: what goes, and when. The
- * service's module makes it from its own answer (`integrations/reclaimerr.ts`); the To fix list,
- * Upcoming, space back and Gone read nothing else of that service.
+ * service's module makes it from its own answer; the To fix list, Upcoming, space back and Gone read
+ * nothing else of that service.
  */
 export interface Planned extends PlannedDeletion {
   /** The service that plans it. */
-  readonly service: "reclaimerr" | "maintainerr"
+  readonly service: PlannedDeletionServiceName
   /** The service's own id of it. */
   readonly id: number
   /** The media server's id of what goes, when the service acts on it by that id (Maintainerr). */
@@ -39,6 +41,28 @@ export interface Planned extends PlannedDeletion {
   readonly reason: string
   /** Since when it is planned, epoch seconds. */
   readonly since?: number | undefined
+}
+
+/**
+ * A service that plans deletions: what Quai reads of it and asks of it for them, each answering in its
+ * own API and in the same words. Adding one is writing this for it, and listing it in
+ * `plannedDeletionServices.ts`.
+ */
+export interface PlannedDeletionService {
+  readonly service: PlannedDeletionServiceName
+  /** Every deletion it plans, soonest first; None when it didn't answer. */
+  readonly planned: (
+    reads: HomeReads["Service"]
+  ) => Effect.Effect<Option.Option<ReadonlyArray<Planned>>, HomeOffline>
+  /** Keep (GLOSSARY): it leaves what goes alone, for good. Its refusal, in words. */
+  readonly keep: (
+    reads: HomeReads["Service"],
+    target: DeletionTarget
+  ) => Effect.Effect<void, HomeOffline | FixFailed>
+  /** A light read that says whether it answers, for a service the Services tile shows. */
+  readonly answerRead?: Read<unknown>
+  /** Its version, as it says it, for a service whose answer Quai knows. */
+  readonly versionRead?: Read<string>
 }
 
 /** The planned deletion's fix id: what the To fix list, Upcoming's row and space back know it by. */

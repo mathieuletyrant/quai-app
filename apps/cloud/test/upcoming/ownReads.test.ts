@@ -1,10 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { SeedingClientService } from "@quai/api"
-import { DownloadCleaner, DownloadCleanerSettings } from "@quai/domain/integrations/DownloadCleaner.ts"
+import {
+  CleanuparrDownloadCleaner,
+  DownloadCleanerSettings
+} from "@quai/domain/integrations/cleanuparrDownloadCleaner.ts"
+import type { DownloadCleaner, DownloadCleanerReader } from "@quai/domain/integrations/DownloadCleaner.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { nothingOnDisk, onDiskOf } from "@quai/domain/storage/Copies.ts"
 import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
+import { seedItems } from "@quai/domain/upcoming/Rows.ts"
 import {
   carryOverReads,
   type OwnReads,
@@ -37,7 +42,7 @@ const stackOf = (
     unavailable: answered.radarr ? [] : ["radarr"]
   },
   downloadCleaner: Option.some({ mark } as never),
-  job: Option.some({ nextRunTime: null } as never),
+  downloadCleanerNextRunAt: Option.some(undefined),
   finishedTorrents: new FinishedTorrents([{
     client: only(client),
     answer: answered.qbittorrent ? Option.some([{ hash: mark }] as never) : Option.none()
@@ -126,7 +131,10 @@ describe("Upcoming's own reads, worked out", () => {
 
   it("each download client reached is read, and the one that didn't answer said silent: its part alone is kept", () => {
     const reach = reachOf({ services: ["radarr", "sonarr", "cleanuparr", "transmission"] })
-    expect([reach.clients.map((client) => client.service), reach.cleaning]).toEqual([["transmission"], true])
+    expect([reach.clients.map((client) => client.service), reach.downloadCleaner?.service]).toEqual([
+      ["transmission"],
+      "cleanuparr"
+    ])
     const first = carryOverReads(
       undefined,
       read(stackOf({ radarr: true, qbittorrent: true }, "a", "transmission")),
@@ -140,7 +148,7 @@ describe("Upcoming's own reads, worked out", () => {
     expect(second.stack.finishedTorrents).toEqual(first.stack.finishedTorrents)
     expect(second.since).toEqual([{ service: "transmission", at: 300 }])
     // Without a download client, no seed cleanup can be planned.
-    expect(reachOf({ services: ["radarr", "cleanuparr"] })).toMatchObject({ clients: [], cleaning: false })
+    expect(reachOf({ services: ["radarr", "cleanuparr"] })).toMatchObject({ clients: [], downloadCleaner: undefined })
     // Two clients, one silent: the other's torrents are this reading's, and together they aren't sure.
     const both = reachOf({ services: ["cleanuparr", "qbittorrent", "deluge"] })
     expect(both.clients.map((client) => client.service)).toEqual(["qbittorrent", "deluge"])
@@ -167,7 +175,7 @@ describe("Upcoming's own reads, worked out", () => {
   it("seed cleanups are planned for each client's torrents, by the rules Cleanuparr has for that client", () => {
     const settings = Schema.decodeUnknownSync(DownloadCleanerSettings)(fixture("cleanuparr/download-cleaner.json"))
     const [qbittorrent] = settings.clients
-    const downloadCleaner = new DownloadCleaner({
+    const downloadCleaner = new CleanuparrDownloadCleaner({
       ...settings,
       clients: [qbittorrent!, { ...qbittorrent!, downloadClientTypeName: "Deluge" }]
     })
@@ -203,6 +211,53 @@ describe("Upcoming's own reads, worked out", () => {
       { client: only("rtorrent"), answer: Option.none() }
     ])).toEqual(["aa", "bb"])
     expect(planned([])).toEqual([])
+  })
+
+  it("any service's download cleaner plans seed cleanups: its next run, its rows, its silence, what it said last", () => {
+    const torrent = { hash: "aa" } as FinishedTorrent
+    const nextRunAt = Date.parse("2026-12-10T10:00:00Z")
+    // A service Cleanuparr shares nothing with: takes every torrent at its next run.
+    const service = "maintainerr"
+    const downloadCleaner: DownloadCleaner = {
+      service,
+      seedCleanups: ({ nextRunAt, torrents }) =>
+        torrents.map((torrent) => ({ torrent, service, at: nextRunAt, timing: "at", atOnce: false, freesFiles: true })),
+      unlinkedCategory: () => undefined
+    }
+    const reader: DownloadCleanerReader = {
+      service,
+      read: () => Effect.succeed(Option.some(downloadCleaner)),
+      nextRunAt: () => Effect.succeed(Option.some(nextRunAt))
+    }
+    const reach = { ...reachOf({ services: ["maintainerr", "qbittorrent"] }), downloadCleaner: reader }
+    const answered: StackReads = {
+      ...stackOf({ radarr: true, qbittorrent: true }, "a"),
+      downloadCleaner: Option.some(downloadCleaner),
+      downloadCleanerNextRunAt: Option.some(nextRunAt),
+      finishedTorrents: new FinishedTorrents([{ client: only("qbittorrent"), answer: Option.some([torrent]) }])
+    }
+    const rowsOf = (stack: StackReads) =>
+      seedItems(plansOf({ planned: [] }, stack, 0).cleanups, "Europe/Paris", new Map()).map((item) => [
+        item.service,
+        item.at
+      ])
+    expect(silentOf(reach, answered)).toEqual([])
+    expect(rowsOf(answered)).toEqual([[service, nextRunAt / 1000]])
+
+    const silentStack = { ...answered, downloadCleaner: Option.none(), downloadCleanerNextRunAt: Option.none() }
+    expect(rowsOf(silentStack)).toEqual([])
+    const silent = silentOf(reach, silentStack)
+    expect(silent).toEqual([service])
+    const first = carryOverReads(undefined, read(answered), [], 0)
+    const second = carryOverReads(first, read(silentStack), silent, 300)
+    expect(rowsOf(second.stack)).toEqual([[service, nextRunAt / 1000]])
+    // Its settings alone unanswered: the next run it just gave is the one kept.
+    const nextRunOnly = { ...silentStack, downloadCleanerNextRunAt: Option.some(nextRunAt + 60_000) }
+    expect(rowsOf(carryOverReads(first, read(nextRunOnly), silent, 300).stack)).toEqual([
+      [service, nextRunAt / 1000 + 60]
+    ])
+    // No longer reached: neither read nor kept.
+    expect(rowsOf(carryOverReads(first, read(silentStack), [], 300).stack)).toEqual([])
   })
 
   it.effect("a client no longer reached since the last working out isn't asked for its torrents' files", () =>

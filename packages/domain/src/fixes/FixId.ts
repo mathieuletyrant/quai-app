@@ -1,4 +1,4 @@
-import type { FixService } from "@quai/api"
+import { type FixService, PlannedDeletionServiceName } from "@quai/api"
 
 /**
  * How a fix id is written, and read back: the only code that knows. A fix id names its problem
@@ -16,7 +16,7 @@ export type FixRef =
   | { readonly _tag: "NotMonitoredMovie"; readonly movieId: number }
   | { readonly _tag: "MissingSeason"; readonly seriesId: number; readonly seasonNumber: number }
   | { readonly _tag: "NotMonitoredSeries"; readonly seriesId: number }
-  | { readonly _tag: "Deletion"; readonly service: "reclaimerr" | "maintainerr"; readonly deletionId: number }
+  | { readonly _tag: "Deletion"; readonly service: PlannedDeletionServiceName; readonly deletionId: number }
   | { readonly _tag: "Removal"; readonly downloadItemId: string }
   | { readonly _tag: "LowRatio"; readonly tracker: string }
   | { readonly _tag: "RatioBack"; readonly tracker: string }
@@ -36,13 +36,16 @@ export const missingSeason = (seriesId: number, seasonNumber: number) => `missin
 /** A series with aired episodes missing that Sonarr monitors none of. */
 export const notMonitoredSeries = (seriesId: number) => `unmonitored-series-${seriesId}`
 
+/** The service whose planned deletions' ids don't name it (`deletion`). */
+const unnamedInDeletionIds: PlannedDeletionServiceName = "reclaimerr"
+
 /**
  * A planned deletion, by its service's id of it. Reclaimerr's, the first Quai read, goes unnamed
  * (`deletion-42`: what a user hid before stays hidden); another service's names it
  * (`deletion-maintainerr-42`), two services giving the same number.
  */
-export const deletion = (service: "reclaimerr" | "maintainerr", deletionId: number) =>
-  service === "reclaimerr" ? `deletion-${deletionId}` : `deletion-${service}-${deletionId}`
+export const deletion = (service: PlannedDeletionServiceName, deletionId: number) =>
+  service === unnamedInDeletionIds ? `deletion-${deletionId}` : `deletion-${service}-${deletionId}`
 
 /**
  * A download Cleanuparr is going to remove, by Cleanuparr's id of it (a UUID, lowercase): stable
@@ -55,6 +58,12 @@ export const lowRatio = (tracker: string) => `low-ratio-${tracker}`
 
 /** A tracker Quai disabled whose ratio is back. */
 export const ratioBack = (tracker: string) => `ratio-back-${tracker}`
+
+const deletionPattern = new RegExp(
+  `^deletion-(?:(${
+    PlannedDeletionServiceName.literals.filter((service) => service !== unnamedInDeletionIds).join("|")
+  })-)?(\\d+)$`
+)
 
 /** What an id names; undefined for an id Quai never made. */
 export const parse = (id: string): FixRef | undefined => {
@@ -70,11 +79,11 @@ export const parse = (id: string): FixRef | undefined => {
   if (season !== null) return { _tag: "MissingSeason", seriesId: Number(season[1]), seasonNumber: Number(season[2]) }
   const unmonitoredSeries = /^unmonitored-series-(\d+)$/.exec(id)
   if (unmonitoredSeries !== null) return { _tag: "NotMonitoredSeries", seriesId: Number(unmonitoredSeries[1]) }
-  const planned = /^deletion-(?:(maintainerr)-)?(\d+)$/.exec(id)
+  const planned = deletionPattern.exec(id)
   if (planned !== null) {
     return {
       _tag: "Deletion",
-      service: planned[1] === undefined ? "reclaimerr" : "maintainerr",
+      service: (planned[1] ?? unnamedInDeletionIds) as PlannedDeletionServiceName,
       deletionId: Number(planned[2])
     }
   }

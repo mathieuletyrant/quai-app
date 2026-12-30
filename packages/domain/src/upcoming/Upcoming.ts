@@ -12,6 +12,7 @@ import {
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import { type Planned, plannedFixId } from "../fixes/PlannedDeletion.ts"
+import { plannedDeletionServices } from "../fixes/plannedDeletionServices.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf, hourOf } from "../home/Day.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
@@ -19,8 +20,9 @@ import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import type { HomeInstances } from "../home/Instances.ts"
 import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
-import { epochSeconds, libraryImportsRead, mediaManagementRead } from "../integrations/arr.ts"
-import { DownloadCleaner, downloadCleanerJobRead, type SeedCleanup } from "../integrations/DownloadCleaner.ts"
+import { libraryImportsRead, mediaManagementRead } from "../integrations/arr.ts"
+import type { DownloadCleanerReader, SeedCleanup } from "../integrations/DownloadCleaner.ts"
+import { downloadCleanerOf, downloadCleaners } from "../integrations/downloadCleaners.ts"
 import { type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
@@ -61,19 +63,19 @@ export interface Reach {
   readonly has: (service: HomeProtocol.HomeService) => boolean
   /** The home's download clients that seed on its own disks (`spaceClientsOf`): those Quai Home reaches. */
   readonly clients: ReadonlyArray<SeedingClient>
-  /** Seed cleanups can be planned: Cleanuparr and a download client that seeds are reached. */
-  readonly cleaning: boolean
+  /** The home's download cleaner, when a download client that seeds is reached too: seed cleanups can be planned. */
+  readonly downloadCleaner: DownloadCleanerReader | undefined
 }
 
 export const reachOf = (home: HomeInstances): Reach => {
   const has = (service: HomeProtocol.HomeService) => home.services.includes(service)
   const clients = spaceClientsOf(home)
-  return { has, clients, cleaning: has("cleanuparr") && clients.length > 0 }
+  return { has, clients, downloadCleaner: clients.length > 0 ? downloadCleanerOf(home.services) : undefined }
 }
 
 /**
  * The reads Upcoming always makes, at once: the calendars, and what the download cleaner plans.
- * Reclaimerr's planned deletions and Cleanuparr's stuck removals are the To fix list's (`ToFix`).
+ * The planned deletions and Cleanuparr's stuck removals are the To fix list's (`ToFix`).
  */
 const readStack = (
   reads: HomeReads["Service"],
@@ -84,8 +86,8 @@ const readStack = (
   const notRead = Effect.succeed(Option.none<never>())
   return Effect.all({
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
-    downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : notRead,
-    job: reach.cleaning ? reads.read(downloadCleanerJobRead) : notRead,
+    downloadCleaner: reach.downloadCleaner?.read(reads, reach.clients) ?? notRead,
+    downloadCleanerNextRunAt: reach.downloadCleaner?.nextRunAt(reads) ?? notRead,
     finishedTorrents: torrentReader.finishedTorrents(reach.clients)
   }, { concurrency: "unbounded" })
 }
@@ -94,8 +96,8 @@ export type StackReads = Effect.Success<ReturnType<typeof readStack>>
 
 /**
  * What Upcoming takes of the To fix list's last working out: its planned deletions and stuck
- * removals (whatever the home watches or the user hid: they happen all the same), Reclaimerr's
- * plans, and the services that didn't answer it, since when.
+ * removals (whatever the home watches or the user hid: they happen all the same),
+ * and the services that didn't answer it, since when.
  */
 export type ToFix = Pick<WorkedOut, "detected" | "planned" | "unavailable" | "since">
 
@@ -152,26 +154,21 @@ export const readCopies = (
     }))
   })
 
-/** What frees space: Reclaimerr's planned deletions and the download cleaner's seed cleanups. */
+/** What frees space: the planned deletions and the download cleaner's seed cleanups. */
 export interface Plans {
   readonly planned: ReadonlyArray<Planned>
   readonly cleanups: ReadonlyArray<SeedCleanup>
 }
 
-/** Epoch milliseconds of the download cleaner's next run, when scheduled. */
-const nextRunOf = (job: StackReads["job"]): number | undefined => {
-  const seconds = Option.getOrUndefined(
-    Option.flatMap(job, (scheduled) => Option.fromNullishOr(epochSeconds(scheduled.nextRunTime ?? undefined)))
-  )
-  return seconds === undefined ? undefined : seconds * 1000
-}
-
 /** What the download cleaner plans for each client's finished torrents, by the rules it has for that client. */
-const cleanupsOf = (stack: Pick<StackReads, "downloadCleaner" | "finishedTorrents" | "job">, now: number) => {
-  const { downloadCleaner, finishedTorrents } = stack
+const cleanupsOf = (
+  { downloadCleaner, downloadCleanerNextRunAt, finishedTorrents }: Omit<StackReads, "calendars">,
+  now: number
+) => {
+  const nextRunAt = Option.getOrUndefined(downloadCleanerNextRunAt)
   if (Option.isNone(downloadCleaner)) return []
   return finishedTorrents.answered.flatMap(({ answer, client }) =>
-    downloadCleaner.value.seedCleanups({ client, torrents: answer, nextRunAt: nextRunOf(stack.job), now })
+    downloadCleaner.value.seedCleanups({ client, torrents: answer, nextRunAt, now })
   )
 }
 
@@ -242,7 +239,7 @@ export const spaceFreed = ({ copies: sharedFiles, library, now, plans, reach, st
     torrents: readValue(reach.clients.length > 0, stack.finishedTorrents.all),
     cleanups: plans.cleanups,
     copies: sharedFiles,
-    // One category for the home: the first client's that has one (Cleanuparr names it the same on each).
+    // One category for the home: the first client's that has one.
     unlinkedCategory: Option.getOrUndefined(
       Option.map(
         stack.downloadCleaner,
@@ -262,12 +259,16 @@ export const unavailableOf = (
   const down: ReadonlyArray<readonly [UpcomingService, boolean]> = [
     ["radarr", silent.includes("radarr")],
     ["sonarr", silent.includes("sonarr")],
-    ["reclaimerr", reach.has("reclaimerr") && toFix.unavailable.includes("reclaimerr")],
-    ["maintainerr", reach.has("maintainerr") && toFix.unavailable.includes("maintainerr")],
-    [
-      "cleanuparr",
-      silent.includes("cleanuparr") || (reach.has("cleanuparr") && toFix.unavailable.includes("cleanuparr"))
-    ],
+    ...Object.values(plannedDeletionServices).map(({ service }) =>
+      [service, reach.has(service) && toFix.unavailable.includes(service)] as const
+    ),
+    // Cleanuparr's stuck removals are the To fix list's: silent there or here, it is said once.
+    ...downloadCleaners.map(({ service }) =>
+      [
+        service,
+        silent.includes(service) || (reach.has(service) && toFix.unavailable.some((missing) => missing === service))
+      ] as const
+    ),
     ...SeedingClientService.literals.map((service) =>
       [service, silent.some((id) => serviceOf(id) === service)] as const
     )
@@ -323,8 +324,8 @@ export const spaceBackOfCarriedOut = (
   Effect.gen(function*() {
     const notRead = Effect.succeed(Option.none<never>())
     const stack = yield* Effect.all({
-      downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : notRead,
-      job: reach.cleaning ? reads.read(downloadCleanerJobRead) : notRead,
+      downloadCleaner: reach.downloadCleaner?.read(reads, reach.clients) ?? notRead,
+      downloadCleanerNextRunAt: reach.downloadCleaner?.nextRunAt(reads) ?? notRead,
       finishedTorrents: torrentReader.finishedTorrents(reach.clients)
     }, { concurrency: "unbounded" })
     const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finishedTorrents), now))
@@ -368,7 +369,9 @@ export const silentOf = (reach: Reach, stack: StackReads): Array<OwnService> => 
   const silent: ReadonlyArray<readonly [OwnService, boolean]> = [
     ["radarr", stack.calendars.unavailable.includes("radarr")],
     ["sonarr", stack.calendars.unavailable.includes("sonarr")],
-    ["cleanuparr", reach.cleaning && Option.isNone(stack.downloadCleaner)],
+    ...(reach.downloadCleaner === undefined
+      ? []
+      : [[reach.downloadCleaner.service, Option.isNone(stack.downloadCleaner)] as const]),
     ...stack.finishedTorrents.silent.map((client) => [client.id, true] as const)
   ]
   return silent.flatMap(([id, isSilent]) => isSilent ? [id] : [])
@@ -389,6 +392,8 @@ export const carryOverReads = (
 ): OwnReads => {
   const isSilent = (id: OwnService) => silentServices.includes(id)
   const lastStack = before?.stack
+  const isCleanerSilent = lastStack !== undefined &&
+    Option.exists(lastStack.downloadCleaner, ({ service }) => isSilent(service))
   const stack: StackReads = {
     calendars: {
       values: {
@@ -401,8 +406,12 @@ export const carryOverReads = (
       },
       unavailable: reading.stack.calendars.unavailable
     },
-    downloadCleaner: orBefore(isSilent("cleanuparr"), reading.stack.downloadCleaner, lastStack?.downloadCleaner),
-    job: orBefore(isSilent("cleanuparr"), reading.stack.job, lastStack?.job),
+    downloadCleaner: orBefore(isCleanerSilent, reading.stack.downloadCleaner, lastStack?.downloadCleaner),
+    downloadCleanerNextRunAt: orBefore(
+      isCleanerSilent,
+      reading.stack.downloadCleanerNextRunAt,
+      lastStack?.downloadCleanerNextRunAt
+    ),
     finishedTorrents: new FinishedTorrents(reading.stack.finishedTorrents.answers.map(({ answer, client }) => ({
       client,
       answer: orBefore(
@@ -437,7 +446,8 @@ export const carryOverReads = (
 
 /**
  * Since when (epoch seconds) each service of `unavailable` hasn't answered: as Upcoming read it,
- * and, for Reclaimerr, Maintainerr and Cleanuparr, whose plans are the To fix list's, as To fix did (the first).
+ * and, for the services that plan deletions and Cleanuparr, whose plans are the To fix list's, as To fix did
+ * (the first).
  */
 export const upcomingSinceOf = (
   unavailable: ReadonlyArray<UpcomingService>,
@@ -445,7 +455,7 @@ export const upcomingSinceOf = (
   toFix: Pick<ToFix, "since">
 ): Array<UpcomingUnavailableSince> =>
   unavailable.flatMap((service) => {
-    const fromToFix = service === "reclaimerr" || service === "maintainerr" || service === "cleanuparr"
+    const fromToFix = service in plannedDeletionServices || service === "cleanuparr"
     const serviceSilences = ownReads.since.filter((entry) => serviceOf(entry.service) === service)
     const seconds = (at: ReadonlyArray<number>) => Math.floor(Math.min(...at) / 1000)
     const silentClients = serviceSilences.flatMap(({ service: id }) =>
