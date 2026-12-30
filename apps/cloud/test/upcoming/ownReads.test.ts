@@ -4,7 +4,7 @@ import { DownloadCleanerSettings } from "@quai/domain/integrations/cleanuparr.ts
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { nothingOnDisk, onDiskOf } from "@quai/domain/storage/Copies.ts"
-import { allFinished, type Finished } from "@quai/domain/storage/FinishedTorrents.ts"
+import { Finished } from "@quai/domain/storage/FinishedTorrents.ts"
 import {
   carryOverReads,
   type OwnReads,
@@ -38,10 +38,10 @@ const stackOf = (
   },
   cleaner: Option.some({ mark } as never),
   job: Option.some({ nextRunTime: null } as never),
-  finished: [{
+  finished: new Finished([{
     client: only(client),
-    torrents: answered.qbittorrent ? Option.some([{ hash: mark }] as never) : Option.none()
-  }]
+    answer: answered.qbittorrent ? Option.some([{ hash: mark }] as never) : Option.none()
+  }])
 })
 
 const read = (stack: StackReads) => ({ today: "2026-12-08", stack, library: undefined })
@@ -67,10 +67,10 @@ describe("Upcoming's own reads, worked out", () => {
 
   it("a service no longer reached is neither read nor kept", () => {
     const first = carryOverReads(undefined, read(stackOf({ radarr: true, qbittorrent: true }, "a")), [], 0)
-    const unreached = { ...stackOf({ radarr: true, qbittorrent: false }, "b"), finished: [] }
+    const unreached = { ...stackOf({ radarr: true, qbittorrent: false }, "b"), finished: new Finished([]) }
     const silent = silentOf(reachOf({ services: ["radarr", "sonarr"] }), unreached)
     expect(silent).toEqual([])
-    expect(carryOverReads(first, read(unreached), silent, 300).stack.finished).toEqual([])
+    expect(carryOverReads(first, read(unreached), silent, 300).stack.finished.each).toEqual([])
   })
 
   it("since: Upcoming's own for what it reads, the To fix list's too for Reclaimerr and Cleanuparr", () => {
@@ -101,7 +101,7 @@ describe("Upcoming's own reads, worked out", () => {
     const own = (silent: OwnReads["since"]): OwnReads => ({
       ...read({
         ...stackOf({ radarr: true, qbittorrent: true }, "a"),
-        finished: [{ client: local!, torrents: Option.none() }, { client: seedbox!, torrents: Option.none() }]
+        finished: new Finished([{ client: local!, answer: Option.none() }, { client: seedbox!, answer: Option.none() }])
       }),
       silent: silent.map((entry) => entry.service),
       since: silent
@@ -139,16 +139,16 @@ describe("Upcoming's own reads, worked out", () => {
     const both = reachOf({ services: ["cleanuparr", "qbittorrent", "deluge"] })
     expect(both.clients.map((client) => client.service)).toEqual(["qbittorrent", "deluge"])
     const finished = [
-      { client: only("qbittorrent"), torrents: Option.some([{ hash: "q" }] as never) },
-      { client: only("deluge"), torrents: Option.none() }
+      { client: only("qbittorrent"), answer: Option.some([{ hash: "q" }] as never) },
+      { client: only("deluge"), answer: Option.none() }
     ]
-    expect(silentOf(both, { ...silentStack, finished })).toEqual(["deluge"])
-    expect(Option.isNone(allFinished(finished))).toBe(true)
-    expect(allFinished([finished[0]!, { client: only("deluge"), torrents: Option.some([{ hash: "d" }] as never) }]))
+    expect(silentOf(both, { ...silentStack, finished: new Finished(finished) })).toEqual(["deluge"])
+    expect(Option.isNone(new Finished(finished).all)).toBe(true)
+    expect(new Finished([finished[0]!, { client: only("deluge"), answer: Option.some([{ hash: "d" }] as never) }]).all)
       .toEqual(
         Option.some([{ hash: "q" }, { hash: "d" }])
       )
-    expect(allFinished([])).toEqual(Option.some([]))
+    expect(new Finished([]).all).toEqual(Option.some([]))
   })
 
   it("seed cleanups are planned for each client's torrents, by the rules Cleanuparr has for that client", () => {
@@ -178,16 +178,16 @@ describe("Upcoming's own reads, worked out", () => {
       cleaner: Option.some(settings),
       finished
     })
-    const planned = (finished: StackReads["finished"]) =>
-      plansOf({ planned: [] }, stack(finished), Date.parse("2026-11-24T21:00:00Z")).cleanups.map((cleanup) =>
+    const planned = (each: Finished["each"]) =>
+      plansOf({ planned: [] }, stack(new Finished(each)), Date.parse("2026-11-24T21:00:00Z")).cleanups.map((cleanup) =>
         cleanup.torrent.hash
       )
     expect(planned([
-      { client: only("qbittorrent"), torrents: Option.some([torrent("aa")]) },
-      { client: only("deluge"), torrents: Option.some([torrent("bb")]) },
+      { client: only("qbittorrent"), answer: Option.some([torrent("aa")]) },
+      { client: only("deluge"), answer: Option.some([torrent("bb")]) },
       // Cleanuparr has no rule for Transmission here, and rTorrent didn't answer: nothing planned for them.
-      { client: only("transmission"), torrents: Option.some([torrent("cc")]) },
-      { client: only("rtorrent"), torrents: Option.none() }
+      { client: only("transmission"), answer: Option.some([torrent("cc")]) },
+      { client: only("rtorrent"), answer: Option.none() }
     ])).toEqual(["aa", "bb"])
     expect(planned([])).toEqual([])
   })
@@ -196,17 +196,17 @@ describe("Upcoming's own reads, worked out", () => {
     Effect.gen(function*() {
       const asked: Array<string> = []
       const finishedTorrents = {
-        read: () => Effect.succeed([]),
+        read: () => Effect.succeed(new Finished([])),
         onDisk: (finished: Finished) =>
           Effect.sync(() => {
-            asked.push(...finished.map((of) => of.client.id))
+            asked.push(...finished.each.map((of) => of.client.id))
             return nothingOnDisk
           })
       }
-      const before: Finished = [
-        { client: only("qbittorrent"), torrents: Option.some([]) },
-        { client: only("deluge"), torrents: Option.some([]) }
-      ]
+      const before = new Finished([
+        { client: only("qbittorrent"), answer: Option.some([]) },
+        { client: only("deluge"), answer: Option.some([]) }
+      ])
       expect(yield* readCopies(finishedTorrents, reachOf({ services: ["qbittorrent"] }), before)).toEqual([])
       expect(asked).toEqual(["qbittorrent"])
     }))
@@ -215,13 +215,15 @@ describe("Upcoming's own reads, worked out", () => {
     Effect.gen(function*() {
       const home = { services: ["qbittorrent", "qbittorrent-2"] } as const
       const torrents = [{ hash: "AAA" }] as unknown as ReadonlyArray<FinishedTorrent>
-      const finished = seedingClientsOf(home).map((client) => ({ client, torrents: Option.some(torrents) }))
+      const finished = new Finished(
+        seedingClientsOf(home).map((client) => ({ client, answer: Option.some(torrents) }))
+      )
       const file = { id: "a", links: 1, realPath: "/downloads/a.mkv" }
       const finishedTorrents = {
-        read: () => Effect.succeed([]),
+        read: () => Effect.succeed(new Finished([])),
         onDisk: (asked: Finished) =>
           Effect.succeed(onDiskOf({
-            torrents: asked.flatMap((one) => Option.getOrElse(one.torrents, () => [])),
+            torrents: asked.torrents,
             files: new Map([["aaa", [file, file]]])
           }))
       }

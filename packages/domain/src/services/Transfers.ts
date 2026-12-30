@@ -16,6 +16,7 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { type CallRequest, HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { ClientAnswers } from "../integrations/ClientAnswers.ts"
 import {
   type DownloadClient,
   type ListedTorrent,
@@ -23,31 +24,26 @@ import {
   type Transfer,
   unknownEta
 } from "../integrations/downloadClient.ts"
-import { canRemove, type ClientInstance, downloadClientsOf, notAnswering } from "../integrations/downloadClients.ts"
+import { canRemove, type ClientInstance, downloadClientsOf } from "../integrations/downloadClients.ts"
 import { Journal } from "../journal/Journal.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
 import { removeWithFiles } from "../storage/TorrentRemoval.ts"
 import { TransferReadings } from "./TransferReadings.ts"
 
-type Said = ReadonlyArray<readonly [ClientInstance, Option.Option<unknown>]>
-
-const silentClients = (said: Said) => said.filter(([, answer]) => Option.isNone(answer)).map(([client]) => client)
-
 /** Temporary (docs/temporary-code.md): the ids of the instances that didn't answer, for an app that knows the first alone. */
 interface SilentInstances {
   readonly silent: ReadonlyArray<InstanceId>
 }
-const silentInstances = (said: Said): SilentInstances => ({ silent: silentClients(said).map((client) => client.id) })
 
 /**
  * The download clients' speeds as one: those that answered added up, and the ones that didn't by
  * name. No speeds when none answered.
  */
 export const transfersOf = (
-  said: ReadonlyArray<readonly [ClientInstance, Option.Option<Transfer>]>
+  answers: ClientAnswers<Transfer>
 ): TransfersRead => {
-  const answered = said.flatMap(([, transfer]) => Option.toArray(transfer))
-  const { unavailable, unavailableNames } = notAnswering(silentClients(said))
+  const answered = answers.answered.map(({ answer }) => answer)
+  const { unavailable, unavailableNames } = answers.notAnswering
   const silent = {
     notAnswering: unavailable,
     ...(unavailableNames === undefined ? {} : { notAnsweringNames: unavailableNames })
@@ -67,11 +63,10 @@ export const transfersOf = (
  * error): those of each client that listed them, counted together. None when no client did.
  */
 export const countsOf = (
-  said: ReadonlyArray<readonly [ClientInstance, Option.Option<ReadonlyArray<ListedTorrent>>]>
+  answers: ClientAnswers<ReadonlyArray<ListedTorrent>>
 ): Option.Option<TorrentCounts> => {
-  const listed = said.flatMap(([, torrents]) => Option.toArray(torrents))
-  if (listed.length === 0) return Option.none()
-  const states = listed.flat().map(torrentStateOf)
+  if (answers.answered.length === 0) return Option.none()
+  const states = answers.answered.flatMap(({ answer }) => answer).map(torrentStateOf)
   const count = (...counted: ReadonlyArray<ReturnType<typeof torrentStateOf>>) =>
     states.filter((state) => counted.includes(state)).length
   return Option.some({
@@ -109,12 +104,10 @@ export const torrentOf = (client: ClientInstance, torrent: ListedTorrent): Torre
  * by name.
  */
 export const torrentsOf = (
-  said: ReadonlyArray<readonly [ClientInstance, Option.Option<ReadonlyArray<ListedTorrent>>]>
+  answers: ClientAnswers<ReadonlyArray<ListedTorrent>>
 ): Torrents => ({
-  torrents: said.flatMap(([client, torrents]) =>
-    Option.getOrElse(torrents, () => []).map((torrent) => torrentOf(client, torrent))
-  ),
-  ...notAnswering(silentClients(said))
+  torrents: answers.answered.flatMap(({ answer, client }) => answer.map((torrent) => torrentOf(client, torrent))),
+  ...answers.notAnswering
 })
 
 /**
@@ -146,10 +139,8 @@ export class Transfers extends Context.Service<Transfers, {
       const ask = <A>(read: (client: ClientInstance) => Read<A>) =>
         Effect.gen(function*() {
           const home = yield* linkedHome(link)
-          return yield* Effect.forEach(
-            downloadClientsOf(home),
-            (client) => Effect.map(reads.read(read(client)), (answer) => [client, answer] as const),
-            { concurrency: "unbounded" }
+          return new ClientAnswers(
+            yield* ClientAnswers.ask(downloadClientsOf(home), (client) => reads.read(read(client)))
           )
         })
 
@@ -174,14 +165,14 @@ export class Transfers extends Context.Service<Transfers, {
       const act = (action: TorrentAction, ref: TorrentRef) =>
         Effect.gen(function*() {
           const id = ref.instance ?? ref.client
-          const said = (yield* ask((client) => client.torrentsRead)).find(([client]) =>
+          const said = (yield* ask((client) => client.torrentsRead)).each.find(({ client }) =>
             client.id === id && client.service === ref.client
           )
-          const name = said?.[0].name ?? instanceName(isInstanceId(ref.instance) ? ref.instance : ref.client)
+          const name = said?.client.name ?? instanceName(isInstanceId(ref.instance) ? ref.instance : ref.client)
           if (said === undefined) {
             return yield* Effect.fail(failed(say("transfers.notReached", { name })))
           }
-          const [client, listed] = said
+          const { answer: listed, client } = said
           if (Option.isNone(listed)) {
             return yield* Effect.fail(failed(say("transfers.didNotAnswer", { name })))
           }
@@ -216,14 +207,14 @@ export class Transfers extends Context.Service<Transfers, {
           }),
           ([speeds, listed, lastDay]) => ({
             ...transfersOf(speeds),
-            ...silentInstances(speeds),
+            silent: speeds.silent.map((client) => client.id),
             ...Option.match(countsOf(listed), { onNone: () => ({}), onSome: (counts) => ({ counts }) }),
             ...Option.match(lastDay, { onNone: () => ({}), onSome: (hours) => ({ hours }) })
           })
         ),
         torrents: Effect.map(
           ask((client) => client.torrentsRead),
-          (said) => ({ ...torrentsOf(said), ...silentInstances(said) })
+          (answers) => ({ ...torrentsOf(answers), silent: answers.silent.map((client) => client.id) })
         ),
         act
       }

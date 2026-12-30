@@ -188,7 +188,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               ? {}
               : { spaceBack: { leaveSeeding: space.leaveSeeding, withTorrents: space.withTorrents } }),
             othersMaySeed: (space === undefined || copyElsewhere) && going.files.length > 0 &&
-              seeded.finished.length > 0,
+              seeded.finished.each.length > 0,
             nextSeasons: title.nextSeasons,
             // A season's series stays in Seerr.
             seerr: title.season === undefined && (yield* reads.services).includes("seerr")

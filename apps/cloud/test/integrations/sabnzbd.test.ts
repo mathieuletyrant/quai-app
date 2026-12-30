@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import { inLanguage } from "@quai/api"
+import type { Transfer } from "@quai/domain/integrations/downloadClient.ts"
 import { torrentStateOf, unknownEta } from "@quai/domain/integrations/downloadClient.ts"
 import { canRemove, downloadProgress, movedWithinMs, seeds } from "@quai/domain/integrations/downloadClients.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 import { jobId, sabnzbdClient, secondsLeft } from "@quai/domain/integrations/sabnzbd.ts"
 import { torrentFigures } from "@quai/domain/services/ServiceFigures.ts"
-import { torrentOf, transfersOf } from "@quai/domain/services/Transfers.ts"
+import { torrentOf } from "@quai/domain/services/Transfers.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixtureText } from "../fixtures.ts"
@@ -149,7 +150,7 @@ describe("SABnzbd in Transfers and its service tile", () => {
     )
     expect(paths).toEqual(Array(3).fill("/api?mode=queue&output=json"))
     expect(read(sabnzbdClient.versionRead, "queue")).toBe("4.5.5")
-    const transfer = read<Parameters<typeof transfersOf>[0][number][1] extends Option.Option<infer T> ? T : never>(
+    const transfer = read<Transfer>(
       sabnzbdClient.transferRead,
       "queue"
     )

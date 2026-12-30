@@ -17,18 +17,12 @@ import { sizeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
-import {
-  canRemove,
-  type FreeingClient,
-  notAnswering,
-  type SeedingClient,
-  spaceClientsOf
-} from "../integrations/downloadClients.ts"
+import { canRemove, type FreeingClient, type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { FinishedTorrents, silentClients } from "./FinishedTorrents.ts"
+import { FinishedTorrents } from "./FinishedTorrents.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 import { noOwner, type Owners, ownersOf, removersOf, removeWithFiles } from "./TorrentRemoval.ts"
 
@@ -238,7 +232,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           finishedTorrents.read(clients)
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
-        const silent = notAnswering(silentClients(finished))
+        const silent = finished.notAnswering
         const unavailable = ofSeedingOnly([...read.unavailable, ...silent.unavailable])
         const names = silent.unavailableNames
         if (unavailable.length > 0) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { inLanguage, type InstanceId } from "@quai/api"
 import type { AlertState } from "@quai/domain/alerts/Alerts.ts"
+import { ClientAnswers } from "@quai/domain/integrations/ClientAnswers.ts"
 import { delugeClient } from "@quai/domain/integrations/deluge.ts"
 import { type ListedTorrent, pausedByHand, torrentStateOf } from "@quai/domain/integrations/downloadClient.ts"
 import {
@@ -304,27 +305,39 @@ describe("the Transfers tile, with several download clients", () => {
   const transfer = (down: number, up: number) => Option.some({ dl_info_speed: down, up_info_speed: up })
 
   it("their speeds together; one that didn't answer is named, and counts for nothing", () => {
-    expect(transfersOf([
-      [alone(downloadClients.qbittorrent), transfer(10_000_000, 1_000_000)],
-      [alone(downloadClients.deluge), transfer(2_400_000, 2_000)],
-      [alone(downloadClients.rtorrent), Option.none()]
-    ])).toEqual({ speeds: { down: 12_400_000, up: 1_002_000 }, notAnswering: ["rtorrent"] })
+    expect(transfersOf(
+      new ClientAnswers([
+        { client: alone(downloadClients.qbittorrent), answer: transfer(10_000_000, 1_000_000) },
+        { client: alone(downloadClients.deluge), answer: transfer(2_400_000, 2_000) },
+        { client: alone(downloadClients.rtorrent), answer: Option.none() }
+      ])
+    )).toEqual({ speeds: { down: 12_400_000, up: 1_002_000 }, notAnswering: ["rtorrent"] })
   })
 
   it("one client: its own; idle: zeros; none answered: no speeds; no client: nothing", () => {
-    expect(transfersOf([[alone(downloadClients.transmission), transfer(12_400_000, 3000)]])).toEqual({
+    expect(
+      transfersOf(
+        new ClientAnswers([{ client: alone(downloadClients.transmission), answer: transfer(12_400_000, 3000) }])
+      )
+    ).toEqual({
       speeds: { down: 12_400_000, up: 3000 },
       notAnswering: []
     })
-    expect(transfersOf([[alone(downloadClients.qbittorrent), transfer(0, 0)]])).toEqual({
-      speeds: { down: 0, up: 0 },
-      notAnswering: []
-    })
+    expect(transfersOf(new ClientAnswers([{ client: alone(downloadClients.qbittorrent), answer: transfer(0, 0) }])))
+      .toEqual({
+        speeds: { down: 0, up: 0 },
+        notAnswering: []
+      })
     expect(
-      transfersOf([[alone(downloadClients.qbittorrent), Option.none()], [alone(downloadClients.deluge), Option.none()]])
+      transfersOf(
+        new ClientAnswers([{ client: alone(downloadClients.qbittorrent), answer: Option.none() }, {
+          client: alone(downloadClients.deluge),
+          answer: Option.none()
+        }])
+      )
     )
       .toEqual({ notAnswering: ["qbittorrent", "deluge"] })
-    expect(transfersOf([])).toEqual({ notAnswering: [] })
+    expect(transfersOf(new ClientAnswers([]))).toEqual({ notAnswering: [] })
   })
 })
 
@@ -397,11 +410,16 @@ describe("Transfers' torrents", () => {
   })
 
   it("several clients: their torrents one after the other; one that didn't answer is named", () => {
-    const read = torrentsOf([
-      [alone(downloadClients.qbittorrent), Option.some([listed({ hash: "a" }), listed({ hash: "b" })])],
-      [alone(downloadClients.transmission), Option.none()],
-      [alone(downloadClients.deluge), Option.some([listed({ hash: "c" })])]
-    ])
+    const read = torrentsOf(
+      new ClientAnswers([
+        {
+          client: alone(downloadClients.qbittorrent),
+          answer: Option.some([listed({ hash: "a" }), listed({ hash: "b" })])
+        },
+        { client: alone(downloadClients.transmission), answer: Option.none() },
+        { client: alone(downloadClients.deluge), answer: Option.some([listed({ hash: "c" })]) }
+      ])
+    )
     expect(read.torrents.map((torrent) => [torrent.client, torrent.hash])).toEqual([
       ["qbittorrent", "a"],
       ["qbittorrent", "b"],
@@ -411,15 +429,18 @@ describe("Transfers' torrents", () => {
   })
 
   it("a client with none: nothing listed; none answering: all named; no client: nothing", () => {
-    expect(torrentsOf([[alone(downloadClients.qbittorrent), Option.some([])]])).toEqual({
-      torrents: [],
-      unavailable: []
-    })
-    expect(torrentsOf([[alone(downloadClients.rtorrent), Option.none()]])).toEqual({
-      torrents: [],
-      unavailable: ["rtorrent"]
-    })
-    expect(torrentsOf([])).toEqual({ torrents: [], unavailable: [] })
+    expect(torrentsOf(new ClientAnswers([{ client: alone(downloadClients.qbittorrent), answer: Option.some([]) }])))
+      .toEqual({
+        torrents: [],
+        unavailable: []
+      })
+    expect(torrentsOf(new ClientAnswers([{ client: alone(downloadClients.rtorrent), answer: Option.none() }]))).toEqual(
+      {
+        torrents: [],
+        unavailable: ["rtorrent"]
+      }
+    )
+    expect(torrentsOf(new ClientAnswers([]))).toEqual({ torrents: [], unavailable: [] })
   })
 })
 

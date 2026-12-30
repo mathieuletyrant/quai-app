@@ -2,12 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { onlyTorrents } from "@quai/domain/storage/Copies.ts"
-import {
-  allFinished,
-  answeredTorrents,
-  FinishedTorrents,
-  silentClients
-} from "@quai/domain/storage/FinishedTorrents.ts"
+import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
 import { Effect, Option } from "effect"
 import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
 import { TestApp } from "../testApp.ts"
@@ -49,7 +44,7 @@ describe("the home's finished torrents", () => {
   it.effect("their files on the disk, and who else holds them", () =>
     Effect.gen(function*() {
       const { finished, finishedTorrents } = yield* homeWith({ disk })
-      expect(silentClients(finished)).toEqual([])
+      expect(finished.silent).toEqual([])
       const onDisk = yield* finishedTorrents.onDisk(finished)
       expect(onDisk.copies().map((set) => [set.torrents.map((one) => one.hash), onlyTorrents(set)])).toEqual([
         [["AA"], false],
@@ -61,9 +56,9 @@ describe("the home's finished torrents", () => {
   it.effect("a client that doesn't answer is named; the others' torrents are there, but not for sure all", () =>
     Effect.gen(function*() {
       const { finished, finishedTorrents } = yield* homeWith({ services: ["qbittorrent", "transmission"], disk })
-      expect(silentClients(finished).map((client) => client.id)).toEqual(["transmission"])
-      expect(answeredTorrents(finished).map((one) => one.hash)).toEqual(["AA", "BB"])
-      expect(Option.isNone(allFinished(finished))).toBe(true)
+      expect(finished.silent.map((client) => client.id)).toEqual(["transmission"])
+      expect(finished.torrents.map((one) => one.hash)).toEqual(["AA", "BB"])
+      expect(Option.isNone(finished.all)).toBe(true)
       expect((yield* finishedTorrents.onDisk(finished)).copies()).toHaveLength(2)
     }).pipe(Effect.provide(TestApp)))
 
@@ -88,7 +83,7 @@ describe("the home's finished torrents", () => {
   it.effect("no download client: nothing, and nobody silent", () =>
     Effect.gen(function*() {
       const { finished, finishedTorrents } = yield* homeWith({ services: ["radarr"] })
-      expect(allFinished(finished)).toEqual(Option.some([]))
+      expect(finished.all).toEqual(Option.some([]))
       expect((yield* finishedTorrents.onDisk(finished)).copies()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

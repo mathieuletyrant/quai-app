@@ -115,17 +115,6 @@ export const downloadClientsOf = (home: HomeInstances): ReadonlyArray<ClientInst
   })
 }
 
-/**
- * The clients that didn't answer, as the app is told them: each service once, and their names when one of
- * them is an instance (GLOSSARY) its service's name doesn't say.
- */
-export const notAnswering = <C extends ClientInstance>(silent: ReadonlyArray<C>) => ({
-  unavailable: [...new Set(silent.map((client): C["service"] => client.service))],
-  ...(silent.some((client) => client.instance !== undefined)
-    ? { unavailableNames: silent.map((client) => client.name) }
-    : {})
-})
-
 /** A client that seeds the torrents it finished: every one but Usenet's. */
 export type SeedingClient = ClientInstance & Required<Pick<DownloadClient, "seeding">> & {
   readonly service: SeedingClientService

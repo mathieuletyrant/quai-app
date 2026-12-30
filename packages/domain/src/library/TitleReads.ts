@@ -4,13 +4,13 @@ import { HttpApiError } from "effect/http-api"
 import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
-import { notAnswering, seedingClientsOf, spaceClientsOf } from "../integrations/downloadClients.ts"
+import { seedingClientsOf, spaceClientsOf } from "../integrations/downloadClients.ts"
 import type { HeldTitle } from "../integrations/libraryService.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
 import { sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
-import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
+import { Finished, FinishedTorrents } from "../storage/FinishedTorrents.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { importsByTorrent, libraryHoldings, titleTorrents } from "./TitleTorrents.ts"
 
@@ -122,7 +122,7 @@ export class TitleReads extends Context.Service<TitleReads, {
             finishedTorrents.read(clients)
           ], { concurrency: "unbounded" })
           const library = yield* libraryOnDisk(files)
-          const told = { files, library, history, finished, ...notAnswering(silentClients(finished)) }
+          const told = { files, library, history, finished, ...finished.notAnswering }
           const imports = importsByTorrent(files, history)
           // Nothing to find its torrents by: the disk isn't asked for theirs.
           if (imports.size === 0 && library.size === 0) return { ...told, torrents: [], onDisk: nothingOnDisk }
@@ -130,7 +130,7 @@ export class TitleReads extends Context.Service<TitleReads, {
           const torrents = titleTorrents({
             imports,
             library: libraryHoldings(files, library),
-            torrents: answeredTorrents(finished),
+            torrents: finished.torrents,
             files: onDisk.files
           })
           return { ...told, torrents: [...torrents], onDisk }
@@ -146,13 +146,12 @@ export class TitleReads extends Context.Service<TitleReads, {
           const others = titleTorrents({
             imports: importsByTorrent(here.files, here.history),
             library: new Map(),
-            torrents: answeredTorrents(there),
+            torrents: there.torrents,
             files: new Map()
           }).filter(({ torrent }) => !listed.has(torrent.hash))
-          const finished = [...here.finished, ...there]
           return {
             torrents: [...here.torrents, ...others],
-            ...notAnswering(silentClients(finished))
+            ...new Finished([...here.finished.each, ...there.each]).notAnswering
           }
         })
 

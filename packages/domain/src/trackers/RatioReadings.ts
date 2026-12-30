@@ -19,7 +19,7 @@ import { seedingClientsOf } from "../integrations/downloadClients.ts"
 import { indexerState } from "../integrations/indexerAlert.ts"
 import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
-import { allFinished, FinishedTorrents } from "../storage/FinishedTorrents.ts"
+import { FinishedTorrents } from "../storage/FinishedTorrents.ts"
 import { inPriorityOrder, trackerAdapters } from "./All.ts"
 import {
   keyRefused,
@@ -290,7 +290,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
     const finished = Effect.gen(function*() {
       const clients = seedingClientsOf(yield* reads.home)
       if (clients.length === 0) return Option.none()
-      return allFinished(yield* finishedTorrents.read(clients))
+      return (yield* finishedTorrents.read(clients)).all
     })
 
     const read = (period: StoragePeriod, asked?: { readonly now: boolean }) =>

@@ -2,33 +2,23 @@ import type { HomeOffline } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { ClientAnswers } from "../integrations/ClientAnswers.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import type { SeedingClient } from "../integrations/downloadClients.ts"
 import { type OnDisk, onDiskOf, type SeededFile } from "./Copies.ts"
 
-/** A download client's finished torrents; None: it didn't answer. */
-export interface FinishedOf {
-  readonly client: SeedingClient
-  readonly torrents: Option.Option<ReadonlyArray<FinishedTorrent>>
+/** The finished torrents of the home's download clients, as each answered. */
+export class Finished extends ClientAnswers<ReadonlyArray<FinishedTorrent>, SeedingClient> {
+  /** Those of the clients that answered. A silent one may seed the very files another's torrent does: see `all`. */
+  get torrents(): ReadonlyArray<FinishedTorrent> {
+    return this.answered.flatMap(({ answer }) => answer)
+  }
+
+  /** Every client's; none while one of them didn't answer: Quai can't be sure. */
+  get all(): Option.Option<ReadonlyArray<FinishedTorrent>> {
+    return this.silent.length > 0 ? Option.none() : Option.some(this.torrents)
+  }
 }
-
-/** What each client asked answered. */
-export type Finished = ReadonlyArray<FinishedOf>
-
-/**
- * The clients that didn't answer. Any of them may seed the very files another's torrent does: each
- * reader decides what it can still say without them.
- */
-export const silentClients = (finished: Finished): ReadonlyArray<SeedingClient> =>
-  finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client] : [])
-
-/** The finished torrents of the clients that answered. */
-export const answeredTorrents = (finished: Finished): ReadonlyArray<FinishedTorrent> =>
-  finished.flatMap(({ torrents }) => Option.getOrElse(torrents, () => []))
-
-/** Every client's finished torrents as one list; none while one of them didn't answer: Quai can't be sure. */
-export const allFinished = (finished: Finished): Option.Option<ReadonlyArray<FinishedTorrent>> =>
-  silentClients(finished).length > 0 ? Option.none() : Option.some(answeredTorrents(finished))
 
 /** A file's path on the disk, as the download client has it: its name under the torrent's folder. */
 const pathOf = (savePath: string, name: string) => `${savePath.replace(/\/+$/, "")}/${name}`
@@ -57,8 +47,8 @@ export class FinishedTorrents extends Context.Service<FinishedTorrents, {
        */
       const fileNames = new Map<string, ReadonlyArray<string>>()
       const listedOf = (finished: Finished) =>
-        finished.flatMap(({ client, torrents }) =>
-          Option.getOrElse(torrents, () => []).map((torrent) => {
+        finished.answered.flatMap(({ answer, client }) =>
+          answer.map((torrent) => {
             const hash = torrent.hash.toLowerCase()
             return { client, torrent, hash, key: `${client.id} ${hash}` }
           })
@@ -79,10 +69,9 @@ export class FinishedTorrents extends Context.Service<FinishedTorrents, {
 
       return {
         read: (clients) =>
-          Effect.forEach(
-            clients,
-            (client) => Effect.map(reads.read(client.seeding.finishedRead), (torrents) => ({ client, torrents })),
-            { concurrency: "unbounded" }
+          Effect.map(
+            ClientAnswers.ask(clients, (client) => reads.read(client.seeding.finishedRead)),
+            (each) => new Finished(each)
           ),
         onDisk: (finished) =>
           Effect.gen(function*() {
