@@ -45,12 +45,6 @@ const networkOf = (dev: string, route: string): MachineCounters["network"] => {
     : undefined
 }
 
-/** The processor's sensors among `hwmon`'s, by their driver. */
-const isIntelDriver = (name: string) => name.trim() === "coretemp"
-const isAmdDriver = (name: string) => ["k10temp", "zenpower"].includes(name.trim())
-/** Among the thermal zones, by their type: Intel's, then the small boards' ("cpu-thermal", "soc_thermal"). Not the case's ("acpitz"). */
-const isProcessorZone = (type: string) => /^(x86_pkg_temp|cpu.*|soc[-_]?thermal)$/.test(type.trim())
-
 /** Thousandths of a degree Celsius, as the kernel writes them; none for a sensor that is off or broken. */
 const degreesOf = (text: string): number | undefined => {
   const degrees = /^\d+$/.test(text.trim()) ? Number(text) / 1000 : 0
@@ -64,23 +58,27 @@ const degreesOf = (text: string): number | undefined => {
 const temperatureOf = (fs: FileSystem.FileSystem, sys: string) => {
   const text = (path: string) => Effect.orElseSucceed(fs.readFileString(path), () => "")
   const list = (dir: string) => Effect.orElseSucceed(fs.readDirectory(dir), () => [])
-  const sensors = (kind: string, says: string, isProcessor: (said: string) => boolean, reads: RegExp) =>
+  const sensors = (kind: string, says: string, processorNames: RegExp, reads: RegExp) =>
     Effect.gen(function*() {
       const found = yield* Effect.forEach(yield* list(`${sys}/${kind}`), (name) =>
         Effect.gen(function*() {
           const dir = `${sys}/${kind}/${name}`
-          if (!isProcessor(yield* text(`${dir}/${says}`))) return []
-          return yield* Effect.forEach((yield* list(dir)).filter((file) => reads.test(file)), (file) =>
-            text(`${dir}/${file}`))
+          if (!processorNames.test((yield* text(`${dir}/${says}`)).trim())) return []
+          return yield* Effect.forEach(
+            (yield* list(dir)).filter((file) => reads.test(file)),
+            (file) => text(`${dir}/${file}`)
+          )
         }), { concurrency: "unbounded" })
       return found.flat()
     })
   return Effect.map(
     Effect.all([
       // Intel's: the package first, or on a processor without that sensor its cores alone, from the second.
-      sensors("hwmon", "name", isIntelDriver, /^temp\d+_input$/),
-      sensors("hwmon", "name", isAmdDriver, /^temp1_input$/),
-      sensors("thermal", "type", isProcessorZone, /^temp$/)
+      sensors("hwmon", "name", /^coretemp$/, /^temp\d+_input$/),
+      // AMD's.
+      sensors("hwmon", "name", /^(k10temp|zenpower)$/, /^temp1_input$/),
+      // Intel's zone, and the small boards' ("cpu-thermal", "soc_thermal"). Not the case's ("acpitz").
+      sensors("thermal", "type", /^(x86_pkg_temp|cpu.*|soc[-_]?thermal)$/, /^temp$/)
     ]),
     (read) => {
       const degrees = read.flat().map(degreesOf).filter((value) => value !== undefined)

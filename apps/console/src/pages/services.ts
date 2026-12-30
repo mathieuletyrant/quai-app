@@ -5,6 +5,7 @@ import {
   type HomeProtocol,
   instanceIdsOf,
   instanceName,
+  MediaServerService,
   type ServiceCheck,
   type ServiceSetup,
   takesLogin,
@@ -39,11 +40,8 @@ export const serviceGroups: ReadonlyArray<
     title: "services.group.library",
     services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"]
   },
-  {
-    title: "services.group.downloads",
-    services: ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd", "nzbget"]
-  },
-  { title: "services.group.mediaServers", services: ["jellyfin", "plex", "silo"] },
+  { title: "services.group.downloads", services: DownloadClientService.literals },
+  { title: "services.group.mediaServers", services: MediaServerService.literals },
   { title: "services.group.vpn", services: ["gluetun"] }
 ]
 

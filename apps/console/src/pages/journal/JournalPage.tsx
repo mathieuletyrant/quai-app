@@ -3,6 +3,7 @@ import {
   type JournalMetadatum,
   type JournalPage as Page,
   type JournalSource,
+  journalSourceNames,
   journalSources,
   metadataBesideText
 } from "@quai/api"
@@ -42,7 +43,6 @@ import {
   levelTone,
   noFilters,
   sourceIcon,
-  sourceName,
   sourcesLabel,
   timeLabel,
   visibleLines
@@ -273,7 +273,7 @@ function SourcePicker(
               aria-pressed={sources.includes(source)}
               onClick={() => toggle(source)}
             >
-              <span className="flex-1">{sourceName(source)}</span>
+              <span className="flex-1">{journalSourceNames[source]}</span>
               {sources.includes(source) && <Icon name="check" size={14} className="text-accent" />}
             </MenuItem>
           ))}
@@ -388,7 +388,7 @@ function JournalRow({ line, fresh, onSubject }: { line: JournalEntry; fresh: boo
     <LogLine
       time={timeLabel(line.at)}
       tone={levelTone[line.level]}
-      source={sourceName(line.source)}
+      source={journalSourceNames[line.source]}
       icon={sourceIcon[line.source]}
       fresh={fresh}
       aside={<RowTags line={line} onSubject={onSubject} />}

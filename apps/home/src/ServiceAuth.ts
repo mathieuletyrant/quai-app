@@ -15,15 +15,21 @@ const unreachable = say("serviceAuth.unreachable")
 const notConfigured = say("serviceAuth.notConfigured")
 const noPassword = say("serviceAuth.noPassword")
 
-/**
- * The session cookie: `SID` up to qBittorrent 4, `QBT_SID_<port>` since 5 (one per instance).
- * Set-Cookie may come as one string or several.
- */
-export const sessionCookie = (header: string | ReadonlyArray<string> | undefined): readonly [string, string] | null => {
-  const lines = header === undefined ? [] : typeof header === "string" ? [header] : header
-  for (const line of lines) {
-    const match = line.match(/(?:^|[;,]\s*)((?:QBT_)?SID(?:_\d+)?)=([^;]+)/)
-    if (match !== null) return [match[1]!, match[2]!]
+/** The session cookies of the services that open one: qBittorrent's is `SID` up to 4, `QBT_SID_<port>` since 5. */
+const sessionCookiePatterns = {
+  qbittorrent: /(?:^|[;,]\s*)((?:QBT_)?SID(?:_\d+)?=[^;]+)/,
+  deluge: /(?:^|[;,]\s*)(_session_id=[^;]+)/
+}
+
+/** The session cookie a login's answer sets, as it is sent back. Set-Cookie may come as one string or several. */
+export const sessionCookie = (
+  service: keyof typeof sessionCookiePatterns,
+  setCookie: string | ReadonlyArray<string> | undefined
+): string | null => {
+  const setCookieLines = setCookie === undefined ? [] : typeof setCookie === "string" ? [setCookie] : setCookie
+  for (const setCookieLine of setCookieLines) {
+    const match = setCookieLine.match(sessionCookiePatterns[service])
+    if (match !== null) return match[1]!
   }
   return null
 }
@@ -167,7 +173,7 @@ const qbittorrentSession = (id: InstanceId, client: HttpClient.HttpClient, confi
           error(say("serviceAuth.loginBanned"))
         )
       }
-      const session = sessionCookie(response.headers["set-cookie"])
+      const session = sessionCookie("qbittorrent", response.headers["set-cookie"])
       if (session === null) {
         const body = yield* Effect.orElseSucceed(response.text, () => "")
         if (body.trim() === "Fails.") {
@@ -180,7 +186,7 @@ const qbittorrentSession = (id: InstanceId, client: HttpClient.HttpClient, confi
         }
         return yield* Effect.fail(error(say("serviceAuth.loginRefused", { status: response.status })))
       }
-      yield* Ref.set(cookie, `${session[0]}=${session[1]}`)
+      yield* Ref.set(cookie, session)
     })
 
     /** `stale` is the cookie the 403 came with: if another call replaced it meanwhile, that one is used. */
@@ -261,16 +267,6 @@ const delugeAnswer = Schema.decodeUnknownOption(DelugeAnswer)
 /** How long a call to Deluge may stay unanswered before Quai Home asks its Web UI whether it still has its daemon. */
 export const delugeHangMs = 3000
 
-/** The Web UI's session cookie in a login's answer. */
-export const delugeCookie = (header: string | ReadonlyArray<string> | undefined): string | null => {
-  const lines = header === undefined ? [] : typeof header === "string" ? [header] : header
-  for (const line of lines) {
-    const match = line.match(/(?:^|[;,]\s*)(_session_id=[^;]+)/)
-    if (match !== null) return match[1]!
-  }
-  return null
-}
-
 /**
  * Deluge's Web UI: a session cookie, got with its password, and a daemon it must be connected to.
  * It answers 200 to everything: `error.code` 1 is a call without a session (Quai Home logs in and
@@ -302,7 +298,7 @@ export const delugeExchange =
     const login = Effect.gen(function*() {
       if (endpoint.password === null) return yield* Effect.fail(error(noPassword))
       const { answer, response } = yield* asked(post(jsonRpcBody("auth.login", [Redacted.value(endpoint.password)])))
-      const cookie = delugeCookie(response.headers["set-cookie"])
+      const cookie = sessionCookie("deluge", response.headers["set-cookie"])
       if (answer?.result !== true || cookie === null) {
         return yield* Effect.fail(error(say("serviceAuth.wrongPassword")))
       }

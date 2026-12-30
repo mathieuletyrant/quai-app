@@ -116,14 +116,12 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   cloud: "cloud"
 }
 
-export const sourceName = (source: JournalSource) => journalSourceNames[source]
-
 /** "All sources", "Radarr", "Radarr, Sonarr", "4 sources". */
 export const sourcesLabel = (sources: ReadonlyArray<JournalSource>) =>
   sources.length === 0
     ? tell("journal.sources.all")
     : sources.length <= 2
-    ? sources.map(sourceName).join(", ")
+    ? sources.map((source) => journalSourceNames[source]).join(", ")
     : tell("journal.sources.count", { count: sources.length })
 
 /** "12 new lines". */

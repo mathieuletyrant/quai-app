@@ -106,7 +106,14 @@ function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, cons
   }, [pairing, onPaired])
 
   const left = pairing === null ? 0 : Math.max(0, Math.round((pairing.expiresAt - now) / 1000))
-  return { pairing: left > 0 ? pairing : null, left, pairingError, isCreatingCode, createCode, stop: () => setPairing(null) }
+  return {
+    pairing: left > 0 ? pairing : null,
+    left,
+    pairingError,
+    isCreatingCode,
+    createCode,
+    stop: () => setPairing(null)
+  }
 }
 
 const steps = [
