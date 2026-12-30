@@ -79,7 +79,7 @@ const subtitle = (devices: ReadonlyArray<Device> | null, offline: boolean) => {
 function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, consolePublicUrl: string | undefined) {
   const [pairing, setPairing] = useState<Pairing | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const { error, save: start, saving: starting } = useSave(async () => {
+  const { isSaving: isCreatingCode, save: createCode, saveError: pairingError } = useSave(async () => {
     const result = await call((api) => api.console.createPairingCode({ payload: { serverUrls: cloudUrls } }))
     const link = withConsoleAddresses(result.link, window.location.origin, consolePublicUrl)
     const qrSvg = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: qrColors })
@@ -106,7 +106,7 @@ function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, cons
   }, [pairing, onPaired])
 
   const left = pairing === null ? 0 : Math.max(0, Math.round((pairing.expiresAt - now) / 1000))
-  return { pairing: left > 0 ? pairing : null, left, error, starting, start, stop: () => setPairing(null) }
+  return { pairing: left > 0 ? pairing : null, left, pairingError, isCreatingCode, createCode, stop: () => setPairing(null) }
 }
 
 const steps = [
@@ -322,7 +322,7 @@ export function IphonesPage() {
   const { epoch } = useLink()
   const devices = useLoad(() => call((api) => api.console.devices()), [epoch])
   const overview = useLoad(loadOverview, [epoch])
-  const { pairing, left, error: pairingError, starting, start, stop } = usePairing(
+  const { createCode, isCreatingCode, left, pairing, pairingError, stop } = usePairing(
     devices.refresh,
     cloudUrlsOf(overview.data),
     overview.data?.consolePublicUrl
@@ -342,8 +342,8 @@ export function IphonesPage() {
   const offline = errors.some(isNotReady)
   const count = devices.data?.length ?? 0
   const pairButton = (
-    <Button icon="qr" disabled={starting || offline} onClick={start}>
-      {starting ? tell("iphones.creating") : tell("iphones.pair")}
+    <Button icon="qr" disabled={isCreatingCode || offline} onClick={createCode}>
+      {isCreatingCode ? tell("iphones.creating") : tell("iphones.pair")}
     </Button>
   )
   const table = (rows: ReadonlyArray<Device> | null) => (
@@ -363,7 +363,7 @@ export function IphonesPage() {
           title={tell("iphones.error")}
         />
         {overview.data && <CloudChanged cloud={overview.data.cloud} onDone={overview.refresh} />}
-        {pairing && <PairingPanel pairing={pairing} left={left} onNew={start} onDone={stop} />}
+        {pairing && <PairingPanel pairing={pairing} left={left} onNew={createCode} onDone={stop} />}
 
         <Panel
           flush

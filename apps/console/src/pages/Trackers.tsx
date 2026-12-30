@@ -51,17 +51,17 @@ function TrackerForm({ setup, tracker, onSaved, onRemoved }: {
 }) {
   const [secret, setSecret] = useState("")
 
-  const { error, save, saving, setError } = useSave(async () => {
+  const { isSaving, save, saveError, setSaveError } = useSave(async () => {
     onSaved(await callHome((api) => api.trackers.save({ params: { tracker }, payload: { secret } })))
   })
   const remove = () => {
-    setError(null)
-    void stopFollowing(setup, tracker).then((removed) => removed && onRemoved(), setError)
+    setSaveError(null)
+    void stopFollowing(setup, tracker).then((removed) => removed && onRemoved(), setSaveError)
   }
 
   return (
     <form onSubmit={save} className="flex max-w-2xl flex-col gap-4">
-      <ErrorCallout error={error} />
+      <ErrorCallout error={saveError} />
       <Field label={tell("trackers.key.label")} hint={setup.keyHint}>
         <Input
           type="password"
@@ -73,8 +73,8 @@ function TrackerForm({ setup, tracker, onSaved, onRemoved }: {
         />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving}>
-          {saving ? tell("trackers.state.checking") : tell("trackers.key.save")}
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? tell("trackers.state.checking") : tell("trackers.key.save")}
         </Button>
         {setup.followed && (
           <Button type="button" variant="danger" icon="trash" className="ml-auto" onClick={remove}>

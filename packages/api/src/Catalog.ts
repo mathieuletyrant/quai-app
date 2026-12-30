@@ -190,15 +190,15 @@ const endProblem = (flow: Flow) => {
  * rule is the one told.
  */
 export const flowProblem = (flow: Flow): string | null => {
-  const { length } = flow.steps
+  const stepCount = flow.steps.length
   // A name of spaces alone shows as nothing on the iPhone.
   if (flow.name.trim() === "") return say("catalog.nameMissing")
-  if (new Set(flow.steps.map((step) => step.id)).size !== length) return say("catalog.sameId")
-  const misfit = stepEventProblem(flow) ?? buttonProblem(flow)
-  if (misfit !== null) return misfit
+  if (new Set(flow.steps.map((step) => step.id)).size !== stepCount) return say("catalog.sameId")
+  const misfitProblem = stepEventProblem(flow) ?? buttonProblem(flow)
+  if (misfitProblem !== null) return misfitProblem
   // A request waits as long as it waits: an expiry would forget it and start it again at the next poll.
   if (flow.subject === "request" && flow.expireAfterMinutes !== undefined) return say("catalog.requestExpiry")
-  if (new Set(flow.steps.map((step) => step.on)).size !== length) return say("catalog.sameEvent")
+  if (new Set(flow.steps.map((step) => step.on)).size !== stepCount) return say("catalog.sameEvent")
   return endProblem(flow)
 }
 

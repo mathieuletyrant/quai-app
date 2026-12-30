@@ -7,7 +7,7 @@ import { Button, CenteredCard, ErrorCallout, Field, Input, Logo, Told } from "..
 /** The console's password is Quai Home's `QUAI_HOME_PASSWORD`. */
 export function SignInPage() {
   const [password, setPassword] = useState("")
-  const { error, save: signIn, saving: signingIn } = useSave(async () => {
+  const { isSaving: isSigningIn, save: signIn, saveError: signInError } = useSave(async () => {
     await callHome((api) => api.session.signIn({ payload: { password } }))
     await refreshSession()
   })
@@ -21,7 +21,7 @@ export function SignInPage() {
       }
     >
       <form onSubmit={signIn} className="flex flex-col gap-4">
-        <ErrorCallout error={error} />
+        <ErrorCallout error={signInError} />
         <Field
           label={tell("signIn.password")}
           hint={<Told text="signIn.passwordHint" />}
@@ -35,8 +35,8 @@ export function SignInPage() {
             required
           />
         </Field>
-        <Button type="submit" disabled={signingIn}>
-          {signingIn ? tell("signIn.signingIn") : tell("signIn.signIn")}
+        <Button type="submit" disabled={isSigningIn}>
+          {isSigningIn ? tell("signIn.signingIn") : tell("signIn.signIn")}
         </Button>
       </form>
     </CenteredCard>

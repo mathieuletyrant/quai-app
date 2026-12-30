@@ -7,7 +7,7 @@ import {
   groupedServices,
   nextInstances,
   serviceGroups,
-  setByVariable,
+  setByVariableHint,
   setupName
 } from "./services.ts"
 
@@ -135,29 +135,29 @@ describe("a download client's instances", () => {
   })
 
   it("a setting the environment holds names the variable to change, under its number; one this page sets, none", () => {
-    const all = {
+    const allFromEnvironment = {
       instanceFromEnvironment: ["name", "filesOnAnotherServer"],
       webFromEnvironment: ["webUrl", "publicUrl"],
       accessHeadersFromEnvironment: true
     } as const
-    const said = (one: ServiceSetup) =>
+    const variablesNamed = (serviceSetup: ServiceSetup) =>
       (["name", "filesOnAnotherServer", "webUrl", "publicUrl", "accessHeaders"] as const)
-        .map((setting) => setByVariable(one, setting)?.match(/QUAI_\w+/)?.[0])
-    expect(said(setup("qbittorrent", all))).toEqual([
+        .map((setting) => setByVariableHint(serviceSetup, setting)?.match(/QUAI_\w+/)?.[0])
+    expect(variablesNamed(setup("qbittorrent", allFromEnvironment))).toEqual([
       "QUAI_QBITTORRENT_NAME",
       "QUAI_QBITTORRENT_FILES_ON_ANOTHER_SERVER",
       "QUAI_QBITTORRENT_WEB_URL",
       "QUAI_QBITTORRENT_PUBLIC_URL",
       "QUAI_QBITTORRENT_HEADERS"
     ])
-    expect(said(setup("qbittorrent-2", { webFromEnvironment: ["publicUrl"] }))).toEqual([
+    expect(variablesNamed(setup("qbittorrent-2", { webFromEnvironment: ["publicUrl"] }))).toEqual([
       undefined,
       undefined,
       undefined,
       "QUAI_QBITTORRENT_2_PUBLIC_URL",
       undefined
     ])
-    expect(setByVariable(setup("radarr", { accessHeadersFromEnvironment: true }), "accessHeaders")).toBe(
+    expect(setByVariableHint(setup("radarr", { accessHeadersFromEnvironment: true }), "accessHeaders")).toBe(
       "Set by QUAI_RADARR_HEADERS on Quai Home: change it there."
     )
   })

@@ -83,13 +83,13 @@ export const nextInstances = (setups: ReadonlyArray<ServiceSetup>): ReadonlyArra
   })
 
 /** What a setting Quai Home's environment holds says under it: the variable to change. None for one this page sets. */
-export const setByVariable = (setup: ServiceSetup, setting: EnvironmentSetting) => {
-  const fromEnvironment: ReadonlyArray<EnvironmentSetting> = [
+export const setByVariableHint = (setup: ServiceSetup, setting: EnvironmentSetting) => {
+  const environmentSettings: ReadonlyArray<EnvironmentSetting> = [
     ...setup.instanceFromEnvironment,
     ...setup.webFromEnvironment,
     ...(setup.accessHeadersFromEnvironment ? ["accessHeaders"] as const : [])
   ]
-  return fromEnvironment.includes(setting)
+  return environmentSettings.includes(setting)
     ? tell("services.setByVariable", { variable: variableOf(setup.id, setting) })
     : undefined
 }

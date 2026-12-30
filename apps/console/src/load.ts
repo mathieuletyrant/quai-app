@@ -51,23 +51,23 @@ export function useLoad<A>(load: () => Promise<A>, deps: DependencyList) {
 }
 
 /**
- * What a form sends, or a button asks: `save` runs `send`, `saving` until it ends, `error` why it failed
+ * What a form sends, or a button asks: `save` runs `request`, `isSaving` until it ends, `saveError` why it failed
  * (null when it didn't, and while it runs again).
  */
-export function useSave(send: () => Promise<void>) {
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
+export function useSave(request: () => Promise<void>) {
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState<unknown>(null)
   const save = async (event?: SyntheticEvent) => {
     event?.preventDefault()
-    setSaving(true)
-    setError(null)
+    setIsSaving(true)
+    setSaveError(null)
     try {
-      await send()
+      await request()
     } catch (failure) {
-      setError(failure)
+      setSaveError(failure)
     } finally {
-      setSaving(false)
+      setIsSaving(false)
     }
   }
-  return { saving, error, setError, save }
+  return { isSaving, saveError, setSaveError, save }
 }

@@ -34,7 +34,7 @@ import {
   type Tone
 } from "../ui"
 import { Told } from "../ui"
-import { checkLabel, dockerLine, groupedServices, nextInstances, setByVariable, setupName } from "./services.ts"
+import { checkLabel, dockerLine, groupedServices, nextInstances, setByVariableHint, setupName } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -202,14 +202,14 @@ function AccessHeaders(
     onChange: (rows: ReadonlyArray<HeaderRow>) => void
   }
 ) {
-  const hint = setByVariable(setup, "accessHeaders")
-  const locked = hint !== undefined
+  const accessHeadersHint = setByVariableHint(setup, "accessHeaders")
+  const locked = accessHeadersHint !== undefined
   const change = (id: number, changed: Partial<HeaderRow>) =>
     onChange(
       rows.map((row) => row.id === id ? { ...row, ...changed, saved: row.saved && changed.name === undefined } : row)
     )
   return (
-    <FieldRow label={tell("services.headers.label")} hint={hint}>
+    <FieldRow label={tell("services.headers.label")} hint={accessHeadersHint}>
       {rows.map((row) => (
         <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Select
@@ -323,10 +323,10 @@ function ServiceAddress({ setup }: { setup: ServiceSetup }): ReactNode {
 function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
   const [webUrl, setWebUrl] = useState(setup.web.webUrl ?? "")
   const [publicUrl, setPublicUrl] = useState(setup.web.publicUrl ?? "")
-  const webHint = setByVariable(setup, "webUrl")
-  const publicHint = setByVariable(setup, "publicUrl")
+  const webUrlHint = setByVariableHint(setup, "webUrl")
+  const publicUrlHint = setByVariableHint(setup, "publicUrl")
 
-  const { error, save, saving } = useSave(async () => {
+  const { isSaving, save, saveError } = useSave(async () => {
     // Each one as typed: empty clears it.
     const payload: WebAddresses = { webUrl, publicUrl }
     await callHome((api) => api.services.saveWeb({ params: { service: setup.id }, payload }))
@@ -335,32 +335,32 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
-      <ErrorCallout error={error} />
-      <FieldRow label={tell("services.sites.atHome")} hint={webHint}>
+      <ErrorCallout error={saveError} />
+      <FieldRow label={tell("services.sites.atHome")} hint={webUrlHint}>
         <Input
           aria-label={tell("services.sites.siteAtHome")}
           value={webUrl}
           onChange={(event) => setWebUrl(event.target.value)}
           // The service's own port on a home address: "http://192.168.1.10:7878".
           placeholder={about[setup.service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")}
-          disabled={webHint !== undefined}
+          disabled={webUrlHint !== undefined}
           autoComplete="off"
         />
       </FieldRow>
-      <FieldRow label={tell("services.sites.fromOutside")} hint={publicHint}>
+      <FieldRow label={tell("services.sites.fromOutside")} hint={publicUrlHint}>
         <Input
           aria-label={tell("services.sites.siteFromOutside")}
           value={publicUrl}
           onChange={(event) => setPublicUrl(event.target.value)}
           placeholder={`https://${setup.id}.example.com`}
-          disabled={publicHint !== undefined}
+          disabled={publicUrlHint !== undefined}
           autoComplete="off"
         />
       </FieldRow>
-      {(webHint === undefined || publicHint === undefined) && (
+      {(webUrlHint === undefined || publicUrlHint === undefined) && (
         <FormActions>
-          <Button type="submit" variant="secondary" disabled={saving}>
-            {saving ? tell("services.sites.saving") : tell("services.sites.save")}
+          <Button type="submit" variant="secondary" disabled={isSaving}>
+            {isSaving ? tell("services.sites.saving") : tell("services.sites.save")}
           </Button>
         </FormActions>
       )}
@@ -389,8 +389,8 @@ function InstanceFields(
   }
 ) {
   if (setup.instance === undefined) return null
-  const nameHint = setByVariable(setup, "name")
-  const filesHint = setByVariable(setup, "filesOnAnotherServer")
+  const nameHint = setByVariableHint(setup, "name")
+  const filesHint = setByVariableHint(setup, "filesOnAnotherServer")
   return (
     <>
       <FieldRow label={tell("services.instance.name")} hint={nameHint}>
@@ -424,17 +424,17 @@ function InstanceFields(
 /** The same, for an instance whose address the environment sets: saved on its own. */
 function InstanceForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
   const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
-  const { error, save, saving } = useSave(async () => {
+  const { isSaving, save, saveError } = useSave(async () => {
     await callHome((api) => api.services.saveInstance({ params: { service: setup.id }, payload: instance }))
     onSaved()
   })
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
-      <ErrorCallout error={error} />
+      <ErrorCallout error={saveError} />
       <InstanceFields setup={setup} value={instance} onChange={setInstance} />
       <FormActions>
-        <Button type="submit" variant="secondary" disabled={saving}>
-          {saving ? tell("services.sites.saving") : tell("services.instance.save")}
+        <Button type="submit" variant="secondary" disabled={isSaving}>
+          {isSaving ? tell("services.sites.saving") : tell("services.instance.save")}
         </Button>
       </FormActions>
     </form>
@@ -455,7 +455,7 @@ function ServiceForm(
   const [headers, setHeaders] = useState(() => savedRows(setup))
   const [instance, setInstance] = useState<InstanceSettings>(setup.instance ?? {})
 
-  const { error, save, saving } = useSave(async () => {
+  const { isSaving, save, saveError } = useSave(async () => {
     const payload = {
       url,
       ...(secret === "" ? {} : { secret }),
@@ -470,7 +470,7 @@ function ServiceForm(
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
-      <ErrorCallout error={error} />
+      <ErrorCallout error={saveError} />
       <InstanceFields setup={setup} value={instance} onChange={setInstance} />
       <FieldRow label={tell("services.address")}>
         <Input
@@ -508,8 +508,8 @@ function ServiceForm(
       <AccessHeaders setup={setup} rows={headers} onChange={setHeaders} />
       <ServiceSetupNote service={setup.service} />
       <FormActions>
-        <Button type="submit" disabled={saving}>
-          {saving ? tell("services.check.checking") : tell("services.saveAndCheck")}
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? tell("services.check.checking") : tell("services.saveAndCheck")}
         </Button>
         {setup.source === "saved" && (
           <Button type="button" variant="ghost" icon="trash" className="ml-auto" onClick={onRemove}>
