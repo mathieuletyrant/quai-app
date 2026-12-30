@@ -20,13 +20,7 @@ import { HomeTime } from "../home/HomeTime.ts"
 import type { HomeInstances } from "../home/Instances.ts"
 import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds, libraryImportsRead, mediaManagementRead } from "../integrations/arr.ts"
-import {
-  downloadCleanerJobRead,
-  readCleaning,
-  type SeedCleanup,
-  seedCleanups,
-  unlinkedCategory
-} from "../integrations/cleanuparr.ts"
+import { DownloadCleaner, downloadCleanerJobRead, type SeedCleanup } from "../integrations/DownloadCleaner.ts"
 import { type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
@@ -89,7 +83,7 @@ const readStack = (
   const none = Effect.succeed(Option.none<never>())
   return Effect.all({
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
-    cleaner: reach.cleaning ? readCleaning(reads, reach.clients) : none,
+    cleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
     job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
     finished: finishedTorrents.read(reach.clients)
   }, { concurrency: "unbounded" })
@@ -176,13 +170,7 @@ const cleanupsOf = (stack: Pick<StackReads, "cleaner" | "finished" | "job">, now
   const { cleaner, finished } = stack
   if (Option.isNone(cleaner)) return []
   return finished.answered.flatMap(({ answer, client }) =>
-    seedCleanups({
-      client,
-      settings: cleaner.value,
-      torrents: answer,
-      nextRunAt: nextRunOf(stack.job),
-      now
-    })
+    cleaner.value.seedCleanups({ client, torrents: answer, nextRunAt: nextRunOf(stack.job), now })
   )
 }
 
@@ -256,8 +244,8 @@ export const spaceFreed = ({ copies: shared, library, now, plans, reach, stack }
     unlinkedCategory: Option.getOrUndefined(
       Option.map(
         stack.cleaner,
-        (settings) =>
-          reach.clients.map((client) => unlinkedCategory(settings, client)).find((category) => category !== undefined)
+        (cleaner) =>
+          reach.clients.map((client) => cleaner.unlinkedCategory(client)).find((category) => category !== undefined)
       )
     )
   }))
@@ -331,7 +319,7 @@ export const spaceBackOfCarriedOut = (
   Effect.gen(function*() {
     const none = Effect.succeed(Option.none<never>())
     const stack = yield* Effect.all({
-      cleaner: reach.cleaning ? readCleaning(reads, reach.clients) : none,
+      cleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
       job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
       finished: finishedTorrents.read(reach.clients)
     }, { concurrency: "unbounded" })

@@ -6,7 +6,7 @@
  * only when its own moment is surely the last copy going.
  */
 import type { TitleKind } from "@quai/api"
-import type { CleanupTiming } from "../integrations/cleanuparr.ts"
+import type { CleanupTiming } from "../integrations/DownloadCleaner.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 
 /** A title as the library holds it (`LibraryId`): a movie, a series, a season. */

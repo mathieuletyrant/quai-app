@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type Planned, plannedTitleKey } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { epochSeconds, type LibraryImports, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
-import type { SeedCleanup } from "@quai/domain/integrations/cleanuparr.ts"
+import type { SeedCleanup } from "@quai/domain/integrations/DownloadCleaner.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { type Candidate, CandidatePage, plannedOf } from "@quai/domain/integrations/reclaimerr.ts"

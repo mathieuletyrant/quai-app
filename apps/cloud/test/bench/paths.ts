@@ -8,12 +8,7 @@ import { blockedMovie, moviesWithoutSource, queuedMovie } from "@quai/domain/fix
 import { plannedDeletionFixes } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { blockedEpisodes, episodesWithoutSource, queuedEpisodes } from "@quai/domain/fixes/series.ts"
 import { isImportBlocked } from "@quai/domain/integrations/arr.ts"
-import {
-  queuedByDownload,
-  seedCleanups,
-  stuckRemovals,
-  unlinkedCategory
-} from "@quai/domain/integrations/cleanuparr.ts"
+import { queuedByDownload, stuckRemovals } from "@quai/domain/integrations/cleanuparr.ts"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { libraryMovie } from "@quai/domain/integrations/radarr.ts"
 import { plannedDeletions } from "@quai/domain/integrations/reclaimerr.ts"
@@ -63,7 +58,7 @@ const removalsOf = (home: BigHome) =>
 const qbittorrent = seedingClientsOf({ services: ["qbittorrent"] })[0]!
 
 const cleanupsOf = (home: BigHome) =>
-  seedCleanups({ client: qbittorrent, settings: home.downloadCleaner, torrents: home.torrents, nextRunAt, now })
+  home.downloadCleaner.seedCleanups({ client: qbittorrent, torrents: home.torrents, nextRunAt, now })
 
 const spaceReadsOf = (home: BigHome): SpaceReads => ({
   now,
@@ -75,7 +70,7 @@ const spaceReadsOf = (home: BigHome): SpaceReads => ({
   hardlinks: { movie: true, series: true },
   torrents: home.torrents,
   cleanups: cleanupsOf(home),
-  unlinkedCategory: unlinkedCategory(home.downloadCleaner, qbittorrent)
+  unlinkedCategory: home.downloadCleaner.unlinkedCategory(qbittorrent)
 })
 
 const everything: ReadonlyArray<HomeProtocol.HomeService> = [

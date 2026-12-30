@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { SeedingClientService } from "@quai/api"
-import { DownloadCleanerSettings } from "@quai/domain/integrations/cleanuparr.ts"
+import { DownloadCleaner, DownloadCleanerSettings } from "@quai/domain/integrations/DownloadCleaner.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { nothingOnDisk, onDiskOf } from "@quai/domain/storage/Copies.ts"
@@ -154,10 +154,10 @@ describe("Upcoming's own reads, worked out", () => {
   it("seed cleanups are planned for each client's torrents, by the rules Cleanuparr has for that client", () => {
     const cleaner = Schema.decodeUnknownSync(DownloadCleanerSettings)(fixture("cleanuparr/download-cleaner.json"))
     const [qbittorrent] = cleaner.clients
-    const settings = {
+    const both = new DownloadCleaner({
       ...cleaner,
       clients: [qbittorrent!, { ...qbittorrent!, downloadClientTypeName: "Deluge" }]
-    }
+    })
     const torrent = (hash: string): FinishedTorrent => ({
       hash,
       name: "Our.House.S01.1080p",
@@ -175,7 +175,7 @@ describe("Upcoming's own reads, worked out", () => {
     })
     const stack = (finished: StackReads["finished"]): StackReads => ({
       ...stackOf({ radarr: true, qbittorrent: true }, "a"),
-      cleaner: Option.some(settings),
+      cleaner: Option.some(both),
       finished
     })
     const planned = (each: Finished["each"]) =>

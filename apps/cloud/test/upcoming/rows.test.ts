@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Detected } from "@quai/domain/fixes/Detected.ts"
-import { DownloadCleanerSettings, type SeedCleanup, type SeedingTorrent } from "@quai/domain/integrations/cleanuparr.ts"
+import {
+  DownloadCleanerSettings,
+  type SeedCleanup,
+  type SeedingTorrent
+} from "@quai/domain/integrations/DownloadCleaner.ts"
 import type { DayRelease } from "@quai/domain/releases/ReleaseDays.ts"
 import {
   episodeRange,

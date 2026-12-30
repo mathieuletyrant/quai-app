@@ -1,7 +1,7 @@
 import { Array as Arr } from "effect"
 import { type Planned, plannedFixId, plannedTitleKey } from "../fixes/PlannedDeletion.ts"
 import { type LibraryImports, seasonOfRelease } from "../integrations/arr.ts"
-import type { SeedCleanup } from "../integrations/cleanuparr.ts"
+import type { SeedCleanup } from "../integrations/DownloadCleaner.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import type { RadarrGrabs, RadarrMovie } from "../integrations/radarr.ts"
 import type { SonarrGrabs, SonarrSeries } from "../integrations/sonarr.ts"

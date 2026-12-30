@@ -1,11 +1,8 @@
 import {
   type DiskHolds,
-  type DownloadClientService,
-  type HomeOffline,
   inLanguage,
   type JournalMetadatum,
   type JournalNote,
-  journalSourceNames,
   type RemovalReason,
   saidBy,
   say,
@@ -18,25 +15,15 @@ import * as FixId from "../fixes/FixId.ts"
 import type { QueuedMedia } from "../fixes/MediaFixes.ts"
 import { type CopiesLeft, type GoneItem, goneItem, outcomeMetadata, outcomeText } from "../gone/Gone.ts"
 import { HomeReads, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
-import { plainAddress } from "../home/Instances.ts"
 import { withMetadata } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
+import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
 import { cleanedCopiesLeft, cleanedSpaceBack } from "../upcoming/SpaceBack.ts"
 import { epochSeconds, type QueueRecord } from "./arr.ts"
+import { DownloadCleaner, sameId } from "./DownloadCleaner.ts"
+import { downloadClients, seedingClientsOf, spaceClientsOf } from "./downloadClients.ts"
 import { eventFeed, unseenSince } from "./EventFeed.ts"
-
-/**
- * A download as Radarr and Sonarr name it, and Cleanuparr after them: an id a download client is
- * followed by (a torrent's info hash, a Usenet job's id). Never a category, a tag or a tracker, which
- * Cleanuparr's ignore list also takes and which would spare every download they cover.
- */
-export const isDownloadId = (value: unknown) =>
-  typeof value === "string" && value.length <= 100 &&
-  Object.values(downloadClients).some((client) => client.follows(value))
-import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
-import { pausedByHand } from "./downloadClient.ts"
-import { type ClientInstance, downloadClients, seedingClientsOf, spaceClientsOf } from "./downloadClients.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /**
@@ -47,6 +34,15 @@ import { type Integration, readSnapshot, type WatchContext, watchOf } from "./In
  * It feeds the To fix list (a download it removes at its next strike), the journal and Gone (what it
  * removed or cleaned, polled from its events): no flow event, no Live Activity action.
  */
+
+/**
+ * A download as Radarr and Sonarr name it, and Cleanuparr after them: an id a download client is
+ * followed by (a torrent's info hash, a Usenet job's id). Never a category, a tag or a tracker, which
+ * Cleanuparr's ignore list also takes and which would spare every download they cover.
+ */
+export const isDownloadId = (value: unknown) =>
+  typeof value === "string" && value.length <= 100 &&
+  Object.values(downloadClients).some((client) => client.follows(value))
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const
 
@@ -271,8 +267,6 @@ export interface RemovalInput {
   readonly queued: QueuedDownload
 }
 
-const sameId = (left: string, right: string) => left.toLowerCase() === right.toLowerCase()
-
 /** Whether the queue cleaner leaves this download alone (its own ignore list, by download id). */
 export const isIgnored = (settings: QueueCleanerSettings, downloadId: string) =>
   (settings.ignoredDownloads ?? []).some((entry) => sameId(entry, downloadId))
@@ -373,344 +367,6 @@ export const excluding = (answered: string, downloadId: string): Option.Option<R
     const ignored = settings.ignoredDownloads === null ? [] : settings.ignoredDownloads
     return isStrings(ignored) ? Option.some({ ...settings, ignoredDownloads: [...ignored, downloadId] }) : Option.none()
   })
-
-// Upcoming: what Cleanuparr's download cleaner takes out of the download client once it seeded enough.
-
-/** `SeedingRuleResponse` (Features/DownloadCleaner/Contracts/Responses): when a finished torrent goes. */
-const SeedingRule = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  categories: Schema.Array(Schema.String),
-  trackerPatterns: Schema.optional(Schema.Array(Schema.String)),
-  tagsAny: Schema.optional(Schema.Array(Schema.String)),
-  tagsAll: Schema.optional(Schema.Array(Schema.String)),
-  /** Rules are tried from the lowest number: the first that matches is the torrent's. */
-  priority: Schema.Number,
-  /** Public, Private or Both. */
-  privacyType: Schema.String,
-  /** -1 turns the ratio check off. */
-  maxRatio: Schema.Number,
-  /** Hours the ratio check waits for. */
-  minSeedTime: Schema.Number,
-  /** Hours; -1 turns the seed time check off, 0 takes the torrent at once. */
-  maxSeedTime: Schema.Number,
-  minSeeders: Schema.optional(Schema.NullOr(Schema.Number)),
-  maxInactiveDays: Schema.optional(Schema.NullOr(Schema.Number)),
-  deleteSourceFiles: Schema.Boolean,
-  /** Delete, or Stop (the torrent stays in the client, paused). */
-  action: Schema.String
-})
-export type SeedingRule = typeof SeedingRule.Type
-
-/** `GET /api/configuration/download_cleaner`: the fields Quai reads, no secret in them. */
-export const DownloadCleanerSettings = Schema.Struct({
-  enabled: Schema.Boolean,
-  /** Download ids, categories or tags the download cleaner leaves alone. */
-  ignoredDownloads: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
-  clients: Schema.Array(Schema.Struct({
-    downloadClientId: Schema.optional(Schema.String),
-    downloadClientName: Schema.String,
-    downloadClientEnabled: Schema.Boolean,
-    /** "qBittorrent", "Transmission"… */
-    downloadClientTypeName: Schema.String,
-    seedingRules: Schema.Array(SeedingRule),
-    /** Torrents no hardlink holds go to `targetCategory`: their files aren't in the library. */
-    unlinkedConfig: Schema.optional(Schema.NullOr(Schema.Struct({
-      enabled: Schema.Boolean,
-      targetCategory: Schema.String
-    })))
-  }))
-})
-export type DownloadCleanerSettings = typeof DownloadCleanerSettings.Type
-
-const downloadCleanerRead: Read<DownloadCleanerSettings> = {
-  service: "cleanuparr",
-  path: "/api/configuration/download_cleaner",
-  schema: DownloadCleanerSettings
-}
-
-/**
- * `GET /api/configuration/download_client`: where Cleanuparr reaches each of its download clients. Its
- * answer holds their logins too: only the address is decoded, the rest goes no further.
- */
-const ClientAddresses = Schema.Struct({
-  clients: Schema.Array(Schema.Struct({
-    id: Schema.String,
-    host: Schema.optional(Schema.NullOr(Schema.String)),
-    urlBase: Schema.optional(Schema.NullOr(Schema.String))
-  }))
-})
-const clientAddressesRead: Read<typeof ClientAddresses.Type> = {
-  service: "cleanuparr",
-  path: "/api/configuration/download_client",
-  schema: ClientAddresses
-}
-
-/** Where Cleanuparr reaches a client, as Quai Home's own addresses are written (`plainAddress`). */
-const addressOf = ({ host, urlBase }: (typeof ClientAddresses.Type)["clients"][number]) => {
-  const base = (urlBase ?? "").replace(/^\/+|\/+$/g, "")
-  return host ? plainAddress(base === "" ? host : `${host.replace(/\/+$/, "")}/${base}`) : undefined
-}
-
-/** The download cleaner's settings, with the address of each client's by its id when they were needed. */
-export interface Cleaning extends DownloadCleanerSettings {
-  readonly addresses?: ReadonlyMap<string, string>
-}
-
-/** A download client as the download cleaner's are matched with it. */
-export type CleanedClient = Pick<ClientInstance, "service" | "address" | "alone">
-
-/** `JobInfo`: when the download cleaner runs next. */
-export const downloadCleanerJobRead: Read<{ readonly nextRunTime?: string | null | undefined }> = {
-  service: "cleanuparr",
-  path: "/api/jobs/DownloadCleaner",
-  schema: Schema.Struct({ nextRunTime: Schema.optional(Schema.NullOr(Schema.String)) })
-}
-
-/** A finished torrent as the download cleaner looks at it (`FinishedTorrent`, whatever the download client). */
-export interface SeedingTorrent {
-  readonly hash: string
-  readonly name: string
-  readonly category?: string | undefined
-  readonly tags?: string | undefined
-  readonly progress: number
-  readonly ratio: number
-  /** Seconds it has seeded. */
-  readonly seeding_time: number
-  /** From a private tracker; qBittorrent says it since 5. */
-  readonly private?: boolean | null | undefined
-  readonly state: string
-}
-
-/**
- * When the download cleaner takes a torrent: `at` that moment; `by` then at the latest (a ratio
- * may take it sooner); `from` then at the earliest (it waits for seeders or inactivity too, maybe
- * forever).
- */
-export type CleanupTiming = "at" | "by" | "from"
-
-/** When the download cleaner takes a torrent, and what that does to its files. */
-export interface SeedCleanup<T extends SeedingTorrent = SeedingTorrent> {
-  readonly torrent: T
-  readonly rule: SeedingRule
-  /** Epoch milliseconds it goes; undefined when only a ratio takes it (no date can be known). */
-  readonly at: number | undefined
-  readonly timing: CleanupTiming
-  /** The rule takes it at once, at the next run: nothing to plan. */
-  readonly atOnce: boolean
-  /** Its files go with it (Delete, with the source files); otherwise they stay on the disk. */
-  readonly freesFiles: boolean
-}
-
-const tagsOf = (torrent: SeedingTorrent) =>
-  (torrent.tags ?? "").split(",").map((tag) => tag.trim()).filter((tag) => tag !== "")
-
-/** Whether a rule covers the torrent: true, false, or undefined when Quai can't tell (trackers, privacy unknown). */
-const ruleCovers = (rule: SeedingRule, torrent: SeedingTorrent, tags: ReadonlyArray<string>): boolean | undefined => {
-  if (!rule.categories.some((category) => sameId(category, torrent.category ?? ""))) return false
-  if ((rule.tagsAny ?? []).length > 0 && !rule.tagsAny!.some((wanted) => tags.some((tag) => sameId(tag, wanted)))) {
-    return false
-  }
-  if ((rule.tagsAll ?? []).length > 0 && !rule.tagsAll!.every((wanted) => tags.some((tag) => sameId(tag, wanted)))) {
-    return false
-  }
-  // Quai doesn't read the trackers.
-  if ((rule.trackerPatterns ?? []).length > 0) return undefined
-  if (rule.privacyType === "Both") return true
-  if (torrent.private === undefined || torrent.private === null) return undefined
-  return rule.privacyType === "Public" ? !torrent.private : torrent.private
-}
-
-/**
- * The rule Cleanuparr applies to the torrent (`SeedingRuleEvaluator`): the first by priority that
- * covers it. None when no rule does, or when one before it may: Quai can't tell which applies.
- */
-export const seedingRuleOf = (rules: ReadonlyArray<SeedingRule>, torrent: SeedingTorrent): SeedingRule | undefined => {
-  const tags = tagsOf(torrent)
-  for (const rule of [...rules].sort((left, right) => left.priority - right.priority)) {
-    const covered = ruleCovers(rule, torrent, tags)
-    if (covered === undefined) return undefined
-    if (covered) return rule
-  }
-  return undefined
-}
-
-/** A client counts seeding time, and the ratio grows, only while the torrent seeds. */
-const isStopped = (torrent: SeedingTorrent) => /^(paused|stopped)/i.test(torrent.state)
-
-/** The download cleaner's clients of this service, enabled, as Cleanuparr names its type. */
-const ofService = (settings: DownloadCleanerSettings, service: DownloadClientService) =>
-  settings.clients.filter((candidate) =>
-    candidate.downloadClientEnabled && sameId(candidate.downloadClientTypeName, journalSourceNames[service])
-  )
-
-/**
- * The path each program adds by itself, or has written in its address: Cleanuparr's Transmission is
- * `/transmission` and its rTorrent `/RPC2`, where Quai's address goes without.
- */
-const rpcPaths: Partial<Record<DownloadClientService, RegExp>> = {
-  transmission: /(\/transmission)?(\/rpc)?$/,
-  rtorrent: /\/RPC2$/i
-}
-
-/** An address of a client, less the path of its RPC that only one of the two programs may write. */
-const withoutRpcPath = (service: DownloadClientService, address: string | undefined) => {
-  const path = rpcPaths[service]
-  return path === undefined ? address : address?.replace(path, "")
-}
-
-/** Its service alone doesn't say which of the download cleaner's clients it is: the home or Cleanuparr has several. */
-const needsAddress = (settings: DownloadCleanerSettings, client: CleanedClient) => {
-  const candidates = ofService(settings, client.service).length
-  return candidates > 1 || (candidates === 1 && !client.alone)
-}
-
-/**
- * A download client of the home in the download cleaner's settings: the only one of its service on
- * both sides, else the one Cleanuparr reaches at the same address. None when no address is the same: its
- * rules may be another's.
- */
-const cleanedClient = (settings: Cleaning, client: CleanedClient) => {
-  const candidates = ofService(settings, client.service)
-  if (!needsAddress(settings, client)) return candidates[0]
-  const address = withoutRpcPath(client.service, client.address)
-  if (address === undefined) return undefined
-  return candidates.find((candidate) =>
-    candidate.downloadClientId !== undefined &&
-    withoutRpcPath(client.service, settings.addresses?.get(candidate.downloadClientId)) === address
-  )
-}
-
-/** The download cleaner's settings, and its clients' addresses when these need them; none when Cleanuparr didn't answer. */
-export const readCleaning = (
-  reads: Pick<HomeReads["Service"], "read">,
-  clients: ReadonlyArray<CleanedClient>
-): Effect.Effect<Option.Option<Cleaning>, HomeOffline> =>
-  Effect.gen(function*() {
-    const settings = yield* reads.read(downloadCleanerRead)
-    if (Option.isNone(settings) || !clients.some((client) => needsAddress(settings.value, client))) return settings
-    return Option.map(yield* reads.read(clientAddressesRead), (read) => ({
-      ...settings.value,
-      addresses: new Map(read.clients.flatMap((client): ReadonlyArray<[string, string]> => {
-        const address = addressOf(client)
-        return address === undefined ? [] : [[client.id, address]]
-      }))
-    }))
-  })
-
-/**
- * The download cleaner leaves alone what its ignored list names: a hash, a category or, in
- * qBittorrent, a tag (it doesn't look at Transmission's labels).
- */
-const isIgnoredByDownloadCleaner = (
-  ignored: ReadonlyArray<string>,
-  torrent: SeedingTorrent,
-  client: DownloadClientService
-) =>
-  ignored.some((entry) =>
-    sameId(entry, torrent.hash) || sameId(entry, torrent.category ?? "") ||
-    (client === "qbittorrent" && tagsOf(torrent).some((tag) => sameId(tag, entry)))
-  )
-
-/** The rule that takes the torrent, when Quai is sure one does: Delete, or Stop on one still seeding. */
-const cleaningRule = (rules: ReadonlyArray<SeedingRule>, torrent: SeedingTorrent): SeedingRule | undefined => {
-  const rule = seedingRuleOf(rules, torrent)
-  if (rule === undefined || (rule.action !== "Delete" && rule.action !== "Stop")) return undefined
-  if (rule.action === "Stop" && isStopped(torrent)) return undefined
-  return rule
-}
-
-/**
- * When the torrent reaches the rule's limits if it keeps seeding: its ratio (once reached, after the
- * minimum seed time) and its maximum seed time. A limit the rule doesn't set has no date.
- */
-const limitsDue = (rule: SeedingRule, torrent: SeedingTorrent, now: number) => {
-  const byRatio = rule.maxRatio >= 0
-  const ratioReached = byRatio && torrent.ratio >= rule.maxRatio
-  const afterSeeding = (hours: number) => now + Math.max(0, hours * 3600 - torrent.seeding_time) * 1000
-  const ratioDue = ratioReached ? afterSeeding(rule.minSeedTime) : undefined
-  const timeDue = rule.maxSeedTime >= 0 ? afterSeeding(rule.maxSeedTime) : undefined
-  const due = [ratioDue, timeDue].filter((instant): instant is number => instant !== undefined)
-  return { byRatio, ratioReached, due }
-}
-
-/** "from" when the rule also waits on seeders or inactivity, "by" while the ratio isn't reached, else "at". */
-const cleanupTiming = (rule: SeedingRule, byRatio: boolean, ratioReached: boolean): CleanupTiming => {
-  const waits = (rule.minSeeders ?? 0) > 0 || (rule.maxInactiveDays ?? -1) >= 0
-  return waits ? "from" : byRatio && !ratioReached ? "by" : "at"
-}
-
-const takesAtOnce = (rule: SeedingRule) => rule.maxSeedTime === 0 || (rule.maxRatio === 0 && rule.minSeedTime <= 0)
-
-/**
- * When Cleanuparr's download cleaner takes each finished torrent (`ShouldCleanDownload`): once its
- * ratio is reached (after the minimum seed time), or its maximum seed time, at the first run after
- * that. A torrent it leaves alone (ignored, no rule Quai can be sure of, Stop on a stopped one, a
- * stopped one not due yet, in Transmission one paused by hand) isn't listed. The date assumes the
- * torrent keeps seeding.
- */
-export const seedCleanups = <T extends SeedingTorrent>(input: {
-  /** The download client the torrents are in: Cleanuparr's rules are read for it. */
-  readonly client: CleanedClient
-  readonly settings: Cleaning
-  readonly torrents: ReadonlyArray<T>
-  /** Epoch milliseconds of the download cleaner's next run, when scheduled. */
-  readonly nextRunAt: number | undefined
-  readonly now: number
-}): ReadonlyArray<SeedCleanup<T>> => {
-  if (!input.settings.enabled) return []
-  const client = cleanedClient(input.settings, input.client)
-  if (client === undefined) return []
-  const ignored = input.settings.ignoredDownloads ?? []
-  const firstRun = (at: number) =>
-    input.nextRunAt !== undefined && at <= input.nextRunAt ? input.nextRunAt : Math.max(at, input.now)
-  return input.torrents.flatMap((torrent): ReadonlyArray<SeedCleanup<T>> => {
-    if (torrent.progress < 1 || torrent.state === pausedByHand) return []
-    if (isIgnoredByDownloadCleaner(ignored, torrent, input.client.service)) return []
-    const rule = cleaningRule(client.seedingRules, torrent)
-    if (rule === undefined) return []
-    const { byRatio, ratioReached, due } = limitsDue(rule, torrent, input.now)
-    // Stopped, it gets no closer to its limits: only what's due already goes.
-    if (isStopped(torrent) && !due.some((instant) => instant <= input.now)) return []
-    if (due.length === 0 && !byRatio) return []
-    return [{
-      torrent,
-      rule,
-      at: due.length === 0 ? undefined : firstRun(Math.min(...due)),
-      timing: cleanupTiming(rule, byRatio, ratioReached),
-      atOnce: takesAtOnce(rule),
-      freesFiles: rule.action === "Delete" && rule.deleteSourceFiles
-    }]
-  })
-}
-
-/** The category Cleanuparr gives torrents no hardlink holds, when it does: their files aren't in the library. */
-export const unlinkedCategory = (
-  settings: Cleaning,
-  client: CleanedClient
-): string | undefined => {
-  const config = cleanedClient(settings, client)?.unlinkedConfig
-  return config?.enabled === true ? config.targetCategory : undefined
-}
-
-/**
- * Whether a torrent cleaned in `category` had its files to itself and took them with it: the
- * category is the one Cleanuparr gives torrents no hardlink holds, in one of the home's clients, and
- * every seeding rule that covers it deletes with the source files (which rule took it isn't said).
- */
-export const cleanedAlone = (
-  settings: Cleaning,
-  clients: ReadonlyArray<CleanedClient>,
-  category: string | null | undefined
-): boolean => {
-  if (!category) return false
-  return clients.some((cleaned) => {
-    const client = cleanedClient(settings, cleaned)
-    if (client === undefined || !sameId(unlinkedCategory(settings, cleaned) ?? "", category)) return false
-    const rules = client.seedingRules.filter((rule) => rule.categories.some((covered) => sameId(covered, category)))
-    return rules.length > 0 && rules.every((rule) => rule.action === "Delete" && rule.deleteSourceFiles)
-  })
-}
 
 // The journal: what Cleanuparr removed.
 
@@ -894,16 +550,16 @@ export const cleanuparr = Effect.gen(function*() {
     Effect.gen(function*() {
       const clients = spaceClientsOf(context)
       const seeding = seedingClientsOf(context)
-      const settings = yield* readCleaning(reads, seeding).pipe(Effect.orElseSucceed(() => Option.none()))
-      const atHome = Option.isNone(settings)
+      const cleaner = yield* DownloadCleaner.read(reads, seeding).pipe(Effect.orElseSucceed(() => Option.none()))
+      const atHome = Option.isNone(cleaner)
         ? []
-        : clients.map((client) => cleanedClient(settings.value, client)?.downloadClientId)
+        : clients.map((client) => cleaner.value.clientOf(client)?.downloadClientId)
       const seeds = events.flatMap((event) =>
         event.itemHash && (clients.length === seeding.length ||
             (typeof event.downloadClientId === "string" && atHome.includes(event.downloadClientId)))
           ? [{
             hash: event.itemHash,
-            alone: Option.isSome(settings) && cleanedAlone(settings.value, clients, event.cleanedCategory)
+            alone: Option.isSome(cleaner) && cleaner.value.cleanedAlone(clients, event.cleanedCategory)
           }]
           : []
       )
