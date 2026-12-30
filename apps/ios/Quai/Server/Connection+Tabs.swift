@@ -22,6 +22,10 @@ extension Connection {
             if tab == .home, homeLayout.isOn(.forYou) {
                 group.addTask { await self.loadSuggestions(now: now) }
             }
+            // The collections, only for their tile: off the Home until this iPhone adds it.
+            if tab == .home, homeLayout.isOn(.collections) {
+                group.addTask { await self.loadCollections(now: now) }
+            }
             // What Spotarr found, only for its tile.
             if tab == .home, HomeTile.spotted.views.contains(where: homeLayout.isOn) {
                 group.addTask { await self.loadSpottedForHome() }

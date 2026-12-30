@@ -53,6 +53,8 @@ final class Connection {
     var seerrLists: Components.Schemas.SeerrLists? {
         didSet { placeFirstSeerrList() }
     }
+    /// The home's collections with a movie missing (GLOSSARY: Collection), once loaded: read only for their tile.
+    var collections: Components.Schemas.IncompleteCollections?
     /// The genres of Seerr's Discover page (GLOSSARY: Genre), once loaded.
     var seerrGenresShown: SeerrGenres?
     /// Spotted: what Spotarr found behind the home's Shares, once loaded.
@@ -361,6 +363,7 @@ final class Connection {
         requests = nil
         suggestions = nil
         seerrLists = nil
+        collections = nil
         seerrGenresShown = nil
         spotted = nil
         upcoming = nil

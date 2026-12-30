@@ -26,6 +26,20 @@ struct WhatsNew {
             needsHome: instancesHome
         ),
         Novelty(
+            id: "collectionsTile",
+            systemImage: "square.stack.fill",
+            title: String(localized: "Collections, on the Home"),
+            line: String(localized: "Those you haven't completed, the movie you miss that came out last first. Add the Collections tile from the tile gallery."),
+            needsHome: collectionsHome
+        ),
+        Novelty(
+            id: "collections",
+            systemImage: "square.stack.fill",
+            title: String(localized: "A movie's collection"),
+            line: String(localized: "With Seerr, a movie's page shows the others of its collection: add or request those you miss, together."),
+            needsHome: collectionsHome
+        ),
+        Novelty(
             id: "seerrGenres",
             systemImage: "theatermasks.fill",
             title: String(localized: "Genres, in Search"),
@@ -397,8 +411,10 @@ struct WhatsNew {
     static let titleFilesHome = "3.58.0"
     /// The first Quai Home that sorts and filters Seerr's lists, and has its genres.
     static let narrowedSeerrListsHome = "3.59.0"
+    /// The first Quai Home that reads the collection a movie is part of, and lists those with a movie missing.
+    static let collectionsHome = "3.60.0"
     /// The first Quai Home that has several download clients of the same service.
-    static let instancesHome = "3.60.0"
+    static let instancesHome = "3.61.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
     static func home(_ version: String?, has needed: String?) -> Bool {

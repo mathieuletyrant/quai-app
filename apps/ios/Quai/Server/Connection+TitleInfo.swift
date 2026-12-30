@@ -1,7 +1,7 @@
 import Foundation
 import OpenAPIRuntime
 
-// What Seerr says of a title (GLOSSARY: title info), and of a person.
+// What Seerr says of a title (GLOSSARY: title info), of a person and of a collection.
 extension Connection {
     /// The TMDB id to read a library title's title info with: nil when Quai Home doesn't reach Seerr, or
     /// Radarr or Sonarr doesn't know it.
@@ -23,5 +23,10 @@ extension Connection {
     /// A person's page and filmography.
     func person(_ id: Int) async throws -> Components.Schemas.Person {
         try await reading { try await $0.getPerson(path: .init(id: String(id))).ok.body.json }
+    }
+
+    /// A collection's movies, and where each stands.
+    func collection(_ id: Int) async throws -> Components.Schemas.MovieCollection {
+        try await reading { try await $0.getCollection(path: .init(id: String(id))).ok.body.json }
     }
 }

@@ -40,7 +40,8 @@ export interface WorkedOutList<A, E, R> {
 export const workedOutList = <A, E, R>(options: {
   /** What it lists, for the log: "fixes". */
   readonly name: string
-  readonly everyMs: number
+  /** How long a working out serves; by what it holds, for one a silent service cut short. */
+  readonly everyMs: number | ((value: A) => number)
   /**
    * How much Quai has changed what it reads so far (`HomeReads.writtenSoFar`, of the services it
    * reads): a working out from before a change is never served again, and nothing is read until a
@@ -56,8 +57,9 @@ export const workedOutList = <A, E, R>(options: {
     /** The last working out begun before the last action: it, and those before it, are outdated. */
     let outdated = 0
     const changed = options.changed ?? Effect.succeed(0)
+    const servesMs = (value: A) => typeof options.everyMs === "number" ? options.everyMs : options.everyMs(value)
     const isRecent = (last: NonNullable<typeof kept>, now: { readonly at: number; readonly changed: number }) =>
-      last.number > outdated && last.changed === now.changed && now.at - last.startedAt < options.everyMs
+      last.number > outdated && last.changed === now.changed && now.at - last.startedAt < servesMs(last.value)
 
     const workOutKept = (why: WorkingOut) =>
       Effect.gen(function*() {

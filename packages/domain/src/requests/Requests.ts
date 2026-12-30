@@ -4,10 +4,12 @@ import {
   type HomeOffline,
   type MediaRequest,
   type MediaRequests,
+  type MovieCollection,
   type Person,
   type RequestCreated,
   RequestFailed,
   say,
+  type SearchResult,
   type SearchResults,
   type SeerrUsers,
   type SeriesSeasons,
@@ -25,8 +27,10 @@ import { inTurn } from "../integrations/arr.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { foundMovie, movieSearchRead } from "../integrations/radarr.ts"
 import { regionOf, requestedWhileWaiting, Seerr, waitingKey } from "../integrations/seerr.ts"
+import { placed } from "../integrations/seerrLists.ts"
 import { foundSeries, seriesSearchRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
+import { heldInLibrary } from "../library/Held.ts"
 
 type RequestError = HomeOffline | HttpApiError.NotFound | RequestFailed
 
@@ -73,8 +77,8 @@ export const nextRequests = (
 
 /**
  * Seerr for the app: the requests waiting for approval (`/api/requests`), a worked-out list,
- * requesting a title, a title's info and a person's page (`/api/titles`, `/api/people`), `Seerr`'s
- * in the routes' terms; and the *Search* (`/api/search`), Radarr's and Sonarr's, that says which
+ * requesting a title, a title's info, a person's page and a collection (`/api/titles`, `/api/people`,
+ * `/api/collections`), `Seerr`'s in the routes' terms; and the *Search* (`/api/search`), Radarr's and Sonarr's, that says which
  * titles wait for approval. A decision
  * ends its Live Activity, and a new request may start one: the Hub has Quai Home read the pending
  * requests again at once.
@@ -90,14 +94,24 @@ export class Requests extends Context.Service<Requests, {
    * is requested. Each service that doesn't answer adds nothing.
    */
   readonly search: (query: string) => Effect.Effect<SearchResults, HomeOffline>
-  /** The titles waiting for approval in Seerr, by `waitingKey`, as last worked out: none without Seerr. */
-  readonly requested: Effect.Effect<ReadonlySet<string>, HomeOffline>
+  /**
+   * Places titles Seerr lists: the library's and the requests waiting, as they are now. Of one `kind`, only its
+   * library service is asked.
+   */
+  readonly placing: (
+    kind?: TitleKind
+  ) => Effect.Effect<
+    <Title extends SearchResult & { readonly tmdbId: number }>(title: Title) => Title,
+    HomeOffline
+  >
   readonly seasons: (tmdbId: string) => Effect.Effect<SeriesSeasons, RequestError>
   readonly users: Effect.Effect<SeerrUsers, HomeOffline>
   /** A title's info, with where it streams in `region` (the iPhone's). */
   readonly info: (kind: TitleKind, tmdbId: string, region?: string) => Effect.Effect<TitleInfo, RequestError>
   /** A person's page and filmography. */
   readonly person: (id: string) => Effect.Effect<Person, RequestError>
+  /** A collection's movies, each with where it stands: by the library first, as the Seerr lists'. */
+  readonly collection: (id: string) => Effect.Effect<MovieCollection, RequestError>
   /** Requests a title as the Seerr user this iPhone chose, or as Seerr's admin. */
   readonly create: (
     device: { readonly id: DeviceId; readonly name: string },
@@ -160,8 +174,14 @@ export class Requests extends Context.Service<Requests, {
           title
         }
       }
-      /** What the last search found, to name a request in the journal. */
+      /** What the last search or collection listed, to name a request in the journal. */
       const found = new Map<string, string>()
+      const remember = (titles: ReadonlyArray<SearchResult>) => {
+        if (found.size >= 500) found.clear()
+        for (const title of titles) {
+          if (title.tmdbId !== undefined) found.set(waitingKey(title.kind, title.tmdbId), title.title)
+        }
+      }
 
       /** The requests waiting, worked out (GLOSSARY: worked-out list). */
       const waiting = yield* workedOutList<RequestsWorkedOut, HomeOffline, never>({
@@ -191,6 +211,13 @@ export class Requests extends Context.Service<Requests, {
           )
         )
       })
+
+      const placing = (kind?: TitleKind) =>
+        Effect.map(
+          Effect.all([heldInLibrary(reads, kind), requested], { concurrency: "unbounded" }),
+          ([{ held }, asked]) => <Title extends SearchResult & { readonly tmdbId: number }>(title: Title): Title =>
+            placed(title, held, asked)
+        )
 
       const users = Effect.gen(function*(): Effect.fn.Return<SeerrUsers, HomeOffline> {
         const status = yield* searchable
@@ -230,7 +257,7 @@ export class Requests extends Context.Service<Requests, {
             yield* hub.refresh("seerr")
           })),
 
-        requested,
+        placing,
         search: (raw) =>
           Effect.gen(function*() {
             const services = yield* reads.services
@@ -250,10 +277,7 @@ export class Requests extends Context.Service<Requests, {
               Option.getOrElse(values.movies, () => []).map(foundMovie),
               Option.getOrElse(values.series, () => []).map(foundSeries)
             ).map((item) => requestedWhileWaiting(item, asked))
-            if (found.size >= 500) found.clear()
-            for (const item of items) {
-              if (item.tmdbId !== undefined) found.set(`${item.kind}:${item.tmdbId}`, item.title)
-            }
+            remember(items)
             return { items, status: "ok" as const }
           }),
 
@@ -278,6 +302,18 @@ export class Requests extends Context.Service<Requests, {
 
         person: (raw) => Effect.flatMap(tmdbIdOf(raw), (id) => Effect.flatMap(seerr.person(id), answered)),
 
+        collection: (raw) =>
+          Effect.gen(function*() {
+            const id = yield* tmdbIdOf(raw)
+            const [read, place] = yield* Effect.all([
+              Effect.flatMap(seerr.collection(id), answered),
+              placing("movie")
+            ], { concurrency: "unbounded" })
+            const titles = read.movies.map(({ title }) => place(title))
+            remember(titles)
+            return { id, name: read.name, titles }
+          }),
+
         create: (device, request) =>
           waiting.changing(Effect.gen(function*() {
             const status = yield* searchable
@@ -297,7 +333,7 @@ export class Requests extends Context.Service<Requests, {
               )
             }
             const userId = (yield* devices.preferences(device.id)).seerrUserId
-            const title = found.get(`${request.kind}:${request.tmdbId}`) ?? `TMDB ${request.tmdbId}`
+            const title = found.get(waitingKey(request.kind, request.tmdbId)) ?? `TMDB ${request.tmdbId}`
             const asked = userId === undefined
               ? undefined
               : Option.getOrUndefined(Option.flatMap(yield* seerr.users, (all) =>

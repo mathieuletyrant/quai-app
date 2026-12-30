@@ -4,7 +4,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { DeleteTitle } from "../library/DeleteTitle.ts"
 import { Library } from "../library/Library.ts"
 import { TitleSubtitles } from "../library/TitleSubtitles.ts"
-import { AppReads, readableTitle } from "./AppReads.ts"
+import { AppReads, readableCollection, readableTitle } from "./AppReads.ts"
 
 export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handlers) =>
   Effect.gen(function*() {
@@ -22,7 +22,8 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
       .handle("downloaded", () => library.downloaded)
       .handle("title", ({ params }) =>
         Effect.gen(function*() {
-          return readableTitle(yield* AppReads, yield* library.title(params.id))
+          const appReads = yield* AppReads
+          return readableCollection(appReads, readableTitle(appReads, yield* library.title(params.id)))
         }))
       .handle("torrents", ({ params }) => library.torrents(params.id))
       .handle("subtitles", ({ params }) => subtitles.read(params.id))

@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.60.0](https://github.com/mathieuletyrant/quai-app/compare/v3.59.0...v3.60.0) (2026-12-30)
+
+
+### ✨ Features
+
+* a Home tile for the collections with a movie missing ([#598](https://github.com/mathieuletyrant/quai-app/issues/598)) ([68f1aa5](https://github.com/mathieuletyrant/quai-app/commit/68f1aa5a778432a2722f3ce717906bded1e2c2e2))
+* a movie's collection, its missing movies added or requested together ([#597](https://github.com/mathieuletyrant/quai-app/issues/597)) ([e530364](https://github.com/mathieuletyrant/quai-app/commit/e530364666bd600c3e9eaa12167a63b020010052))
+
 ## [3.59.0](https://github.com/mathieuletyrant/quai-app/compare/v3.58.0...v3.59.0) (2026-12-29)
 
 

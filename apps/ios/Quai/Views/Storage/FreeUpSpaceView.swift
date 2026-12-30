@@ -307,10 +307,7 @@ struct SeedingOnlyRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 24))
-                .foregroundStyle(picked ? Palette.accent : Palette.tertiaryText)
-                .accessibilityHidden(true)
+            TickCircle(on: picked)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

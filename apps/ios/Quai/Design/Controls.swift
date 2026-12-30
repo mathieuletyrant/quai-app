@@ -46,6 +46,18 @@ struct PillButtonStyle: ButtonStyle {
     private var fill: Color { destructive ? Palette.alert : prominent ? Palette.accent : Palette.raised }
 }
 
+/// A title's tick in a list where several are picked.
+struct TickCircle: View {
+    let on: Bool
+
+    var body: some View {
+        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+            .font(.system(size: 24))
+            .foregroundStyle(on ? Palette.accent : Palette.tertiaryText)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A filter that is on, "Drama ✕": a tap takes it off. A choice among a few is a `SegmentedPicker`.
 struct FilterChip: View {
     let title: String

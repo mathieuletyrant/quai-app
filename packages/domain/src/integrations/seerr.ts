@@ -328,6 +328,8 @@ export const SeerrSearchResult = Schema.Struct({
   releaseDate: Schema.optional(Schema.NullOr(Schema.String)),
   firstAirDate: Schema.optional(Schema.NullOr(Schema.String)),
   posterPath: Schema.optional(Schema.NullOr(Schema.String)),
+  /** A wide picture with nothing written on it; null for many a title not out yet. */
+  backdropPath: Schema.optional(Schema.NullOr(Schema.String)),
   overview: Schema.optional(Schema.NullOr(Schema.String)),
   voteAverage: Schema.optional(Schema.NullOr(Schema.Number)),
   voteCount: Schema.optional(Schema.NullOr(Schema.Number)),
@@ -461,6 +463,8 @@ export const SeerrTitlePage = Schema.Struct({
     iso_3166_1: Schema.String,
     flatrate: Schema.optional(Schema.Array(Provider))
   }))),
+  /** The collection a movie is part of; null for one in none. */
+  collection: Schema.optional(Schema.NullOr(Schema.Struct({ id: Schema.Number, name: Schema.String }))),
   /** TMDB's videos, as Seerr lists them: YouTube's give their video id as `key`. */
   relatedVideos: Schema.optional(Schema.Array(Schema.Struct({ site: text, key: text, type: text })))
 })
@@ -468,6 +472,51 @@ export type SeerrTitlePage = typeof SeerrTitlePage.Type
 
 /** `/recommendations` and `/combined_credits` list titles the way the search does. */
 export const SeerrRecommendations = Schema.Struct({ results: Schema.Array(SeerrSearchResult) })
+
+/** `GET /api/v1/collection/{id}`: a collection's movies, each as the search lists it. */
+export const collectionPath = (id: number) => `/api/v1/collection/${id}`
+export const SeerrCollection = Schema.Struct({
+  id: Schema.Number,
+  name: Schema.String,
+  backdropPath: Schema.optional(Schema.NullOr(Schema.String)),
+  parts: Schema.Array(SeerrSearchResult)
+})
+
+/** A movie of a collection, as Seerr lists it. */
+export interface CollectionMovie {
+  readonly title: SeerrResult
+  /** YYYY-MM-DD; none while TMDB has no date for it. */
+  readonly releaseDate?: string
+  readonly backdropUrl?: string
+}
+
+/** A collection as Seerr says it, its movies in the order they came out. */
+export interface SeerrMovieCollection {
+  readonly name: string
+  readonly backdropUrl?: string
+  readonly movies: ReadonlyArray<CollectionMovie>
+}
+
+/**
+ * A collection's movies in the order they came out. Seerr sorts them by date too, but puts those
+ * with no date yet first: they go last.
+ */
+export const collectionMovies = (collection: typeof SeerrCollection.Type): ReadonlyArray<CollectionMovie> => {
+  const movies = collection.parts.flatMap((part) =>
+    searchResults({ results: [part] }).map((title): CollectionMovie => {
+      const backdropUrl = posterUrl(part.backdropPath)
+      return {
+        title,
+        ...(part.releaseDate ? { releaseDate: part.releaseDate } : {}),
+        ...(backdropUrl === undefined ? {} : { backdropUrl })
+      }
+    })
+  )
+  return [
+    ...movies.filter(({ releaseDate }) => releaseDate !== undefined),
+    ...movies.filter(({ releaseDate }) => releaseDate === undefined)
+  ]
+}
 
 /** `GET /api/v1/genres/movie` and `/tv`: TMDB's genres of a kind, each number with its name. */
 export const genresPath = (kind: TitleKind) => `/api/v1/genres/${segment(kind)}`
@@ -584,6 +633,9 @@ export const titleInfo = (
     cast,
     crew: crewOf(page),
     studios,
+    ...(page.collection === undefined || page.collection === null
+      ? {}
+      : { collection: { id: page.collection.id, name: page.collection.name } }),
     streaming: streamingIn(page, region),
     recommendations: recommendations.slice(0, recommendationsLimit)
   }
@@ -770,6 +822,13 @@ export class Seerr extends Context.Service<Seerr, {
   readonly genres: (kind: TitleKind) => Effect.Effect<GenreNames, HomeOffline>
   /** A person's page; None when Seerr didn't answer, `"unknown"` when TMDB doesn't know them. */
   readonly person: (id: number) => Effect.Effect<Option.Option<Person | "unknown">, HomeOffline>
+  /** A collection's movies, as Seerr places them; None when Seerr didn't answer, `"unknown"` when TMDB doesn't know it. */
+  readonly collection: (
+    id: number
+  ) => Effect.Effect<
+    Option.Option<SeerrMovieCollection | "unknown">,
+    HomeOffline
+  >
   /**
    * Requests a movie or a series' seasons, as `userId` or as Seerr's admin. Seerr refusing (already
    * requested, a quota, a user it doesn't know) is a `RequestFailed` in its words.
@@ -890,6 +949,19 @@ export class Seerr extends Context.Service<Seerr, {
               concurrency: 2
             }),
             ([page, credits]) => Option.map(page, (found) => found === "unknown" ? found : personPage(found, credits))
+          ),
+        collection: (id) =>
+          Effect.map(
+            tmdbPage(collectionPath(id), SeerrCollection),
+            Option.map((found) => {
+              if (found === "unknown") return found
+              const backdropUrl = posterUrl(found.backdropPath)
+              return {
+                name: found.name,
+                ...(backdropUrl === undefined ? {} : { backdropUrl }),
+                movies: collectionMovies(found)
+              }
+            })
           ),
         create: (request, userId) =>
           Effect.gen(function*() {

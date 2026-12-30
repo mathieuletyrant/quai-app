@@ -24,14 +24,12 @@ import {
   type Narrowing,
   pageCount,
   pageSize,
-  placed,
   SeerrListTitles,
   showsGenres,
   slidersRead,
   type Source
 } from "../integrations/seerrLists.ts"
 import { logoTitles, shownLogos } from "../integrations/seerrLogos.ts"
-import { heldInLibrary } from "../library/Held.ts"
 import { Requests } from "../requests/Requests.ts"
 
 /**
@@ -195,15 +193,10 @@ export class SeerrLists extends Context.Service<SeerrLists, {
         )
 
       /** Places a page's titles: the library's and the requests waiting, as they are now. */
-      const placing = Effect.gen(function*() {
-        const [{ held }, asked] = yield* Effect.all([heldInLibrary(reads), requests.requested], {
-          concurrency: "unbounded"
-        })
-        return (page: ReadPage) => ({
-          titles: page.titles.map(({ title }) => placed(title, held, asked)),
-          more: page.more
-        })
-      })
+      const placing = Effect.map(requests.placing(), (place) => (page: ReadPage) => ({
+        titles: page.titles.map(({ title }) => place(title)),
+        more: page.more
+      }))
 
       return {
         list: (asked) =>

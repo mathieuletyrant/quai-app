@@ -216,7 +216,7 @@ describe("the demo home", () => {
             HttpClientRequest.setHeader(
               signed,
               appReadsHeader,
-              `${appReads.restart},${appReads.titleFiles}`
+              [appReads.restart, appReads.titleFiles, appReads.collections].join()
             )
         }))
       )
@@ -325,7 +325,14 @@ describe("the demo home", () => {
         Effect.provide(
           HttpApiMiddleware.layerClient(
             DeviceAuth,
-            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+            ({ request, next }) =>
+              next(
+                HttpClientRequest.setHeader(
+                  HttpClientRequest.bearerToken(request, token),
+                  appReadsHeader,
+                  appReads.collections
+                )
+              )
           )
         )
       )
@@ -340,6 +347,21 @@ describe("the demo home", () => {
       expect(series.recommendations.map((title) => title.title)).toEqual(["Sintel", "The Quiet Station", "Spring"])
       const movie = yield* requests.titleInfo({ params: { kind: "movie", tmdbId: "693134" }, query: { region: "US" } })
       expect(movie.streaming.map((service) => service.name)).toEqual(["Aurora+", "Lantern TV"])
+      const { name, titles } = yield* requests.collection({ params: { id: String(movie.collection?.id) } })
+      expect(name).toBe("Open Movies Collection")
+      const incomplete = (yield* requests.collections({ query: {} })).items
+      expect(incomplete.map((item) => [item.name, item.missing, item.have, item.total])).toEqual([
+        ["Machines Collection", "Paper Comets", 1, 3],
+        ["Seasons Collection", "Glass Orchard", 1, 2],
+        ["Open Movies Collection", "Charge", 2, 5]
+      ])
+      expect(titles.map((title) => [title.title, title.state])).toEqual([
+        ["Big Buck Bunny", "available"],
+        ["Sintel", "available"],
+        ["Cosmos Laundromat", "requestable"],
+        ["Coffee Run", "requestable"],
+        ["Charge", "requestable"]
+      ])
       const person = yield* requests.person({ params: { id: "7001" } })
       expect(person.filmography.map((entry) => [entry.title.title, entry.role])).toEqual([
         ["The Quiet Station", "Director"],
@@ -348,7 +370,7 @@ describe("the demo home", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("has a poster for every title found, asked for in Seerr, For you, and on a person's page", () =>
+  it.effect("has a poster for every title found, asked for in Seerr, For you, on a person's page and in a collection", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(recordedDay)
       const home = yield* makeFakeHome(previewHomeOptions(0))
@@ -371,7 +393,10 @@ describe("the demo home", () => {
       const asked = (yield* requests.list({ query: {} })).items
       const ideas = (yield* requests.suggestions({ query: {} })).items.map((idea) => idea.title)
       const made = (yield* requests.person({ params: { id: "7001" } })).filmography.map((entry) => entry.title)
-      for (const titles of [found, asked, ideas, made]) {
+      const collected = (yield* Effect.forEach(["9100", "9101", "9102"], (id) =>
+        requests.collection({ params: { id } })))
+        .flatMap(({ titles }) => titles)
+      for (const titles of [found, asked, ideas, made, collected]) {
         expect(titles.length).toBeGreaterThan(0)
         expect(
           titles.filter((title) => title.posterUrl?.startsWith("https://quai.stream/posters/") !== true).map((title) =>

@@ -48,10 +48,12 @@ enum WhereToWatch {
 
 // MARK: Navigation
 
-/// What a title's sheet opens in place: a person's page, or another title.
+/// What a title's sheet opens in place: a person's page, another title, or its collection.
 enum DiscoverPage: Hashable {
     case person(id: Int, name: String)
     case title(SearchResult)
+    /// `read`: its movies, when the tile that opens it has them.
+    case collection(CollectionRef, read: MovieCollection?)
 }
 
 /// The stack a title's page opens in: a face or a poster opens its page in place, with a back button.
@@ -59,12 +61,14 @@ enum DiscoverPage: Hashable {
 struct TitleSheet<Root: View>: View {
     // Read outside the stack: the sheet's own dismiss, not a page's pop.
     @Environment(\.dismiss) private var dismiss
+    /// A root with the system's bar, as a pushed page's: a collection opened from the Home.
+    var showsBar = false
     @ViewBuilder var root: Root
 
     var body: some View {
         NavigationStack {
             root
-                .toolbar(.hidden, for: .navigationBar)
+                .toolbar(showsBar ? .automatic : .hidden, for: .navigationBar)
                 .navigationDestination(for: DiscoverPage.self) { page in
                     DiscoverDestination(page: page) { dismiss() }
                 }
@@ -83,6 +87,8 @@ private struct DiscoverDestination: View {
         switch page {
         case let .person(id, name):
             PersonView(id: id, name: name, close: close)
+        case let .collection(collection, read):
+            CollectionView(collection: collection, read: read, close: close)
         case let .title(result):
             if let item = result.match(in: connection.library) {
                 TitleDetailView(item: item, closeSheet: close)
@@ -155,11 +161,11 @@ private struct SeerrTitlePage: View {
             closeSheet: close
         ) {
             adding = result
-        }
-        .addFlow($adding) { done in
-            state = done.state
-            outcome = done
-        }
+        } placed: { state = $0 }
+            .addFlow($adding) { done in
+                state = done.state
+                outcome = done
+            }
     }
 }
 

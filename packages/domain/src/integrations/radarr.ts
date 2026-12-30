@@ -203,6 +203,11 @@ const LibraryMovie = Schema.Struct({
   overview: Schema.optional(Schema.String),
   images: Schema.optional(Schema.Array(ArrImage)),
   ratings: Schema.optional(Schema.NullOr(Schema.Struct({ tmdb: Schema.optional(Schema.NullOr(ArrRating)) }))),
+  /** The collection it is part of, by TMDB's id: absent, or an id of 0, for a movie in none. */
+  collection: Schema.optional(Schema.NullOr(Schema.Struct({
+    title: Schema.optional(Schema.NullOr(Schema.String)),
+    tmdbId: Schema.optional(Schema.Number)
+  }))),
   // How it was added: a title added next gets the same (AddTitle.ts).
   qualityProfileId: Schema.optional(Schema.Number),
   rootFolderPath: Schema.optional(Schema.String),

@@ -1,0 +1,43 @@
+{
+  "id": 9102,
+  "name": "Machines Collection",
+  "overview": "",
+  "posterPath": null,
+  "backdropPath": null,
+  "parts": [
+    {
+      "id": 1084199,
+      "mediaType": "movie",
+      "title": "Tears of Steel",
+      "originalTitle": "Tears of Steel",
+      "releaseDate": "2012-09-26",
+      "voteAverage": 7.1,
+      "voteCount": 300,
+      "posterPath": "https://quai.stream/posters/tears-of-steel.jpg",
+      "mediaInfo": {
+        "tmdbId": 1084199,
+        "status": 5
+      }
+    },
+    {
+      "id": 910004,
+      "mediaType": "movie",
+      "title": "Agent 327: Operation Barbershop",
+      "originalTitle": "Agent 327: Operation Barbershop",
+      "releaseDate": "2017-05-15",
+      "voteAverage": 7.1,
+      "voteCount": 300,
+      "posterPath": "https://quai.stream/posters/agent-327.jpg"
+    },
+    {
+      "id": 910001,
+      "mediaType": "movie",
+      "title": "Paper Comets",
+      "originalTitle": "Paper Comets",
+      "releaseDate": "2025-09-19",
+      "voteAverage": 7.1,
+      "voteCount": 300,
+      "posterPath": "https://quai.stream/posters/paper-comets.jpg"
+    }
+  ]
+}

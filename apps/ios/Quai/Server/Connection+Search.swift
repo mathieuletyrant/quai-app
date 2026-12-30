@@ -34,12 +34,16 @@ extension Connection {
 
     /// Requests a movie, or these seasons of a series, as the Seerr user chosen in Settings.
     func request(_ result: Components.Schemas.SearchResult, seasons: [Int] = []) async throws -> Components.Schemas.RequestCreated {
-        let tmdbId = try seerrId(of: result)
-        let body = Components.Schemas.CreateRequest(kind: result.kind, tmdbId: tmdbId, seasons: result.kind == .series ? seasons : nil)
-        let created = try await requiredClient().createRequest(body: .json(body)).ok.body.json
+        let created = try await create(result, seasons: seasons)
         // A request left waiting shows in the Home's requests count.
         if created.status == .pending { await loadRequests() }
         return created
+    }
+
+    private func create(_ result: Components.Schemas.SearchResult, seasons: [Int]) async throws -> Components.Schemas.RequestCreated {
+        let tmdbId = try seerrId(of: result)
+        let body = Components.Schemas.CreateRequest(kind: result.kind, tmdbId: tmdbId, seasons: result.kind == .series ? seasons : nil)
+        return try await requiredClient().createRequest(body: .json(body)).ok.body.json
     }
 
     /// Adds a title to Radarr or Sonarr: a movie, a series' seasons, with Monitor and Search as chosen, or a
@@ -49,5 +53,38 @@ extension Connection {
         let added = try await requiredClient().addTitle(body: .json(choice.body(for: result))).ok.body.json
         await loadLibrary()
         return added.id
+    }
+
+    /// Sends movies one after the other: added to Radarr as chosen, or requested through Seerr (`choice` nil). `done`
+    /// says each one that went. One refused doesn't stop the others: what was refused, and why, is thrown at the
+    /// end. The server gone stops there.
+    func send(
+        _ movies: [Components.Schemas.SearchResult], adding choice: AddChoice?,
+        done: @MainActor (Components.Schemas.SearchResult) -> Void
+    ) async throws {
+        // Read once, behind, however it ends: the movies already say where they stand.
+        defer {
+            Task {
+                await loadLibrary()
+                if choice == nil { await loadRequests() }
+            }
+        }
+        var refused: [String] = []
+        for movie in movies {
+            do {
+                if let choice {
+                    _ = try await requiredClient().addTitle(body: .json(choice.body(for: movie))).ok
+                } else {
+                    _ = try await create(movie, seasons: [])
+                }
+                done(movie)
+            } catch where error.isCancellation {
+                throw error
+            } catch {
+                refused.append("\(movie.title) · \(error.quaiMessage)")
+                if error.isServerFailure { break }
+            }
+        }
+        if !refused.isEmpty { throw ConnectionError.refused(refused.joined(separator: "\n")) }
     }
 }

@@ -18,6 +18,7 @@ import {
   readable,
   readableAlerts,
   readableAlertSettings,
+  readableCollection,
   readableEvents,
   readableFlow,
   readableFollows,
@@ -46,6 +47,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(current).toEqual({
@@ -63,6 +65,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
@@ -80,6 +83,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(appReadsOf("")).toEqual({
@@ -97,6 +101,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
@@ -114,6 +119,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
@@ -131,6 +137,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
   })
@@ -261,6 +268,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(appReadsOf("vpn")).toEqual({
@@ -278,6 +286,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
@@ -416,6 +425,7 @@ describe("what the app says it reads", () => {
       machineTemperature: false,
       restart: false,
       titleFiles: false,
+      collections: false,
       instances: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
@@ -511,5 +521,18 @@ describe("what the app says it reads", () => {
     const events = [{ type: "media.grabbed" }, { type: "media.downloaded" }]
     expect(readableEvents(before, events)).toEqual([{ type: "media.grabbed" }])
     expect(readableEvents(reads, events)).toBe(events)
+  })
+})
+
+describe("a movie's collection", () => {
+  const title: { readonly rating: number; readonly collection?: object } = {
+    rating: 7,
+    collection: { id: 726871, name: "Dune Collection" }
+  }
+
+  it("only to an app that reads it: an app from before refuses the whole answer for it", () => {
+    expect(readableCollection(appReadsOf(appReads.collections), title)).toEqual(title)
+    expect(readableCollection(appReadsOf(appReads.titleFiles), title)).toEqual({ rating: 7 })
+    expect(readableCollection<typeof title>(before, { rating: 7 })).toEqual({ rating: 7 })
   })
 })

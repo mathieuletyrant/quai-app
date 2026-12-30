@@ -12,10 +12,7 @@ struct SearchResultRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            PosterThumbnail(url: PosterSize.small.url(result.posterUrl), width: 52, cornerRadius: 10) {
-                SymbolSquare(systemImage: result.kind.symbol, color: Palette.requests, size: 52)
-            }
-            .frame(width: 52, height: 78)
+            SearchResultPoster(result: result)
             VStack(alignment: .leading, spacing: 3) {
                 Text(result.title)
                     .font(.system(.callout, weight: .semibold))
@@ -69,8 +66,20 @@ struct SearchResultRow: View {
     }
 }
 
+/// A title's small poster at the start of its row, its kind's symbol when it has none.
+struct SearchResultPoster: View {
+    let result: SearchResult
+
+    var body: some View {
+        PosterThumbnail(url: PosterSize.small.url(result.posterUrl)) {
+            SymbolSquare(systemImage: result.kind.symbol, color: Palette.requests, size: 52)
+        }
+        .frame(width: 52, height: 78)
+    }
+}
+
 /// A title the library doesn't have (GLOSSARY: Title preview): what Radarr or Sonarr say of it, the
-/// Add (or Request) button, and, with Seerr, its title info (Cast & Crew, Where to watch,
+/// Add (or Request) button, and, with Seerr, its collection and its title info (Cast & Crew, Where to watch,
 /// Recommendations, Studios).
 struct SearchResultDetail: View {
     @Environment(Connection.self) private var connection
@@ -83,6 +92,8 @@ struct SearchResultDetail: View {
     /// Set on a page pushed in a title's sheet: closes the sheet.
     var closeSheet: (() -> Void)?
     let request: () -> Void
+    /// Its collection says it was added or requested: from the collection's own screen, over this page.
+    var placed: (TitleState) -> Void = { _ in }
     @Environment(\.openURL) private var openURL
     @State private var info: TitleInfo?
 
@@ -114,6 +125,11 @@ struct SearchResultDetail: View {
         } details: {
             StoryCard(overview: result.overview)
             if let info {
+                if let collection = info.collection {
+                    CollectionTile(collection: collection, open: result.tmdbId) { found in
+                        if state == .requestable, found != .requestable { placed(found) }
+                    }
+                }
                 TitleInfoSections(info: info)
             }
         }

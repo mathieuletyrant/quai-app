@@ -396,6 +396,27 @@ struct AppScreenshots {
         #expect(connection.reads(of: FollowedTiles(transfers: false, machine: true)).count == 1)
     }
 
+    /// The Collections tile (GLOSSARY: Collection), at each size, and the list it opens.
+    @Test func homeCollections() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        for size in TileSize.allCases {
+            let order: [HomeTile] = [.collections, .storage]
+            preferences.homeTiles = HomeLayout(
+                order: order, hidden: Set(HomeTile.kinds).subtracting(order), small: size == .small ? Set(order) : [],
+                extraLarge: size == .extraLarge ? [.collections] : []
+            ).preferences
+            try await connection.save(preferences)
+            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+            try await Self.until("the collections") { connection.collections?.items.isEmpty == false }
+            try await Self.settle()
+            Self.screenshot(window, "01-home-collections-\(size.rawValue)")
+        }
+        let list = try Self.show(NavigationStack { CollectionsView() }.tint(.quaiAccent), connection)
+        try await Self.settle()
+        Self.screenshot(list, "01-home-collections-list")
+    }
+
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
     /// calendar already on the Home.
     @Test func tileGallery() async throws {
@@ -707,6 +728,15 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(fileSection, "02-library-title-file")
         guard everyScreen else { return }
+
+        // Its collection, the missing movies ticked, with an add's settings under them.
+        let collection = try #require(try await connection.titleDetail(item).collection, "Sintel is in no collection in the preview")
+        let collected = try Self.show(
+            NavigationStack { CollectionView(collection: collection) {} }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(collected, "02-library-collection")
 
         // A series of the library: its Add more seasons button, for the seasons not in Sonarr yet.
         let series = try #require(connection.library?.items.first { $0.moreSeasons != nil }, "No series with an id in the preview's library")

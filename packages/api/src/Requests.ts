@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { WorkedOutQuery } from "./Fixes.ts"
-import { SeasonChoice, TitleKind, TitleState } from "./Title.ts"
+import { CollectionRef, SeasonChoice, TitleKind, TitleState } from "./Title.ts"
 
 /**
  * A request made in Seerr that waits for an admin's approval. Requests Seerr approved on its own
@@ -157,6 +157,39 @@ export const StreamingService = Schema.Struct({
 }).annotate({ identifier: "StreamingService" })
 export type StreamingService = typeof StreamingService.Type
 
+/** The movies of a collection (GLOSSARY: Collection), and where each stands in this home. */
+export const MovieCollection = Schema.Struct({
+  ...CollectionRef.fields,
+  /** In the order they came out, those with no date yet last. */
+  titles: Schema.Array(SearchResult)
+}).annotate({ identifier: "MovieCollection" })
+export type MovieCollection = typeof MovieCollection.Type
+
+/** A collection the library has some movies of, not all: what the Collections tile shows of it. */
+export const IncompleteCollection = Schema.Struct({
+  ...CollectionRef.fields,
+  /** How many of its movies the library has. */
+  have: Schema.Int,
+  /** How many it has in all, those not out yet too. */
+  total: Schema.Int,
+  /** The movie shown for it, one neither in the library nor requested: the last one out, else the next to come out. */
+  missing: Schema.String,
+  /** That movie came out in the last 30 days. */
+  isNew: Schema.Boolean,
+  /** That movie's wide picture, else the collection's; none when TMDB has neither. */
+  backdropUrl: Schema.optionalKey(Schema.String),
+  posterUrl: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "IncompleteCollection" })
+export type IncompleteCollection = typeof IncompleteCollection.Type
+
+/** The home's collections with a movie to add or to request, the one whose missing movie came out last first. */
+export const IncompleteCollections = Schema.Struct({
+  items: Schema.Array(IncompleteCollection),
+  /** `unavailable`: Radarr or Seerr didn't answer, the items are the last ones known. */
+  status: RequestsStatus
+}).annotate({ identifier: "IncompleteCollections" })
+export type IncompleteCollections = typeof IncompleteCollections.Type
+
 /**
  * Title info: what Seerr (TMDB) says of a title, in the library or not. Its rating, cast and crew,
  * studios, where it streams in the iPhone's region, and what TMDB recommends next.
@@ -174,6 +207,8 @@ export const TitleInfo = Schema.Struct({
   crew: Schema.Array(Credit),
   /** A series' networks, then the production companies. */
   studios: Schema.Array(Schema.String),
+  /** The collection a movie is part of; none for a series, or a movie in none. */
+  collection: Schema.optionalKey(CollectionRef),
   /** On subscription in the region asked for, TMDB's order (JustWatch's data); empty without a region. */
   streaming: Schema.Array(StreamingService),
   /** TMDB's recommendations, with where each stands in Seerr, the first 20. */
@@ -255,7 +290,7 @@ const id = { id: Schema.String }
 
 /**
  * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), a
- * worked-out list, requesting a title and its seasons, a title's info and a person's page, and For you. The
+ * worked-out list, requesting a title and its seasons, a title's info, a person's page and a collection, and For you. The
  * *Search* is here too, though it asks Radarr and Sonarr: Seerr only says what was requested.
  */
 export class RequestsGroup extends HttpApiGroup.make("requests")
@@ -306,6 +341,18 @@ export class RequestsGroup extends HttpApiGroup.make("requests")
       error: [RequestFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "getPerson"),
+    // `read=now`: Radarr's library and the requests read anew, as on a pull.
+    HttpApiEndpoint.get("collections", "/collections", {
+      query: { read: Schema.optionalKey(Schema.Literal("now")) },
+      success: IncompleteCollections
+    })
+      .annotate(OpenApi.Identifier, "listIncompleteCollections"),
+    HttpApiEndpoint.get("collection", "/collections/:id", {
+      params: id,
+      success: MovieCollection,
+      error: [RequestFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getCollection"),
     HttpApiEndpoint.get("suggestions", "/suggestions", { query: WorkedOutQuery, success: Suggestions })
       .annotate(OpenApi.Identifier, "listSuggestions"),
     // For the whole home: an idea hidden on one iPhone is gone on the others too.

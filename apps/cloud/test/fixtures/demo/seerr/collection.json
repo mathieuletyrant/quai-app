@@ -1,0 +1,70 @@
+{
+  "id": 9100,
+  "name": "Open Movies Collection",
+  "overview": "",
+  "posterPath": null,
+  "backdropPath": null,
+  "parts": [
+    {
+      "id": 693134,
+      "mediaType": "movie",
+      "title": "Big Buck Bunny",
+      "originalTitle": "Big Buck Bunny",
+      "releaseDate": "2008-04-10",
+      "voteAverage": 7.2,
+      "voteCount": 900,
+      "posterPath": "https://quai.stream/posters/big-buck-bunny.jpg",
+      "mediaInfo": {
+        "tmdbId": 693134,
+        "status": 5
+      }
+    },
+    {
+      "id": 438631,
+      "mediaType": "movie",
+      "title": "Sintel",
+      "originalTitle": "Sintel",
+      "releaseDate": "2010-09-27",
+      "voteAverage": 7.8,
+      "voteCount": 13000,
+      "posterPath": "https://quai.stream/posters/sintel.jpg",
+      "mediaInfo": {
+        "tmdbId": 438631,
+        "status": 5
+      }
+    },
+    {
+      "id": 358332,
+      "mediaType": "movie",
+      "title": "Cosmos Laundromat",
+      "originalTitle": "Cosmos Laundromat",
+      "releaseDate": "2015-08-10",
+      "voteAverage": 7.1,
+      "voteCount": 300,
+      "posterPath": "https://quai.stream/posters/cosmos-laundromat.jpg",
+      "overview": "On a desolate island, a sheep meets a salesman who offers him any life he wants."
+    },
+    {
+      "id": 841,
+      "mediaType": "movie",
+      "title": "Coffee Run",
+      "originalTitle": "Coffee Run",
+      "releaseDate": "2020-05-29",
+      "voteAverage": 6.6,
+      "voteCount": 120,
+      "posterPath": "https://quai.stream/posters/coffee-run.jpg",
+      "overview": "Fueled by caffeine, a young woman runs through the bittersweet memories of her past relationship."
+    },
+    {
+      "id": 1053592,
+      "mediaType": "movie",
+      "title": "Charge",
+      "originalTitle": "Charge",
+      "releaseDate": "2022-12-15",
+      "voteAverage": 7.0,
+      "voteCount": 150,
+      "posterPath": "https://quai.stream/posters/charge.jpg",
+      "overview": "In an energy-scarce dystopia, an old man breaks into a battery factory."
+    }
+  ]
+}

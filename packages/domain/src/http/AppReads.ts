@@ -56,6 +56,8 @@ export interface AppReads {
   readonly restart: boolean
   /** The files of a title's page: their names, and that an interactive search can replace them. */
   readonly titleFiles: boolean
+  /** The collection a movie is part of, on its page and in its title info. */
+  readonly collections: boolean
   /** A service's instances after its first, and their names. */
   readonly instances: boolean
 }
@@ -76,6 +78,7 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     machineTemperature: true,
     restart: true,
     titleFiles: true,
+    collections: true,
     instances: true
   })
 })
@@ -98,6 +101,7 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     machineTemperature: named.includes(appReads.machineTemperature),
     restart: named.includes(appReads.restart),
     titleFiles: named.includes(appReads.titleFiles),
+    collections: named.includes(appReads.collections),
     instances: named.includes(appReads.instances)
   }
 }
@@ -227,6 +231,16 @@ export const readableMachine = (reads: AppReads, machine: Machine): Machine => {
     ...(machine.now === undefined ? {} : { now: without(machine.now) }),
     hours: machine.hours.map(without)
   }
+}
+
+/**
+ * Temporary (docs/temporary-code.md): a title's page, or its title info, as the app can read it. An app from
+ * before collections refuses the whole answer for a field it doesn't know.
+ */
+export const readableCollection = <A extends { readonly collection?: unknown }>(reads: AppReads, title: A): A => {
+  if (reads.collections) return title
+  const { collection: _, ...rest } = title
+  return rest as A
 }
 
 /**

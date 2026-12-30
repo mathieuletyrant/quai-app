@@ -95,10 +95,23 @@ const discovered = (titles: SeerrListTitles["results"], query: URLSearchParams) 
   }
 }
 
-/** Radarr's lookup of one movie by its TMDB id (adding it): the search's movie, a 404 for any other. */
+/** The demo's collections (GLOSSARY: Collection), by id: their movies there or free to add. */
+const collections = {
+  9100: "demo/seerr/collection.json",
+  9101: "demo/seerr/collection-seasons.json",
+  9102: "demo/seerr/collection-machines.json"
+}
+
+/** Radarr's lookup of one movie by its TMDB id (adding it): the search's movie, one of a collection's, a 404 for any other. */
 const movieByTmdbId: Recording = (call) => {
   const tmdbId = Number(new URL(call.path, "http://home").searchParams.get("tmdbId"))
-  const movie = (fixture(searchFixtures.radarr) as ReadonlyArray<Looked>).find((title) => title.tmdbId === tmdbId)
+  const parts = Object.values(collections).flatMap((path) =>
+    (fixture(path) as { readonly parts: ReadonlyArray<{ readonly id: number; readonly title: string }> }).parts
+  )
+  const movie = [
+    ...fixture(searchFixtures.radarr) as ReadonlyArray<Looked>,
+    ...parts.map(({ id, title }) => ({ title, tmdbId: id }))
+  ].find((title) => title.tmdbId === tmdbId)
   return movie === undefined ? { status: 404, json: { message: "NotFound" } } : { json: movie }
 }
 
@@ -334,6 +347,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
       mediaInfo: { id: 43, tmdbId: 438631, status: 5 }
     }
   },
+  ...Object.fromEntries(Object.entries(collections).map(([id, path]) => [`seerr GET /api/v1/collection/${id}`, path])),
   "seerr GET /api/v1/movie/438631/recommendations": "demo/seerr/recommendations.json",
   "seerr GET /api/v1/movie/693134/recommendations": "demo/seerr/recommendations.json",
   "seerr GET /api/v1/tv/95396/recommendations": "demo/seerr/recommendations.json",

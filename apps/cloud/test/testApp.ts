@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { AlertActions } from "@quai/domain/alerts/AlertActions.ts"
+import { Collections } from "@quai/domain/collections/Collections.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { FixNotices } from "@quai/domain/fixes/FixNotices.ts"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
@@ -94,8 +95,10 @@ export const testAppWith = <E>(
         TitleSubtitles.layer,
         Storage.layer,
         FreeUpSpace.layer,
-        // The Seerr lists read the requests waiting: the same list as the routes'.
-        SeerrLists.layer.pipe(Layer.provideMerge(Requests.layer.pipe(Layer.provide(Seerr.layer)))),
+        // The Seerr lists and the collections read the requests waiting: the same list as the routes'.
+        Layer.mergeAll(SeerrLists.layer, Collections.layer.pipe(Layer.provide(Seerr.layer))).pipe(
+          Layer.provideMerge(Requests.layer.pipe(Layer.provide(Seerr.layer)))
+        ),
         Suggestions.layer.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layerWithoutLoop,
         AlertActions.layer,

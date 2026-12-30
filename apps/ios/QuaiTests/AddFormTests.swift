@@ -297,4 +297,14 @@ struct AddFormTests {
         #expect(AddChoice(monitor: false, search: none).said(of: "Sintel", in: "Radarr") == ("Added", "Sintel is in Radarr, not monitored."))
         #expect(AddChoice(nextSeasons: true, search: none).said(of: "Harbor", in: "Sonarr") == ("Following", "Harbor's next seasons download as they air."))
     }
+
+    /// Several movies added with the same settings (a collection's): no interactive search, which is for one title.
+    @Test func severalMoviesAreNotOfferedAnInteractiveSearch() {
+        var form = AddForm(result: sintel, requests: false, several: true)
+        form.read(choices())
+        #expect(form.searches == [.now, .none])
+        form.monitor = false
+        #expect(form.searches == [.none])
+        #expect(form.sent.search == .none)
+    }
 }

@@ -10,7 +10,7 @@ struct TileGallery<Preview: View>: View {
     let differ: (HomeTile) -> Bool
     /// Whether a view is offered at all: a service tile only for a service the home has, Spotted only with Spotarr.
     let offered: (HomeTile) -> Bool
-    /// The tiles under Seerr: one for each Seerr list of the home, in Seerr's order, then For you.
+    /// The tiles under Seerr: one for each Seerr list of the home, in Seerr's order, then For you and Collections.
     var seerr: [HomeTile] = []
     /// The sizes to choose from: extra large only with a Quai Home that keeps it.
     var sizes: [TileSize] = [.small, .large]
