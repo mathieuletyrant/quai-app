@@ -173,7 +173,7 @@ export const reconcile = (storedAlerts: ReadonlyArray<StoredAlert>, state: Alert
   }
 }
 
-/** The service an alert is about, as the journal names it: its own say, else its scope, unless that is `disk`. */
+/** The journal source an alert is logged under; `cloud` for one about no service (the disks, Quai itself). */
 const journalSourceOf = (alert: Pick<StoredAlert, "scope" | "source">): JournalSource =>
   journalSources.find((journalSource) => journalSource === (alert.source ?? alert.scope)) ?? "cloud"
 
