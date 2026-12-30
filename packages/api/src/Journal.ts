@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth } from "./Devices.ts"
 import { inLanguage, Language } from "./Language.ts"
-import { Service } from "./Service.ts"
+import { type InstanceId, isLaterInstance, Service, serviceOf } from "./Service.ts"
 
 /**
  * The journal: what Quai did, in plain words, one line per thing (the webhooks it took in, the
@@ -70,6 +70,10 @@ export const journalSourceNames: Record<JournalSource, string> = {
   home: "Quai Home",
   cloud: "Quai Cloud"
 }
+
+/** An instance's name (GLOSSARY): the user's, else its service's, with its number after the first. */
+export const instanceName = (instance: InstanceId, named?: string): string =>
+  named ?? `${journalSourceNames[serviceOf(instance)]}${isLaterInstance(instance) ? ` ${instance.slice(-1)}` : ""}`
 
 /** One labelled value of an entry's metadata: `Indexer` · `C411 (Prowlarr)`. */
 export const JournalMetadatum = Schema.Struct({

@@ -3,12 +3,12 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
-import { type SeedingClient, seedingClients } from "../integrations/downloadClients.ts"
+import type { SeedingClient } from "../integrations/downloadClients.ts"
 import { type OnDisk, onDiskOf, type SeededFile } from "./Copies.ts"
 
 /** A download client's finished torrents; None: it didn't answer. */
 export interface FinishedOf {
-  readonly client: SeedingClientService
+  readonly client: SeedingClient
   readonly torrents: Option.Option<ReadonlyArray<FinishedTorrent>>
 }
 
@@ -16,11 +16,14 @@ export interface FinishedOf {
 export type Finished = ReadonlyArray<FinishedOf>
 
 /**
- * The clients that didn't answer. Any of them may seed the very files another's torrent does: each
+ * The clients that didn't answer, by their service. Any of them may seed the very files another's torrent does: each
  * reader decides what it can still say without them.
  */
-export const silentClients = (finished: Finished): ReadonlyArray<SeedingClientService> =>
-  finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client] : [])
+export const silentClients = (
+  finished: Finished
+): ReadonlyArray<SeedingClientService> => [
+  ...new Set(finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client.service] : []))
+]
 
 /** The finished torrents of the clients that answered. */
 export const answeredTorrents = (finished: Finished): ReadonlyArray<FinishedTorrent> =>
@@ -51,63 +54,62 @@ export class FinishedTorrents extends Context.Service<FinishedTorrents, {
       const link = yield* HomeLink
 
       /**
-       * Each finished torrent's file names, by lowercase hash, read once: a torrent's files don't
-       * change. A torrent the clients no longer list is forgotten; one whose files didn't come
-       * back is asked again next time.
+       * Each finished torrent's file names, by its client and lowercase hash, read once: a torrent's
+       * files don't change. A torrent its client no longer lists is forgotten; one whose files didn't
+       * come back is asked again next time.
        */
       const fileNames = new Map<string, ReadonlyArray<string>>()
-      const namesOf = (finished: Finished) =>
+      const listedOf = (finished: Finished) =>
+        finished.flatMap(({ client, torrents }) =>
+          Option.getOrElse(torrents, () => []).map((torrent) => {
+            const hash = torrent.hash.toLowerCase()
+            return { client, torrent, hash, key: `${client.id} ${hash}` }
+          })
+        )
+      const readNames = (listed: ReturnType<typeof listedOf>) =>
         Effect.gen(function*() {
-          const owner = new Map<string, SeedingClientService>()
-          for (const { client, torrents } of finished) {
-            for (const torrent of Option.getOrElse(torrents, () => [])) {
-              const hash = torrent.hash.toLowerCase()
-              if (!owner.has(hash)) owner.set(hash, client)
-            }
-          }
-          for (const hash of fileNames.keys()) if (!owner.has(hash)) fileNames.delete(hash)
+          const keys = new Set(listed.map(({ key }) => key))
+          for (const key of fileNames.keys()) if (!keys.has(key)) fileNames.delete(key)
           yield* Effect.forEach(
-            [...owner].filter(([hash]) => !fileNames.has(hash)),
-            ([hash, client]) =>
-              Effect.map(reads.read(seedingClients[client].seeding.filesRead(hash)), (files) => {
-                if (Option.isSome(files)) fileNames.set(hash, files.value.map((file) => file.name))
+            listed.filter(({ key }) => !fileNames.has(key)),
+            ({ client, hash, key }) =>
+              Effect.map(reads.read(client.seeding.filesRead(hash)), (files) => {
+                if (Option.isSome(files)) fileNames.set(key, files.value.map((file) => file.name))
               }),
             { concurrency: 8, discard: true }
           )
-          return fileNames
         })
 
       return {
         read: (clients) =>
           Effect.forEach(
             clients,
-            (client) =>
-              Effect.map(reads.read(client.seeding.finishedRead), (torrents) => ({ client: client.service, torrents })),
+            (client) => Effect.map(reads.read(client.seeding.finishedRead), (torrents) => ({ client, torrents })),
             { concurrency: "unbounded" }
           ),
         onDisk: (finished) =>
           Effect.gen(function*() {
-            const names = yield* namesOf(finished)
-            const torrents = answeredTorrents(finished)
-            const paths = torrents.map((torrent) => {
-              const hash = torrent.hash.toLowerCase()
-              const files = names.get(hash)
-              return {
-                hash,
-                paths: files === undefined || torrent.save_path === undefined
-                  ? undefined
-                  : files.map((name) => pathOf(torrent.save_path!, name))
-              }
-            })
-            const found = yield* Effect.mapError(link.files(paths.flatMap((torrent) => torrent.paths ?? [])), toOffline)
+            const listed = listedOf(finished)
+            yield* readNames(listed)
+            // A torrent two clients have has the files of both: known once each said its own.
+            const pathsOf = new Map<string, ReadonlyArray<string> | undefined>()
+            for (const { hash, key, torrent } of listed) {
+              const files = fileNames.get(key)
+              const paths = files === undefined || torrent.save_path === undefined
+                ? undefined
+                : files.map((name) => pathOf(torrent.save_path!, name))
+              const others = pathsOf.has(hash) ? pathsOf.get(hash) : []
+              pathsOf.set(hash, paths === undefined || others === undefined ? undefined : [...others, ...paths])
+            }
+            const known = [...pathsOf].flatMap(([hash, paths]) => paths === undefined ? [] : [{ hash, paths }])
+            const found = yield* Effect.mapError(link.files(known.flatMap(({ paths }) => paths)), toOffline)
             const files = new Map<string, ReadonlyArray<SeededFile>>()
             let at = 0
-            for (const torrent of paths) {
-              if (torrent.paths === undefined) continue
-              files.set(torrent.hash, found.slice(at, at + torrent.paths.length))
-              at += torrent.paths.length
+            for (const { hash, paths } of known) {
+              files.set(hash, found.slice(at, at + paths.length))
+              at += paths.length
             }
-            return onDiskOf({ torrents, files })
+            return onDiskOf({ torrents: listed.map(({ torrent }) => torrent), files })
           })
       }
     })

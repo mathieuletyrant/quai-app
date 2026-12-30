@@ -1,4 +1,4 @@
-import { type HomeProtocol, say } from "@quai/api"
+import { type InstanceId, say } from "@quai/api"
 import { Data, Effect, Layer, Option, PubSub, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HomeConfig } from "./Config.ts"
@@ -152,7 +152,7 @@ export const WebhookSetupLive = Layer.effectDiscard(
     const said = (error: ServiceError) => missingAfter(error) === undefined ? "" : ` (${missingAfter(error)})`
     /** Radarr or Sonarr that didn't answer the last setup: asked again every minute. */
     const unanswered = new Set<"radarr" | "sonarr">()
-    const setUp = (service: HomeProtocol.HomeService) =>
+    const setUp = (service: InstanceId) =>
       Effect.gen(function*() {
         const configured = (yield* auth.configured).includes(service)
         if (service === "radarr" || service === "sonarr") {

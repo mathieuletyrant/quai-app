@@ -1,9 +1,10 @@
 import { Effect, Layer } from "effect"
+import { HomeDocuments } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { arrHealth } from "./arrHealth.ts"
 import { cleanuparr } from "./cleanuparr.ts"
 import { disk } from "./disk.ts"
-import { downloadClientIntegrations } from "./downloadClients.ts"
+import { downloadClientIntegrations, makeTakenOut } from "./downloadClients.ts"
 import { gluetun, notConnectableWhy } from "./gluetun.ts"
 import { health } from "./health.ts"
 import { Integrations } from "./Integration.ts"
@@ -23,7 +24,10 @@ export const IntegrationsLive = Layer.effect(
   Effect.map(
     Effect.all([
       Effect.all([radarr, sonarr]),
-      Effect.flatMap(HomeReads, (reads) => downloadClientIntegrations(notConnectableWhy(reads))),
+      Effect.gen(function*() {
+        const why = notConnectableWhy(yield* HomeReads)
+        return yield* downloadClientIntegrations({ why, takenOut: makeTakenOut(yield* HomeDocuments) })
+      }),
       mediaServerIntegrations,
       Effect.all([
         seerr,

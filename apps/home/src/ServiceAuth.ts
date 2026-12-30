@@ -1,9 +1,10 @@
-import { type HomeProtocol, say } from "@quai/api"
+import { type HomeProtocol, type InstanceId, say, serviceOf } from "@quai/api"
+import { nameIn } from "@quai/domain/home/Instances.ts"
 import { jsonRpcBody } from "@quai/domain/integrations/jsonRpc.ts"
 import type { AccessHeader } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
-import { configuredServices, type LoginEndpoint } from "./Config.ts"
+import { configuredServices, endpointAt, type LoginEndpoint } from "./Config.ts"
 import { ServiceError } from "./Errors.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
@@ -33,14 +34,16 @@ export const sessionCookie = (header: string | ReadonlyArray<string> | undefined
  */
 export class ServiceAuth extends Context.Service<ServiceAuth, {
   /** The services with a URL (and key where needed), now. */
-  readonly configured: Effect.Effect<ReadonlyArray<HomeService>>
+  readonly configured: Effect.Effect<ReadonlyArray<InstanceId>>
+  /** An instance's name now, as the journal and the checks say it. */
+  readonly nameOf: (id: InstanceId) => Effect.Effect<string>
   /**
    * Sends `request`, whose URL is a path on the service (query included), with the service's
    * credentials as they are now. qBittorrent: a 403 logs in (one login at a time) and retries once.
    * Transmission: a 409 gives its session id, and the request goes again with it.
    */
   readonly execute: (
-    service: HomeService,
+    id: InstanceId,
     request: HttpClientRequest.HttpClientRequest
   ) => Effect.Effect<HttpClientResponse.HttpClientResponse, ServiceError>
 }>()("quai-home/ServiceAuth") {
@@ -49,10 +52,14 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
     Effect.gen(function*() {
       const settings = yield* ServiceSettings
       const plain = yield* HttpClient.HttpClient
-      // qBittorrent's session, for the address and login it was opened with: a new one from the
-      // Services page opens a new session.
-      const qbSession = yield* Ref.make<{ readonly login: string; readonly send: QbSend } | null>(null)
-      const qbittorrentFor = (endpoint: LoginEndpoint, accessHeaders: ReadonlyArray<AccessHeader> | undefined) =>
+      // qBittorrent's sessions, one per instance, for the address and login it was opened with: a new one
+      // from the Services page opens a new session.
+      const qbSessions = new Map<InstanceId, { readonly login: string; readonly send: Send }>()
+      const qbittorrentFor = (
+        id: InstanceId,
+        endpoint: LoginEndpoint,
+        accessHeaders: ReadonlyArray<AccessHeader> | undefined
+      ) =>
         Effect.gen(function*() {
           const login = JSON.stringify([
             endpoint.url,
@@ -60,11 +67,11 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
             endpoint.password === null ? null : Redacted.value(endpoint.password),
             (accessHeaders ?? []).map((header) => [header.name, Redacted.value(header.value)])
           ])
-          const open = yield* Ref.get(qbSession)
-          if (open !== null && open.login === login) return open.send
+          const open = qbSessions.get(id)
+          if (open !== undefined && open.login === login) return open.send
           // qBittorrent logs in and is called through the same client: its access headers go on both.
-          const send = yield* qbittorrentSession(withAccessHeaders(plain, accessHeaders), endpoint)
-          yield* Ref.set(qbSession, { login, send })
+          const send = yield* qbittorrentSession(id, withAccessHeaders(plain, accessHeaders), endpoint)
+          qbSessions.set(id, { login, send })
           return send
         })
 
@@ -74,89 +81,41 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
       // Deluge's Web UI session cookie, by the address it was opened at.
       const delugeCookies = new Map<string, string>()
 
-      const sendWith = (client: HttpClient.HttpClient) =>
-      (
-        service: HomeService,
-        request: HttpClientRequest.HttpClientRequest
-      ) =>
-        client.execute(request).pipe(
-          Effect.mapError((cause) => new ServiceError({ service, message: unreachable, why: "unreachable", cause }))
-        )
-
       return {
         configured: Effect.map(settings.current, configuredServices),
-        execute: (service, request) =>
+        nameOf: (id) => Effect.map(settings.instances, (instances) => nameIn({ instances }, id)),
+        execute: (id, request) =>
           Effect.flatMap(Effect.all([settings.current, settings.accessHeaders]), ([endpoints, accessHeaders]) => {
-            const send = sendWith(withAccessHeaders(plain, accessHeaders[service]))
-            switch (service) {
-              case "radarr":
-              case "sonarr":
-              case "jellyfin":
-              case "plex":
-              case "silo":
-              case "reclaimerr":
-              case "seerr":
-              case "cleanuparr":
-              case "prowlarr":
-              case "gluetun":
-              case "bazarr":
-              case "spotarr": {
-                const endpoint = endpoints[service]
-                if (endpoint === null) {
-                  return Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
-                }
-                const key = Redacted.value(endpoint.apiKey)
-                return send(
-                  service,
-                  request.pipe(
-                    HttpClientRequest.prependUrl(endpoint.url),
-                    withKey(service, key)
-                  )
+            const service = serviceOf(id)
+            const endpoint = endpointAt(endpoints, id)
+            if (endpoint === null) {
+              return Effect.fail(new ServiceError({ service: id, message: notConfigured, why: "notConfigured" }))
+            }
+            const client = withAccessHeaders(plain, accessHeaders[id])
+            const send: Send = (ready) =>
+              client.execute(ready).pipe(
+                Effect.mapError((cause) =>
+                  new ServiceError({ service: id, message: unreachable, why: "unreachable", cause })
                 )
-              }
-              case "sabnzbd": {
-                const endpoint = endpoints.sabnzbd
-                return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
-                  : send(
-                    service,
-                    request.pipe(
-                      HttpClientRequest.prependUrl(endpoint.url),
-                      withFormKey(Redacted.value(endpoint.apiKey))
-                    )
-                  )
-              }
-              case "nzbget":
-              case "maintainerr": {
-                const endpoint = endpoints[service]
-                return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
-                  : send(service, request.pipe(HttpClientRequest.prependUrl(endpoint.url), withLogin(endpoint)))
-              }
-              case "rtorrent": {
-                const endpoint = endpoints[service]
-                return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
-                  : send(service, request.pipe(atRpcAddress(endpoint.url), withLogin(endpoint)))
-              }
-              case "deluge": {
-                const endpoint = endpoints.deluge
-                return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
-                  : delugeExchange(endpoint, delugeCookies, (ready) => send(service, ready))(request)
-              }
-              case "transmission": {
-                const endpoint = endpoints.transmission
-                return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
-                  : transmissionExchange(endpoint, transmissionIds, (ready) => send(service, ready))(request)
-              }
-              case "qbittorrent": {
-                const endpoint = endpoints.qbittorrent
-                return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
-                  : Effect.flatMap(qbittorrentFor(endpoint, accessHeaders.qbittorrent), (session) => session(request))
-              }
+              )
+            if ("apiKey" in endpoint) {
+              const key = Redacted.value(endpoint.apiKey)
+              return send(request.pipe(
+                HttpClientRequest.prependUrl(endpoint.url),
+                service === "sabnzbd" ? withFormKey(key) : withKey(service, key)
+              ))
+            }
+            switch (service) {
+              case "rtorrent":
+                return send(request.pipe(atRpcAddress(endpoint.url), withLogin(endpoint)))
+              case "deluge":
+                return delugeExchange(endpoint, delugeCookies, send)(request)
+              case "transmission":
+                return transmissionExchange(endpoint, transmissionIds, send)(request)
+              case "qbittorrent":
+                return Effect.flatMap(qbittorrentFor(id, endpoint, accessHeaders[id]), (session) => session(request))
+              default:
+                return send(request.pipe(HttpClientRequest.prependUrl(endpoint.url), withLogin(endpoint)))
             }
           })
       }
@@ -180,22 +139,18 @@ const withAccessHeaders = (client: HttpClient.HttpClient, headers: ReadonlyArray
         request
       ))
 
-type QbSend = (
-  request: HttpClientRequest.HttpClientRequest
-) => Effect.Effect<HttpClientResponse.HttpClientResponse, ServiceError>
-
 /**
  * qBittorrent's cookie session: logs in when a call gets 403, then retries it once. qBittorrent
  * bans an address after a few failed logins in a row, so logins go one at a time (calls that got
  * a 403 meanwhile reuse the new cookie), and a wrong username or password stops them until the
  * login changes (a new one from the Services page opens a new session) or Quai Home restarts.
  */
-const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint) =>
+const qbittorrentSession = (id: InstanceId, client: HttpClient.HttpClient, config: LoginEndpoint) =>
   Effect.gen(function*() {
     const cookie = yield* Ref.make<string | null>(null)
     const wrongCredentials = yield* Ref.make<ServiceError | null>(null)
     const lock = yield* Semaphore.make(1)
-    const error = (message: string, cause?: unknown) => new ServiceError({ service: "qbittorrent", message, cause })
+    const error = (message: string, cause?: unknown) => new ServiceError({ service: id, message, cause })
 
     const attemptLogin = Effect.gen(function*() {
       if (config.username === null || config.password === null) {
@@ -220,7 +175,7 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
             say("serviceAuth.wrongCredentials")
           )
           yield* Ref.set(wrongCredentials, refused)
-          yield* Effect.logWarning("qBittorrent: wrong username or password, no more logins until the login changes")
+          yield* Effect.logWarning(`${id}: wrong username or password, no more logins until the login changes`)
           return yield* Effect.fail(refused)
         }
         return yield* Effect.fail(error(say("serviceAuth.loginRefused", { status: response.status })))
@@ -242,9 +197,7 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
         HttpClientRequest.prependUrl(config.url),
         session === null ? (unchanged) => unchanged : HttpClientRequest.setHeader("Cookie", session)
       )).pipe(
-        Effect.mapError((cause) =>
-          new ServiceError({ service: "qbittorrent", message: unreachable, why: "unreachable", cause })
-        )
+        Effect.mapError((cause) => new ServiceError({ service: id, message: unreachable, why: "unreachable", cause }))
       )
 
     return (request: HttpClientRequest.HttpClientRequest) =>

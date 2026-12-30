@@ -43,6 +43,48 @@ export const DownloadClientService = Service.pick([
 ])
 export type DownloadClientService = typeof DownloadClientService.Type
 
+/** The numbers of a service's instances (GLOSSARY) after its first, which has none: nine of a service at most. */
+export const instanceNumbers = [2, 3, 4, 5, 6, 7, 8, 9] as const
+
+/**
+ * An instance (GLOSSARY) as Quai addresses it: the first of a service by the service's own id, the
+ * next ones by it and their number (`qbittorrent-2`). Only the download clients have several.
+ */
+export type InstanceId = Service | `${DownloadClientService}-${(typeof instanceNumbers)[number]}`
+
+/** A service's instances that a home can have, in order: the first alone for one that has no other. */
+export const instanceIdsOf = (service: Service): ReadonlyArray<InstanceId> => {
+  const client = DownloadClientService.literals.find((candidate) => candidate === service)
+  return client === undefined
+    ? [service]
+    : [client, ...instanceNumbers.map((number): InstanceId => `${client}-${number}`)]
+}
+
+/** Every instance a home can have, in the services' order. */
+export const instanceIds: ReadonlyArray<InstanceId> = Service.literals.flatMap(instanceIdsOf)
+export const InstanceId = Schema.Literals(instanceIds)
+/** The longest name an instance takes: it sits beside a torrent's on an iPhone. */
+export const longestInstanceName = 30
+export const isInstanceId = Schema.is(InstanceId)
+
+/** The service an instance is of. */
+export const serviceOf = (instance: InstanceId): Service => instance.replace(/-\d$/, "") as Service
+
+/** An instance after its service's first: what the apps from before several instances never heard of. */
+export const isLaterInstance = (instance: InstanceId): boolean => serviceOf(instance) !== instance
+
+/**
+ * An instance as the app tells it from the service's others: its id, and its name. Absent, wherever
+ * it is optional, for a service's first instance that the user didn't name: its service's name says it.
+ */
+export const ServiceInstance = Schema.Struct({
+  /** `qbittorrent-2`: what an action on it sends back. */
+  id: Schema.String,
+  /** The user's, or the service's with its number: "Seedbox", "qBittorrent 2". */
+  name: Schema.String
+}).annotate({ identifier: "ServiceInstance" })
+export type ServiceInstance = typeof ServiceInstance.Type
+
 /**
  * The services that take a login rather than a key: the download clients but SABnzbd, which takes a
  * key, and Maintainerr, whose API has no key (a login is then the one of a web server in front of it).

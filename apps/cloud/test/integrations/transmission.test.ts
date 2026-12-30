@@ -24,7 +24,7 @@ const withFirst = (name: string, change: Record<string, unknown>) => {
 const refused = JSON.stringify({ arguments: {}, result: "method name not recognized" })
 
 describe("Transmission's torrents", () => {
-  const watcher = downloadProgress(transmissionClient).watcher!
+  const watcher = downloadProgress("transmission").watcher!
 
   it("one watch of the torrents followed, asked by POST: their hashes and the fields read", () => {
     expect(watcher.watches(ctx([]))).toEqual([])
@@ -48,7 +48,7 @@ describe("Transmission's torrents", () => {
   it.effect("reads progress and speed; an ETA it can't tell (-1, -2) is left out", () =>
     Effect.gen(function*() {
       const [watch] = watcher.watches(ctx([activity(dune)]))
-      const read = (answer: string) => watcher.read({ watch: watch!, status: 200, body: answer }, ctx([]))
+      const read = (answer: string) => watcher.read({ watch: watch!, status: 200, body: answer }, ctx([activity(dune)]))
       expect(yield* read(body("torrent-get-progress"))).toEqual([
         { type: "download.progress", downloadId: dune, values: { progress: 1, bytesPerSecond: 0 } },
         { type: "download.progress", downloadId: andor, values: { progress: 0, bytesPerSecond: 0 } }
@@ -214,7 +214,7 @@ describe("Transmission's connection (Not connectable)", () => {
 
   it.effect("its port tested every 5 minutes, while the home watches Not connectable and reaches it", () =>
     Effect.gen(function*() {
-      const watcher = (yield* downloadClientConnection(transmissionClient)).alertWatcher!
+      const watcher = (yield* downloadClientConnection("transmission")).alertWatcher!
       expect(watcher.watches(alertCtx())).toEqual([{
         id: "transmission:connection",
         service: "transmission",
@@ -228,7 +228,7 @@ describe("Transmission's connection (Not connectable)", () => {
 
   it.effect("a closed port is not connectable, an open one connectable again; a test that didn't conclude says nothing", () =>
     Effect.gen(function*() {
-      const watcher = (yield* downloadClientConnection(transmissionClient)).alertWatcher!
+      const watcher = (yield* downloadClientConnection("transmission")).alertWatcher!
       const [watch] = watcher.watches(alertCtx())
       const read = (status: number, answer: string) => watcher.read({ watch: watch!, status, body: answer }, alertCtx())
       const [closed] = yield* read(200, body("port-test-closed"))
@@ -252,7 +252,7 @@ describe("Transmission's connection (Not connectable)", () => {
 
   it.effect("Transmission no longer answering ends it silently: Service down tells it", () =>
     Effect.gen(function*() {
-      const watcher = (yield* downloadClientConnection(transmissionClient)).alertWatcher!
+      const watcher = (yield* downloadClientConnection("transmission")).alertWatcher!
       const [watch] = watcher.watches(alertCtx())
       yield* watcher.read({ watch: watch!, status: 200, body: body("port-test-closed") }, alertCtx())
       const [silenced] = yield* watcher.failed!(watch!, "unreachable", alertCtx())

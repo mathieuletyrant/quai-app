@@ -118,13 +118,13 @@ export class TransferReadings extends Context.Service<TransferReadings, {
       const next: Record<string, Counted> = { ...known }
       const added = { uploaded: 0, downloaded: 0 }
       let read = false
-      for (const client of downloadClientsOf(home.value.services)) {
+      for (const client of downloadClientsOf(home.value)) {
         const counted = Option.flatMap(yield* reads.read(client.transferRead), countedBy)
         if (Option.isNone(counted)) continue
-        const by = addedBy(known[client.service], at, counted.value)
+        const by = addedBy(known[client.id], at, counted.value)
         added.uploaded += by.uploaded
         added.downloaded += by.downloaded
-        next[client.service] = [at, counted.value.uploaded, counted.value.downloaded]
+        next[client.id] = [at, counted.value.uploaded, counted.value.downloaded]
         read = true
       }
       // No client that counts answered: no hour is kept, the tile draws none.

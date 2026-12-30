@@ -1,12 +1,10 @@
-import { CantRestart, type HomeProtocol, journalSourceNames, say, type ServiceContainer } from "@quai/api"
+import { CantRestart, type InstanceId, say, type ServiceContainer, serviceOf } from "@quai/api"
 import { Clock, Context, Effect, Exit, Fiber, Layer } from "effect"
 import { HttpApiError } from "effect/http-api"
-import { HomeLink } from "../home/HomeLink.ts"
+import { HomeLink, nameOf } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { type Asking, signing } from "../home/Signing.ts"
 import { Journal } from "../journal/Journal.ts"
-
-type HomeService = HomeProtocol.HomeService
 
 /** A service that still doesn't answer this long after its restart was asked is not answering again. */
 export const restartingForMs = 2 * 60_000
@@ -28,7 +26,7 @@ export const restarting = (asked: Asked | undefined, answers: boolean, now: numb
  * Never Gluetun's container: the download client behind it loses its network with it, and Restart
  * the VPN is there for a VPN down.
  */
-const restartable = (service: HomeService): boolean => service !== "gluetun"
+const restartable = (service: InstanceId): boolean => service !== "gluetun"
 
 /**
  * Restart (GLOSSARY): Docker restarts a service's container, found by Quai Home. Only for an
@@ -40,11 +38,11 @@ export class Restart extends Context.Service<Restart, {
    * answer now. None while Quai Home can't say.
    */
   readonly containers: (
-    answers: ReadonlyMap<HomeService, boolean>
-  ) => Effect.Effect<ReadonlyMap<HomeService, ServiceContainer>>
+    answers: ReadonlyMap<InstanceId, boolean>
+  ) => Effect.Effect<ReadonlyMap<InstanceId, ServiceContainer>>
   readonly restart: (
     device: Pick<Asking, "signs">,
-    service: HomeService
+    service: InstanceId
   ) => Effect.Effect<void, CantRestart | HttpApiError.NotFound>
 }>()("quai/Restart") {
   static readonly layer = Layer.effect(
@@ -54,16 +52,16 @@ export class Restart extends Context.Service<Restart, {
       const reads = yield* HomeReads
       const journal = yield* Journal
       const scope = yield* Effect.scope
-      const asked = new Map<HomeService, Asked>()
+      const asked = new Map<InstanceId, Asked>()
       /** The restarts Docker works on now. */
-      const going = new Map<HomeService, Fiber.Fiber<void, CantRestart>>()
+      const going = new Map<InstanceId, Fiber.Fiber<void, CantRestart>>()
 
       const found = Effect.map(
-        Effect.orElseSucceed(link.containers, (): ReadonlyArray<HomeService> => []),
+        Effect.orElseSucceed(link.containers, (): ReadonlyArray<InstanceId> => []),
         (services) => services.filter(restartable)
       )
 
-      const start = (service: HomeService, since: number) =>
+      const start = (service: InstanceId, since: number) =>
         Effect.gen(function*() {
           asked.set(service, { since, done: false })
           const restart = link.restartContainer(service).pipe(
@@ -89,7 +87,7 @@ export class Restart extends Context.Service<Restart, {
         containers: (answers) =>
           Effect.gen(function*() {
             const now = yield* Clock.currentTimeMillis
-            return new Map((yield* found).map((service): [HomeService, ServiceContainer] => {
+            return new Map((yield* found).map((service): [InstanceId, ServiceContainer] => {
               const ask = asked.get(service)
               if (restarting(ask, answers.get(service) === true, now)) return [service, { restartingSince: ask.since }]
               asked.delete(service)
@@ -105,9 +103,9 @@ export class Restart extends Context.Service<Restart, {
             const noted = journal.outcome(
               {
                 level: "info",
-                source: service,
+                source: serviceOf(service),
                 kind: "service.restart",
-                text: say("restart.restarted", { service: journalSourceNames[service] })
+                text: say("restart.restarted", { service: yield* nameOf(link, service) })
               },
               Fiber.join(restart)
             )

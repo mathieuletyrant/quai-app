@@ -6794,7 +6794,7 @@
             "name": "service",
             "in": "path",
             "schema": {
-              "$ref": "#/components/schemas/Service"
+              "type": "string"
             },
             "required": true
           }
@@ -9469,6 +9469,9 @@
               "nzbget"
             ]
           },
+          "instance": {
+            "type": "string"
+          },
           "hash": {
             "type": "string"
           }
@@ -9501,6 +9504,12 @@
                 "nzbget"
               ]
             }
+          },
+          "unavailableNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -9528,6 +9537,9 @@
               "sabnzbd",
               "nzbget"
             ]
+          },
+          "instance": {
+            "$ref": "#/components/schemas/ServiceInstance"
           },
           "state": {
             "$ref": "#/components/schemas/TorrentState"
@@ -9583,6 +9595,22 @@
           "error"
         ]
       },
+      "ServiceInstance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
       "Transfers": {
         "type": "object",
         "properties": {
@@ -9610,6 +9638,12 @@
                 "sabnzbd",
                 "nzbget"
               ]
+            }
+          },
+          "notAnsweringNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         },
@@ -9973,30 +10007,6 @@
         ],
         "additionalProperties": false
       },
-      "Service": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr",
-          "qbittorrent",
-          "transmission",
-          "deluge",
-          "rtorrent",
-          "sabnzbd",
-          "nzbget",
-          "jellyfin",
-          "plex",
-          "silo",
-          "reclaimerr",
-          "maintainerr",
-          "seerr",
-          "cleanuparr",
-          "prowlarr",
-          "gluetun",
-          "bazarr",
-          "spotarr"
-        ]
-      },
       "ServicesOverview": {
         "type": "object",
         "properties": {
@@ -10048,6 +10058,9 @@
         "properties": {
           "service": {
             "$ref": "#/components/schemas/Service"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/ServiceInstance"
           },
           "answers": {
             "type": "boolean"
@@ -10118,6 +10131,30 @@
           "what"
         ],
         "additionalProperties": false
+      },
+      "Service": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr",
+          "qbittorrent",
+          "transmission",
+          "deluge",
+          "rtorrent",
+          "sabnzbd",
+          "nzbget",
+          "jellyfin",
+          "plex",
+          "silo",
+          "reclaimerr",
+          "maintainerr",
+          "seerr",
+          "cleanuparr",
+          "prowlarr",
+          "gluetun",
+          "bazarr",
+          "spotarr"
+        ]
       },
       "AlertActionFailedEncoded": {
         "type": "object",
@@ -10310,6 +10347,9 @@
           },
           "source": {
             "$ref": "#/components/schemas/Service"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/ServiceInstance"
           },
           "since": {
             "type": "number"

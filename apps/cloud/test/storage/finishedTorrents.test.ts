@@ -41,7 +41,7 @@ const homeWith = (options: FakeHomeOptions, overrides: Readonly<Record<string, R
     const home = yield* makeFakeHome({ services: ["qbittorrent"], answer: recordedHome(routes, overrides), ...options })
     yield* home.connect
     const finishedTorrents = yield* FinishedTorrents
-    const finished = yield* finishedTorrents.read(seedingClientsOf(yield* (yield* HomeReads).services))
+    const finished = yield* finishedTorrents.read(seedingClientsOf(yield* (yield* HomeReads).home))
     return { home, finishedTorrents, finished }
   })
 

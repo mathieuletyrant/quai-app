@@ -43,7 +43,7 @@ import { TestApp } from "./testApp.ts"
 
 describe("a service on the tile", () => {
   const alert = (kind: ActiveAlert["kind"], source: HomeProtocol.HomeService, since: number): ActiveAlert => ({
-    id: `${kind}:${source}`,
+    id: `${kind}:${source}:${kind === "serviceDown" ? "down" : "health"}`,
     kind,
     title: "",
     source,

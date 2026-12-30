@@ -14,6 +14,7 @@ import {
   stuckRemovals,
   unlinkedCategory
 } from "@quai/domain/integrations/cleanuparr.ts"
+import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { libraryMovie } from "@quai/domain/integrations/radarr.ts"
 import { plannedDeletions } from "@quai/domain/integrations/reclaimerr.ts"
 import { librarySeries } from "@quai/domain/integrations/sonarr.ts"
@@ -57,8 +58,11 @@ const removalsOf = (home: BigHome) =>
     ])
   })
 
+/** The home's only download client. */
+const qbittorrent = seedingClientsOf({ services: ["qbittorrent"] })[0]!
+
 const cleanupsOf = (home: BigHome) =>
-  seedCleanups({ client: "qbittorrent", settings: home.downloadCleaner, torrents: home.torrents, nextRunAt, now })
+  seedCleanups({ client: qbittorrent, settings: home.downloadCleaner, torrents: home.torrents, nextRunAt, now })
 
 const spaceReadsOf = (home: BigHome): SpaceReads => ({
   now,
@@ -70,7 +74,7 @@ const spaceReadsOf = (home: BigHome): SpaceReads => ({
   hardlinks: { movie: true, series: true },
   torrents: home.torrents,
   cleanups: cleanupsOf(home),
-  unlinkedCategory: unlinkedCategory(home.downloadCleaner, "qbittorrent")
+  unlinkedCategory: unlinkedCategory(home.downloadCleaner, qbittorrent)
 })
 
 const everything: ReadonlyArray<HomeProtocol.HomeService> = [
@@ -90,7 +94,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
     },
     cleaner: Option.some(home.downloadCleaner),
     job: Option.some({ nextRunTime: new Date(nextRunAt).toISOString() }),
-    finished: [{ client: "qbittorrent", torrents: Option.some(home.torrents) }]
+    finished: [{ client: qbittorrent, torrents: Option.some(home.torrents) }]
   }
   const planned = plannedDeletions(home.candidates, undefined)
   // The To fix list's working out: its planned deletions with their posters, its stuck removals.

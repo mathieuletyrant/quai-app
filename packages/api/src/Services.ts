@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { AlertService } from "./Alerts.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
+import { ServiceInstance } from "./Service.ts"
 
 /**
  * One figure a service says of itself, for its service tile (GLOSSARY): what it counts, and how
@@ -35,6 +36,8 @@ export type ServiceContainer = typeof ServiceContainer.Type
 /** One service Quai Home reaches, as the Home's Services tile shows it. */
 export const ServiceState = Schema.Struct({
   service: AlertService,
+  /** Which of the home's instances of that service; absent for its first, unnamed. */
+  instance: Schema.optionalKey(ServiceInstance),
   /** It answered Quai this time. */
   answers: Schema.Boolean,
   /** Its version, as it says it ("6.0.4.10291"). Absent when it didn't say, and for one that says none. */
@@ -116,7 +119,8 @@ export class ServicesTileGroup extends HttpApiGroup.make("servicesTile")
   .add(
     // Restart: answers once Docker has restarted the container. NotFound: Quai Home found no container for it.
     HttpApiEndpoint.post("restart", "/services/:service/restart", {
-      params: { service: AlertService },
+      // A service, or one of its instances by its id (`qbittorrent-2`).
+      params: { service: Schema.String },
       error: [CantRestart, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "restartService")

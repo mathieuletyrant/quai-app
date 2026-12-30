@@ -1,6 +1,19 @@
-import { HomeProtocol, type WebAddresses } from "@quai/api"
+import {
+  DownloadClientService,
+  type HomeProtocol,
+  type InstanceId,
+  instanceIds,
+  instanceIdsOf,
+  instanceName,
+  isLaterInstance,
+  serviceOf,
+  takesLogin,
+  type WebAddresses
+} from "@quai/api"
+import { type InstanceInfo, plainAddress } from "@quai/domain/home/Instances.ts"
 import { type AccessHeader, parseAccessHeaders } from "@quai/domain/PublicAccess.ts"
 import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { InvalidInstance } from "./Errors.ts"
 
 export interface ServiceEndpoint {
   readonly url: string
@@ -14,19 +27,104 @@ export interface LoginEndpoint {
   readonly password: Redacted.Redacted<string> | null
 }
 
+/** What the environment says of an instance: its name, whether its files are on another server. */
+export type EnvironmentInstance = Pick<InstanceInfo, "name" | "filesOnAnotherServer">
+
+/** An instance's variables, between `QUAI_` and what each says: `QBITTORRENT_2` for `QUAI_QBITTORRENT_2_URL`. */
+export const variablePrefix = (id: InstanceId) => id.toUpperCase().replace("-", "_")
+
+/** Every instance (GLOSSARY) of the download clients: those with a name of their own, or files on another server. */
+const downloadInstances = DownloadClientService.literals.flatMap(instanceIdsOf)
+
+/** "true" or "false" as a variable says it; undefined when it isn't set, or set empty. */
+const yesOrNo = (variable: string) =>
+  Effect.gen(function*() {
+    const text = Option.getOrElse(yield* Config.option(Config.String(variable)), () => "").trim().toLowerCase()
+    if (text === "") return undefined
+    if (["true", "1", "yes", "on"].includes(text)) return true
+    if (["false", "0", "no", "off"].includes(text)) return false
+    return yield* new InvalidInstance({ message: `${variable} is true or false, not "${text}"` })
+  })
+
+/**
+ * What the environment says of each download client's instances: `QUAI_QBITTORRENT_2_NAME` and
+ * `QUAI_QBITTORRENT_2_FILES_ON_ANOTHER_SERVER`.
+ */
+const instancesFromEnvironment = Effect.gen(function*() {
+  const instances: Partial<Record<InstanceId, EnvironmentInstance>> = {}
+  for (const id of downloadInstances) {
+    const prefix = variablePrefix(id)
+    const name = Option.getOrElse(yield* Config.option(Config.String(`QUAI_${prefix}_NAME`)), () => "").trim()
+    const filesOnAnotherServer = yield* yesOrNo(`QUAI_${prefix}_FILES_ON_ANOTHER_SERVER`)
+    if (name === "" && filesOnAnotherServer === undefined) continue
+    instances[id] = {
+      ...(name === "" ? {} : { name }),
+      ...(filesOnAnotherServer === undefined ? {} : { filesOnAnotherServer })
+    }
+  }
+  return instances
+})
+
+/**
+ * Two instances the environment sets with one address or one name stop Quai Home at startup, as malformed
+ * access headers do: every torrent would be there twice, or no one could tell which is which.
+ */
+const checkInstances = (endpoints: Endpoints, instances: Partial<Record<InstanceId, EnvironmentInstance>>) => {
+  const addresses = new Map<string, InstanceId>()
+  const names = new Map<string, InstanceId>()
+  for (const id of downloadInstances) {
+    const endpoint = endpointAt(endpoints, id)
+    if (endpoint === null) continue
+    const address = `${serviceOf(id)} ${plainAddress(endpoint.url) ?? endpoint.url}`
+    const name = instanceName(id, instances[id]?.name).toLowerCase()
+    const sameAddress = addresses.get(address)
+    const sameName = names.get(name)
+    if (sameAddress !== undefined || sameName !== undefined) {
+      const other = `QUAI_${variablePrefix(sameAddress ?? sameName!)}`
+      return Effect.fail(
+        new InvalidInstance({
+          message: `QUAI_${variablePrefix(id)}_* has the same ${
+            sameAddress === undefined ? "name" : "address"
+          } as ${other}_*`
+        })
+      )
+    }
+    addresses.set(address, id)
+    names.set(name, id)
+  }
+  return Effect.void
+}
+
 /**
  * Each service's access headers, from its `QUAI_<SERVICE>_HEADERS`. Malformed ones stop Quai Home at
  * startup: a service called without them would only say "Error".
  */
 const accessHeadersFromEnvironment = Effect.gen(function*() {
-  const accessHeaders: Partial<Record<HomeProtocol.HomeService, ReadonlyArray<AccessHeader>>> = {}
-  for (const service of HomeProtocol.HomeService.literals) {
-    const variable = `QUAI_${service.toUpperCase()}_HEADERS`
+  const accessHeaders: Partial<Record<InstanceId, ReadonlyArray<AccessHeader>>> = {}
+  for (const service of instanceIds) {
+    const variable = `QUAI_${variablePrefix(service)}_HEADERS`
     const text = yield* Config.option(Config.String(variable))
     const headers = Option.isSome(text) ? yield* parseAccessHeaders(text.value, variable) : []
     if (headers.length > 0) accessHeaders[service] = headers
   }
   return accessHeaders
+})
+
+/** Each instance's web addresses, from its `QUAI_<SERVICE>_WEB_URL` and `_PUBLIC_URL`. */
+const webAddressesFromEnvironment = Effect.gen(function*() {
+  const webAddresses: Partial<Record<InstanceId, WebAddresses>> = {}
+  for (const service of instanceIds) {
+    const prefix = variablePrefix(service)
+    const webUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_WEB_URL`)))
+    const publicUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_PUBLIC_URL`)))
+    if (webUrl !== undefined || publicUrl !== undefined) {
+      webAddresses[service] = {
+        ...(webUrl === undefined ? {} : { webUrl }),
+        ...(publicUrl === undefined ? {} : { publicUrl })
+      }
+    }
+  }
+  return webAddresses
 })
 
 /**
@@ -106,54 +204,45 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly bazarr: ServiceEndpoint | null
   /** Spotarr: its API token, from its Settings > Access. */
   readonly spotarr: ServiceEndpoint | null
+  /** The download clients' instances after the first: `QUAI_QBITTORRENT_2_URL`, its login or its key. */
+  readonly laterInstances: Partial<Record<InstanceId, ServiceEndpoint | LoginEndpoint>>
+  /** What the environment says of each instance: each setting set here wins over the Services page. */
+  readonly instances: Partial<Record<InstanceId, EnvironmentInstance>>
   /**
    * The web addresses the environment gives (`QUAI_RADARR_WEB_URL`, `QUAI_RADARR_PUBLIC_URL`…):
    * where an iPhone opens each service's site. Each one set here wins over the Services page, which
    * can still set the other.
    */
-  readonly webAddresses: Partial<Record<HomeProtocol.HomeService, WebAddresses>>
+  readonly webAddresses: Partial<Record<InstanceId, WebAddresses>>
   /**
    * A service's address set without its key (`QUAI_RADARR_URL` alone): not configured, but what the
    * console's Services page fills in, so only the key is pasted.
    */
-  readonly suggestedUrls: Partial<Record<HomeProtocol.HomeService, string>>
+  readonly suggestedUrls: Partial<Record<InstanceId, string>>
   /**
    * The access headers of a service behind a reverse proxy (`QUAI_RADARR_HEADERS`…): sent with every call
    * Quai Home makes to it, wherever its address and key are set. They never leave Quai Home.
    */
-  readonly accessHeaders: Partial<Record<HomeProtocol.HomeService, ReadonlyArray<AccessHeader>>>
+  readonly accessHeaders: Partial<Record<InstanceId, ReadonlyArray<AccessHeader>>>
 }>()("quai-home/HomeConfig") {
   static readonly layer = Layer.effect(
     HomeConfig,
     Effect.gen(function*() {
       const opt = (name: string) => Config.option(Config.String(name))
       const secret = (name: string) => Config.option(Config.Redacted(name))
+      const nonEmpty = (value: Option.Option<string>) =>
+        Option.filter(Option.map(value, (text) => text.trim()), (text) => text !== "")
       const endpoint = (prefix: string) =>
         Effect.gen(function*() {
-          const url = yield* opt(`QUAI_${prefix}_URL`)
+          const url = nonEmpty(yield* opt(`QUAI_${prefix}_URL`))
           const apiKey = yield* secret(`QUAI_${prefix}_API_KEY`)
           return Option.isSome(url) && Option.isSome(apiKey)
             ? { url: trimSlash(url.value), apiKey: apiKey.value }
             : null
         })
-      const keyed = [
-        "radarr",
-        "sonarr",
-        "jellyfin",
-        "plex",
-        "silo",
-        "reclaimerr",
-        "seerr",
-        "cleanuparr",
-        "prowlarr",
-        "gluetun",
-        "bazarr",
-        "spotarr",
-        "sabnzbd"
-      ] as const
-      const suggestedUrls: Partial<Record<HomeProtocol.HomeService, string>> = {}
-      for (const service of keyed) {
-        const prefix = service.toUpperCase()
+      const suggestedUrls: Partial<Record<InstanceId, string>> = {}
+      for (const service of instanceIds.filter((id) => !takesLogin(serviceOf(id)))) {
+        const prefix = variablePrefix(service)
         const url = yield* opt(`QUAI_${prefix}_URL`)
         const apiKey = yield* opt(`QUAI_${prefix}_API_KEY`)
         if (Option.isSome(url) && url.value.trim() !== "" && Option.isNone(apiKey)) {
@@ -162,31 +251,24 @@ export class HomeConfig extends Context.Service<HomeConfig, {
       }
       const login = (prefix: string) =>
         Effect.gen(function*() {
-          const url = yield* opt(`QUAI_${prefix}_URL`)
+          const url = nonEmpty(yield* opt(`QUAI_${prefix}_URL`))
           const username = yield* opt(`QUAI_${prefix}_USERNAME`)
           const password = yield* secret(`QUAI_${prefix}_PASSWORD`)
           return Option.isSome(url)
             ? { url: trimSlash(url.value), username: Option.getOrNull(username), password: Option.getOrNull(password) }
             : null
         })
-      const internalUrl = yield* opt("QUAI_INTERNAL_URL")
-      const webAddresses: Partial<Record<HomeProtocol.HomeService, WebAddresses>> = {}
-      for (const service of allServices) {
-        const prefix = service.toUpperCase()
-        const webUrl = webAddressOf(yield* opt(`QUAI_${prefix}_WEB_URL`))
-        const publicUrl = webAddressOf(yield* opt(`QUAI_${prefix}_PUBLIC_URL`))
-        if (webUrl !== undefined || publicUrl !== undefined) {
-          webAddresses[service] = {
-            ...(webUrl === undefined ? {} : { webUrl }),
-            ...(publicUrl === undefined ? {} : { publicUrl })
-          }
-        }
+      const laterInstances: Partial<Record<InstanceId, ServiceEndpoint | LoginEndpoint>> = {}
+      for (const id of downloadInstances.filter(isLaterInstance)) {
+        const read = yield* takesLogin(serviceOf(id)) ? login(variablePrefix(id)) : endpoint(variablePrefix(id))
+        if (read !== null) laterInstances[id] = read
       }
+      const instances = yield* instancesFromEnvironment
+      const internalUrl = yield* opt("QUAI_INTERNAL_URL")
+      const webAddresses = yield* webAddressesFromEnvironment
       const accessHeaders = yield* accessHeadersFromEnvironment
-      const nonEmpty = (value: Option.Option<string>) =>
-        Option.filter(Option.map(value, (text) => text.trim()), (text) => text !== "")
       const password = yield* secret("QUAI_HOME_PASSWORD")
-      return {
+      const config = {
         cloudUrl: Option.getOrNull(
           nonEmpty(
             yield* Config.option(
@@ -223,23 +305,28 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         rtorrent: yield* login("RTORRENT"),
         nzbget: yield* login("NZBGET"),
         maintainerr: yield* login("MAINTAINERR"),
+        laterInstances,
+        instances,
         suggestedUrls,
         accessHeaders,
         webAddresses
       }
+      yield* checkInstances(config, instances)
+      return config
     })
   )
 }
 
-/** Every service, in the order the protocol lists them. */
-export const allServices = HomeProtocol.HomeService.literals
-
 /** The services set by the environment or the Services page, as `ServiceSettings` holds them. */
-export type Endpoints = Pick<HomeConfig["Service"], HomeProtocol.HomeService>
+export type Endpoints = Pick<HomeConfig["Service"], HomeProtocol.HomeService | "laterInstances">
 
-/** The services this home can reach, in the order the protocol lists them. */
-export const configuredServices = (endpoints: Endpoints): ReadonlyArray<HomeProtocol.HomeService> =>
-  allServices.filter((service) => endpoints[service] !== null)
+/** Where an instance (GLOSSARY) is reached, and with what; null for one that isn't set. */
+export const endpointAt = (endpoints: Endpoints, id: InstanceId): ServiceEndpoint | LoginEndpoint | null =>
+  isLaterInstance(id) ? endpoints.laterInstances[id] ?? null : endpoints[serviceOf(id)]
+
+/** The instances this home can reach, in the order the protocol lists the services. */
+export const configuredServices = (endpoints: Endpoints): ReadonlyArray<InstanceId> =>
+  instanceIds.filter((id) => endpointAt(endpoints, id) !== null)
 
 /** The Cloud's own address from its link address: `QUAI_CLOUD_URL` in http(s), without `/home`. */
 export const cloudHttpUrl = (cloudUrl: string) =>

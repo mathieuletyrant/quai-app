@@ -1,8 +1,6 @@
 import {
   CantDelete,
   type DeleteTitle as Choice,
-  type DownloadClientService,
-  journalSourceNames,
   LibraryFailed,
   say,
   sayCount,
@@ -287,7 +285,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             }
           }
           return yield* Effect.forEach(byClient, ([client, theirs]) => {
-            const name = journalSourceNames[client.service satisfies DownloadClientService]
+            const name = client.name
             return following(
               say("deleteTitle.clientStillHas", { name, torrents: torrentsText(theirs.length) }),
               journal.outcome(

@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import type { SeedingClientService } from "@quai/api"
 import { DownloadCleanerSettings } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
+import { seedingClientsOf } from "@quai/domain/integrations/downloadClients.ts"
 import { nothingOnDisk } from "@quai/domain/storage/Copies.ts"
 import { allFinished, type Finished } from "@quai/domain/storage/FinishedTorrents.ts"
 import {
@@ -19,6 +20,9 @@ import { fixture } from "../fixtures.ts"
 
 const everything = { services: ["radarr", "sonarr", "cleanuparr", "qbittorrent", "reclaimerr"] as const }
 
+/** The home's only client of its service. */
+const only = (service: SeedingClientService) => seedingClientsOf({ services: [service] })[0]!
+
 /** A reading: each service's part `Some` when it answered. */
 const stackOf = (
   answered: { radarr: boolean; qbittorrent: boolean },
@@ -34,7 +38,10 @@ const stackOf = (
   },
   cleaner: Option.some({ mark } as never),
   job: Option.some({ nextRunTime: null } as never),
-  finished: [{ client, torrents: answered.qbittorrent ? Option.some([{ hash: mark }] as never) : Option.none() }]
+  finished: [{
+    client: only(client),
+    torrents: answered.qbittorrent ? Option.some([{ hash: mark }] as never) : Option.none()
+  }]
 })
 
 const read = (stack: StackReads) => ({ today: "2026-12-08", stack, library: undefined })
@@ -107,14 +114,15 @@ describe("Upcoming's own reads, worked out", () => {
     const both = reachOf({ services: ["cleanuparr", "qbittorrent", "deluge"] })
     expect(both.clients.map((client) => client.service)).toEqual(["qbittorrent", "deluge"])
     const finished = [
-      { client: "qbittorrent" as const, torrents: Option.some([{ hash: "q" }] as never) },
-      { client: "deluge" as const, torrents: Option.none() }
+      { client: only("qbittorrent"), torrents: Option.some([{ hash: "q" }] as never) },
+      { client: only("deluge"), torrents: Option.none() }
     ]
     expect(silentOf(both, { ...silentStack, finished })).toEqual(["deluge"])
     expect(Option.isNone(allFinished(finished))).toBe(true)
-    expect(allFinished([finished[0]!, { client: "deluge", torrents: Option.some([{ hash: "d" }] as never) }])).toEqual(
-      Option.some([{ hash: "q" }, { hash: "d" }])
-    )
+    expect(allFinished([finished[0]!, { client: only("deluge"), torrents: Option.some([{ hash: "d" }] as never) }]))
+      .toEqual(
+        Option.some([{ hash: "q" }, { hash: "d" }])
+      )
     expect(allFinished([])).toEqual(Option.some([]))
   })
 
@@ -150,11 +158,11 @@ describe("Upcoming's own reads, worked out", () => {
         cleanup.torrent.hash
       )
     expect(planned([
-      { client: "qbittorrent", torrents: Option.some([torrent("aa")]) },
-      { client: "deluge", torrents: Option.some([torrent("bb")]) },
+      { client: only("qbittorrent"), torrents: Option.some([torrent("aa")]) },
+      { client: only("deluge"), torrents: Option.some([torrent("bb")]) },
       // Cleanuparr has no rule for Transmission here, and rTorrent didn't answer: nothing planned for them.
-      { client: "transmission", torrents: Option.some([torrent("cc")]) },
-      { client: "rtorrent", torrents: Option.none() }
+      { client: only("transmission"), torrents: Option.some([torrent("cc")]) },
+      { client: only("rtorrent"), torrents: Option.none() }
     ])).toEqual(["aa", "bb"])
     expect(planned([])).toEqual([])
   })
@@ -166,13 +174,13 @@ describe("Upcoming's own reads, worked out", () => {
         read: () => Effect.succeed([]),
         onDisk: (finished: Finished) =>
           Effect.sync(() => {
-            asked.push(...finished.map((of) => of.client))
+            asked.push(...finished.map((of) => of.client.id))
             return nothingOnDisk
           })
       }
       const before: Finished = [
-        { client: "qbittorrent", torrents: Option.some([]) },
-        { client: "deluge", torrents: Option.some([]) }
+        { client: only("qbittorrent"), torrents: Option.some([]) },
+        { client: only("deluge"), torrents: Option.some([]) }
       ]
       expect(yield* readCopies(finishedTorrents, reachOf({ services: ["qbittorrent"] }), before)).toEqual([])
       expect(asked).toEqual(["qbittorrent"])

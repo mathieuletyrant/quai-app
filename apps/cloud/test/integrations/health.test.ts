@@ -80,9 +80,9 @@ describe("health", () => {
       "Radarr isn't answering",
       undefined
     ]])
-    expect(said(state.failing())).toEqual(["radarr:1000"])
+    expect(said(state.failing({ services: ["radarr"] }))).toEqual(["radarr:1000"])
     expect(said(state.observe("radarr", true, 120_000))).toEqual(["radarr:up"])
-    expect(state.failing()).toEqual([])
+    expect(state.failing({ services: ["radarr"] })).toEqual([])
     expect(state.observe("radarr", true, 180_000)).toEqual([])
   })
 

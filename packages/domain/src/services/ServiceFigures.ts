@@ -1,4 +1,4 @@
-import type { HomeOffline, HomeProtocol, ServiceFigure } from "@quai/api"
+import type { HomeOffline, InstanceId, ServiceFigure } from "@quai/api"
 import { Clock, Effect, Option } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -6,7 +6,7 @@ import { isArr, newVersionOf, updatesReads, versionReads } from "../integrations
 import { badgesRead, bazarrStatusRead } from "../integrations/bazarr.ts"
 import { queueCleanerJobRead, strikesRead } from "../integrations/cleanuparr.ts"
 import { type ListedTorrent, torrentStateOf } from "../integrations/downloadClient.ts"
-import { downloadClients, isDownloadClient, seeds } from "../integrations/downloadClients.ts"
+import { downloadClientOf, seeds } from "../integrations/downloadClients.ts"
 import {
   indexerFailures,
   type ProwlarrIndexer,
@@ -145,11 +145,11 @@ const none = Effect.succeed(Option.none<Figures>())
 
 /** What a service says of itself for its service tile (GLOSSARY); None when it says nothing Quai reads, or didn't answer. */
 export const readFigures = (
-  service: HomeProtocol.HomeService,
+  service: InstanceId,
   reads: Reads
 ): Effect.Effect<Option.Option<Figures>, HomeOffline> => {
-  if (isDownloadClient(service)) {
-    const client = downloadClients[service]
+  const client = downloadClientOf(service)
+  if (client !== undefined) {
     return read(reads, client.torrentsRead, (torrents) => torrentFigures(torrents, seeds(client)))
   }
   if (service === "jellyfin" || service === "plex" || service === "silo") {
@@ -191,11 +191,12 @@ const noVersion = Effect.succeed(Option.none<string>())
 
 /** The read that says a service's version, for one that says it where Quai knows to look. */
 const readVersion = (
-  service: HomeProtocol.HomeService,
+  service: InstanceId,
   reads: Reads
 ): Effect.Effect<Option.Option<string>, HomeOffline> => {
   if (isArr(service)) return versionAs(reads, versionReads[service], (status) => status.version)
-  if (isDownloadClient(service)) return versionAs(reads, downloadClients[service].versionRead, (version) => version)
+  const client = downloadClientOf(service)
+  if (client !== undefined) return versionAs(reads, client.versionRead, (version) => version)
   if (service === "jellyfin" || service === "plex" || service === "silo") {
     const versionRead = mediaServers[service].versionRead
     return versionRead === undefined ? noVersion : versionAs(reads, versionRead, (version) => version)
@@ -215,13 +216,13 @@ const readVersion = (
 }
 
 /** The later version a service says it can be updated to: Radarr's, Sonarr's, Prowlarr's. */
-const readNewVersion = (service: HomeProtocol.HomeService, reads: Reads) =>
+const readNewVersion = (service: InstanceId, reads: Reads) =>
   isArr(service)
     ? Effect.map(reads.read(updatesReads[service]), Option.flatMapNullishOr(newVersionOf))
     : noVersion
 
 /** What a service's tile adds to whether it answers: its version, a later one, its figures, each when it said it. */
-export const readServiceTile = (service: HomeProtocol.HomeService, reads: Reads) =>
+export const readServiceTile = (service: InstanceId, reads: Reads) =>
   Effect.map(
     Effect.all([readVersion(service, reads), readNewVersion(service, reads), readFigures(service, reads)], {
       concurrency: "unbounded"

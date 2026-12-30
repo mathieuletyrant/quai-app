@@ -1,12 +1,12 @@
-import { type HomeOffline, type HomeProtocol, inLanguage, journalSourceNames, say } from "@quai/api"
+import { type HomeOffline, inLanguage, type InstanceId, say, type Service, serviceOf } from "@quai/api"
 import { Clock, Context, Deferred, Effect, Exit, Layer, Option, Schema } from "effect"
 import { readBody } from "../integrations/Integration.ts"
 import { Journal } from "../journal/Journal.ts"
-import { type CallRequest, HomeLink, linkedHome, toOffline, type WebUrls } from "./HomeLink.ts"
+import { type CallRequest, HomeLink, type LinkedHome, linkedHome, nameOf, toOffline, type WebUrls } from "./HomeLink.ts"
 
 /** One GET to a service through Quai Home, and the schema of its body. */
 export interface Read<A> {
-  readonly service: HomeProtocol.HomeService
+  readonly service: InstanceId
   /** Path and query. */
   readonly path: string
   /**
@@ -124,7 +124,7 @@ export const ReadSince = Context.Reference<ReadMark | null>("quai/ReadSince", { 
 
 /** A GET on its way (`at` null), or answered at `at` and kept `keptMs`, its read's; the `number`th to leave. */
 interface KeptGet<A> {
-  readonly service: HomeProtocol.HomeService
+  readonly service: InstanceId
   readonly answer: A
   readonly keptMs: number
   readonly number: number
@@ -137,7 +137,7 @@ interface KeptGet<A> {
  */
 export const makeKeptGets = <A>() => {
   const gets = new Map<string, KeptGet<A>>()
-  const keyOf = (service: HomeProtocol.HomeService, path: string) => `${service} ${path}`
+  const keyOf = (service: InstanceId, path: string) => `${service} ${path}`
   let sweptAt = Number.NEGATIVE_INFINITY
   let left = 0
   return {
@@ -147,7 +147,7 @@ export const makeKeptGets = <A>() => {
      * The GET on its way, or its answer while it is kept (`kept`); for a pull, only one that left after `since`.
      */
     find: (
-      service: HomeProtocol.HomeService,
+      service: InstanceId,
       path: string,
       { now, since = null }: { readonly now: number; readonly since?: ReadMark | null }
     ): { readonly answer: A; readonly kept: boolean } | undefined => {
@@ -162,7 +162,7 @@ export const makeKeptGets = <A>() => {
      * (nothing, if another GET of the same took its place meanwhile).
      */
     begin: (
-      service: HomeProtocol.HomeService,
+      service: InstanceId,
       path: string,
       answer: A,
       { keptMs = answerKeptMs, now }: { readonly now: number; readonly keptMs?: number }
@@ -183,7 +183,7 @@ export const makeKeptGets = <A>() => {
       }
     },
     /** Forgets a service's answers, or every answer. */
-    forget: (service?: HomeProtocol.HomeService) => {
+    forget: (service?: InstanceId) => {
       for (const [key, kept] of gets) {
         if (service === undefined || kept.service === service) gets.delete(key)
       }
@@ -246,8 +246,10 @@ const countsAgainstService = (outcome: Outcome) =>
  * what changed is read again. A pull's reads take no answer from before it (`ReadSince`).
  */
 export class HomeReads extends Context.Service<HomeReads, {
+  /** The connected Quai Home: its instances (GLOSSARY) of each service, and what tells them apart. */
+  readonly home: Effect.Effect<LinkedHome, HomeOffline>
   /** The services the connected Quai Home reaches. */
-  readonly services: Effect.Effect<ReadonlyArray<HomeProtocol.HomeService>, HomeOffline>
+  readonly services: Effect.Effect<ReadonlyArray<InstanceId>, HomeOffline>
   /** Where an iPhone opens Radarr and Sonarr, as the connected Quai Home gave them. */
   readonly webUrls: Effect.Effect<WebUrls, HomeOffline>
   /**
@@ -275,7 +277,7 @@ export class HomeReads extends Context.Service<HomeReads, {
     options?: { readonly timeoutMs?: number }
   ) => Effect.Effect<string, HomeOffline | E>
   /** Forgets the answers kept of a service: it said something changed (a webhook), or Quai changed it without a write. */
-  readonly forget: (service: HomeProtocol.HomeService) => Effect.Effect<void>
+  readonly forget: (service: InstanceId) => Effect.Effect<void>
   /** Where the reads stand now, for a pull's `ReadSince`. */
   readonly readSoFar: Effect.Effect<ReadMark>
   /**
@@ -284,7 +286,7 @@ export class HomeReads extends Context.Service<HomeReads, {
    * a list worked out at another count holds what was read before the change. What a service says
    * it changed by itself (a webhook) only forgets its answers: a list is as old as it allows.
    */
-  readonly writtenSoFar: (services?: ReadonlyArray<HomeProtocol.HomeService>) => Effect.Effect<number>
+  readonly writtenSoFar: (services?: ReadonlyArray<Service>) => Effect.Effect<number>
 }>()("quai/HomeReads") {
   static readonly layer = Layer.effect(
     HomeReads,
@@ -292,31 +294,31 @@ export class HomeReads extends Context.Service<HomeReads, {
       const link = yield* HomeLink
       const journal = yield* Journal
       /** The services whose last read failed. */
-      const failing = new Set<HomeProtocol.HomeService>()
+      const failing = new Set<InstanceId>()
       const observed = (
-        service: HomeProtocol.HomeService,
+        service: InstanceId,
         failed: { readonly why: string; readonly path: string } | null
       ) =>
-        Effect.suspend(() => {
-          const name = journalSourceNames[service]
-          if (failed === null) {
-            return failing.delete(service)
-              ? journal.log({
+        Effect.gen(function*() {
+          const changed = failed === null ? failing.delete(service) : !failing.has(service)
+          if (!changed) return
+          if (failed !== null) failing.add(service)
+          const name = yield* nameOf(link, service)
+          yield* journal.log(
+            failed === null
+              ? {
                 level: "info",
-                source: service,
+                source: serviceOf(service),
                 kind: "service.available",
                 text: say("homeReads.answersAgain", { name })
-              })
-              : Effect.void
-          }
-          if (failing.has(service)) return Effect.void
-          failing.add(service)
-          return journal.log({
-            level: "warn",
-            source: service,
-            kind: "service.unavailable",
-            text: say("homeReads.didNotAnswer", { name, why: failed.why, path: failed.path })
-          })
+              }
+              : {
+                level: "warn",
+                source: serviceOf(service),
+                kind: "service.unavailable",
+                text: say("homeReads.didNotAnswer", { name, why: failed.why, path: failed.path })
+              }
+          )
         })
 
       const call = (
@@ -358,8 +360,9 @@ export class HomeReads extends Context.Service<HomeReads, {
           return { outcome: yield* Deferred.await(answer), kept: false }
         })
 
-      const services = Effect.map(linkedHome(link), (home) => home.services)
-      const webUrls = Effect.map(linkedHome(link), (home) => home.webUrls ?? {})
+      const home = linkedHome(link)
+      const services = Effect.map(home, (linked) => linked.services)
+      const webUrls = Effect.map(home, (linked) => linked.webUrls ?? {})
 
       const read = <A>(spec: Read<A>) =>
         Effect.gen(function*() {
@@ -405,14 +408,14 @@ export class HomeReads extends Context.Service<HomeReads, {
         })
 
       /** How many writes to each service came back. */
-      const writes = new Map<HomeProtocol.HomeService, number>()
+      const writes = new Map<InstanceId, number>()
 
       /**
        * A write: what was kept before it, or read while it ran, may be what it changes. Counted as a
        * change unless the service refused it (it answered, and not 2xx): one that failed on its way
        * may have got there.
        */
-      const forgetting = <E>(service: HomeProtocol.HomeService, effect: Effect.Effect<Outcome, E>) =>
+      const forgetting = <E>(service: InstanceId, effect: Effect.Effect<Outcome, E>) =>
         Effect.suspend(() => {
           gets.forget()
           return Effect.onExit(effect, (exit) =>
@@ -438,18 +441,28 @@ export class HomeReads extends Context.Service<HomeReads, {
               : Effect.fail(refused(serviceError(answer.status, answer.body), answer.body))
         )
 
-      const forget = (service: HomeProtocol.HomeService) => Effect.sync(() => gets.forget(service))
+      const forget = (service: InstanceId) => Effect.sync(() => gets.forget(service))
 
-      const writtenSoFar = (services?: ReadonlyArray<HomeProtocol.HomeService>) =>
+      const writtenSoFar = (services?: ReadonlyArray<Service>) =>
         Effect.sync(() => {
           let count = 0
-          for (const [service, times] of writes) if (services?.includes(service) !== false) count += times
+          for (const [service, times] of writes) if (services?.includes(serviceOf(service)) !== false) count += times
           return count
         })
 
       const readSoFar = Effect.sync(() => gets.mark())
 
-      return { services, webUrls, read, all, write, forget, readSoFar, writtenSoFar } satisfies HomeReads["Service"]
+      return {
+        home,
+        services,
+        webUrls,
+        read,
+        all,
+        write,
+        forget,
+        readSoFar,
+        writtenSoFar
+      } satisfies HomeReads["Service"]
     })
   )
 }

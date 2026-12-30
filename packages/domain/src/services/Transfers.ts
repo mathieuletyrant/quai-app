@@ -1,6 +1,7 @@
 import {
   type HomeOffline,
-  journalSourceNames,
+  instanceName,
+  isInstanceId,
   say,
   type Torrent,
   type TorrentAction,
@@ -14,6 +15,7 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { type CallRequest, HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { instanceField } from "../home/Instances.ts"
 import {
   type DownloadClient,
   type ListedTorrent,
@@ -21,28 +23,41 @@ import {
   type Transfer,
   unknownEta
 } from "../integrations/downloadClient.ts"
-import { canRemove, downloadClientsOf } from "../integrations/downloadClients.ts"
+import { canRemove, type ClientInstance, downloadClientsOf } from "../integrations/downloadClients.ts"
 import { Journal } from "../journal/Journal.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
 import { removeWithFiles } from "../storage/TorrentRemoval.ts"
 import { TransferReadings } from "./TransferReadings.ts"
 
 /**
+ * The download clients that didn't answer: each service once, and their names when one of them is an
+ * instance (GLOSSARY) its service's name doesn't say.
+ */
+const silentOf = (said: ReadonlyArray<readonly [ClientInstance, Option.Option<unknown>]>) => {
+  const silent = said.filter(([, answer]) => Option.isNone(answer)).map(([client]) => client)
+  return {
+    services: [...new Set(silent.map((client) => client.service))],
+    names: silent.some((client) => client.instance !== undefined) ? silent.map((client) => client.name) : undefined
+  }
+}
+
+/**
  * The download clients' speeds as one: those that answered added up, and the ones that didn't by
  * name. No speeds when none answered.
  */
 export const transfersOf = (
-  said: ReadonlyArray<readonly [DownloadClient, Option.Option<Transfer>]>
+  said: ReadonlyArray<readonly [ClientInstance, Option.Option<Transfer>]>
 ): TransfersRead => {
   const answered = said.flatMap(([, transfer]) => Option.toArray(transfer))
-  const notAnswering = said.filter(([, transfer]) => Option.isNone(transfer)).map(([client]) => client.service)
-  if (answered.length === 0) return { notAnswering }
+  const { names, services } = silentOf(said)
+  const silent = { notAnswering: services, ...(names === undefined ? {} : { notAnsweringNames: names }) }
+  if (answered.length === 0) return silent
   return {
     speeds: {
       down: answered.reduce((total, transfer) => total + transfer.dl_info_speed, 0),
       up: answered.reduce((total, transfer) => total + transfer.up_info_speed, 0)
     },
-    notAnswering
+    ...silent
   }
 }
 
@@ -51,7 +66,7 @@ export const transfersOf = (
  * error): those of each client that listed them, counted together. None when no client did.
  */
 export const countsOf = (
-  said: ReadonlyArray<readonly [DownloadClient, Option.Option<ReadonlyArray<ListedTorrent>>]>
+  said: ReadonlyArray<readonly [ClientInstance, Option.Option<ReadonlyArray<ListedTorrent>>]>
 ): Option.Option<TorrentCounts> => {
   const listed = said.flatMap(([, torrents]) => Option.toArray(torrents))
   if (listed.length === 0) return Option.none()
@@ -66,7 +81,7 @@ export const countsOf = (
 }
 
 /** A client's torrent as Transfers lists it: its time left only while it downloads and the client can tell. */
-export const torrentOf = (client: DownloadClient, torrent: ListedTorrent): Torrent => {
+export const torrentOf = (client: ClientInstance, torrent: ListedTorrent): Torrent => {
   const state = torrentStateOf(torrent)
   const tracker = trackerHost(torrent.tracker)
   const remains = state === "downloading" && torrent.eta >= 0 && torrent.eta < unknownEta
@@ -74,6 +89,7 @@ export const torrentOf = (client: DownloadClient, torrent: ListedTorrent): Torre
     hash: torrent.hash.toLowerCase(),
     name: torrent.name,
     client: client.service,
+    ...instanceField(client.instance),
     state,
     progress: Math.min(1, Math.max(0, torrent.progress)),
     sizeBytes: torrent.size,
@@ -92,13 +108,17 @@ export const torrentOf = (client: DownloadClient, torrent: ListedTorrent): Torre
  * by name.
  */
 export const torrentsOf = (
-  said: ReadonlyArray<readonly [DownloadClient, Option.Option<ReadonlyArray<ListedTorrent>>]>
-): Torrents => ({
-  torrents: said.flatMap(([client, torrents]) =>
-    Option.getOrElse(torrents, () => []).map((torrent) => torrentOf(client, torrent))
-  ),
-  unavailable: said.filter(([, torrents]) => Option.isNone(torrents)).map(([client]) => client.service)
-})
+  said: ReadonlyArray<readonly [ClientInstance, Option.Option<ReadonlyArray<ListedTorrent>>]>
+): Torrents => {
+  const { names, services } = silentOf(said)
+  return {
+    torrents: said.flatMap(([client, torrents]) =>
+      Option.getOrElse(torrents, () => []).map((torrent) => torrentOf(client, torrent))
+    ),
+    unavailable: services,
+    ...(names === undefined ? {} : { unavailableNames: names })
+  }
+}
 
 /**
  * Transfers (GLOSSARY): what the home's download clients take and send now and how many torrents
@@ -126,11 +146,11 @@ export class Transfers extends Context.Service<Transfers, {
       const readings = yield* TransferReadings
 
       /** What each of the home's download clients says to `read`, asked together; none for one that didn't answer. */
-      const ask = <A>(read: (client: DownloadClient) => Read<A>) =>
+      const ask = <A>(read: (client: ClientInstance) => Read<A>) =>
         Effect.gen(function*() {
           const home = yield* linkedHome(link)
           return yield* Effect.forEach(
-            downloadClientsOf(home.services),
+            downloadClientsOf(home),
             (client) => Effect.map(reads.read(read(client)), (answer) => [client, answer] as const),
             { concurrency: "unbounded" }
           )
@@ -156,8 +176,11 @@ export class Transfers extends Context.Service<Transfers, {
 
       const act = (action: TorrentAction, ref: TorrentRef) =>
         Effect.gen(function*() {
-          const said = (yield* ask((client) => client.torrentsRead)).find(([client]) => client.service === ref.client)
-          const name = journalSourceNames[ref.client]
+          const id = ref.instance ?? ref.client
+          const said = (yield* ask((client) => client.torrentsRead)).find(([client]) =>
+            client.id === id && client.service === ref.client
+          )
+          const name = said?.[0].name ?? instanceName(isInstanceId(ref.instance) ? ref.instance : ref.client)
           if (said === undefined) {
             return yield* Effect.fail(failed(say("transfers.notReached", { name })))
           }
@@ -185,7 +208,7 @@ export class Transfers extends Context.Service<Transfers, {
             yield* firstTaken(client, client.pausing[action]([torrent.hash]))
           }
           // What it does now is read anew: the list the app asks next says it.
-          yield* reads.forget(client.service)
+          yield* reads.forget(client.id)
         })
 
       return {

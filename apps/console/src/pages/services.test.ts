@@ -1,8 +1,15 @@
-import { HomeProtocol, type ServiceSetup } from "@quai/api"
-import { takesLogin } from "@quai/api"
+import { HomeProtocol, type InstanceId, instanceIdsOf, serviceOf, type ServiceSetup, takesLogin } from "@quai/api"
 import { afterEach, describe, expect, it } from "vitest"
 import { showIn } from "../text.ts"
-import { checkLabel, dockerLine, groupedServices, serviceGroups } from "./services.ts"
+import {
+  checkLabel,
+  dockerLine,
+  groupedServices,
+  nextInstances,
+  serviceGroups,
+  setupName,
+  variableOf
+} from "./services.ts"
 
 afterEach(() => showIn("en"))
 
@@ -43,6 +50,8 @@ describe("a service's check, as the Services page says it", () => {
 describe("the Services page's groups", () => {
   const setup = (service: HomeProtocol.HomeService): ServiceSetup => ({
     service,
+    id: service,
+    instanceFromEnvironment: [],
     source: "none",
     hasSecret: false,
     accessHeaderNames: [],
@@ -86,3 +95,45 @@ describe("Docker's line on the Services page", () => {
     expect(dockerLine({ state: "answering", services: ["sonarr"] })).toBe("Connecté · conteneurs trouvés\u00a0: Sonarr")
   })
 })
+
+describe("a download client's instances", () => {
+  const setup = (id: InstanceId, changed: Partial<ServiceSetup> = {}): ServiceSetup => ({
+    service: serviceOf(id) as HomeProtocol.HomeService,
+    id,
+    source: "saved",
+    hasSecret: false,
+    instanceFromEnvironment: [],
+    accessHeaderNames: [],
+    accessHeadersFromEnvironment: false,
+    web: {},
+    webFromEnvironment: [],
+    ...changed
+  })
+  const next = (...setups: ReadonlyArray<ServiceSetup>) => nextInstances(setups).map((one) => one.id)
+
+  it("another one is offered for each client that is set, under its first free number", () => {
+    expect(next(setup("radarr"), setup("qbittorrent"), setup("deluge", { source: "environment" }))).toEqual([
+      "qbittorrent-2",
+      "deluge-2"
+    ])
+    expect(next(setup("qbittorrent"), setup("qbittorrent-3"))).toEqual(["qbittorrent-2"])
+    expect(next(setup("qbittorrent", { source: "none" }))).toEqual([])
+    expect(next(...instanceIdsOf("qbittorrent").map((id) => setup(id)))).toEqual([])
+    expect(next()).toEqual([])
+  })
+
+  it("is listed after the first, under its name, else its number; its variables under its number", () => {
+    const [group] = groupedServices([
+      setup("qbittorrent"),
+      setup("qbittorrent-2", { instance: seedbox }),
+      setup("deluge-2")
+    ])
+    expect(group?.setups.map(setupName)).toEqual(["qBittorrent", "Seedbox", "Deluge 2"])
+    expect([variableOf("qbittorrent"), variableOf("qbittorrent-2")]).toEqual(["QUAI_QBITTORRENT", "QUAI_QBITTORRENT_2"])
+    const docker = { state: "answering", services: ["radarr", "qbittorrent-2"] } as const
+    expect(dockerLine(docker, group!.setups)).toContain("Radarr, Seedbox")
+    expect(dockerLine(docker)).toContain("Radarr, qBittorrent 2")
+  })
+})
+
+const seedbox = { name: "Seedbox", filesOnAnotherServer: true }

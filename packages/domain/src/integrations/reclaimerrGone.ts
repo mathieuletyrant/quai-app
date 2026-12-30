@@ -134,7 +134,7 @@ export const reclaimerrGone = Effect.gen(function*() {
       const planned = carriedOut(event, candidateId === undefined ? undefined : known.get(candidateId), context.now)
       const read = yield* spaceBackOfCarriedOut(
         { reads, finishedTorrents },
-        reachOf({ services: context.services }),
+        reachOf(context),
         planned,
         context.now
       ).pipe(

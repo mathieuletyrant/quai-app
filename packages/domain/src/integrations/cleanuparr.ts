@@ -1,6 +1,7 @@
 import {
   type DiskHolds,
   type DownloadClientService,
+  type HomeOffline,
   inLanguage,
   type JournalMetadatum,
   type JournalNote,
@@ -17,6 +18,7 @@ import * as FixId from "../fixes/FixId.ts"
 import type { QueuedMedia } from "../fixes/MediaFixes.ts"
 import { type CopiesLeft, type GoneItem, goneItem, outcomeMetadata, outcomeText } from "../gone/Gone.ts"
 import { HomeReads, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
+import { plainAddress } from "../home/Instances.ts"
 import { withMetadata } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
@@ -34,7 +36,7 @@ export const isDownloadId = (value: unknown) =>
   Object.values(downloadClients).some((client) => client.follows(value))
 import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
 import { pausedByHand } from "./downloadClient.ts"
-import { downloadClients, seedingClientsOf } from "./downloadClients.ts"
+import { type ClientInstance, downloadClients, spaceClientsOf } from "./downloadClients.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /**
@@ -404,6 +406,7 @@ export const DownloadCleanerSettings = Schema.Struct({
   /** Download ids, categories or tags the download cleaner leaves alone. */
   ignoredDownloads: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
   clients: Schema.Array(Schema.Struct({
+    downloadClientId: Schema.optional(Schema.String),
     downloadClientName: Schema.String,
     downloadClientEnabled: Schema.Boolean,
     /** "qBittorrent", "Transmission"… */
@@ -418,11 +421,42 @@ export const DownloadCleanerSettings = Schema.Struct({
 })
 export type DownloadCleanerSettings = typeof DownloadCleanerSettings.Type
 
-export const downloadCleanerRead: Read<DownloadCleanerSettings> = {
+const downloadCleanerRead: Read<DownloadCleanerSettings> = {
   service: "cleanuparr",
   path: "/api/configuration/download_cleaner",
   schema: DownloadCleanerSettings
 }
+
+/**
+ * `GET /api/configuration/download_client`: where Cleanuparr reaches each of its download clients. Its
+ * answer holds their logins too: only the address is decoded, the rest goes no further.
+ */
+const ClientAddresses = Schema.Struct({
+  clients: Schema.Array(Schema.Struct({
+    id: Schema.String,
+    host: Schema.optional(Schema.NullOr(Schema.String)),
+    urlBase: Schema.optional(Schema.NullOr(Schema.String))
+  }))
+})
+const clientAddressesRead: Read<typeof ClientAddresses.Type> = {
+  service: "cleanuparr",
+  path: "/api/configuration/download_client",
+  schema: ClientAddresses
+}
+
+/** Where Cleanuparr reaches a client, as Quai Home's own addresses are written (`plainAddress`). */
+const addressOf = ({ host, urlBase }: (typeof ClientAddresses.Type)["clients"][number]) => {
+  const base = (urlBase ?? "").replace(/^\/+|\/+$/g, "")
+  return host ? plainAddress(base === "" ? host : `${host.replace(/\/+$/, "")}/${base}`) : undefined
+}
+
+/** The download cleaner's settings, with the address of each client's by its id when they were needed. */
+export interface Cleaning extends DownloadCleanerSettings {
+  readonly addresses?: ReadonlyMap<string, string>
+}
+
+/** A download client as the download cleaner's are matched with it. */
+export type CleanedClient = Pick<ClientInstance, "service" | "address" | "alone">
 
 /** `JobInfo`: when the download cleaner runs next. */
 export const downloadCleanerJobRead: Read<{ readonly nextRunTime?: string | null | undefined }> = {
@@ -502,11 +536,49 @@ export const seedingRuleOf = (rules: ReadonlyArray<SeedingRule>, torrent: Seedin
 /** A client counts seeding time, and the ratio grows, only while the torrent seeds. */
 const isStopped = (torrent: SeedingTorrent) => /^(paused|stopped)/i.test(torrent.state)
 
-/** A download client of the home in the download cleaner's settings, as Cleanuparr names its type. */
-const cleanedClient = (settings: DownloadCleanerSettings, client: DownloadClientService) =>
-  settings.clients.find((candidate) =>
-    candidate.downloadClientEnabled && sameId(candidate.downloadClientTypeName, journalSourceNames[client])
+/** The download cleaner's clients of this service, enabled, as Cleanuparr names its type. */
+const ofService = (settings: DownloadCleanerSettings, service: DownloadClientService) =>
+  settings.clients.filter((candidate) =>
+    candidate.downloadClientEnabled && sameId(candidate.downloadClientTypeName, journalSourceNames[service])
   )
+
+/** Its service alone doesn't say which of the download cleaner's clients it is: the home or Cleanuparr has several. */
+const needsAddress = (settings: DownloadCleanerSettings, client: CleanedClient) => {
+  const candidates = ofService(settings, client.service).length
+  return candidates > 1 || (candidates === 1 && !client.alone)
+}
+
+/**
+ * A download client of the home in the download cleaner's settings: the only one of its service on
+ * both sides, else the one Cleanuparr reaches at the same address. None when no address is the same: its
+ * rules may be another's.
+ */
+const cleanedClient = (settings: Cleaning, client: CleanedClient) => {
+  const candidates = ofService(settings, client.service)
+  if (!needsAddress(settings, client)) return candidates[0]
+  if (client.address === undefined) return undefined
+  return candidates.find((candidate) =>
+    candidate.downloadClientId !== undefined &&
+    settings.addresses?.get(candidate.downloadClientId) === client.address
+  )
+}
+
+/** The download cleaner's settings, and its clients' addresses when these need them; none when Cleanuparr didn't answer. */
+export const readCleaning = (
+  reads: Pick<HomeReads["Service"], "read">,
+  clients: ReadonlyArray<CleanedClient>
+): Effect.Effect<Option.Option<Cleaning>, HomeOffline> =>
+  Effect.gen(function*() {
+    const settings = yield* reads.read(downloadCleanerRead)
+    if (Option.isNone(settings) || !clients.some((client) => needsAddress(settings.value, client))) return settings
+    return Option.map(yield* reads.read(clientAddressesRead), (read) => ({
+      ...settings.value,
+      addresses: new Map(read.clients.flatMap((client): ReadonlyArray<[string, string]> => {
+        const address = addressOf(client)
+        return address === undefined ? [] : [[client.id, address]]
+      }))
+    }))
+  })
 
 /**
  * The download cleaner leaves alone what its ignored list names: a hash, a category or, in
@@ -561,8 +633,8 @@ const takesAtOnce = (rule: SeedingRule) => rule.maxSeedTime === 0 || (rule.maxRa
  */
 export const seedCleanups = <T extends SeedingTorrent>(input: {
   /** The download client the torrents are in: Cleanuparr's rules are read for it. */
-  readonly client: DownloadClientService
-  readonly settings: DownloadCleanerSettings
+  readonly client: CleanedClient
+  readonly settings: Cleaning
   readonly torrents: ReadonlyArray<T>
   /** Epoch milliseconds of the download cleaner's next run, when scheduled. */
   readonly nextRunAt: number | undefined
@@ -576,7 +648,7 @@ export const seedCleanups = <T extends SeedingTorrent>(input: {
     input.nextRunAt !== undefined && at <= input.nextRunAt ? input.nextRunAt : Math.max(at, input.now)
   return input.torrents.flatMap((torrent): ReadonlyArray<SeedCleanup<T>> => {
     if (torrent.progress < 1 || torrent.state === pausedByHand) return []
-    if (isIgnoredByDownloadCleaner(ignored, torrent, input.client)) return []
+    if (isIgnoredByDownloadCleaner(ignored, torrent, input.client.service)) return []
     const rule = cleaningRule(client.seedingRules, torrent)
     if (rule === undefined) return []
     const { byRatio, ratioReached, due } = limitsDue(rule, torrent, input.now)
@@ -596,8 +668,8 @@ export const seedCleanups = <T extends SeedingTorrent>(input: {
 
 /** The category Cleanuparr gives torrents no hardlink holds, when it does: their files aren't in the library. */
 export const unlinkedCategory = (
-  settings: DownloadCleanerSettings,
-  client: DownloadClientService
+  settings: Cleaning,
+  client: CleanedClient
 ): string | undefined => {
   const config = cleanedClient(settings, client)?.unlinkedConfig
   return config?.enabled === true ? config.targetCategory : undefined
@@ -609,14 +681,14 @@ export const unlinkedCategory = (
  * every seeding rule that covers it deletes with the source files (which rule took it isn't said).
  */
 export const cleanedAlone = (
-  settings: DownloadCleanerSettings,
-  clients: ReadonlyArray<DownloadClientService>,
+  settings: Cleaning,
+  clients: ReadonlyArray<CleanedClient>,
   category: string | null | undefined
 ): boolean => {
   if (!category) return false
-  return clients.some((service) => {
-    const client = cleanedClient(settings, service)
-    if (client === undefined || !sameId(unlinkedCategory(settings, service) ?? "", category)) return false
+  return clients.some((cleaned) => {
+    const client = cleanedClient(settings, cleaned)
+    if (client === undefined || !sameId(unlinkedCategory(settings, cleaned) ?? "", category)) return false
     const rules = client.seedingRules.filter((rule) => rule.categories.some((covered) => sameId(covered, category)))
     return rules.length > 0 && rules.every((rule) => rule.action === "Delete" && rule.deleteSourceFiles)
   })
@@ -801,8 +873,8 @@ export const cleanuparr = Effect.gen(function*() {
    */
   const spaceBackOf = (events: ReadonlyArray<CleanedEvent>, context: WatchContext) =>
     Effect.gen(function*() {
-      const settings = yield* reads.read(downloadCleanerRead).pipe(Effect.orElseSucceed(() => Option.none()))
-      const clients = seedingClientsOf(context.services).map((client) => client.service)
+      const clients = spaceClientsOf(context)
+      const settings = yield* readCleaning(reads, clients).pipe(Effect.orElseSucceed(() => Option.none()))
       const seeds = events.flatMap((event) =>
         event.itemHash
           ? [{

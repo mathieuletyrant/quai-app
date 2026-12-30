@@ -1,17 +1,20 @@
 import { describe, expect, it } from "@effect/vitest"
-import { inLanguage } from "@quai/api"
+import { inLanguage, type InstanceId } from "@quai/api"
 import { delugeClient } from "@quai/domain/integrations/deluge.ts"
 import { type ListedTorrent, pausedByHand, torrentStateOf } from "@quai/domain/integrations/downloadClient.ts"
 import {
   canRemove,
+  downloadClientConnection,
   downloadClientIntegrations,
   downloadClients,
   downloadClientsOf,
   downloadProgress,
   makeConnectionState,
   makePresence,
+  makeTakenOut,
   removedDetail,
   seedingClientsOf,
+  type TakenOut,
   torrentsWatchId
 } from "@quai/domain/integrations/downloadClients.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -20,34 +23,37 @@ import { torrentOf, torrentsOf, transfersOf } from "@quai/domain/services/Transf
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixture, fixtureText } from "../fixtures.ts"
-import { activity, ctx, dune } from "./clients.ts"
+import { activity, alone, ctx, dune } from "./clients.ts"
 
 describe("the home's download clients", () => {
   it("every one Quai Home reaches, in the order Quai names them; none without", () => {
-    expect(downloadClientsOf(["radarr", "transmission"])).toEqual([downloadClients.transmission])
-    expect(downloadClientsOf(["rtorrent", "deluge", "qbittorrent"])).toEqual([
-      downloadClients.qbittorrent,
-      downloadClients.deluge,
-      downloadClients.rtorrent
+    expect(downloadClientsOf({ services: ["radarr", "transmission"] })).toEqual([alone(downloadClients.transmission)])
+    expect(downloadClientsOf({ services: ["rtorrent", "deluge", "qbittorrent"] })).toEqual([
+      alone(downloadClients.qbittorrent),
+      alone(downloadClients.deluge),
+      alone(downloadClients.rtorrent)
     ])
-    expect(downloadClientsOf(["radarr", "sonarr"])).toEqual([])
+    expect(downloadClientsOf({ services: ["radarr", "sonarr"] })).toEqual([])
   })
 
   it("those Free up space removes from: not rTorrent, which deletes no file", () => {
     expect(
-      seedingClientsOf(["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd"]).filter(canRemove).map((
-        client
-      ) => client.service)
+      seedingClientsOf({ services: ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd"] }).filter(canRemove)
+        .map((
+          client
+        ) => client.service)
     ).toEqual(["qbittorrent", "transmission", "deluge"])
   })
 
   it("those whose finished torrents are read: the ones that seed, not SABnzbd", () => {
-    expect(downloadClientsOf(["sabnzbd", "qbittorrent"]).map((client) => client.service)).toEqual([
+    expect(downloadClientsOf({ services: ["sabnzbd", "qbittorrent"] }).map((client) => client.service)).toEqual([
       "qbittorrent",
       "sabnzbd"
     ])
-    expect(seedingClientsOf(["sabnzbd", "qbittorrent"]).map((client) => client.service)).toEqual(["qbittorrent"])
-    expect(seedingClientsOf(["sabnzbd"])).toEqual([])
+    expect(seedingClientsOf({ services: ["sabnzbd", "qbittorrent"] }).map((client) => client.service)).toEqual([
+      "qbittorrent"
+    ])
+    expect(seedingClientsOf({ services: ["sabnzbd"] })).toEqual([])
   })
 })
 
@@ -64,7 +70,7 @@ describe("a download, looked for in every client", () => {
     const presence = makePresence()
     const context = ctx(running.map(activity), services)
     const watcherOf = (client: typeof transmissionClient | typeof delugeClient) => {
-      const watcher = downloadProgress(client, presence).watcher!
+      const watcher = downloadProgress(client.service, presence).watcher!
       const [watch] = watcher.watches(ctx(running.map(activity), [client.service]))
       return {
         read: (body: string, status = 200) =>
@@ -121,10 +127,10 @@ describe("a download, looked for in every client", () => {
       const presence = makePresence()
       presence.answered(torrentsWatchId("deluge"), [dune], [], 0)
       presence.answered(torrentsWatchId("transmission"), [dune, gone], [], 0)
-      const clients = downloadClientsOf(both)
+      const clients = downloadClientsOf({ services: both })
       expect([presence.inNone(dune, clients, 0), presence.inNone(gone, clients, 0)]).toEqual([true, false])
       // A client no longer reached isn't waited for.
-      expect(presence.inNone(gone, downloadClientsOf(["transmission"]), 0)).toBe(true)
+      expect(presence.inNone(gone, downloadClientsOf({ services: ["transmission"] }), 0)).toBe(true)
       yield* Effect.void
     }))
 
@@ -146,10 +152,98 @@ describe("a download, looked for in every client", () => {
     }))
 })
 
+describe("a download, looked for in every instance of a client", () => {
+  const gone = "deadbeef".repeat(5)
+  const two: WatchContext["services"] = ["qbittorrent", "qbittorrent-2"]
+  const home = (services = two, takenOut?: TakenOut) => {
+    const context = ctx([activity(gone)], services)
+    const watcher = downloadProgress("qbittorrent", makePresence(), takenOut).watcher!
+    const watches = watcher.watches(context)
+    return {
+      watches,
+      read: (id: InstanceId, torrents: ReadonlyArray<object> = []) =>
+        Effect.map(
+          watcher.read({
+            watch: watches.find((watch) => watch.id === torrentsWatchId(id))!,
+            status: 200,
+            body: JSON.stringify(torrents)
+          }, context),
+          (events) => events.map((event) => event.type)
+        ),
+      failed: (id: InstanceId) =>
+        watcher.failed!(watches.find((watch) => watch.id === torrentsWatchId(id))!, "unreachable", context),
+      tick: Effect.map(watcher.tick!(context), (events) => events.map((event) => event.type))
+    }
+  }
+
+  it.effect("each instance is asked at its own; the one that has it says its progress", () =>
+    Effect.gen(function*() {
+      const { read, watches } = home()
+      expect(watches.map((watch) => [watch.id, watch.service])).toEqual([
+        ["qbittorrent:torrents", "qbittorrent"],
+        ["qbittorrent-2:torrents", "qbittorrent-2"]
+      ])
+      yield* TestClock.adjust("5 minutes")
+      const having = { hash: gone, progress: 0.5, dlspeed: 1, eta: 10, state: "downloading" }
+      expect(yield* read("qbittorrent-2", [having])).toEqual(["download.progress"])
+      expect(yield* read("qbittorrent")).toEqual([])
+    }))
+
+  it.effect("removed once neither has it, each having answered; not while one is silent", () =>
+    Effect.gen(function*() {
+      const { failed, read } = home()
+      yield* TestClock.adjust("5 minutes")
+      expect(yield* read("qbittorrent")).toEqual([])
+      expect(yield* read("qbittorrent-2")).toEqual(["download.removed"])
+      yield* failed("qbittorrent-2")
+      expect(yield* read("qbittorrent")).toEqual([])
+    }))
+
+  it.effect("never because an instance was taken out of Quai: it may still have it", () =>
+    Effect.gen(function*() {
+      const kept = new Map<string, unknown>()
+      const documents = {
+        get: (key: string) => Effect.sync(() => Option.fromUndefinedOr(kept.get(key))),
+        put: (key: string, value: unknown) => Effect.sync(() => void kept.set(key, value))
+      }
+      yield* home(two, makeTakenOut(documents)).tick
+      yield* TestClock.adjust("5 minutes")
+      // Quai Home restarted without the second in its variables: what it was reached with is remembered.
+      const after = home(["qbittorrent"], makeTakenOut(documents))
+      expect(yield* after.read("qbittorrent")).toEqual([])
+      yield* TestClock.adjust("5 minutes")
+      expect(yield* after.tick).toEqual([])
+      // A home no instance ever left: gone is gone.
+      const other = home(["qbittorrent"], makeTakenOut({ ...documents, get: () => Effect.succeed(Option.none()) }))
+      expect(yield* other.read("qbittorrent")).toEqual(["download.removed"])
+    }))
+
+  it.effect("each instance's connection is its own alert, under its name", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* downloadClientConnection("qbittorrent")).alertWatcher!
+      const context = { ...ctx([], two), instances: { "qbittorrent-2": { name: "Seedbox" } } }
+      const watches = watcher.watches(context)
+      expect(watches.map((watch) => [watch.id, watch.service])).toEqual([
+        ["qbittorrent:connection", "qbittorrent"],
+        ["qbittorrent-2:connection", "qbittorrent-2"]
+      ])
+      const read = (index: number, status: string) =>
+        watcher.read(
+          { watch: watches[index]!, status: 200, body: JSON.stringify({ connection_status: status }) },
+          context
+        )
+      yield* read(0, "connected")
+      const [going] = yield* read(1, "firewalled")
+      expect(going?.raised.map((alert) => [alert.source, alert.instance, inLanguage(alert.title, "en")])).toEqual([
+        ["qbittorrent", { id: "qbittorrent-2", name: "Seedbox" }, "Seedbox isn't connectable"]
+      ])
+    }))
+})
+
 describe("a download client's words, in French", () => {
   it("removed from the client; not connectable in a word of its own, its reason after it; no longer answering", () => {
     expect(inLanguage(removedDetail, "fr")).toBe("Retiré du client de téléchargement")
-    const state = makeConnectionState(delugeClient)
+    const state = makeConnectionState(alone(delugeClient))
     const french = (text: string | undefined) => inLanguage(text ?? "", "fr")
     const [going] = state.observe("dht only", 1000, "Gluetun forwards no port.")[0]?.raised ?? []
     expect([going?.title, going?.detail, going?.over]).toEqual([
@@ -172,22 +266,24 @@ describe("the Transfers tile, with several download clients", () => {
 
   it("their speeds together; one that didn't answer is named, and counts for nothing", () => {
     expect(transfersOf([
-      [downloadClients.qbittorrent, transfer(10_000_000, 1_000_000)],
-      [downloadClients.deluge, transfer(2_400_000, 2_000)],
-      [downloadClients.rtorrent, Option.none()]
+      [alone(downloadClients.qbittorrent), transfer(10_000_000, 1_000_000)],
+      [alone(downloadClients.deluge), transfer(2_400_000, 2_000)],
+      [alone(downloadClients.rtorrent), Option.none()]
     ])).toEqual({ speeds: { down: 12_400_000, up: 1_002_000 }, notAnswering: ["rtorrent"] })
   })
 
   it("one client: its own; idle: zeros; none answered: no speeds; no client: nothing", () => {
-    expect(transfersOf([[downloadClients.transmission, transfer(12_400_000, 3000)]])).toEqual({
+    expect(transfersOf([[alone(downloadClients.transmission), transfer(12_400_000, 3000)]])).toEqual({
       speeds: { down: 12_400_000, up: 3000 },
       notAnswering: []
     })
-    expect(transfersOf([[downloadClients.qbittorrent, transfer(0, 0)]])).toEqual({
+    expect(transfersOf([[alone(downloadClients.qbittorrent), transfer(0, 0)]])).toEqual({
       speeds: { down: 0, up: 0 },
       notAnswering: []
     })
-    expect(transfersOf([[downloadClients.qbittorrent, Option.none()], [downloadClients.deluge, Option.none()]]))
+    expect(
+      transfersOf([[alone(downloadClients.qbittorrent), Option.none()], [alone(downloadClients.deluge), Option.none()]])
+    )
       .toEqual({ notAnswering: ["qbittorrent", "deluge"] })
     expect(transfersOf([])).toEqual({ notAnswering: [] })
   })
@@ -226,7 +322,7 @@ describe("Transfers' torrents", () => {
   })
 
   it("a torrent as the app lists it: its hash in small letters, its tracker's host, its time left", () => {
-    expect(torrentOf(downloadClients.qbittorrent, listed())).toEqual({
+    expect(torrentOf(alone(downloadClients.qbittorrent), listed())).toEqual({
       hash: "abcdef",
       name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
       client: "qbittorrent",
@@ -242,19 +338,19 @@ describe("Transfers' torrents", () => {
       removable: true
     })
     // rTorrent deletes no file: its torrents can't be removed.
-    expect(torrentOf(downloadClients.rtorrent, listed()).removable).toBe(false)
+    expect(torrentOf(alone(downloadClients.rtorrent), listed()).removable).toBe(false)
   })
 
   it("no time left once it seeds, while paused, or when the client can't tell; no tracker when none works; no date when none is said", () => {
-    const of = (change: Partial<ListedTorrent>) => torrentOf(downloadClients.deluge, listed(change))
+    const of = (change: Partial<ListedTorrent>) => torrentOf(alone(downloadClients.deluge), listed(change))
     expect(of({ progress: 1, state: "seeding", eta: 0 })).not.toHaveProperty("remainingSeconds")
     expect(of({ state: "paused" })).not.toHaveProperty("remainingSeconds")
     expect(of({ eta: 8_640_000 })).not.toHaveProperty("remainingSeconds")
     expect(of({ eta: -1 })).not.toHaveProperty("remainingSeconds")
     expect(of({ tracker: "" })).not.toHaveProperty("tracker")
     const { added_on: _, tracker: __, ...bare } = listed()
-    expect(torrentOf(downloadClients.deluge, bare)).not.toHaveProperty("addedAt")
-    expect(torrentOf(downloadClients.deluge, bare)).not.toHaveProperty("tracker")
+    expect(torrentOf(alone(downloadClients.deluge), bare)).not.toHaveProperty("addedAt")
+    expect(torrentOf(alone(downloadClients.deluge), bare)).not.toHaveProperty("tracker")
     // A progress past its ends (a client's rounding) stays within them.
     expect(of({ progress: 1.0001 }).progress).toBe(1)
     expect(of({ progress: -0.1 }).progress).toBe(0)
@@ -262,9 +358,9 @@ describe("Transfers' torrents", () => {
 
   it("several clients: their torrents one after the other; one that didn't answer is named", () => {
     const read = torrentsOf([
-      [downloadClients.qbittorrent, Option.some([listed({ hash: "a" }), listed({ hash: "b" })])],
-      [downloadClients.transmission, Option.none()],
-      [downloadClients.deluge, Option.some([listed({ hash: "c" })])]
+      [alone(downloadClients.qbittorrent), Option.some([listed({ hash: "a" }), listed({ hash: "b" })])],
+      [alone(downloadClients.transmission), Option.none()],
+      [alone(downloadClients.deluge), Option.some([listed({ hash: "c" })])]
     ])
     expect(read.torrents.map((torrent) => [torrent.client, torrent.hash])).toEqual([
       ["qbittorrent", "a"],
@@ -275,8 +371,14 @@ describe("Transfers' torrents", () => {
   })
 
   it("a client with none: nothing listed; none answering: all named; no client: nothing", () => {
-    expect(torrentsOf([[downloadClients.qbittorrent, Option.some([])]])).toEqual({ torrents: [], unavailable: [] })
-    expect(torrentsOf([[downloadClients.rtorrent, Option.none()]])).toEqual({ torrents: [], unavailable: ["rtorrent"] })
+    expect(torrentsOf([[alone(downloadClients.qbittorrent), Option.some([])]])).toEqual({
+      torrents: [],
+      unavailable: []
+    })
+    expect(torrentsOf([[alone(downloadClients.rtorrent), Option.none()]])).toEqual({
+      torrents: [],
+      unavailable: ["rtorrent"]
+    })
     expect(torrentsOf([])).toEqual({ torrents: [], unavailable: [] })
   })
 })

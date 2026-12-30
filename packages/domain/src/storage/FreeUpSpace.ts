@@ -1,6 +1,7 @@
 import {
   FreeUpSpaceFailed,
   type HomeOffline,
+  type InstanceId,
   say,
   sayCount,
   SeedingClientService,
@@ -15,7 +16,7 @@ import { sizeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
-import { canRemove, type FreeingClient, type SeedingClient, seedingClientsOf } from "../integrations/downloadClients.ts"
+import { canRemove, type FreeingClient, type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -66,10 +67,10 @@ const asAsked = ({ checkedAt, unavailableSince, ...list }: SeedingOnlyList, aske
   ...(asked.since && unavailableSince !== undefined ? { unavailableSince } : {})
 })
 
-/** The list as last worked out, and whether a download client was reached for it. */
+/** The list as last worked out, and the download clients reached for it: none, when none can remove with the files. */
 export interface SeedingOnlyWorkedOut {
   readonly list: SeedingOnlyList
-  readonly reached: boolean
+  readonly clients: ReadonlyArray<InstanceId>
 }
 
 /**
@@ -84,14 +85,19 @@ export const carryOverSeedingOnly = (
   at: { readonly startedAt: number; readonly why: WorkingOut }
 ): SeedingOnlyWorkedOut => {
   const { startedAt, why } = at
-  if (next.list.unavailable.length === 0 || !next.reached) return next
+  if (next.list.unavailable.length === 0 || next.clients.length === 0) return next
   const sinceBefore = new Map((before?.list.unavailableSince ?? []).map((entry) => [entry.service, entry.since]))
   const unavailableSince = next.list.unavailable.map((service) => ({
     service,
     since: sinceBefore.get(service) ?? Math.floor(startedAt / 1000)
   }))
-  const kept = before?.reached === true && next.list.items.length === 0 && why !== "change" ? before.list : next.list
-  return { reached: true, list: { ...next.list, items: kept.items, sizeBytes: kept.sizeBytes, unavailableSince } }
+  const kept = before !== undefined && before.clients.length > 0 && next.list.items.length === 0 && why !== "change"
+    ? before.list
+    : next.list
+  return {
+    clients: next.clients,
+    list: { ...next.list, items: kept.items, sizeBytes: kept.sizeBytes, unavailableSince }
+  }
 }
 
 /**
@@ -148,7 +154,7 @@ const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | nu
  * files only torrents hold: without the downloads mounted, nothing is listed. The list is a
  * worked-out list, worked out with its posters when read and kept 15 minutes: each title's lookup
  * takes seconds. It is worked out again on a pull, after a removal, and once a download client is reached or
- * no longer; a removal reads it anew first. Every download client reached is read, since torrents of
+ * no longer, or its files are said to be on another server; a removal reads it anew first. Every download client reached is read, since torrents of
  * two clients may seed the same files; a title is listed only when every torrent on its files is in
  * a client that removes with the files (`FreeingClient`): not rTorrent's.
  */
@@ -211,8 +217,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const workOut = (asked: { readonly posters: boolean }) =>
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
-        const reached = yield* reads.services
-        const clients = seedingClientsOf(reached)
+        const home = yield* reads.home
+        const reached = home.services
+        const clients = spaceClientsOf(home)
         const none = { ...nothing([]), checkedAt: now, owners: noOwner }
         if (!clients.some(canRemove)) return none
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
@@ -244,6 +251,12 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         }
       })
 
+    /** The clients the list is told by; none when none of them can remove with the files. */
+    const clientsNow = Effect.map(reads.home, (home) => {
+      const clients = spaceClientsOf(home)
+      return clients.some(canRemove) ? clients.map((client) => client.id) : []
+    })
+
     /** The list worked out with its posters, kept to serve (GLOSSARY: worked-out list). */
     const kept = yield* workedOutList<SeedingOnlyWorkedOut, HomeOffline, never>({
       name: "seeding only",
@@ -252,23 +265,23 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       changed: reads.writtenSoFar(["radarr", "sonarr", ...SeedingClientService.literals]),
       workOut: (why, before, startedAt) =>
         Effect.gen(function*() {
-          const reached = seedingClientsOf(yield* reads.services).some(canRemove)
+          const clients = yield* clientsNow
           const { owners: _, ...list } = yield* workOut({ posters: true })
-          return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })
+          return carryOverSeedingOnly(before?.value, { list, clients }, { startedAt, why })
         })
     })
     const list = (asked: Asked & { readonly now: boolean }) =>
       Effect.gen(function*() {
-        const reached = seedingClientsOf(yield* reads.services).some(canRemove)
+        const clients = yield* clientsNow
         const last = (yield* kept.latest({ pull: asked.now })).value
         // A download client reached since, or no longer: the list kept can't say.
-        const served = last.reached === reached ? last : yield* kept.workOut("change")
+        const served = last.clients.join() === clients.join() ? last : yield* kept.workOut("change")
         return asAsked(served.list, asked)
       })
     const remove = (ids: ReadonlyArray<string>) =>
       kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
-        if (!seedingClientsOf(yield* reads.services).some(canRemove)) {
+        if ((yield* clientsNow).length === 0) {
           return yield* Effect.fail(
             new FreeUpSpaceFailed({
               message: say("freeUpSpace.noClientReached")

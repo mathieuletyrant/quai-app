@@ -1,3 +1,4 @@
+import { Array as Arr } from "effect"
 import { type Planned, plannedFixId, plannedTitleKey } from "../fixes/PlannedDeletion.ts"
 import { type LibraryImports, seasonOfRelease } from "../integrations/arr.ts"
 import type { SeedCleanup } from "../integrations/cleanuparr.ts"
@@ -154,22 +155,32 @@ const byId = <A extends { readonly id: number }>(list: ReadonlyArray<A>): Readon
   return found
 }
 
-/** The torrents as space back takes them, with what the download cleaner plans for each. */
+/** When a torrent's files go with a cleanup: never (Infinity) when they stay, or without a sure date. */
+const filesGoAt = ({ at, freesFiles, timing }: SeedCleanup) =>
+  freesFiles && timing !== "from" && at !== undefined ? at : Infinity
+
+/**
+ * The torrents as space back takes them, with what the download cleaner plans for each. One that
+ * several clients have is one torrent, cleaned once the last of them is: its files stay as long as one
+ * client has no cleanup planned.
+ */
 export const torrentInputs = (
   torrents: ReadonlyArray<FinishedTorrent>,
   cleanups: ReadonlyArray<SeedCleanup>
 ): ReadonlyArray<TorrentInput> => {
-  const cleanupOf = new Map(cleanups.map((cleanup) => [cleanup.torrent.hash.toLowerCase(), cleanup]))
-  return torrents.map((torrent) => {
-    const cleanup = cleanupOf.get(torrent.hash.toLowerCase())
+  const cleanupsOf = Arr.groupBy(cleanups, (cleanup) => cleanup.torrent.hash.toLowerCase())
+  return Object.entries(Arr.groupBy(torrents, (torrent) => torrent.hash.toLowerCase())).map(([hash, held]) => {
+    const torrent = held[0]
+    const planned = cleanupsOf[hash] ?? []
+    const last = planned.length < held.length
+      ? undefined
+      : planned.reduce((one, other) => filesGoAt(other) > filesGoAt(one) ? other : one)
     return {
       hash: torrent.hash,
       name: torrent.name,
       size: torrent.size,
       category: torrent.category,
-      cleanup: cleanup === undefined
-        ? undefined
-        : { at: cleanup.at, timing: cleanup.timing, freesFiles: cleanup.freesFiles }
+      cleanup: last === undefined ? undefined : { at: last.at, timing: last.timing, freesFiles: last.freesFiles }
     }
   })
 }

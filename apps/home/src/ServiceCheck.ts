@@ -1,4 +1,12 @@
-import { type HomeProtocol, journalSourceNames, say, type ServiceCheck, takesLogin } from "@quai/api"
+import {
+  type HomeProtocol,
+  type InstanceId,
+  journalSourceNames,
+  say,
+  type ServiceCheck,
+  serviceOf,
+  takesLogin
+} from "@quai/api"
 import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
@@ -100,8 +108,12 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
 }
 
 /** What an answer means: reached (with its version when it says one), the key refused, or another failure. */
-export const verdict = (service: HomeProtocol.HomeService, status: number, body: string): ServiceCheck => {
-  const name = journalSourceNames[service]
+export const verdict = (
+  service: HomeProtocol.HomeService,
+  status: number,
+  body: string,
+  name = journalSourceNames[service]
+): ServiceCheck => {
   if (status === 401 || status === 403) {
     const message = takesLogin(service)
       ? say("serviceCheck.loginRefused", { service: name, status })
@@ -157,32 +169,33 @@ export const withScope = (check: ServiceCheck, scope: ScopeCheck, status: number
     : check
 
 /** Reaches the service with its address and key as they are now. Never fails: what went wrong is the check's outcome. */
-export const checkService = (service: HomeProtocol.HomeService) =>
-  Effect.flatMap(reachService(service), (check) => {
-    const scopes = scopePaths[service] ?? []
+export const checkService = (id: InstanceId) =>
+  Effect.flatMap(reachService(id), (check) => {
+    const scopes = scopePaths[serviceOf(id)] ?? []
     if (scopes.length === 0 || check.outcome !== "ok") return Effect.succeed(check)
     return Effect.reduce(scopes, () => check, (checked: ServiceCheck, scope) =>
       Effect.gen(function*() {
         const auth = yield* ServiceAuth
-        const response = yield* auth.execute(service, HttpClientRequest.get(scope.path))
+        const response = yield* auth.execute(id, HttpClientRequest.get(scope.path))
         return withScope(checked, scope, response.status)
       }).pipe(Effect.timeout("10 seconds"), Effect.orElseSucceed(() => checked)))
   })
 
-const reachService = (service: HomeProtocol.HomeService) =>
+const reachService = (id: InstanceId) =>
   Effect.gen(function*() {
     const auth = yield* ServiceAuth
+    const service = serviceOf(id)
+    const name = yield* auth.nameOf(id)
     const check = checkPaths[service]
     const request = typeof check === "string"
       ? HttpClientRequest.get(check)
       : typeof check.body === "string"
       ? HttpClientRequest.bodyText(HttpClientRequest.post(check.path), check.body, "text/xml")
       : HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post(check.path), check.body)
-    return yield* auth.execute(service, request).pipe(
-      Effect.flatMap((response) => Effect.map(response.text, (body) => verdict(service, response.status, body))),
+    return yield* auth.execute(id, request).pipe(
+      Effect.flatMap((response) => Effect.map(response.text, (body) => verdict(service, response.status, body, name))),
       Effect.timeout("10 seconds"),
       Effect.catch((error): Effect.Effect<ServiceCheck> => {
-        const name = journalSourceNames[service]
         // Anything but a `ServiceError` is the request itself failing: no answer either.
         const why = error._tag === "ServiceError" ? error.why : "unreachable"
         return Effect.succeed(

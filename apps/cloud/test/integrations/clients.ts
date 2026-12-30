@@ -2,6 +2,8 @@ import { defaultAlertSettings } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import type { DownloadClient } from "@quai/domain/integrations/downloadClient.ts"
 import {
+  type ClientInstance,
+  downloadClientsOf,
   downloadProgress,
   finishedWatchId,
   makePresence,
@@ -10,6 +12,10 @@ import {
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { Effect } from "effect"
 import { download } from "../flows/helpers.ts"
+
+/** A download client as the home's only one: its first instance, under Quai's own name. */
+export const alone = <C extends DownloadClient>(client: C) =>
+  downloadClientsOf({ services: [client.service] })[0] as ClientInstance & C
 
 /** The two torrents every client's fixtures were recorded with. */
 export const dune = "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
@@ -45,7 +51,7 @@ export const followed = (
   presence = makePresence()
 ) => {
   const context = ctx(running.map(activity), services)
-  const watcher = downloadProgress(client, presence).watcher!
+  const watcher = downloadProgress(client.service, presence).watcher!
   const watches = watcher.watches(context)
   const read = (id: string) => (answer: string, status = 200) =>
     Effect.map(

@@ -288,7 +288,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
 
     /** Every download client's finished torrents; None without a client, or while one didn't answer. */
     const finished = Effect.gen(function*() {
-      const clients = seedingClientsOf(yield* reads.services)
+      const clients = seedingClientsOf(yield* reads.home)
       if (clients.length === 0) return Option.none()
       return allFinished(yield* finishedTorrents.read(clients))
     })
