@@ -1,4 +1,5 @@
 import type { DownloadedEpisodes, DownloadedTitle } from "@quai/api"
+import { hourOf } from "../home/Day.ts"
 import { type DeletedFiles, epochSeconds, type LibraryImports } from "../integrations/arr.ts"
 import * as LibraryId from "./LibraryId.ts"
 
@@ -10,8 +11,8 @@ import * as LibraryId from "./LibraryId.ts"
 /** How far back the files that arrived are read. */
 const lookbackMs = 30 * 24 * 3600_000
 
-/** Since when, on the hour: an answer is kept by its path, which holds that instant. */
-export const downloadedSince = (nowMs: number) => Math.floor((nowMs - lookbackMs) / 3600_000) * 3600_000
+/** Since when the files that arrived are read. */
+export const downloadedSince = (nowMs: number) => hourOf(nowMs - lookbackMs)
 
 /** A series' episodes that arrived at most this long before its last one came with it, a season's pack or an evening's. */
 export const togetherSeconds = 12 * 3600
@@ -45,11 +46,6 @@ const newlyArrived = (imports: LibraryImports, deleted: DeletedFiles): ReadonlyA
   })
 }
 
-const titleOf = ({ movieId, seriesId }: Import) => {
-  if (movieId !== undefined) return LibraryId.movie(movieId)
-  return seriesId === undefined ? undefined : LibraryId.series(seriesId)
-}
-
 /** The episodes that arrived with a series' last one: how many, and which when it is alone. */
 const episodesOf = (rows: ReadonlyArray<Import>): DownloadedEpisodes => {
   const byId = new Map(rows.map((row) => [row.episodeId, row.episode]))
@@ -62,15 +58,14 @@ const episodesOf = (rows: ReadonlyArray<Import>): DownloadedEpisodes => {
 
 /** The titles one service's history says arrived, each once, at its last file. */
 export const downloadedTitles = (imports: LibraryImports, deleted: DeletedFiles): ReadonlyArray<DownloadedTitle> => {
-  const byTitle = new Map<LibraryId.LibraryId, Array<{ readonly at: number; readonly row: Import }>>()
-  for (const row of newlyArrived(imports, deleted)) {
-    const id = titleOf(row)
-    const at = epochSeconds(row.date)
-    if (id === undefined || at === undefined) continue
-    const known = byTitle.get(id)
-    if (known === undefined) byTitle.set(id, [{ at, row }])
-    else known.push({ at, row })
-  }
+  const byTitle = Map.groupBy(
+    newlyArrived(imports, deleted).flatMap((row) => {
+      const id = LibraryId.ofHistory(row)
+      const at = epochSeconds(row.date)
+      return id === undefined || at === undefined ? [] : [{ id, at, row }]
+    }),
+    ({ id }) => id
+  )
   return [...byTitle].map(([id, arrivals]) => {
     const at = Math.max(...arrivals.map((arrival) => arrival.at))
     const together = arrivals.filter((arrival) => at - arrival.at <= togetherSeconds).map(({ row }) => row)

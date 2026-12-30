@@ -1,5 +1,5 @@
 import { Array as Arr } from "effect"
-import { type Planned, plannedFixId, plannedTitleKey } from "../fixes/PlannedDeletion.ts"
+import { type Planned, plannedFixId, plannedTitle } from "../fixes/PlannedDeletion.ts"
 import { type LibraryImports, seasonOfRelease } from "../integrations/arr.ts"
 import type { SeedCleanup } from "../integrations/DownloadCleaner.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
@@ -10,6 +10,7 @@ import { type ImportedTitles, importedTitles } from "../library/TorrentImports.t
 import { dueAt } from "./Rows.ts"
 import {
   covers,
+  filesGoAt,
   type ReleaseInput,
   type SharedFiles,
   type SpaceBackInput,
@@ -63,12 +64,8 @@ export const grabKey = (
     readonly seriesId?: number | undefined
     readonly sourceTitle?: string | undefined
   }
-): TitleKey | undefined => {
-  if (grab.movieId !== undefined) return LibraryId.movie(grab.movieId)
-  if (grab.seriesId === undefined) return undefined
-  const season = grab.sourceTitle === undefined ? undefined : seasonOfRelease(grab.sourceTitle)
-  return season === undefined ? LibraryId.series(grab.seriesId) : LibraryId.season(grab.seriesId, season)
-}
+): TitleKey | undefined =>
+  LibraryId.ofHistory(grab, grab.sourceTitle === undefined ? undefined : seasonOfRelease(grab.sourceTitle))
 
 /** Each torrent's hash (lowercase) to the title it was grabbed for. */
 const grabsByHash = (reads: GrabReads): ReadonlyMap<string, TitleKey> => {
@@ -85,11 +82,11 @@ const grabsByHash = (reads: GrabReads): ReadonlyMap<string, TitleKey> => {
  * A season only when the torrent surely holds no other: its whole series for a pack, even when
  * the library took (or kept) one season of it, since a set's space is the whole torrent's.
  */
-const tiedTo = (imported: ImportedTitles, grabbed: TitleKey | undefined): TitleKey | undefined => {
-  const titles = new Set([...imported.now].map(LibraryId.titleOf))
+const tiedTo = (importedTitle: ImportedTitles, grabbed: TitleKey | undefined): TitleKey | undefined => {
+  const titles = new Set([...importedTitle.now].map(LibraryId.titleOf))
   if (titles.size !== 1) return undefined
   const title = [...titles][0]!
-  const keys = [...imported.ever].filter((key) => LibraryId.titleOf(key) === title)
+  const keys = [...importedTitle.ever].filter((key) => LibraryId.titleOf(key) === title)
   return keys.length === 1 && grabbed !== title ? keys[0] : title
 }
 
@@ -111,11 +108,11 @@ export const titlesByHash = (
   const retied = new Set<string>()
   for (const hash of new Set([...grabs.keys(), ...imports.keys()])) {
     const grabbed = grabs.get(hash)
-    const imported = imports.get(hash)
-    const key = imported === undefined ? undefined : tiedTo(imported, grabbed)
+    const importedAs = imports.get(hash)
+    const key = importedAs === undefined ? undefined : tiedTo(importedAs, grabbed)
     if (key !== undefined && grabbed !== undefined && !covers(key, grabbed) && !covers(grabbed, key)) retied.add(hash)
     if (key !== undefined) titles.set(hash, key)
-    else maybe.set(hash, [...new Set([...(imported?.ever ?? []), ...(grabbed === undefined ? [] : [grabbed])])])
+    else maybe.set(hash, [...new Set([...(importedAs?.ever ?? []), ...(grabbed === undefined ? [] : [grabbed])])])
   }
   return { titles, maybe, retied }
 }
@@ -150,14 +147,10 @@ export const libraryHolds = (reads: Pick<SpaceReads, "movies" | "series">) => {
 
 /** A list by id, the first of each id, as `find` would. */
 const byId = <A extends { readonly id: number }>(list: ReadonlyArray<A>): ReadonlyMap<number, A> => {
-  const found = new Map<number, A>()
-  for (const item of list) if (!found.has(item.id)) found.set(item.id, item)
-  return found
+  const firstById = new Map<number, A>()
+  for (const item of list) if (!firstById.has(item.id)) firstById.set(item.id, item)
+  return firstById
 }
-
-/** When a torrent's files go with a cleanup: never (Infinity) when they stay, or without a sure date. */
-const filesGoAt = ({ at, freesFiles, timing }: SeedCleanup) =>
-  freesFiles && timing !== "from" && at !== undefined ? at : Infinity
 
 /**
  * The torrents as space back takes them, with what the download cleaner plans for each. One that
@@ -169,18 +162,20 @@ export const torrentInputs = (
   cleanups: ReadonlyArray<SeedCleanup>
 ): ReadonlyArray<TorrentInput> => {
   const cleanupsOf = Arr.groupBy(cleanups, (cleanup) => cleanup.torrent.hash.toLowerCase())
-  return Object.entries(Arr.groupBy(torrents, (torrent) => torrent.hash.toLowerCase())).map(([hash, held]) => {
-    const torrent = held[0]
-    const planned = cleanupsOf[hash] ?? []
-    const last = planned.length < held.length
+  return Object.entries(Arr.groupBy(torrents, (torrent) => torrent.hash.toLowerCase())).map(([hash, sameTorrent]) => {
+    const torrent = sameTorrent[0]
+    const torrentCleanups = cleanupsOf[hash] ?? []
+    const lastCleanup = torrentCleanups.length < sameTorrent.length
       ? undefined
-      : planned.reduce((one, other) => filesGoAt(other) > filesGoAt(one) ? other : one)
+      : torrentCleanups.reduce((one, other) => filesGoAt(other) > filesGoAt(one) ? other : one)
     return {
       hash: torrent.hash,
       name: torrent.name,
       size: torrent.size,
       category: torrent.category,
-      cleanup: last === undefined ? undefined : { at: last.at, timing: last.timing, freesFiles: last.freesFiles }
+      cleanup: lastCleanup === undefined
+        ? undefined
+        : { at: lastCleanup.at, timing: lastCleanup.timing, freesFiles: lastCleanup.freesFiles }
     }
   })
 }
@@ -193,7 +188,7 @@ export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
     deletions: reads.planned.map((planned) => ({
       id: plannedFixId(planned),
       title: planned.title,
-      key: plannedTitleKey(planned, sources),
+      key: plannedTitle(planned, sources)?.deletedWhole,
       at: dueAt(planned.deletesAt, reads.now) * 1000,
       sizeBytes: planned.sizeBytes
     })),

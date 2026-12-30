@@ -30,16 +30,16 @@ export const releaseRows = (
   /** The episodes, as one: "S01E07", "S01E07–E08". */
   readonly episode?: string
 }> => {
-  const rows = new Map<string, { readonly day: string; readonly releases: [DayRelease, ...Array<DayRelease>] }>()
-  for (const { release, day } of dated) {
-    const key = release.kind === "episode" ? `${release.libraryId}@${day}` : release.id
-    const row = rows.get(key)
-    if (row === undefined) rows.set(key, { day, releases: [release] })
-    else row.releases.push(release)
-  }
-  return [...rows.values()].map(({ day, releases }) => {
-    const episode = episodeRange(releases.flatMap((release) => release.episode === undefined ? [] : [release.episode]))
-    return { day, first: releases[0], ...(episode === undefined ? {} : { episode }) }
+  const rows = Map.groupBy(
+    dated,
+    ({ day, release }) => release.kind === "episode" ? `${release.libraryId}@${day}` : release.id
+  )
+  return [...rows.values()].map((sameRow) => {
+    const { day, release: first } = sameRow[0]!
+    const episode = episodeRange(
+      sameRow.flatMap(({ release }) => release.episode === undefined ? [] : [release.episode])
+    )
+    return { day, first, ...(episode === undefined ? {} : { episode }) }
   })
 }
 
@@ -76,16 +76,16 @@ export const dueAt = (atSeconds: number, now: number): number => Math.max(atSeco
 
 /**
  * What a deletion's or a removal's row opens: its title's page, when found, and To fix while it
- * shows the fix (`listed`: on its list, or let go). Of a kind the home doesn't watch, or ignored
+ * shows the fix (`listedFixIds`: on its list, or let go). Of a kind the home doesn't watch, or ignored
  * for now, it still happens, but To fix doesn't show it.
  */
-const opens = (found: Detected, listed: ReadonlySet<string>) => {
-  const libraryId = found.target.kind === "deletion" || found.target.kind === "removal"
-    ? found.target.libraryId
+const opens = (detectedFix: Detected, listedFixIds: ReadonlySet<string>) => {
+  const libraryId = detectedFix.target.kind === "deletion" || detectedFix.target.kind === "removal"
+    ? detectedFix.target.libraryId
     : undefined
   return {
     ...(libraryId === undefined ? {} : { libraryId }),
-    ...(listed.has(found.fix.id) ? { fixId: found.fix.id } : {})
+    ...(listedFixIds.has(detectedFix.fix.id) ? { fixId: detectedFix.fix.id } : {})
   }
 }
 
@@ -94,22 +94,22 @@ export const plannedDeletionItems = (
   detected: ReadonlyArray<Detected>,
   now: number,
   frees: ReadonlyMap<string, number>,
-  listed: ReadonlySet<string>
+  listedFixIds: ReadonlySet<string>
 ): ReadonlyArray<UpcomingItem> =>
-  detected.flatMap((found): ReadonlyArray<UpcomingItem> => {
-    if (found.fix.deletion === undefined || found.target.kind !== "deletion") return []
-    const freesBytes = frees.get(found.fix.id)
+  detected.flatMap((detectedFix): ReadonlyArray<UpcomingItem> => {
+    if (detectedFix.fix.deletion === undefined || detectedFix.target.kind !== "deletion") return []
+    const freesBytes = frees.get(detectedFix.fix.id)
     return [{
-      id: found.fix.id,
+      id: detectedFix.fix.id,
       kind: "plannedDeletion",
-      service: found.target.service,
-      title: found.fix.title,
-      ...(found.fix.posterUrl === undefined ? {} : { posterUrl: found.fix.posterUrl }),
-      at: dueAt(found.fix.deletion.deletesAt, now),
-      timed: found.fix.deletion.exact,
-      earliest: !found.fix.deletion.exact,
+      service: detectedFix.target.service,
+      title: detectedFix.fix.title,
+      ...(detectedFix.fix.posterUrl === undefined ? {} : { posterUrl: detectedFix.fix.posterUrl }),
+      at: dueAt(detectedFix.fix.deletion.deletesAt, now),
+      timed: detectedFix.fix.deletion.exact,
+      earliest: !detectedFix.fix.deletion.exact,
       ...(freesBytes === undefined ? {} : { freesBytes }),
-      ...opens(found, listed)
+      ...opens(detectedFix, listedFixIds)
     }]
   })
 
@@ -117,20 +117,20 @@ export const plannedDeletionItems = (
 export const stuckRemovalItems = (
   detected: ReadonlyArray<Detected>,
   now: number,
-  listed: ReadonlySet<string>
+  listedFixIds: ReadonlySet<string>
 ): ReadonlyArray<UpcomingItem> =>
-  detected.flatMap((found): ReadonlyArray<UpcomingItem> =>
-    found.fix.removal === undefined ? [] : [{
-      id: found.fix.id,
+  detected.flatMap((detectedFix): ReadonlyArray<UpcomingItem> =>
+    detectedFix.fix.removal === undefined ? [] : [{
+      id: detectedFix.fix.id,
       kind: "stuckRemoval",
       service: "cleanuparr",
-      title: found.fix.title,
-      ...(found.fix.posterUrl === undefined ? {} : { posterUrl: found.fix.posterUrl }),
+      title: detectedFix.fix.title,
+      ...(detectedFix.fix.posterUrl === undefined ? {} : { posterUrl: detectedFix.fix.posterUrl }),
       // A run Cleanuparr was due for already: the next one, soon.
-      at: dueAt(found.fix.removal.removesAt ?? 0, now),
-      timed: found.fix.removal.removesAt !== undefined && found.fix.removal.removesAt * 1000 >= now,
+      at: dueAt(detectedFix.fix.removal.removesAt ?? 0, now),
+      timed: detectedFix.fix.removal.removesAt !== undefined && detectedFix.fix.removal.removesAt * 1000 >= now,
       earliest: true,
-      ...opens(found, listed)
+      ...opens(detectedFix, listedFixIds)
     }]
   )
 
@@ -163,28 +163,24 @@ export const seedItems = (
     const hash = cleanup.torrent.hash.toLowerCase()
     return lastOf.get(hash) === cleanup ? frees.get(hash) ?? 0 : 0
   }
-  const weeks = new Map<string, Array<SeedCleanup>>()
-  for (const cleanup of cleanups) {
-    if (cleanup.atOnce) continue
-    const key = cleanup.at === undefined ? "ratio" : mondayOf(dayOf(cleanup.at, zone))
-    const week = weeks.get(key)
-    if (week === undefined) weeks.set(key, [cleanup])
-    else week.push(cleanup)
-  }
-  return [...weeks].map(([week, members]): UpcomingItem => {
-    const dates = members.flatMap((member) => member.at === undefined ? [] : [member.at])
-    const freed = members.reduce((sum, member) => sum + freedBy(member), 0)
+  const weeks = Map.groupBy(
+    cleanups.filter((cleanup) => !cleanup.atOnce),
+    (cleanup) => cleanup.at === undefined ? "ratio" : mondayOf(dayOf(cleanup.at, zone))
+  )
+  return [...weeks].map(([week, weekCleanups]): UpcomingItem => {
+    const dates = weekCleanups.flatMap((member) => member.at === undefined ? [] : [member.at])
+    const freed = weekCleanups.reduce((sum, member) => sum + freedBy(member), 0)
     return {
       id: `seed-${week}`,
       kind: "seedCleanup",
       service: "cleanuparr",
-      title: torrents(members.length),
+      title: torrents(weekCleanups.length),
       ...(dates.length === 0
         ? {}
         : { at: Math.floor(Math.min(...dates) / 1000), until: Math.floor(Math.max(...dates) / 1000) }),
       timed: false,
-      earliest: members.some((member) => member.timing === "from"),
-      count: members.length,
+      earliest: weekCleanups.some((member) => member.timing === "from"),
+      count: weekCleanups.length,
       ...(freed > 0 ? { freesBytes: freed } : {})
     }
   })

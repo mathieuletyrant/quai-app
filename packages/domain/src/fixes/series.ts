@@ -1,5 +1,6 @@
 import { type EpisodeChoice, FixFailed, InvalidFix, say, sayCount, type UnmonitoredSeason } from "@quai/api"
 import { Effect, Option, Result } from "effect"
+import { hourOf } from "../home/Day.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { type HomeReads, movingAnswerKeptMs, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import {
@@ -7,6 +8,7 @@ import {
   epochSeconds,
   fileOf,
   grabbedSince,
+  grabLookbackMs,
   isImportBlocked,
   knownYear,
   latestGrabs,
@@ -45,7 +47,6 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { grabsLookedBackFrom } from "./WorkedOut.ts"
 
 /** What a series' problem acts on: its blocked download, or a season's episodes without a source. */
 export type SeriesTarget =
@@ -154,9 +155,9 @@ export const episodesWithoutSource = (
       episode.hasFile === true || episode.monitored === false || episode.series === undefined || queued.has(episode.id)
     ) continue
     const aired = epochSeconds(episode.airDateUtc)
-    const added = epochSeconds(episode.series.added)
+    const addedAt = epochSeconds(episode.series.added)
     if (aired === undefined) continue
-    const since = added === undefined ? aired : Math.max(added, aired)
+    const since = addedAt === undefined ? aired : Math.max(addedAt, aired)
     if (!withoutSourceFor(since, nowMs)) continue
     if (grabbedSince(grabbed, episode.id, since)) continue
     const key = `${episode.seriesId}-${episode.seasonNumber}`
@@ -278,8 +279,8 @@ const readNotMonitored = (reads: HomeReads["Service"], shows: ReadonlyArray<Sona
       (show) => Effect.map(reads.read(episodesRead(show.id)), Option.map((episodes) => [show, episodes] as const)),
       { concurrency: 4 }
     ),
-    (found) =>
-      Option.map(Option.all(found), (pairs) => ({
+    (showsWithEpisodes) =>
+      Option.map(Option.all(showsWithEpisodes), (pairs) => ({
         shows: pairs.map(([show]) => show),
         episodesOf: new Map(pairs.map(([show, episodes]) => [show.id, episodes]))
       }))
@@ -306,10 +307,10 @@ export const monitorSeasons = (
       })
     )
   }
-  const chosen = [...new Set(seasons)].sort((left, right) => left - right)
+  const chosenSeasons = [...new Set(seasons)].sort((left, right) => left - right)
   return Result.succeed([
-    monitorSeasonsOf(target.seriesId, chosen),
-    ...chosen.map((seasonNumber) => searchSeason(target.seriesId, seasonNumber))
+    monitorSeasonsOf(target.seriesId, chosenSeasons),
+    ...chosenSeasons.map((seasonNumber) => searchSeason(target.seriesId, seasonNumber))
   ])
 }
 
@@ -328,12 +329,12 @@ export const episodeImportFiles = (
       })
     )
   }
-  const chosen = new Map(assignments.map((assignment) => [assignment.file, assignment.episodeIds]))
+  const chosenEpisodes = new Map(assignments.map((assignment) => [assignment.file, assignment.episodeIds]))
   const freeById = new Map(choices.map((episode) => [episode.id, episode]))
   const files: Array<ImportCommandFile> = []
   for (const row of rows) {
     const file = fileOf(row)
-    const picked = chosen.get(file)
+    const picked = chosenEpisodes.get(file)
     if (picked !== undefined) {
       const episodes = picked.map((episodeId) => freeById.get(episodeId))
       if (episodes.some((episode) => episode === undefined)) {
@@ -401,14 +402,14 @@ export const series: MediaFixes<SeriesTarget> = {
         reads.all({
           // What's missing moves as little as the grabs and the library.
           missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing, keptMs: slowAnswerKeptMs },
-          grabs: sonarrGrabsRead(grabsLookedBackFrom(nowMs)),
+          grabs: sonarrGrabsRead(hourOf(nowMs - grabLookbackMs)),
           series: sonarrSeriesRead
         })
       ], { concurrency: "unbounded" })
       // The rules need every read, the episodes of the series nothing downloads too.
-      const read = Option.all([queuePage, values.missing, values.grabs, values.series])
-      if (Option.isNone(read)) return Option.none()
-      const [queue, missing, grabs, shows] = read.value
+      const everyRead = Option.all([queuePage, values.missing, values.grabs, values.series])
+      if (Option.isNone(everyRead)) return Option.none()
+      const [queue, missing, grabs, shows] = everyRead.value
       const notMonitored = yield* readNotMonitored(reads, shows)
       return Option.map(notMonitored, ({ episodesOf, shows: candidates }) => [
         ...queue.records.filter(isImportBlocked).map(blockedEpisodes),

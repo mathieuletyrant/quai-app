@@ -1,5 +1,4 @@
 import type { Fix, FixService, UnavailableSince } from "@quai/api"
-import { grabLookbackMs } from "../integrations/arr.ts"
 import type { Detected } from "./Detected.ts"
 import type { Planned } from "./PlannedDeletion.ts"
 
@@ -9,12 +8,6 @@ import type { Planned } from "./PlannedDeletion.ts"
  * either can be; a pull and an action work it out at once.
  */
 export const workedOutEveryMs = 2 * 60_000
-
-/**
- * Since when To fix reads the grabs: `grabLookbackMs` back, on the hour. The grabs' path holds
- * that instant, and an answer is kept by its path: one moving each working out would never be.
- */
-export const grabsLookedBackFrom = (nowMs: number) => Math.floor((nowMs - grabLookbackMs) / 3600_000) * 3600_000
 
 /** One reading of the services by the To fix rules: what each found, or that it didn't answer. */
 export interface Detection {
@@ -64,15 +57,17 @@ export const byUrgency = (left: Detected, right: Detected) =>
  * no longer reached isn't read at all: what it gave goes.
  */
 export const carryOver = (before: WorkedOut | undefined, reading: Detection, startedAt: number): WorkedOut => {
-  const silent = new Set(reading.unavailable)
-  const found = new Set(reading.detected.map((entry) => entry.fix.id))
-  const kept = (before?.detected ?? []).filter((entry) => silent.has(entry.fix.service) && !found.has(entry.fix.id))
+  const silentServices = new Set(reading.unavailable)
+  const foundFixIds = new Set(reading.detected.map((entry) => entry.fix.id))
+  const keptFixes = (before?.detected ?? []).filter((entry) =>
+    silentServices.has(entry.fix.service) && !foundFixIds.has(entry.fix.id)
+  )
   const sinceBefore = new Map((before?.since ?? []).map((entry) => [entry.service, entry.at]))
   return {
-    detected: kept.length === 0 ? reading.detected : [...reading.detected, ...kept].sort(byUrgency),
+    detected: keptFixes.length === 0 ? reading.detected : [...reading.detected, ...keptFixes].sort(byUrgency),
     planned: [
       ...reading.planned,
-      ...(before?.planned ?? []).filter((planned) => silent.has(planned.service))
+      ...(before?.planned ?? []).filter((planned) => silentServices.has(planned.service))
     ].sort((left, right) => left.deletesAt - right.deletesAt),
     read: reading.read,
     unavailable: reading.unavailable,

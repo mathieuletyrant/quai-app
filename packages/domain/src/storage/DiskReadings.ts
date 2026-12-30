@@ -46,9 +46,7 @@ const disksPrefix = "storage/disks/"
 const diskKey = (id: string) => `${disksPrefix}${id}`
 const readingsPrefix = (id: string) => `storage/readings/${id}/`
 export const monthOf = (at: number) => new Date(at).toISOString().slice(0, 7)
-const readingsKey = (id: string, at: number) => `${readingsPrefix(id)}${monthOf(at)}`
 const marksPrefix = "storage/marks/"
-const marksKey = (at: number) => `${marksPrefix}${monthOf(at)}`
 
 const StoredDisk = Schema.Struct({
   id: Schema.String,
@@ -85,8 +83,8 @@ const decodeOr = <A>(schema: Schema.Codec<A, unknown>, fallback: A) => (value: O
 
 /** A month with this reading: none twice in the same hour, the first of the hour kept. */
 export const withReading = (month: Month, at: number, freeBytes: number): Month | null => {
-  const last = month.readings.at(-1)
-  if (last !== undefined && Math.floor(last[0] / hourMs) >= Math.floor(at / hourMs)) return null
+  const lastReading = month.readings.at(-1)
+  if (lastReading !== undefined && Math.floor(lastReading[0] / hourMs) >= Math.floor(at / hourMs)) return null
   return { readings: [...month.readings, [at, freeBytes]] }
 }
 
@@ -114,44 +112,29 @@ export interface Arrival {
   readonly episodes?: ReadonlyArray<{ readonly season: number }>
 }
 
-/** "Severance S02" when every episode is of one season, the series alone otherwise. */
-const seriesTitle = (title: string, seasons: ReadonlyArray<number>) =>
-  seasons.length === 1 ? `${title} S${seasons[0]!.toString().padStart(2, "0")}` : title
-
-/** "Imported", "8 episodes imported": the size is the mark's `bytes`, shown beside it. */
-const arrivedDetail = (episodes: number | undefined) =>
-  episodes === undefined
-    ? say("diskReadings.imported")
-    : sayCount("diskReadings.episodesImported", episodes)
-
 /** An import as the day's mark of its title: the first one, or added to the one already there. */
-export const arrivedMark = (arrival: Arrival, day: string, known: StoredMark | undefined): StoredMark => {
-  const bytes = (known?.bytes ?? 0) + arrival.bytes
-  const holds: DiskHolds = arrival.service === "radarr" ? "movies" : "shows"
-  if (arrival.episodes === undefined) {
-    return {
-      id: `arrived:${arrival.titleKey}:${day}`,
-      at: known?.at ?? arrival.at,
-      kind: "arrived",
-      service: arrival.service,
-      title: arrival.title,
-      detail: arrivedDetail(undefined),
-      ...(bytes > 0 ? { bytes } : {}),
-      holds
-    }
-  }
-  const episodes = (known?.episodes ?? 0) + arrival.episodes.length
-  const seasons = [...new Set([...(known?.seasons ?? []), ...arrival.episodes.map((episode) => episode.season)])]
-    .sort((left, right) => left - right)
-  return {
+export const arrivedMark = (arrival: Arrival, day: string, knownMark: StoredMark | undefined): StoredMark => {
+  const bytes = (knownMark?.bytes ?? 0) + arrival.bytes
+  const mark: StoredMark = {
     id: `arrived:${arrival.titleKey}:${day}`,
-    at: known?.at ?? arrival.at,
+    at: knownMark?.at ?? arrival.at,
     kind: "arrived",
     service: arrival.service,
-    title: seriesTitle(arrival.title, seasons),
-    detail: arrivedDetail(episodes),
+    title: arrival.title,
+    // The size is the mark's `bytes`, shown beside it.
+    detail: say("diskReadings.imported"),
     ...(bytes > 0 ? { bytes } : {}),
-    holds,
+    holds: arrival.service === "radarr" ? "movies" : "shows"
+  }
+  if (arrival.episodes === undefined) return mark
+  const episodes = (knownMark?.episodes ?? 0) + arrival.episodes.length
+  const seasons = [...new Set([...(knownMark?.seasons ?? []), ...arrival.episodes.map((episode) => episode.season)])]
+    .sort((left, right) => left - right)
+  return {
+    ...mark,
+    // "Severance S02" when every episode is of one season, the series alone otherwise.
+    title: seasons.length === 1 ? `${arrival.title} S${seasons[0]!.toString().padStart(2, "0")}` : arrival.title,
+    detail: sayCount("diskReadings.episodesImported", episodes),
     episodes,
     seasons
   }
@@ -252,9 +235,9 @@ export class DiskReadings extends Context.Service<DiskReadings, {
       const recordOne = (disk: MediaDisk, at: number) =>
         Effect.gen(function*() {
           const meta: StoredDisk = { id: disk.id, name: disk.name, holds: disk.holds, totalBytes: disk.totalBytes }
-          const known = decodeOr(Schema.NullOr(StoredDisk), null)(yield* store.get(diskKey(disk.id)))
-          if (JSON.stringify(known) !== JSON.stringify(meta)) yield* store.put(diskKey(disk.id), meta)
-          const key = readingsKey(disk.id, at)
+          const knownDisk = decodeOr(Schema.NullOr(StoredDisk), null)(yield* store.get(diskKey(disk.id)))
+          if (JSON.stringify(knownDisk) !== JSON.stringify(meta)) yield* store.put(diskKey(disk.id), meta)
+          const key = `${readingsPrefix(disk.id)}${monthOf(at)}`
           const month = withReading(decodeOr(Month, { readings: [] })(yield* store.get(key)), at, disk.freeBytes)
           if (month !== null) yield* store.put(key, month)
         })
@@ -265,7 +248,7 @@ export class DiskReadings extends Context.Service<DiskReadings, {
         Effect.flatMap(marksIn(key), (month) => store.put(key, { marks: change(month.marks) }))
 
       const replacing = (mark: StoredMark) => (marks: ReadonlyArray<StoredMark>) => [
-        ...marks.filter((known) => known.id !== mark.id),
+        ...marks.filter((knownMark) => knownMark.id !== mark.id),
         mark
       ]
 
@@ -287,19 +270,22 @@ export class DiskReadings extends Context.Service<DiskReadings, {
             const day = dayOf(arrival.at, yield* time.zone)
             // The home's day picks the month: a day that starts in the previous UTC month is still one mark.
             const key = `${marksPrefix}${day.slice(0, 7)}`
-            const known = (yield* marksIn(key)).marks.find((mark) => mark.id === `arrived:${arrival.titleKey}:${day}`)
-            yield* putMark(key, replacing(arrivedMark(arrival, day, known)))
+            const knownMark = (yield* marksIn(key)).marks.find((mark) =>
+              mark.id === `arrived:${arrival.titleKey}:${day}`
+            )
+            yield* putMark(key, replacing(arrivedMark(arrival, day, knownMark)))
           }).pipe(logged("arrived mark")),
-        gone: (departure) => putMark(marksKey(departure.at), replacing(goneMark(departure))).pipe(logged("gone mark")),
+        gone: (departure) =>
+          putMark(`${marksPrefix}${monthOf(departure.at)}`, replacing(goneMark(departure))).pipe(logged("gone mark")),
         disks: months(disksPrefix, StoredDisk),
         readings: (id, from) =>
-          Effect.map(months(readingsPrefix(id), Month), (all) =>
-            all.flatMap((month) => month.readings)
+          Effect.map(months(readingsPrefix(id), Month), (allMonths) =>
+            allMonths.flatMap((month) => month.readings)
               .filter(([at]) => at >= from)
               .map(([at, freeBytes]) => ({ at, freeBytes }))),
         marks: Effect.map(
           months(marksPrefix, MarksMonth),
-          (all) => all.flatMap((month) => month.marks).sort((left, right) => right.at - left.at)
+          (allMonths) => allMonths.flatMap((month) => month.marks).sort((left, right) => right.at - left.at)
         )
       }
     })

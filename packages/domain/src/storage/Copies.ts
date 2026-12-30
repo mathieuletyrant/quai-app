@@ -35,7 +35,8 @@ export interface Copies {
   readonly files: ReadonlyArray<CopiedFile>
 }
 
-const hashOf = (torrent: FinishedTorrent) => torrent.hash.toLowerCase()
+/** A torrent's hash as Quai compares them: lowercase. */
+export const hashOf = (torrent: FinishedTorrent) => torrent.hash.toLowerCase()
 
 /** The torrents whose every file Quai Home sees, with those files. */
 const seenTorrents = (input: CopiesInput) =>
@@ -51,9 +52,9 @@ type Seen = ReturnType<typeof seenTorrents>[number]
 const copiedFiles = (seeded: ReadonlyArray<DiskFile>) => {
   const paths = new Map<string, Set<string>>()
   for (const file of seeded) {
-    const known = paths.get(file.id)
-    if (known === undefined) paths.set(file.id, new Set([file.realPath]))
-    else known.add(file.realPath)
+    const knownPaths = paths.get(file.id)
+    if (knownPaths === undefined) paths.set(file.id, new Set([file.realPath]))
+    else knownPaths.add(file.realPath)
   }
   return (file: DiskFile): CopiedFile => {
     const seeded = paths.get(file.id)?.size ?? 0
@@ -62,32 +63,32 @@ const copiedFiles = (seeded: ReadonlyArray<DiskFile>) => {
 }
 
 /** The torrents grouped by the files they share. */
-const crossSeeded = (seen: ReadonlyArray<Seen>): ReadonlyArray<ReadonlyArray<Seen>> => {
+const crossSeeded = (torrentsSeen: ReadonlyArray<Seen>): ReadonlyArray<ReadonlyArray<Seen>> => {
   const groupOf = new Map<string, Array<Seen>>()
   const groups = new Set<Array<Seen>>()
-  for (const member of seen) {
+  for (const member of torrentsSeen) {
     // Every group this torrent shares a file with becomes one, with it.
-    const joined = new Set(member.files.flatMap((file) => {
+    const joinedGroups = new Set(member.files.flatMap((file) => {
       const group = groupOf.get(file.id)
       return group === undefined ? [] : [group]
     }))
-    const group = [member, ...[...joined].flat()]
-    for (const old of joined) groups.delete(old)
+    const group = [member, ...[...joinedGroups].flat()]
+    for (const joinedGroup of joinedGroups) groups.delete(joinedGroup)
     groups.add(group)
     for (const { files } of group) for (const file of files) groupOf.set(file.id, group)
   }
   // In the order the client lists them, whatever order they joined in.
-  const order = new Map(seen.map((member, index) => [member, index]))
+  const order = new Map(torrentsSeen.map((member, index) => [member, index]))
   return [...groups].map((group) => group.sort((left, right) => order.get(left)! - order.get(right)!))
 }
 
 /** The copies of every file the torrents seed, one entry per set of torrents sharing files. */
 const copies = (input: CopiesInput): ReadonlyArray<Copies> => {
-  const seen = seenTorrents(input)
-  const copied = copiedFiles(seen.flatMap((member) => member.files))
-  return crossSeeded(seen).map((group) => {
+  const torrentsSeen = seenTorrents(input)
+  const copiesOfFile = copiedFiles(torrentsSeen.flatMap((member) => member.files))
+  return crossSeeded(torrentsSeen).map((group) => {
     const files = new Map<string, CopiedFile>()
-    for (const member of group) for (const file of member.files) files.set(file.id, copied(file))
+    for (const member of group) for (const file of member.files) files.set(file.id, copiesOfFile(file))
     return { torrents: group.map((member) => member.torrent), files: [...files.values()] }
   })
 }

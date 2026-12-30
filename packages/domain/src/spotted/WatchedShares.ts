@@ -67,15 +67,13 @@ const linkFrom = (source: string) =>
     ? say("watchedShares.aLink")
     : say("watchedShares.aLinkFrom", { source })
 
-const aLink = () => say("watchedShares.aLinkHeadline")
-
 /** The journal's line of a Share sent: "Julie's iPhone shared a link from instagram.com". */
 export const sharedNote = (share: Pick<Share, "source">, deviceName: string): JournalNote => ({
   level: "info",
   source: spotarrService,
   kind: "spotted.shared",
   text: say("watchedShares.shared", { device: deviceName, link: linkFrom(share.source) }),
-  headline: share.source === "" ? aLink() : share.source,
+  headline: share.source === "" ? say("watchedShares.aLinkHeadline") : share.source,
   subline: say("watchedShares.sharedSubline"),
   deviceName
 })
@@ -97,7 +95,7 @@ export const identifiedNote = (
     source: spotarrService,
     kind: "spotted.identified",
     text: why === "" ? spotted : say("watchedShares.spottedBecause", { spotted, why }),
-    headline: share.source === "" ? aLink() : share.source,
+    headline: share.source === "" ? say("watchedShares.aLinkHeadline") : share.source,
     subline: spottedCount(names)
   }
 }
@@ -158,8 +156,8 @@ export class WatchedShares extends Context.Service<WatchedShares, {
         const doc = yield* Effect.option(documents.get(watchedSharesKey))
         if (Option.isNone(doc)) return
         loaded = true
-        const kept = Option.getOrUndefined(Option.flatMap(doc.value, decodeKept))
-        for (const share of kept?.shares ?? []) if (!watched.has(share.id)) watched.set(share.id, share)
+        const keptShares = Option.getOrUndefined(Option.flatMap(doc.value, decodeKept))
+        for (const share of keptShares?.shares ?? []) if (!watched.has(share.id)) watched.set(share.id, share)
       })
 
       /** Written only once what was kept has been read: never over it. */
@@ -193,11 +191,11 @@ export class WatchedShares extends Context.Service<WatchedShares, {
        * A watched Share's Identification ended. Forgotten first, then logged and notified: a Quai
        * Home that restarts in between notifies nothing rather than twice.
        */
-      const end = (share: WatchedShare, result: Share, shown: boolean) =>
+      const end = (share: WatchedShare, result: Share, resultShown: boolean) =>
         Effect.gen(function*() {
           yield* forget(share.id)
           yield* journal.log(identifiedNote(result))
-          if (!shown) yield* notify(share.deviceId, result)
+          if (!resultShown) yield* notify(share.deviceId, result)
         })
 
       /** Whether the iPhone that shared read the Share recently enough to be following it still. */
@@ -218,9 +216,9 @@ export class WatchedShares extends Context.Service<WatchedShares, {
 
         readBy: (deviceId, share) =>
           changing(Effect.gen(function*() {
-            const mine = watched.get(share.id)
-            if (mine === undefined || mine.deviceId !== deviceId) return
-            if (hasEnded(share)) return yield* end(mine, share, true)
+            const watchedShare = watched.get(share.id)
+            if (watchedShare === undefined || watchedShare.deviceId !== deviceId) return
+            if (hasEnded(share)) return yield* end(watchedShare, share, true)
             lastRead.set(share.id, yield* Clock.currentTimeMillis)
           })),
 

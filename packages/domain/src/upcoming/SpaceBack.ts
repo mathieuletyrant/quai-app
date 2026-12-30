@@ -128,8 +128,10 @@ type Placing = Pick<SpaceBackInput, "titles" | "maybe" | "unlinkedCategory">
 const placed = (input: Placing, members: ReadonlyArray<TorrentInput>): Pick<FileSet, "key" | "maybe"> => {
   const hashes = members.map((member) => member.hash.toLowerCase())
   const tied = new Set(hashes.flatMap((hash) => input.titles.get(hash) ?? []))
-  const all = [...new Set([...tied, ...hashes.flatMap((hash) => input.maybe?.get(hash) ?? [])])]
-  return tied.size === 1 && all.length === 1 ? { key: all[0] } : { key: undefined, maybe: all }
+  const possibleTitles = [...new Set([...tied, ...hashes.flatMap((hash) => input.maybe?.get(hash) ?? [])])]
+  return tied.size === 1 && possibleTitles.length === 1
+    ? { key: possibleTitles[0] }
+    : { key: undefined, maybe: possibleTitles }
 }
 
 /** The sets the disk shows: the files of one no copy holds but its torrents are in no library. */
@@ -163,8 +165,8 @@ const sizedSets = (input: Placing, torrents: ReadonlyArray<TorrentInput>): Reado
     else set.push(torrent)
   }
   return [...sets.values()].map((members): FileSet => {
-    const known = placed(input, members)
-    if (known.key !== undefined) return { torrents: members, ...known }
+    const placedTitle = placed(input, members)
+    if (placedTitle.key !== undefined) return { torrents: members, ...placedTitle }
     const isUnlinked = (member: TorrentInput) =>
       input.unlinkedCategory !== undefined && member.category === input.unlinkedCategory
     // Cleanuparr's check is of one torrent's files: another of that size that may be a title's stays unsure.
@@ -173,7 +175,7 @@ const sizedSets = (input: Placing, torrents: ReadonlyArray<TorrentInput>): Reado
       return input.titles.has(hash) || (!isUnlinked(member) && input.maybe?.has(hash) === true)
     })
     const unlinked = !mayBeTitles && members.some(isUnlinked)
-    return { torrents: members, ...(unlinked ? { key: null } : known) }
+    return { torrents: members, ...(unlinked ? { key: null } : placedTitle) }
   })
 }
 
@@ -187,8 +189,8 @@ const fileSets = (
 ): ReadonlyArray<FileSet> => {
   const byHash = new Map(torrents.map((torrent) => [torrent.hash.toLowerCase(), torrent]))
   const shared = sharedSets(input, byHash, input.copies ?? [])
-  const seen = new Set(shared.flatMap((set) => set.torrents))
-  return [...shared, ...sizedSets(input, torrents.filter((torrent) => !seen.has(torrent)))]
+  const seenTorrents = new Set(shared.flatMap((set) => set.torrents))
+  return [...shared, ...sizedSets(input, torrents.filter((torrent) => !seenTorrents.has(torrent)))]
 }
 
 /** One copy of the files going: the earliest and latest it can, and the row that says so. */
@@ -198,14 +200,20 @@ interface Going {
   readonly latest: number
 }
 
-/** When a torrent's files go: never (Infinity) when they stay, or when Quai can't bound it. */
+/** When a torrent's files go with its cleanup: never (Infinity) when they stay, or when Quai can't bound it. */
+export const filesGoAt = (cleanup: TorrentInput["cleanup"]): number =>
+  cleanup === undefined || !cleanup.freesFiles || cleanup.at === undefined || cleanup.timing === "from"
+    ? Infinity
+    : cleanup.at
+
+/** A torrent as one copy of its files going. */
 export const torrentGoing = (torrent: TorrentInput): Going => {
-  const cleanup = torrent.cleanup
-  const row = { torrent: torrent.hash.toLowerCase() }
-  if (cleanup === undefined || !cleanup.freesFiles || cleanup.at === undefined || cleanup.timing === "from") {
-    return { row, earliest: Infinity, latest: Infinity }
+  const latest = filesGoAt(torrent.cleanup)
+  return {
+    row: { torrent: torrent.hash.toLowerCase() },
+    earliest: latest === Infinity || torrent.cleanup?.timing === "at" ? latest : -Infinity,
+    latest
   }
-  return { row, earliest: cleanup.timing === "at" ? cleanup.at : -Infinity, latest: cleanup.at }
 }
 
 const rowKey = (row: Going["row"]) => "deletion" in row ? `deletion:${row.deletion}` : `torrent:${row.torrent}`
@@ -226,9 +234,9 @@ export const surelyLast = (copies: ReadonlyArray<Going>): Going | undefined => {
   if (copies.length === 0 || copies.some((copy) => !Number.isFinite(copy.latest))) return undefined
   // Of the copies that go at the same latest, the one that goes no sooner than the others can, then
   // one row named the same whatever order the client lists the torrents in.
-  const last = copies.reduce((latest, copy) => goesAfter(copy, latest) ? copy : latest)
-  if (copies.length === 1) return last
-  return copies.every((copy) => copy === last || copy.latest <= last.earliest) ? last : undefined
+  const lastCopy = copies.reduce((latest, copy) => goesAfter(copy, latest) ? copy : latest)
+  if (copies.length === 1) return lastCopy
+  return copies.every((copy) => copy === lastCopy || copy.latest <= lastCopy.earliest) ? lastCopy : undefined
 }
 
 /**
@@ -292,9 +300,9 @@ const releasesByTitle = (releases: ReadonlyArray<ReleaseInput>) => {
   const byTitle = new Map<TitleKey, Array<ReleaseInput>>()
   for (const release of releases) {
     const title = titleOf(release.key)
-    const known = byTitle.get(title)
-    if (known === undefined) byTitle.set(title, [release])
-    else known.push(release)
+    const titleReleases = byTitle.get(title)
+    if (titleReleases === undefined) byTitle.set(title, [release])
+    else titleReleases.push(release)
   }
   return (key: TitleKey): ReadonlyArray<ReleaseInput> =>
     (byTitle.get(titleOf(key)) ?? []).filter((release) => covers(key, release.key) || covers(release.key, key))
@@ -368,8 +376,10 @@ const firstDeletions = (deletions: ReadonlyArray<DeletionInput>) => {
   const first = new Map<TitleKey, { readonly deletion: DeletionInput; readonly index: number }>()
   deletions.forEach((deletion, index) => {
     if (deletion.key === undefined) return
-    const known = first.get(deletion.key)
-    if (known === undefined || deletion.at < known.deletion.at) first.set(deletion.key, { deletion, index })
+    const firstDeletion = first.get(deletion.key)
+    if (firstDeletion === undefined || deletion.at < firstDeletion.deletion.at) {
+      first.set(deletion.key, { deletion, index })
+    }
   })
   return (key: TitleKey): DeletionInput | undefined =>
     coveringKeys(key)
@@ -453,9 +463,9 @@ const deletionAlone = (input: SpaceBackInput, deletion: DeletionInput, holds: Ho
 }
 
 /** The deletion among a set's copies that isn't surely the last of them to go: its torrents outlive it, or may. */
-const outlivedDeletion = (copies: ReadonlyArray<Going> | undefined, last: Going | undefined) => {
+const outlivedDeletion = (copies: ReadonlyArray<Going> | undefined, lastCopy: Going | undefined) => {
   const row = copies?.flatMap((copy) => "deletion" in copy.row ? [copy.row] : [])[0]
-  return row === undefined || last?.row === row ? undefined : row.deletion
+  return row === undefined || lastCopy?.row === row ? undefined : row.deletion
 }
 
 /**
@@ -465,21 +475,24 @@ const outlivedDeletion = (copies: ReadonlyArray<Going> | undefined, last: Going 
 const lastCopies = (input: SpaceBackInput, sets: ReadonlyArray<FileSet>) => {
   const deletions = new Map<string, number>()
   const torrents = new Map<string, number>()
-  const held = new Map<string, ReadonlyArray<string>>()
+  const heldBy = new Map<string, ReadonlyArray<string>>()
   const firstDeletionOf = firstDeletions(input.deletions)
   for (const set of sets) {
     const copies = copiesOf(input, set, firstDeletionOf)
-    const last = copies === undefined ? undefined : surelyLast(copies)
-    const outlived = outlivedDeletion(copies, last)
+    const lastCopy = copies === undefined ? undefined : surelyLast(copies)
+    const outlived = outlivedDeletion(copies, lastCopy)
     if (outlived !== undefined) {
-      held.set(outlived, [...(held.get(outlived) ?? []), ...set.torrents.map((member) => member.hash.toLowerCase())])
+      heldBy.set(outlived, [
+        ...(heldBy.get(outlived) ?? []),
+        ...set.torrents.map((member) => member.hash.toLowerCase())
+      ])
     }
-    if (last === undefined) continue
+    if (lastCopy === undefined) continue
     const size = Math.max(...set.torrents.map((member) => member.size))
-    if ("deletion" in last.row) add(deletions, last.row.deletion, size)
-    else add(torrents, last.row.torrent, size)
+    if ("deletion" in lastCopy.row) add(deletions, lastCopy.row.deletion, size)
+    else add(torrents, lastCopy.row.torrent, size)
   }
-  return { deletions, torrents, held }
+  return { deletions, torrents, held: heldBy }
 }
 
 /** The torrents of the sets tied to another title than the one grabbed, without those that give space back. */
@@ -547,11 +560,14 @@ export interface CleanedSeed {
  * The torrents cleaned (lowercase hashes) that surely no download client has any more: in none at the
  * last read, or cleaned as many times as clients had it at once (`SeenSeed.clients`).
  */
-const goneFrom = (cleaned: ReadonlyArray<CleanedSeed>, seen: ReadonlyMap<string, SeenSeed>): ReadonlySet<string> => {
+const goneFrom = (
+  cleaned: ReadonlyArray<CleanedSeed>,
+  seenSeeds: ReadonlyMap<string, SeenSeed>
+): ReadonlySet<string> => {
   const times = new Map<string, number>()
   for (const { hash } of cleaned) times.set(hash.toLowerCase(), (times.get(hash.toLowerCase()) ?? 0) + 1)
   return new Set([...times].flatMap(([hash, count]) => {
-    const seed = seen.get(hash)
+    const seed = seenSeeds.get(hash)
     return seed?.present === false || count >= (seed?.clients ?? 1) ? [hash] : []
   }))
 }
@@ -568,12 +584,12 @@ interface CleanedSet {
  * one size, to the byte. A set is still held while another torrent on its files (the disk's, or of
  * that size) is in its client. Never listed: left out.
  */
-const cleanedSets = (gone: ReadonlySet<string>, seen: ReadonlyMap<string, SeenSeed>) => {
-  const stays = (hash: string) => seen.get(hash)?.present === true && !gone.has(hash)
-  const sizesHeld = new Set([...seen].flatMap(([hash, seed]) => stays(hash) ? [seed.size] : []))
+const cleanedSets = (goneHashes: ReadonlySet<string>, seenSeeds: ReadonlyMap<string, SeenSeed>) => {
+  const stays = (hash: string) => seenSeeds.get(hash)?.present === true && !goneHashes.has(hash)
+  const sizesHeld = new Set([...seenSeeds].flatMap(([hash, seed]) => stays(hash) ? [seed.size] : []))
   const sets = new Map<string, CleanedSet>()
-  for (const hash of gone) {
-    const seed = seen.get(hash)
+  for (const hash of goneHashes) {
+    const seed = seenSeeds.get(hash)
     if (seed === undefined || seed.size <= 0) continue
     const shares = seed.shares
     const key = shares === undefined ? `size ${seed.size}` : `files ${[...shares].sort()[0]}`
@@ -596,20 +612,20 @@ const cleanedSets = (gone: ReadonlySet<string>, seen: ReadonlyMap<string, SeenSe
  */
 export const cleanedSpaceBack = (
   cleaned: ReadonlyArray<CleanedSeed>,
-  seen: ReadonlyMap<string, SeenSeed>
+  seenSeeds: ReadonlyMap<string, SeenSeed>
 ): ReadonlyMap<string, number> => {
-  const back = new Map<string, number>()
+  const bytesBack = new Map<string, number>()
   const foundAlone = new Map(cleaned.map((seed) => [seed.hash.toLowerCase(), seed.alone]))
-  const alone = (hash: string) => foundAlone.get(hash) === true || seen.get(hash)?.alone === true
-  for (const set of cleanedSets(goneFrom(cleaned, seen), seen)) {
+  const alone = (hash: string) => foundAlone.get(hash) === true || seenSeeds.get(hash)?.alone === true
+  for (const set of cleanedSets(goneFrom(cleaned, seenSeeds), seenSeeds)) {
     if (set.held) continue
     // One row for the set, however many of its torrents Upcoming once said go last (the last copy
     // may move between two working outs, and what it was sure of is kept).
-    const planned = set.hashes.find((hash) => (seen.get(hash)?.frees ?? 0) > 0)
-    if (planned !== undefined) back.set(planned, seen.get(planned)!.frees!)
-    else if (set.hashes.every(alone)) back.set(set.hashes[0]!, set.size)
+    const plannedHash = set.hashes.find((hash) => (seenSeeds.get(hash)?.frees ?? 0) > 0)
+    if (plannedHash !== undefined) bytesBack.set(plannedHash, seenSeeds.get(plannedHash)!.frees!)
+    else if (set.hashes.every(alone)) bytesBack.set(set.hashes[0]!, set.size)
   }
-  return back
+  return bytesBack
 }
 
 /**
@@ -619,17 +635,19 @@ export const cleanedSpaceBack = (
  */
 export const cleanedCopiesLeft = (
   cleaned: ReadonlyArray<CleanedSeed>,
-  seen: ReadonlyMap<string, SeenSeed>
+  seenSeeds: ReadonlyMap<string, SeenSeed>
 ): ReadonlyMap<string, { readonly torrents: number } | { readonly elsewhere: true }> => {
-  const left = new Map<string, { readonly torrents: number } | { readonly elsewhere: true }>()
-  const gone = goneFrom(cleaned, seen)
+  const copiesLeft = new Map<string, { readonly torrents: number } | { readonly elsewhere: true }>()
+  const goneHashes = goneFrom(cleaned, seenSeeds)
   for (const seed of cleaned) {
     const hash = seed.hash.toLowerCase()
-    const last = seen.get(hash)
-    if (last?.shares === undefined) continue
-    const seeding = last.shares.filter((other) => seen.get(other)?.present === true && !gone.has(other)).length
-    if (seeding > 0) left.set(hash, { torrents: seeding })
-    else if (last.alone === false && !seed.alone) left.set(hash, { elsewhere: true })
+    const lastSeen = seenSeeds.get(hash)
+    if (lastSeen?.shares === undefined) continue
+    const seeding = lastSeen.shares.filter((other) =>
+      seenSeeds.get(other)?.present === true && !goneHashes.has(other)
+    ).length
+    if (seeding > 0) copiesLeft.set(hash, { torrents: seeding })
+    else if (lastSeen.alone === false && !seed.alone) copiesLeft.set(hash, { elsewhere: true })
   }
-  return left
+  return copiesLeft
 }

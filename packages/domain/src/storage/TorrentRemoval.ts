@@ -7,29 +7,44 @@ import type { HomeReads } from "../home/HomeReads.ts"
 import { canRemove, type FreeingClient, type SeedingClient } from "../integrations/downloadClients.ts"
 import type { FinishedTorrents } from "./FinishedTorrents.ts"
 
-/** The download clients that have each finished torrent, by lowercase hash: one, unless two were given the same torrent. */
-export type Owners = ReadonlyMap<string, ReadonlyArray<SeedingClient>>
-export const noOwner: Owners = new Map()
+/**
+ * The download clients that have each finished torrent: one, unless two were given the same torrent.
+ * Kept in memory only.
+ */
+export class Owners {
+  /** By lowercase hash. */
+  private readonly clientsByHash: ReadonlyMap<string, ReadonlyArray<{ readonly client: SeedingClient }>>
 
-export const ownersOf = (finishedTorrents: FinishedTorrents): Owners => {
-  const owners = new Map<string, Array<SeedingClient>>()
-  for (const { answer, client } of finishedTorrents.answered) {
-    for (const torrent of answer) {
-      const hash = torrent.hash.toLowerCase()
-      owners.set(hash, [...(owners.get(hash) ?? []), client])
-    }
+  constructor(finishedTorrents: FinishedTorrents) {
+    this.clientsByHash = Map.groupBy(
+      finishedTorrents.answered.flatMap(({ answer, client }) =>
+        answer.map((torrent) => ({ client, hash: torrent.hash.toLowerCase() }))
+      ),
+      ({ hash }) => hash
+    )
   }
-  return owners
+
+  /** The clients to take a torrent out of; undefined when one that has it can't remove with the files. */
+  removersOf(hash: string): ReadonlyArray<SeedingClient & FreeingClient> | undefined {
+    const owners = this.clientsByHash.get(hash.toLowerCase()) ?? []
+    const removing = owners.flatMap(({ client }) => canRemove(client) ? [client] : [])
+    return owners.length > 0 && removing.length === owners.length ? removing : undefined
+  }
+
+  /** What each client is asked to remove of these torrents, each once; one that can't be removed is in none. */
+  removalsOf(hashes: ReadonlyArray<string>): ReadonlyArray<TorrentRemoval> {
+    const removals = [...new Set(hashes)].flatMap((hash) =>
+      (this.removersOf(hash) ?? []).map((client) => ({ client, hash }))
+    )
+    return [...Map.groupBy(removals, ({ client }) => client)]
+      .map(([client, clientRemovals]) => ({ client, hashes: clientRemovals.map(({ hash }) => hash) }))
+  }
 }
 
-/** The clients to take a torrent out of; undefined when one that has it can't remove with the files. */
-export const removersOf = (
-  owners: Owners,
-  hash: string
-): ReadonlyArray<SeedingClient & FreeingClient> | undefined => {
-  const clients = owners.get(hash.toLowerCase()) ?? []
-  const removing = clients.flatMap((client) => canRemove(client) ? [client] : [])
-  return clients.length > 0 && removing.length === clients.length ? removing : undefined
+/** The torrents one client is asked to remove, by hash. */
+export interface TorrentRemoval {
+  readonly client: SeedingClient & FreeingClient
+  readonly hashes: ReadonlyArray<string>
 }
 
 /** Takes these torrents out of one client with their files; `refused` with why, in its words. */

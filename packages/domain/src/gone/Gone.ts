@@ -73,43 +73,39 @@ const spaceBackWords = (bytes: number | undefined) =>
     : say("gone.spaceBack", { size: sizeText(bytes) })
 
 /** "2 torrents still seed its files", "a copy still holds its files": nothing when Quai can't say. */
-const copiesHoldingWords = (left: CopiesLeft | undefined) => {
-  if (left === undefined) return ""
-  if ("elsewhere" in left) {
+const copiesHoldingWords = (copiesLeft: CopiesLeft | undefined) => {
+  if (copiesLeft === undefined) return ""
+  if ("elsewhere" in copiesLeft) {
     return say("gone.copyHolds")
   }
-  return sayCount("gone.torrentsSeed", left.torrents)
+  return sayCount("gone.torrentsSeed", copiesLeft.torrents)
 }
 
-/** Words after others: " · 24 GB back". Nothing stays nothing. */
-const after = (words: string) => words === "" ? "" : ` · ${words}`
-
-/** " · 24 GB back" when space surely came back, nothing otherwise. */
-export const spaceBackText = (bytes: number | undefined) => after(spaceBackWords(bytes))
-
-/** " · 2 torrents still seed its files", " · a copy still holds its files": nothing when Quai can't say. */
-export const copiesLeftText = (left: CopiesLeft | undefined) => after(copiesHoldingWords(left))
-
-/** What a gone says after who did it: the space back when sure, else the copies left when sure. */
-export const outcomeText = (spaceBack: number | undefined, left: CopiesLeft | undefined) =>
-  spaceBackText(spaceBack) || copiesLeftText(left)
+/**
+ * What a gone says after who did it: " · 24 GB back" when space surely came back, else " · 2 torrents still seed
+ * its files" when Quai is sure of the copies left. Nothing otherwise.
+ */
+export const outcomeText = (spaceBack: number | undefined, copiesLeft: CopiesLeft | undefined) => {
+  const words = spaceBackWords(spaceBack) || copiesHoldingWords(copiesLeft)
+  return words === "" ? "" : ` · ${words}`
+}
 
 /** The same, as the journal's metadata: `Space` · `24 GB back`, `Files` · `2 torrents still seed its files`. */
 export const outcomeMetadata = (
   spaceBack: number | undefined,
-  left: CopiesLeft | undefined
+  copiesLeft: CopiesLeft | undefined
 ): ReadonlyArray<JournalMetadatum> => {
-  const back = spaceBackWords(spaceBack)
-  if (back !== "") return [{ label: say("gone.space"), value: back }]
-  const holding = copiesHoldingWords(left)
+  const backWords = spaceBackWords(spaceBack)
+  if (backWords !== "") return [{ label: say("gone.space"), value: backWords }]
+  const holding = copiesHoldingWords(copiesLeft)
   return holding === "" ? [] : [{ label: say("gone.files"), value: holding }]
 }
 
 /** A mark's words for the copies left: " · 2 torrents left", " · a copy left". */
-export const copiesLeftWords = (left: CopiesLeft | undefined) => {
-  if (left === undefined) return ""
-  if ("elsewhere" in left) return say("gone.copyLeft")
-  return sayCount("gone.torrentsLeft", left.torrents)
+export const copiesLeftWords = (copiesLeft: CopiesLeft | undefined) => {
+  if (copiesLeft === undefined) return ""
+  if ("elsewhere" in copiesLeft) return say("gone.copyLeft")
+  return sayCount("gone.torrentsLeft", copiesLeft.torrents)
 }
 
 /**

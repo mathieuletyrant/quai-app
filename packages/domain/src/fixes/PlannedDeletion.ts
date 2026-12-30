@@ -59,6 +59,8 @@ interface Listed {
   readonly year?: number | undefined
   readonly tmdbId?: number | undefined
   readonly images?: RadarrMovie["images"]
+  /** What a movie's file weighs. */
+  readonly sizeOnDisk?: number | undefined
 }
 
 /** A list of titles by TMDB id (the first with it) and by normalized title, in the list's order. */
@@ -70,34 +72,29 @@ interface Titles {
 /** Each list's index, made once however many planned deletions look it up. */
 const indexes = new WeakMap<ReadonlyArray<Listed>, Titles>()
 
-const titlesOf = (listed: ReadonlyArray<Listed>): Titles => {
-  const known = indexes.get(listed)
-  if (known !== undefined) return known
+const titlesOf = (listedTitles: ReadonlyArray<Listed>): Titles => {
+  const indexedTitles = indexes.get(listedTitles)
+  if (indexedTitles !== undefined) return indexedTitles
   const byTmdbId = new Map<number, Listed>()
-  const byTitle = new Map<string, Array<Listed>>()
-  for (const entry of listed) {
+  for (const entry of listedTitles) {
     if (entry.tmdbId !== undefined && !byTmdbId.has(entry.tmdbId)) byTmdbId.set(entry.tmdbId, entry)
-    const title = normalized(entry.title)
-    const named = byTitle.get(title)
-    if (named === undefined) byTitle.set(title, [entry])
-    else named.push(entry)
   }
-  const titles = { byTmdbId, byTitle }
-  indexes.set(listed, titles)
+  const titles = { byTmdbId, byTitle: Map.groupBy(listedTitles, (entry) => normalized(entry.title)) }
+  indexes.set(listedTitles, titles)
   return titles
 }
 
 /** By TMDB id first; else by title, and year when both know it. None when it's ambiguous. */
-const matching = (planned: Planned, listed: ReadonlyArray<Listed>): Listed | undefined => {
-  const titles = titlesOf(listed)
+const matching = (planned: Planned, listedTitles: ReadonlyArray<Listed>): Listed | undefined => {
+  const titles = titlesOf(listedTitles)
   const tmdbId = planned.tmdbId ?? 0
   const byId = tmdbId <= 0 ? undefined : titles.byTmdbId.get(tmdbId)
   if (byId !== undefined) return byId
   const year = knownYear(planned.year)
-  const named = titles.byTitle.get(normalized(planned.title)) ?? []
+  const sameTitle = titles.byTitle.get(normalized(planned.title)) ?? []
   const dated = year === undefined
-    ? named
-    : named.filter((entry) => knownYear(entry.year) === undefined || knownYear(entry.year) === year)
+    ? sameTitle
+    : sameTitle.filter((entry) => knownYear(entry.year) === undefined || knownYear(entry.year) === year)
   return dated.length === 1 ? dated[0] : undefined
 }
 
@@ -105,63 +102,50 @@ const matching = (planned: Planned, listed: ReadonlyArray<Listed>): Listed | und
 const sameSizeShare = 0.02
 
 /** One version among those the media server has is Radarr's whole file only when it weighs the same. */
-const isRadarrFile = (planned: Planned, movie: RadarrMovie) => {
+const isRadarrFile = (planned: Planned, movie: Listed) => {
   const size = planned.sizeBytes ?? 0
   const onDisk = movie.sizeOnDisk ?? 0
   return size > 0 && Math.abs(size - onDisk) <= onDisk * sameSizeShare
 }
 
-const movieTitleKey = (
-  planned: Planned,
-  movies: ReadonlyArray<RadarrMovie> | undefined
-): LibraryId.LibraryId | undefined => {
-  const movie = movies === undefined ? undefined : matching(planned, movies) as RadarrMovie | undefined
-  if (movie === undefined) return undefined
-  if (planned.scope === "whole") return LibraryId.movie(movie.id)
-  return planned.scope === "version" && isRadarrFile(planned, movie) ? LibraryId.movie(movie.id) : undefined
+/** A planned deletion's title, as Radarr or Sonarr lists it. */
+export interface PlannedTitle {
+  /**
+   * The whole title, `movie:<radarr id>` or `series:<sonarr id>`, even when only a season or an episode
+   * goes: the page its Upcoming row opens.
+   */
+  readonly libraryId: LibraryId.LibraryId
+  /**
+   * What the planned deletion deletes whole, as Upcoming's space back keys it: `movie:<radarr id>`,
+   * `series:<sonarr id>`, a season `series:<id>:s<n>`. Undefined when only part of it goes (an episode; a
+   * movie version other than Radarr's whole file), or when the service moves it (its files go elsewhere).
+   */
+  readonly deletedWhole: LibraryId.LibraryId | undefined
+  readonly posterUrl: string | undefined
 }
 
-const seriesTitleKey = (
-  planned: Planned,
-  series: ReadonlyArray<SonarrSeries> | undefined
-): LibraryId.LibraryId | undefined => {
-  const found = series === undefined ? undefined : matching(planned, series)
-  if (found === undefined) return undefined
-  if (planned.scope === "season" && planned.seasonNumber !== undefined) {
-    return LibraryId.season(found.id, planned.seasonNumber)
-  }
-  return planned.scope === "whole" ? LibraryId.series(found.id) : undefined
-}
-
-/**
- * The library title a planned deletion deletes whole, as Upcoming's space back keys it:
- * `movie:<radarr id>`, `series:<sonarr id>`, a season `series:<id>:s<n>`. Undefined when it isn't
- * found, when only part of it goes (an episode; a movie version other than Radarr's whole file), or
- * when the service moves it (its files go elsewhere).
- */
-export const plannedTitleKey = (planned: Planned, sources: PosterSources): LibraryId.LibraryId | undefined => {
+const deletedWhole = (planned: Planned, listedTitle: Listed): LibraryId.LibraryId | undefined => {
   if (planned.operation === "move") return undefined
-  return planned.media === "movie" ? movieTitleKey(planned, sources.movies) : seriesTitleKey(planned, sources.series)
+  if (planned.media === "movie") {
+    const wholeMovie = planned.scope === "whole" || (planned.scope === "version" && isRadarrFile(planned, listedTitle))
+    return wholeMovie ? LibraryId.movie(listedTitle.id) : undefined
+  }
+  if (planned.scope === "season" && planned.seasonNumber !== undefined) {
+    return LibraryId.season(listedTitle.id, planned.seasonNumber)
+  }
+  return planned.scope === "whole" ? LibraryId.series(listedTitle.id) : undefined
 }
 
-/** The Radarr movie or Sonarr series the planned deletion is of, when found. */
-const listedOf = (planned: Planned, sources: PosterSources): Listed | undefined => {
-  const listed = planned.media === "movie" ? sources.movies : sources.series
-  return listed === undefined ? undefined : matching(planned, listed)
-}
-
-/** The planned deletion's poster, from the Radarr movie or Sonarr series it is of. */
-export const plannedPoster = (planned: Planned, sources: PosterSources): string | undefined =>
-  posterOf(listedOf(planned, sources)?.images)
-
-/**
- * The whole title the planned deletion is part of, `movie:<radarr id>` or `series:<sonarr id>`, even
- * when only a season or an episode goes: the page its Upcoming row opens. Undefined when not found.
- */
-export const plannedTitle = (planned: Planned, sources: PosterSources): LibraryId.LibraryId | undefined => {
-  const listed = listedOf(planned, sources)
-  if (listed === undefined) return undefined
-  return planned.media === "movie" ? LibraryId.movie(listed.id) : LibraryId.series(listed.id)
+/** The Radarr movie or Sonarr series the planned deletion is of; undefined when it isn't found. */
+export const plannedTitle = (planned: Planned, sources: PosterSources): PlannedTitle | undefined => {
+  const titles = planned.media === "movie" ? sources.movies : sources.series
+  const listedTitle = titles === undefined ? undefined : matching(planned, titles)
+  if (listedTitle === undefined) return undefined
+  return {
+    libraryId: planned.media === "movie" ? LibraryId.movie(listedTitle.id) : LibraryId.series(listedTitle.id),
+    deletedWhole: deletedWhole(planned, listedTitle),
+    posterUrl: posterOf(listedTitle.images)
+  }
 }
 
 /** Planned deletions as fixes, in their order, with their posters and titles when found. */
@@ -171,8 +155,7 @@ export const plannedDeletionFixes = (
 ): ReadonlyArray<Detected> =>
   planned.map((entry): Detected => {
     const year = knownYear(entry.year)
-    const posterUrl = plannedPoster(entry, sources)
-    const libraryId = plannedTitle(entry, sources)
+    const title = plannedTitle(entry, sources)
     return {
       fix: {
         id: plannedFixId(entry),
@@ -180,7 +163,7 @@ export const plannedDeletionFixes = (
         service: entry.service,
         title: entry.shownAs ?? entry.title,
         ...(year === undefined ? {} : { year }),
-        ...(posterUrl === undefined ? {} : { posterUrl }),
+        ...(title?.posterUrl === undefined ? {} : { posterUrl: title.posterUrl }),
         reason: entry.reason,
         ...(entry.since === undefined ? {} : { since: entry.since }),
         actions: ["keep", "letGo"],
@@ -191,7 +174,7 @@ export const plannedDeletionFixes = (
         service: entry.service,
         deletionId: entry.id,
         ...(entry.mediaServerId === undefined ? {} : { mediaServerId: entry.mediaServerId }),
-        ...(libraryId === undefined ? {} : { libraryId })
+        ...(title === undefined ? {} : { libraryId: title.libraryId })
       }
     }
   })

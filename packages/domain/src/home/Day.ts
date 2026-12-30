@@ -83,41 +83,43 @@ interface ZoneOffsets {
 }
 const zones = new Map<string, ZoneOffsets>()
 
-const midnightOffset = (known: ZoneOffsets, zone: string, day: number): number => {
-  let offset = known.atMidnight.get(day)
+const midnightOffset = (zoneOffsets: ZoneOffsets, zone: string, day: number): number => {
+  let offset = zoneOffsets.atMidnight.get(day)
   if (offset === undefined) {
     offset = formattedOffset(day * dayMs, zone)
-    if (known.atMidnight.size >= maxRememberedDays) known.atMidnight.clear()
-    known.atMidnight.set(day, offset)
+    if (zoneOffsets.atMidnight.size >= maxRememberedDays) zoneOffsets.atMidnight.clear()
+    zoneOffsets.atMidnight.set(day, offset)
   }
   return offset
 }
 
-/** The instant the zone leaves `before` in that day, to the second. */
-const changeIn = (known: ZoneOffsets, zone: string, day: number, before: number): number => {
-  const remembered = known.changesAt.get(day)
+/** The instant the zone leaves `offsetBefore` in that day, to the second. */
+const changeIn = (zoneOffsets: ZoneOffsets, zone: string, day: number, offsetBefore: number): number => {
+  const remembered = zoneOffsets.changesAt.get(day)
   if (remembered !== undefined) return remembered
-  let still = day * dayMs
-  let changed = still + dayMs
-  while (changed - still > 1000) {
-    const middle = Math.floor((still + changed) / 2000) * 1000
-    if (formattedOffset(middle, zone) === before) still = middle
+  let unchangedAt = day * dayMs
+  let changed = unchangedAt + dayMs
+  while (changed - unchangedAt > 1000) {
+    const middle = Math.floor((unchangedAt + changed) / 2000) * 1000
+    if (formattedOffset(middle, zone) === offsetBefore) unchangedAt = middle
     else changed = middle
   }
-  known.changesAt.set(day, changed)
+  zoneOffsets.changesAt.set(day, changed)
   return changed
 }
 
 /** How far ahead of UTC the zone is at that instant, in milliseconds. */
 const offsetAt = (ms: number, zone: string): number => {
   if (!(ms >= rememberedFrom && ms < rememberedUntil)) return formattedOffset(ms, zone)
-  const known = zones.get(zone) ?? { atMidnight: new Map(), changesAt: new Map() }
+  const zoneOffsets = zones.get(zone) ?? { atMidnight: new Map(), changesAt: new Map() }
   const day = Math.floor(ms / dayMs)
-  const before = midnightOffset(known, zone, day)
-  const after = midnightOffset(known, zone, day + 1)
+  const offsetBefore = midnightOffset(zoneOffsets, zone, day)
+  const offsetAfter = midnightOffset(zoneOffsets, zone, day + 1)
   // Kept once the runtime answered: a zone it doesn't know threw above.
-  zones.set(zone, known)
-  return before === after || ms < changeIn(known, zone, day, before) ? before : after
+  zones.set(zone, zoneOffsets)
+  return offsetBefore === offsetAfter || ms < changeIn(zoneOffsets, zone, day, offsetBefore)
+    ? offsetBefore
+    : offsetAfter
 }
 
 const partsOf = (ms: number, zone: string): Parts => {
@@ -140,6 +142,12 @@ export const dayOf = (ms: number, zone: string): string => {
   return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
 }
 
+/**
+ * The hour an instant is in, by its start: what a read since some time ago asks. An answer is kept by its
+ * path, which holds that instant: one moving at each read would never be.
+ */
+export const hourOf = (ms: number): number => Math.floor(ms / 3600_000) * 3600_000
+
 /** Minutes past local midnight at that instant. */
 export const minuteOfDay = (ms: number, zone: string): number => {
   const parts = partsOf(ms, zone)
@@ -155,10 +163,11 @@ export const instantOf = (day: string, time: string, zone: string): number => {
   const [hh, mm] = time.split(":").map(Number) as [number, number]
   const wall = Date.UTC(year, month - 1, dayOfMonth, hh, mm)
   // No zone is a day from UTC nor changes twice in two: the offset in force is one of these.
-  const before = offsetAt(wall - dayMs, zone)
-  const after = offsetAt(wall + dayMs, zone)
-  const onlyAfter = offsetAt(wall - after, zone) === after && offsetAt(wall - before, zone) !== before
-  return wall - (onlyAfter ? after : before)
+  const offsetBefore = offsetAt(wall - dayMs, zone)
+  const offsetAfter = offsetAt(wall + dayMs, zone)
+  const onlyAfter = offsetAt(wall - offsetAfter, zone) === offsetAfter &&
+    offsetAt(wall - offsetBefore, zone) !== offsetBefore
+  return wall - (onlyAfter ? offsetAfter : offsetBefore)
 }
 
 /** The next day: "2026-11-21". */

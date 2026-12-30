@@ -1,11 +1,13 @@
 import { InvalidFix, say } from "@quai/api"
 import { Effect, Option, Result } from "effect"
+import { hourOf } from "../home/Day.ts"
 import { movingAnswerKeptMs, type Read, slowAnswerKeptMs } from "../home/HomeReads.ts"
 import {
   echoed,
   epochSeconds,
   fileOf,
   grabbedSince,
+  grabLookbackMs,
   isImportBlocked,
   knownYear,
   latestGrabs,
@@ -37,7 +39,6 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { grabsLookedBackFrom } from "./WorkedOut.ts"
 
 /** What a movie's problem acts on: its blocked download, the movie without a source, or not monitored. */
 export type MovieTarget =
@@ -53,7 +54,7 @@ export type MovieTarget =
 
 /** When the movie became something Radarr searches for: its minimum availability, never before it was added. */
 export const availableSince = (movie: MissingMovie): number | undefined => {
-  const added = epochSeconds(movie.added)
+  const addedAt = epochSeconds(movie.added)
   const dates = movie.minimumAvailability === "announced"
     ? []
     : movie.minimumAvailability === "inCinemas"
@@ -61,8 +62,8 @@ export const availableSince = (movie: MissingMovie): number | undefined => {
     : [movie.digitalRelease, movie.physicalRelease]
   const released = dates.map(epochSeconds).filter((date): date is number => date !== undefined)
   const availableAt = released.length === 0 ? undefined : Math.min(...released)
-  if (added === undefined) return availableAt
-  return availableAt === undefined ? added : Math.max(added, availableAt)
+  if (addedAt === undefined) return availableAt
+  return availableAt === undefined ? addedAt : Math.max(addedAt, availableAt)
 }
 
 /** A download in Radarr's queue: its movie, or the release when Radarr doesn't know which movie it is. */
@@ -140,7 +141,7 @@ export const moviesWithoutSource = (
     if (grabbedSince(grabbed, movie.id, since)) return []
     const year = knownYear(movie.year)
     const posterUrl = posterOf(movie.images)
-    const added = epochSeconds(movie.added)
+    const addedAt = epochSeconds(movie.added)
     return [{
       fix: {
         id: FixId.missingMovie(movie.id),
@@ -149,7 +150,7 @@ export const moviesWithoutSource = (
         title: movie.title,
         ...(year === undefined ? {} : { year }),
         ...(posterUrl === undefined ? {} : { posterUrl }),
-        reason: added !== undefined && since > added
+        reason: addedAt !== undefined && since > addedAt
           ? say("movies.noReleaseSinceOut")
           : say("movies.noReleaseSinceAdded"),
         since,
@@ -232,7 +233,7 @@ export const movies: MediaFixes<MovieTarget> = {
         reads.all({
           // What's missing moves as little as the grabs and the library.
           missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing, keptMs: slowAnswerKeptMs },
-          grabs: radarrGrabsRead(grabsLookedBackFrom(nowMs)),
+          grabs: radarrGrabsRead(hourOf(nowMs - grabLookbackMs)),
           movies: radarrMoviesRead
         })
       ], { concurrency: "unbounded" }),

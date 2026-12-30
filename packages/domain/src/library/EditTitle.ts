@@ -1,7 +1,7 @@
 import { type EditChoices, type EditTitle, type JournalMetadatum, say, SeriesType } from "@quai/api"
 import { Schema } from "effect"
 import type { QualityProfiles, Tags } from "../integrations/arr.ts"
-import { amongListed, byLabel, sameFolder, tagSet, unlistedTag } from "./AddTitle.ts"
+import { amongListed, byLabel, distinctInOrder, sameFolder, unlistedTag } from "./AddTitle.ts"
 
 /**
  * Edit (GLOSSARY): a title's quality profile, its root folder, its tags and a series' type, changed in Radarr
@@ -34,8 +34,8 @@ export interface Offered {
 
 /** What Edit offers for a title: the service's profiles, folders and tags, and the title's own among them. */
 export const editChoices = (title: Edited, { folders, profiles, tags = [] }: Offered): EditChoices => {
-  const profile = profiles.find((listed) => listed.id === title.qualityProfileId)
-  const folder = folders.find((listed) => sameFolder(listed, title.rootFolderPath))
+  const profile = profiles.find((listedProfile) => listedProfile.id === title.qualityProfileId)
+  const folder = folders.find((listedFolder) => sameFolder(listedFolder, title.rootFolderPath))
   const seriesType = seriesTypeOf(title.seriesType)
   return {
     profiles,
@@ -58,9 +58,9 @@ export interface EditPlan {
 }
 
 /** The profile asked, when the title doesn't have it already; refused when its service lists none such. */
-const profileChange = (asked: number | undefined, has: EditChoices, service: string) => {
-  if (asked === undefined || asked === has.qualityProfileId) return undefined
-  const profile = has.profiles.find((listed) => listed.id === asked)
+const profileChange = (askedProfileId: number | undefined, choices: EditChoices, service: string) => {
+  if (askedProfileId === undefined || askedProfileId === choices.qualityProfileId) return undefined
+  const profile = choices.profiles.find((listedProfile) => listedProfile.id === askedProfileId)
   return profile === undefined
     ? say("editTitle.profileGone", { service })
     : {
@@ -72,9 +72,9 @@ const profileChange = (asked: number | undefined, has: EditChoices, service: str
 }
 
 /** The folder asked, when the title isn't in it already; refused when its service lists none such. */
-const folderChange = (asked: string | undefined, has: EditChoices, service: string) => {
-  if (asked === undefined || sameFolder(asked, has.rootFolderPath)) return undefined
-  const folder = has.folders.find((listed) => sameFolder(listed, asked))
+const folderChange = (askedFolder: string | undefined, choices: EditChoices, service: string) => {
+  if (askedFolder === undefined || sameFolder(askedFolder, choices.rootFolderPath)) return undefined
+  const folder = choices.folders.find((listedFolder) => sameFolder(listedFolder, askedFolder))
   return folder === undefined
     ? say("editTitle.folderGone", { service })
     : {
@@ -86,29 +86,29 @@ const folderChange = (asked: string | undefined, has: EditChoices, service: stri
 }
 
 /** The type asked, when the series doesn't have it already; refused for a movie. */
-const typeChange = (asked: SeriesType | undefined, has: EditChoices, kind: "movie" | "series") => {
-  if (asked === undefined) return undefined
+const typeChange = (askedType: SeriesType | undefined, choices: EditChoices, kind: "movie" | "series") => {
+  if (askedType === undefined) return undefined
   if (kind === "movie") return say("editTitle.movieNoSeriesType")
-  return asked === has.seriesType
+  return askedType === choices.seriesType
     ? undefined
     : {
-      changes: { seriesType: asked },
+      changes: { seriesType: askedType },
       // The type as Sonarr names it: standard, daily, anime.
-      said: say("editTitle.seriesTypeSaid", { type: asked }),
+      said: say("editTitle.seriesTypeSaid", { type: askedType }),
       label: "Type",
-      value: asked
+      value: askedType
     }
 }
 
 /** The tags asked, when they aren't the title's already; refused when its service lists one of them no more. */
-const tagsChange = (asked: ReadonlyArray<number> | undefined, has: EditChoices, service: string) => {
-  if (asked === undefined) return undefined
-  if (unlistedTag(asked, has.tags)) {
+const tagsChange = (askedTags: ReadonlyArray<number> | undefined, choices: EditChoices, service: string) => {
+  if (askedTags === undefined) return undefined
+  if (unlistedTag(askedTags, choices.tags)) {
     return say("editTitle.tagGone", { service })
   }
-  const tags = tagSet(asked)
-  if (tags.join() === has.tagIds.join()) return undefined
-  const labels = has.tags.filter((tag) => tags.includes(tag.id)).map((tag) => tag.label)
+  const tags = distinctInOrder(askedTags)
+  if (tags.join() === choices.tagIds.join()) return undefined
+  const labels = choices.tags.filter((tag) => tags.includes(tag.id)).map((tag) => tag.label)
   return labels.length === 0
     ? {
       changes: { tags },
@@ -125,20 +125,20 @@ const tagsChange = (asked: ReadonlyArray<number> | undefined, has: EditChoices, 
  * series type.
  */
 export const editPlan = (
-  asked: EditTitle,
-  has: EditChoices,
+  askedEdit: EditTitle,
+  choices: EditChoices,
   kind: "movie" | "series",
   service: string
 ): EditPlan | string => {
-  const each = [
-    profileChange(asked.qualityProfileId, has, service),
-    folderChange(asked.rootFolderPath, has, service),
-    typeChange(asked.seriesType, has, kind),
-    tagsChange(asked.tags, has, service)
+  const everyChange = [
+    profileChange(askedEdit.qualityProfileId, choices, service),
+    folderChange(askedEdit.rootFolderPath, choices, service),
+    typeChange(askedEdit.seriesType, choices, kind),
+    tagsChange(askedEdit.tags, choices, service)
   ].filter((change) => change !== undefined)
-  const refused = each.find((change) => typeof change === "string")
+  const refused = everyChange.find((change) => typeof change === "string")
   if (refused !== undefined) return refused
-  const changed = each.filter((change) => typeof change !== "string")
+  const changed = everyChange.filter((change) => typeof change !== "string")
   return {
     changes: Object.assign({}, ...changed.map((change) => change.changes)),
     said: changed.map((change) => change.said),

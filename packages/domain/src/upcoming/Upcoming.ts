@@ -13,7 +13,7 @@ import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import { type Planned, plannedFixId } from "../fixes/PlannedDeletion.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
-import { dayOf } from "../home/Day.ts"
+import { dayOf, hourOf } from "../home/Day.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
@@ -42,11 +42,11 @@ export const grabsSince = (addedOn: ReadonlyArray<number>, now: number) => {
     Math.min(now, ...addedOn.map((seconds) => seconds * 1000)) - 24 * 3600_000,
     now - maxGrabLookbackMs
   )
-  return Math.floor(since / 3600_000) * 3600_000
+  return hourOf(since)
 }
 
 /** A read's value as space back takes it: `null` when its service isn't reached, `undefined` when it didn't answer. */
-const known = <A>(reached: boolean, value: Option.Option<A>): A | null | undefined =>
+const readValue = <A>(reached: boolean, value: Option.Option<A>): A | null | undefined =>
   reached ? Option.getOrUndefined(value) : null
 
 const nothingBack: SpaceBack = {
@@ -81,11 +81,11 @@ const readStack = (
   reach: Reach,
   calendar: DayReads
 ) => {
-  const none = Effect.succeed(Option.none<never>())
+  const notRead = Effect.succeed(Option.none<never>())
   return Effect.all({
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
-    downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
-    job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
+    downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : notRead,
+    job: reach.cleaning ? reads.read(downloadCleanerJobRead) : notRead,
     finishedTorrents: torrentReader.finishedTorrents(reach.clients)
   }, { concurrency: "unbounded" })
 }
@@ -140,10 +140,10 @@ export const readCopies = (
   Effect.gen(function*() {
     if (Option.isNone(finishedTorrents.all)) return undefined
     // `finishedTorrents` may be the last working out's: a client no longer reached since isn't asked for its files.
-    const reached = new FinishedTorrents(
+    const reachedTorrents = new FinishedTorrents(
       finishedTorrents.answers.filter(({ client }) => reach.clients.some((candidate) => candidate.id === client.id))
     )
-    const onDisk = yield* Effect.option(torrentReader.filesOnDisk(reached))
+    const onDisk = yield* Effect.option(torrentReader.filesOnDisk(reachedTorrents))
     if (Option.isNone(onDisk)) return undefined
     return onDisk.value.copies().map((set) => ({
       // Once for a torrent two clients have: listed by each.
@@ -223,25 +223,25 @@ interface SpaceSources {
 }
 
 /** The space each planned deletion and seed cleanup gives back. */
-export const spaceFreed = ({ copies: shared, library, now, plans, reach, stack }: SpaceSources): SpaceBack => {
+export const spaceFreed = ({ copies: sharedFiles, library, now, plans, reach, stack }: SpaceSources): SpaceBack => {
   if (library === undefined) return nothingBack
   return spaceBack(spaceInputs({
     now,
     planned: plans.planned,
-    movies: known(reach.has("radarr"), library.movies),
-    series: known(reach.has("sonarr"), library.series),
+    movies: readValue(reach.has("radarr"), library.movies),
+    series: readValue(reach.has("sonarr"), library.series),
     grabs: {
-      radarr: known(reach.has("radarr"), library.radarrGrabs),
-      sonarr: known(reach.has("sonarr"), library.sonarrGrabs)
+      radarr: readValue(reach.has("radarr"), library.radarrGrabs),
+      sonarr: readValue(reach.has("sonarr"), library.sonarrGrabs)
     },
     imports: {
-      radarr: known(reach.has("radarr"), library.radarrImports),
-      sonarr: known(reach.has("sonarr"), library.sonarrImports)
+      radarr: readValue(reach.has("radarr"), library.radarrImports),
+      sonarr: readValue(reach.has("sonarr"), library.sonarrImports)
     },
     hardlinks: hardlinksOf(library),
-    torrents: known(reach.clients.length > 0, stack.finishedTorrents.all),
+    torrents: readValue(reach.clients.length > 0, stack.finishedTorrents.all),
     cleanups: plans.cleanups,
-    copies: shared,
+    copies: sharedFiles,
     // One category for the home: the first client's that has one (Cleanuparr names it the same on each).
     unlinkedCategory: Option.getOrUndefined(
       Option.map(
@@ -321,10 +321,10 @@ export const spaceBackOfCarriedOut = (
   now: number
 ): Effect.Effect<CarriedOut, HomeOffline> =>
   Effect.gen(function*() {
-    const none = Effect.succeed(Option.none<never>())
+    const notRead = Effect.succeed(Option.none<never>())
     const stack = yield* Effect.all({
-      downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
-      job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
+      downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : notRead,
+      job: reach.cleaning ? reads.read(downloadCleanerJobRead) : notRead,
       finishedTorrents: torrentReader.finishedTorrents(reach.clients)
     }, { concurrency: "unbounded" })
     const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finishedTorrents), now))
@@ -374,8 +374,8 @@ export const silentOf = (reach: Reach, stack: StackReads): Array<OwnService> => 
   return silent.flatMap(([id, isSilent]) => isSilent ? [id] : [])
 }
 
-const orBefore = <A>(silent: boolean, now: Option.Option<A>, before: Option.Option<A> | undefined) =>
-  silent && Option.isNone(now) && before !== undefined ? before : now
+const orBefore = <A>(isSilent: boolean, readNow: Option.Option<A>, readBefore: Option.Option<A> | undefined) =>
+  isSilent && Option.isNone(readNow) && readBefore !== undefined ? readBefore : readNow
 
 /**
  * This reading, a silent service's part as it was last read (GLOSSARY: worked-out list), and
@@ -384,40 +384,44 @@ const orBefore = <A>(silent: boolean, now: Option.Option<A>, before: Option.Opti
 export const carryOverReads = (
   before: OwnReads | undefined,
   reading: Omit<OwnReads, "silent" | "since">,
-  silent: ReadonlyArray<OwnService>,
+  silentServices: ReadonlyArray<OwnService>,
   startedAt: number
 ): OwnReads => {
-  const is = (id: OwnService) => silent.includes(id)
-  const last = before?.stack
+  const isSilent = (id: OwnService) => silentServices.includes(id)
+  const lastStack = before?.stack
   const stack: StackReads = {
     calendars: {
       values: {
-        movies: orBefore(is("radarr"), reading.stack.calendars.values.movies, last?.calendars.values.movies),
-        episodes: orBefore(is("sonarr"), reading.stack.calendars.values.episodes, last?.calendars.values.episodes)
+        movies: orBefore(isSilent("radarr"), reading.stack.calendars.values.movies, lastStack?.calendars.values.movies),
+        episodes: orBefore(
+          isSilent("sonarr"),
+          reading.stack.calendars.values.episodes,
+          lastStack?.calendars.values.episodes
+        )
       },
       unavailable: reading.stack.calendars.unavailable
     },
-    downloadCleaner: orBefore(is("cleanuparr"), reading.stack.downloadCleaner, last?.downloadCleaner),
-    job: orBefore(is("cleanuparr"), reading.stack.job, last?.job),
+    downloadCleaner: orBefore(isSilent("cleanuparr"), reading.stack.downloadCleaner, lastStack?.downloadCleaner),
+    job: orBefore(isSilent("cleanuparr"), reading.stack.job, lastStack?.job),
     finishedTorrents: new FinishedTorrents(reading.stack.finishedTorrents.answers.map(({ answer, client }) => ({
       client,
       answer: orBefore(
-        is(client.id),
+        isSilent(client.id),
         answer,
-        last?.finishedTorrents.answers.find((before) => before.client.id === client.id)?.answer
+        lastStack?.finishedTorrents.answers.find((answerBefore) => answerBefore.client.id === client.id)?.answer
       )
     })))
   }
-  const was = before?.library
-  const library = reading.library === undefined || was === undefined ? reading.library : {
-    movies: orBefore(is("radarr"), reading.library.movies, was.movies),
-    series: orBefore(is("sonarr"), reading.library.series, was.series),
-    radarrGrabs: orBefore(is("radarr"), reading.library.radarrGrabs, was.radarrGrabs),
-    sonarrGrabs: orBefore(is("sonarr"), reading.library.sonarrGrabs, was.sonarrGrabs),
-    radarrImports: orBefore(is("radarr"), reading.library.radarrImports, was.radarrImports),
-    sonarrImports: orBefore(is("sonarr"), reading.library.sonarrImports, was.sonarrImports),
-    radarrSettings: orBefore(is("radarr"), reading.library.radarrSettings, was.radarrSettings),
-    sonarrSettings: orBefore(is("sonarr"), reading.library.sonarrSettings, was.sonarrSettings)
+  const libraryBefore = before?.library
+  const library = reading.library === undefined || libraryBefore === undefined ? reading.library : {
+    movies: orBefore(isSilent("radarr"), reading.library.movies, libraryBefore.movies),
+    series: orBefore(isSilent("sonarr"), reading.library.series, libraryBefore.series),
+    radarrGrabs: orBefore(isSilent("radarr"), reading.library.radarrGrabs, libraryBefore.radarrGrabs),
+    sonarrGrabs: orBefore(isSilent("sonarr"), reading.library.sonarrGrabs, libraryBefore.sonarrGrabs),
+    radarrImports: orBefore(isSilent("radarr"), reading.library.radarrImports, libraryBefore.radarrImports),
+    sonarrImports: orBefore(isSilent("sonarr"), reading.library.sonarrImports, libraryBefore.sonarrImports),
+    radarrSettings: orBefore(isSilent("radarr"), reading.library.radarrSettings, libraryBefore.radarrSettings),
+    sonarrSettings: orBefore(isSilent("sonarr"), reading.library.sonarrSettings, libraryBefore.sonarrSettings)
   }
   const sinceBefore = new Map((before?.since ?? []).map((entry) => [entry.service, entry.at]))
   return {
@@ -426,8 +430,8 @@ export const carryOverReads = (
     library,
     // Never the disk as it was before: a copy may have gone since, and nothing would be sure.
     copies: reading.copies,
-    silent,
-    since: silent.map((id) => ({ service: id, at: sinceBefore.get(id) ?? startedAt }))
+    silent: silentServices,
+    since: silentServices.map((id) => ({ service: id, at: sinceBefore.get(id) ?? startedAt }))
   }
 }
 
@@ -437,25 +441,25 @@ export const carryOverReads = (
  */
 export const upcomingSinceOf = (
   unavailable: ReadonlyArray<UpcomingService>,
-  own: OwnReads,
+  ownReads: OwnReads,
   toFix: Pick<ToFix, "since">
 ): Array<UpcomingUnavailableSince> =>
   unavailable.flatMap((service) => {
     const fromToFix = service === "reclaimerr" || service === "maintainerr" || service === "cleanuparr"
-    const mine = own.since.filter((entry) => serviceOf(entry.service) === service)
+    const serviceSilences = ownReads.since.filter((entry) => serviceOf(entry.service) === service)
     const seconds = (at: ReadonlyArray<number>) => Math.floor(Math.min(...at) / 1000)
-    const silent = mine.flatMap(({ service: id }) =>
-      own.stack.finishedTorrents.answers.filter(({ client }) => client.id === id)
+    const silentClients = serviceSilences.flatMap(({ service: id }) =>
+      ownReads.stack.finishedTorrents.answers.filter(({ client }) => client.id === id)
     )
     // An instance with its own name (GLOSSARY) hasn't been silent since the same time as another: each its own.
-    if (silent.some(({ client }) => client.instance !== undefined)) {
-      return silent.map(({ client }) => ({
+    if (silentClients.some(({ client }) => client.instance !== undefined)) {
+      return silentClients.map(({ client }) => ({
         service,
         name: client.name,
-        since: seconds(mine.filter((entry) => entry.service === client.id).map((entry) => entry.at))
+        since: seconds(serviceSilences.filter((entry) => entry.service === client.id).map((entry) => entry.at))
       }))
     }
-    const at = [...mine, ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])]
+    const at = [...serviceSilences, ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])]
       .map((entry) => entry.at)
     return at.length === 0 ? [] : [{ service, since: seconds(at) }]
   })
@@ -487,7 +491,7 @@ export class Upcoming extends Context.Service<Upcoming, {
       const reads = yield* HomeReads
       const link = yield* HomeLink
       const time = yield* HomeTime
-      const shown = yield* ShownSpaceBack
+      const shownSpaceBack = yield* ShownSpaceBack
       const fixes = yield* Fixes
       const torrentReader = yield* TorrentReader
 
@@ -507,17 +511,17 @@ export class Upcoming extends Context.Service<Upcoming, {
       const remembered = (
         frees: SpaceBack,
         stack: Pick<StackReads, "finishedTorrents">,
-        shared: ReadonlyArray<SharedFiles> | undefined
+        sharedFiles: ReadonlyArray<SharedFiles> | undefined
       ) =>
         Effect.andThen(
-          shown.remember(frees.deletions, frees.held),
+          shownSpaceBack.remember(frees.deletions, frees.held),
           Option.match(stack.finishedTorrents.all, {
             onNone: () => Effect.void,
-            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared, frees.disproved)
+            onSome: (torrents) => shownSpaceBack.rememberSeeds(torrents, frees.torrents, sharedFiles, frees.disproved)
           })
         )
 
-      const own = yield* workedOutList<OwnReads, HomeOffline, never>({
+      const ownReadsWorkedOut = yield* workedOutList<OwnReads, HomeOffline, never>({
         name: "upcoming",
         everyMs: upcomingWorkedOutEveryMs,
         workOut: (why, before, startedAt) =>
@@ -538,13 +542,17 @@ export class Upcoming extends Context.Service<Upcoming, {
               : undefined
             // Remembered here too, not only when listed: Reclaimerr deletes at night, no iPhone
             // having opened Upcoming, and Gone can't tell the title from the library once it left.
-            const shared = library === undefined
+            const sharedFiles = library === undefined
               ? undefined
               : yield* readCopies(torrentReader, reach, stack.finishedTorrents)
-            yield* remembered(spaceFreed({ reach, now: day.now, plans, stack, library, copies: shared }), stack, shared)
+            yield* remembered(
+              spaceFreed({ reach, now: day.now, plans, stack, library, copies: sharedFiles }),
+              stack,
+              sharedFiles
+            )
             return carryOverReads(
               before?.value,
-              { today: day.today, stack, library, copies: shared },
+              { today: day.today, stack, library, copies: sharedFiles },
               silentOf(reach, stack),
               startedAt
             )
@@ -558,19 +566,19 @@ export class Upcoming extends Context.Service<Upcoming, {
           const toFix = yield* fixes.workedOut({ pull: asked?.pull === true }).pipe(
             Effect.provideService(ReaderSeesToFix, false)
           )
-          const listed = yield* fixes.listedOf(toFix)
+          const listedFixIds = yield* fixes.listedOf(toFix)
           // A pull reads Upcoming's own services again (`ReadSince`); what To fix just read again
           // for it (the libraries, megabytes) serves as it is.
           const day = yield* today
-          let ownReads = (yield* own.latest(asked)).value
+          let ownReads = (yield* ownReadsWorkedOut.latest(asked)).value
           // A new day changes what the calendars hold: read from it, however recent the last working out.
-          if (ownReads.today !== day.today) ownReads = yield* own.workOut("change")
+          if (ownReads.today !== day.today) ownReads = yield* ownReadsWorkedOut.workOut("change")
           const plans = plansOf(toFix, ownReads.stack, day.now)
           // A plan To fix found since the last working out, and nothing read yet to decide its space on.
           const library = ownReads.library === undefined && freesSpace(plans)
             ? yield* libraryFor(reach, ownReads.stack, day.now)
             : ownReads.library
-          const shared = ownReads.library === undefined && library !== undefined
+          const sharedFiles = ownReads.library === undefined && library !== undefined
             ? yield* readCopies(torrentReader, reach, ownReads.stack.finishedTorrents)
             : ownReads.copies
           const gathered = {
@@ -579,20 +587,20 @@ export class Upcoming extends Context.Service<Upcoming, {
             stack: ownReads.stack,
             silent: ownReads.silent,
             toFix,
-            listed,
+            listed: listedFixIds,
             plans,
             library,
-            copies: shared
+            copies: sharedFiles
           }
           const frees = spaceFreed(gathered)
-          yield* remembered(frees, ownReads.stack, shared)
+          yield* remembered(frees, ownReads.stack, sharedFiles)
           const upcoming = upcomingOf(gathered, frees)
           return asked?.since === true
             ? { ...upcoming, unavailableSince: upcomingSinceOf(upcoming.unavailable, ownReads, toFix) }
             : upcoming
         })
 
-      const check = own.check
+      const check = ownReadsWorkedOut.check
 
       return { list, check }
     })

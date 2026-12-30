@@ -7,7 +7,7 @@
  */
 import { say, type SeedingOnlyTitle, type SeedingTorrent } from "@quai/api"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
-import { type Copies, onlyTorrents } from "./Copies.ts"
+import { type Copies, hashOf, onlyTorrents } from "./Copies.ts"
 
 export interface SeedingOnlyInput {
   /** The finished torrents on the disk, one entry per set sharing files. */
@@ -31,12 +31,11 @@ export const releaseKindOf = (name: string): "movie" | "series" | undefined => {
 }
 
 type Torrents = ReadonlyArray<FinishedTorrent>
-const hashOf = (torrent: FinishedTorrent) => torrent.hash.toLowerCase()
 
 /** Finished more than `importWindowMs` ago, every one of them: Radarr or Sonarr had their time to import. */
 const settled = (torrents: Torrents, now: number) => {
-  const finished = Math.max(...torrents.map((torrent) => torrent.completion_on ?? 0)) * 1000
-  return finished <= 0 || now - finished >= importWindowMs
+  const finishedAt = Math.max(...torrents.map((torrent) => torrent.completion_on ?? 0)) * 1000
+  return finishedAt <= 0 || now - finishedAt >= importWindowMs
 }
 
 /**
@@ -86,9 +85,6 @@ export const trackerHost = (announce: string | undefined): string | undefined =>
   }
 }
 
-/** The set's id: its smallest hash, lowercase, whatever order the client lists them in. */
-const idOf = (torrents: Torrents) => torrents.map(hashOf).sort()[0]!
-
 /** A finished torrent as the app shows it. */
 export const seedingTorrent = (torrent: FinishedTorrent): SeedingTorrent => {
   const tracker = trackerHost(torrent.tracker)
@@ -104,7 +100,8 @@ export const seedingTorrent = (torrent: FinishedTorrent): SeedingTorrent => {
 
 /** A seeding-only title as the app lists it: named after the release that says what it is. */
 const itemOf = (torrents: Torrents): SeedingOnlyTitle => ({
-  id: idOf(torrents),
+  // Its smallest hash, whatever order the client lists them in.
+  id: torrents.map(hashOf).sort()[0]!,
   // The name that says what it is of: "Love.Hard.2021…" rather than its cross-seed's "Love Hard.mkv".
   title: shownTitle((torrents.find((torrent) => releaseKindOf(torrent.name) !== undefined) ?? torrents[0]!).name),
   sizeBytes: Math.max(...torrents.map((torrent) => torrent.size)),
