@@ -88,7 +88,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
       values: { episodes: Option.some(home.sonarrCalendar), movies: Option.some(home.radarrCalendar) },
       unavailable: []
     },
-    cleaner: Option.some(home.downloadCleaner),
+    downloadCleaner: Option.some(home.downloadCleaner),
     job: Option.some({ nextRunTime: new Date(nextRunAt).toISOString() }),
     finished: new Finished([{ client: qbittorrent, answer: Option.some(home.torrents) }])
   }

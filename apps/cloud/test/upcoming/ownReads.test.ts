@@ -36,7 +36,7 @@ const stackOf = (
     },
     unavailable: answered.radarr ? [] : ["radarr"]
   },
-  cleaner: Option.some({ mark } as never),
+  downloadCleaner: Option.some({ mark } as never),
   job: Option.some({ nextRunTime: null } as never),
   finished: new Finished([{
     client: only(client),
@@ -152,10 +152,10 @@ describe("Upcoming's own reads, worked out", () => {
   })
 
   it("seed cleanups are planned for each client's torrents, by the rules Cleanuparr has for that client", () => {
-    const cleaner = Schema.decodeUnknownSync(DownloadCleanerSettings)(fixture("cleanuparr/download-cleaner.json"))
-    const [qbittorrent] = cleaner.clients
-    const both = new DownloadCleaner({
-      ...cleaner,
+    const settings = Schema.decodeUnknownSync(DownloadCleanerSettings)(fixture("cleanuparr/download-cleaner.json"))
+    const [qbittorrent] = settings.clients
+    const downloadCleaner = new DownloadCleaner({
+      ...settings,
       clients: [qbittorrent!, { ...qbittorrent!, downloadClientTypeName: "Deluge" }]
     })
     const torrent = (hash: string): FinishedTorrent => ({
@@ -175,7 +175,7 @@ describe("Upcoming's own reads, worked out", () => {
     })
     const stack = (finished: StackReads["finished"]): StackReads => ({
       ...stackOf({ radarr: true, qbittorrent: true }, "a"),
-      cleaner: Option.some(both),
+      downloadCleaner: Option.some(downloadCleaner),
       finished
     })
     const planned = (each: Finished["each"]) =>

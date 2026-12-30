@@ -189,7 +189,7 @@ const cleaningRule = (rules: ReadonlyArray<SeedingRule>, torrent: SeedingTorrent
 }
 
 /** When a rule takes the torrent if it keeps seeding; undefined when it doesn't, as far as Quai can tell. */
-const takenBy = (
+const whenTaken = (
   rule: SeedingRule,
   torrent: SeedingTorrent,
   now: number
@@ -234,11 +234,16 @@ export class DownloadCleaner {
     clients: ReadonlyArray<CleanedClient>
   ): Effect.Effect<Option.Option<DownloadCleaner>, HomeOffline> {
     return Effect.gen(function*() {
-      const cleaner = Option.map(yield* reads.read(downloadCleanerRead), (settings) => new DownloadCleaner(settings))
-      if (Option.isNone(cleaner) || !clients.some((client) => cleaner.value.needsAddress(client))) return cleaner
+      const downloadCleaner = Option.map(
+        yield* reads.read(downloadCleanerRead),
+        (settings) => new DownloadCleaner(settings)
+      )
+      if (Option.isNone(downloadCleaner) || !clients.some((client) => downloadCleaner.value.needsAddress(client))) {
+        return downloadCleaner
+      }
       return Option.map(yield* reads.read(clientAddressesRead), (read) =>
         new DownloadCleaner(
-          cleaner.value.settings,
+          downloadCleaner.value.settings,
           new Map(read.clients.flatMap((client): ReadonlyArray<[string, string]> => {
             const address = addressOf(client)
             return address === undefined ? [] : [[client.id, address]]
@@ -261,10 +266,10 @@ export class DownloadCleaner {
   }
 
   /**
-   * A download client of the home as Cleanuparr has it: the only one of its service on both sides, else
+   * What Cleanuparr has set for a download client of the home: the only one of its service on both sides, else
    * the one Cleanuparr reaches at the same address. None when no address is the same: its rules may be another's.
    */
-  clientOf(client: CleanedClient) {
+  settingsOf(client: CleanedClient) {
     const candidates = this.ofService(client.service)
     if (!this.needsAddress(client)) return candidates[0]
     const address = withoutRpcPath(client.service, client.address)
@@ -300,19 +305,19 @@ export class DownloadCleaner {
     readonly nextRunAt: number | undefined
     readonly now: number
   }): ReadonlyArray<SeedCleanup<T>> {
-    const cleaned = this.settings.enabled ? this.clientOf(client) : undefined
-    if (cleaned === undefined) return []
+    const clientSettings = this.settings.enabled ? this.settingsOf(client) : undefined
+    if (clientSettings === undefined) return []
     const firstRun = (at: number) => nextRunAt !== undefined && at <= nextRunAt ? nextRunAt : Math.max(at, now)
     return torrents.flatMap((torrent): ReadonlyArray<SeedCleanup<T>> => {
       if (torrent.progress < 1 || torrent.state === pausedByHand || this.ignores(torrent, client.service)) return []
-      const rule = cleaningRule(cleaned.seedingRules, torrent)
-      const taken = rule && takenBy(rule, torrent, now)
-      if (rule === undefined || taken === undefined) return []
+      const rule = cleaningRule(clientSettings.seedingRules, torrent)
+      const when = rule && whenTaken(rule, torrent, now)
+      if (rule === undefined || when === undefined) return []
       return [{
         torrent,
         rule,
-        ...taken,
-        at: taken.at === undefined ? undefined : firstRun(taken.at),
+        ...when,
+        at: when.at === undefined ? undefined : firstRun(when.at),
         freesFiles: rule.action === "Delete" && rule.deleteSourceFiles
       }]
     })
@@ -320,7 +325,7 @@ export class DownloadCleaner {
 
   /** The category it gives torrents no hardlink holds, when it does: their files aren't in the library. */
   unlinkedCategory(client: CleanedClient): string | undefined {
-    const config = this.clientOf(client)?.unlinkedConfig
+    const config = this.settingsOf(client)?.unlinkedConfig
     return config?.enabled === true ? config.targetCategory : undefined
   }
 
@@ -333,7 +338,7 @@ export class DownloadCleaner {
     if (!category) return false
     return clients.some((client) => {
       if (!sameId(this.unlinkedCategory(client) ?? "", category)) return false
-      const rules = (this.clientOf(client)?.seedingRules ?? []).filter((rule) =>
+      const rules = (this.settingsOf(client)?.seedingRules ?? []).filter((rule) =>
         rule.categories.some((covered) => sameId(covered, category))
       )
       return rules.length > 0 && rules.every((rule) => rule.action === "Delete" && rule.deleteSourceFiles)

@@ -550,16 +550,18 @@ export const cleanuparr = Effect.gen(function*() {
     Effect.gen(function*() {
       const clients = spaceClientsOf(context)
       const seeding = seedingClientsOf(context)
-      const cleaner = yield* DownloadCleaner.read(reads, seeding).pipe(Effect.orElseSucceed(() => Option.none()))
-      const atHome = Option.isNone(cleaner)
+      const downloadCleaner = yield* DownloadCleaner.read(reads, seeding).pipe(
+        Effect.orElseSucceed(() => Option.none())
+      )
+      const atHome = Option.isNone(downloadCleaner)
         ? []
-        : clients.map((client) => cleaner.value.clientOf(client)?.downloadClientId)
+        : clients.map((client) => downloadCleaner.value.settingsOf(client)?.downloadClientId)
       const seeds = events.flatMap((event) =>
         event.itemHash && (clients.length === seeding.length ||
             (typeof event.downloadClientId === "string" && atHome.includes(event.downloadClientId)))
           ? [{
             hash: event.itemHash,
-            alone: Option.isSome(cleaner) && cleaner.value.cleanedAlone(clients, event.cleanedCategory)
+            alone: Option.isSome(downloadCleaner) && downloadCleaner.value.cleanedAlone(clients, event.cleanedCategory)
           }]
           : []
       )

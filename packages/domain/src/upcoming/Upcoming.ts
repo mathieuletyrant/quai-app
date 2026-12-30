@@ -83,7 +83,7 @@ const readStack = (
   const none = Effect.succeed(Option.none<never>())
   return Effect.all({
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
-    cleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
+    downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
     job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
     finished: finishedTorrents.read(reach.clients)
   }, { concurrency: "unbounded" })
@@ -166,11 +166,11 @@ const nextRunOf = (job: StackReads["job"]): number | undefined => {
 }
 
 /** What the download cleaner plans for each client's finished torrents, by the rules it has for that client. */
-const cleanupsOf = (stack: Pick<StackReads, "cleaner" | "finished" | "job">, now: number) => {
-  const { cleaner, finished } = stack
-  if (Option.isNone(cleaner)) return []
+const cleanupsOf = (stack: Pick<StackReads, "downloadCleaner" | "finished" | "job">, now: number) => {
+  const { downloadCleaner, finished } = stack
+  if (Option.isNone(downloadCleaner)) return []
   return finished.answered.flatMap(({ answer, client }) =>
-    cleaner.value.seedCleanups({ client, torrents: answer, nextRunAt: nextRunOf(stack.job), now })
+    downloadCleaner.value.seedCleanups({ client, torrents: answer, nextRunAt: nextRunOf(stack.job), now })
   )
 }
 
@@ -215,7 +215,7 @@ interface SpaceSources {
   readonly reach: Reach
   readonly now: number
   readonly plans: Plans
-  readonly stack: Pick<StackReads, "finished" | "cleaner">
+  readonly stack: Pick<StackReads, "finished" | "downloadCleaner">
   readonly library: LibraryReads | undefined
   readonly copies?: ReadonlyArray<SharedFiles> | undefined
 }
@@ -243,9 +243,11 @@ export const spaceFreed = ({ copies: shared, library, now, plans, reach, stack }
     // One category for the home: the first client's that has one (Cleanuparr names it the same on each).
     unlinkedCategory: Option.getOrUndefined(
       Option.map(
-        stack.cleaner,
-        (cleaner) =>
-          reach.clients.map((client) => cleaner.unlinkedCategory(client)).find((category) => category !== undefined)
+        stack.downloadCleaner,
+        (downloadCleaner) =>
+          reach.clients.map((client) => downloadCleaner.unlinkedCategory(client)).find((category) =>
+            category !== undefined
+          )
       )
     )
   }))
@@ -319,7 +321,7 @@ export const spaceBackOfCarriedOut = (
   Effect.gen(function*() {
     const none = Effect.succeed(Option.none<never>())
     const stack = yield* Effect.all({
-      cleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
+      downloadCleaner: reach.cleaning ? DownloadCleaner.read(reads, reach.clients) : none,
       job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
       finished: finishedTorrents.read(reach.clients)
     }, { concurrency: "unbounded" })
@@ -363,7 +365,7 @@ export const silentOf = (reach: Reach, stack: StackReads): Array<OwnService> => 
   const silent: ReadonlyArray<readonly [OwnService, boolean]> = [
     ["radarr", stack.calendars.unavailable.includes("radarr")],
     ["sonarr", stack.calendars.unavailable.includes("sonarr")],
-    ["cleanuparr", reach.cleaning && Option.isNone(stack.cleaner)],
+    ["cleanuparr", reach.cleaning && Option.isNone(stack.downloadCleaner)],
     ...stack.finished.silent.map((client) => [client.id, true] as const)
   ]
   return silent.flatMap(([id, isSilent]) => isSilent ? [id] : [])
@@ -392,7 +394,7 @@ export const carryOverReads = (
       },
       unavailable: reading.stack.calendars.unavailable
     },
-    cleaner: orBefore(is("cleanuparr"), reading.stack.cleaner, last?.cleaner),
+    downloadCleaner: orBefore(is("cleanuparr"), reading.stack.downloadCleaner, last?.downloadCleaner),
     job: orBefore(is("cleanuparr"), reading.stack.job, last?.job),
     finished: new Finished(reading.stack.finished.each.map(({ answer, client }) => ({
       client,

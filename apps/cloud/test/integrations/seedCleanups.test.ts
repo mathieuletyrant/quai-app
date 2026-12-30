@@ -245,8 +245,8 @@ describe("seed cleanups", () => {
       address,
       alone
     })
-    const planned = (cleaner: DownloadCleaner, client: CleanedClient) =>
-      cleaner.seedCleanups({ client, torrents: [torrent()], nextRunAt: undefined, now }).map((cleanup) =>
+    const planned = (downloadCleaner: DownloadCleaner, client: CleanedClient) =>
+      downloadCleaner.seedCleanups({ client, torrents: [torrent()], nextRunAt: undefined, now }).map((cleanup) =>
         (cleanup.at! - now) / hour
       )
 
