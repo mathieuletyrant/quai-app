@@ -194,6 +194,8 @@ export const makePresence = () => {
     /** Since when each download asked about is missing from this answer, epoch milliseconds. */
     readonly missingSince: ReadonlyMap<string, number>
   }>()
+  /** When a client last had each download, epoch milliseconds: kept though it stops answering. */
+  const lastSeenAt = new Map<string, number>()
   /** Missing from this watch's last answer about it, since when; undefined while it has it or didn't say. */
   const missingSince = (watchId: string, downloadId: string) => {
     const answer = answers.get(watchId)
@@ -210,6 +212,7 @@ export const makePresence = () => {
     ) => {
       const has = new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
       const before = answers.get(watchId)?.missingSince
+      for (const id of has) lastSeenAt.set(id, now)
       answers.set(watchId, {
         asked: new Set(asked),
         has,
@@ -219,6 +222,8 @@ export const makePresence = () => {
     silent: (watchId: string) => {
       answers.delete(watchId)
     },
+    /** Whether a client had it after that moment. */
+    seenSince: (downloadId: string, since: number) => (lastSeenAt.get(downloadId) ?? Number.NEGATIVE_INFINITY) > since,
     /**
      * No client among `reached` that follows it has it, each having answered about it. A client that
      * moves a download once taken is read in two places, a few seconds apart: it has left the first
@@ -240,20 +245,19 @@ export type Presence = ReturnType<typeof makePresence>
 /**
  * A grab no client has any more: replaced by another release, failed, or removed by hand or by
  * Cleanuparr. Only after a minute on the step, the time a client takes to add what was grabbed; and
- * never one that was on its step before a client was taken out of Quai (`takenOutAt`): that client
- * may have it, and Quai no longer asks it.
+ * never one that `mayBeElsewhere`: in a client taken out of Quai, which Quai no longer asks.
  */
 export const removedDownloads = (
   activities: ReadonlyArray<Activity>,
   inNone: (downloadId: string) => boolean,
   now: number,
-  takenOutAt = Number.NEGATIVE_INFINITY
+  mayBeElsewhere: (activity: Activity, downloadId: string) => boolean = () => false
 ): ReadonlyArray<FlowEvent> => {
   const gone = new Set(
     activities
       .filter((activity) =>
-        activity.downloadId !== null && now - activity.enteredAt >= 60_000 && activity.enteredAt > takenOutAt &&
-        inNone(activity.downloadId)
+        activity.downloadId !== null && now - activity.enteredAt >= 60_000 &&
+        !mayBeElsewhere(activity, activity.downloadId) && inNone(activity.downloadId)
       )
       .map((activity) => activity.downloadId!)
   )
@@ -325,7 +329,9 @@ export const downloadProgress = (
         downloading(context, reached),
         (id) => presence.inNone(id, reached, now),
         now,
-        takenOutAt
+        // On its step before a client left, and in none of those left since: the one that left may have it.
+        (activity, downloadId) =>
+          takenOutAt !== undefined && activity.enteredAt <= takenOutAt && !presence.seenSince(downloadId, takenOutAt)
       )
     })
   return {
