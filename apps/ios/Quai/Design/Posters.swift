@@ -5,10 +5,12 @@ struct Poster: View {
     let url: URL?
     let title: String
     var cornerRadius: CGFloat = 12
+    /// Its width over its height: a poster's, or a wide picture's.
+    var ratio: CGFloat = 2.0 / 3.0
 
     var body: some View {
         Color.clear
-            .aspectRatio(2.0 / 3.0, contentMode: .fit)
+            .aspectRatio(ratio, contentMode: .fit)
             .background(Palette.poster)
             .overlay {
                 RemoteImage(url: url) { phase in

@@ -136,3 +136,35 @@ struct CollectionTests {
         #expect(done.isEmpty)
     }
 }
+
+/// The Collections tile (GLOSSARY: Collection).
+struct CollectionsTileTests {
+    private func collection(_ id: Int, backdrop: String? = nil, poster: String? = nil) -> IncompleteCollection {
+        .init(id: id, name: "Collection \(id)", have: 1, total: 3, missing: "Movie", isNew: false, backdropUrl: backdrop, posterUrl: poster)
+    }
+
+    @Test func aLargeTileHasTwoAndAnExtraLargeOneFour() {
+        let five = (1...5).map { collection($0) }
+        #expect(CollectionsTile.lines(of: five, size: .large).map { $0.map(\.id) } == [[1, 2]])
+        #expect(CollectionsTile.lines(of: five, size: .extraLarge).map { $0.map(\.id) } == [[1, 2], [3, 4]])
+        #expect(CollectionsTile.lines(of: Array(five.prefix(3)), size: .extraLarge).map { $0.map(\.id) } == [[1, 2], [3]])
+        #expect(CollectionsTile.lines(of: [], size: .large).isEmpty)
+    }
+
+    @Test func itShowsTheWidePictureElseThePoster() {
+        let wide = "https://image.tmdb.org/t/p/w342/wide.jpg", poster = "https://image.tmdb.org/t/p/w342/poster.jpg"
+        #expect(collection(1, backdrop: wide, poster: poster).picture?.absoluteString == "https://image.tmdb.org/t/p/w500/wide.jpg")
+        #expect(collection(1, poster: poster).picture?.absoluteString == "https://image.tmdb.org/t/p/w500/poster.jpg")
+        #expect(collection(1).picture == nil)
+    }
+
+    @Test func itIsInTheGalleryAndOnNoHomeUntilAdded() {
+        #expect(!HomeTile.kinds.contains(.collections))
+        #expect(!HomeLayout.standard.isOn(.collections))
+        #expect(HomeTile(rawValue: "collections") == .collections)
+        #expect(HomeTile.collections.sizes == TileSize.allCases)
+        let added = HomeLayout.standard.adding(.collections, size: .extraLarge, toBoard: 0)
+        #expect(added.isOn(.collections, size: .extraLarge))
+        #expect(added.hiding(.collections) == .standard)
+    }
+}

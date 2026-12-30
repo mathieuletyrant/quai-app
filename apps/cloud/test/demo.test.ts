@@ -349,6 +349,12 @@ describe("the demo home", () => {
       expect(movie.streaming.map((service) => service.name)).toEqual(["Aurora+", "Lantern TV"])
       const { name, titles } = yield* requests.collection({ params: { id: String(movie.collection?.id) } })
       expect(name).toBe("Open Movies Collection")
+      const incomplete = (yield* requests.collections({ query: {} })).items
+      expect(incomplete.map((item) => [item.name, item.missing, item.have, item.total])).toEqual([
+        ["Machines Collection", "Paper Comets", 1, 3],
+        ["Seasons Collection", "Glass Orchard", 1, 2],
+        ["Open Movies Collection", "Charge", 2, 5]
+      ])
       expect(titles.map((title) => [title.title, title.state])).toEqual([
         ["Big Buck Bunny", "available"],
         ["Sintel", "available"],
@@ -387,7 +393,9 @@ describe("the demo home", () => {
       const asked = (yield* requests.list({ query: {} })).items
       const ideas = (yield* requests.suggestions({ query: {} })).items.map((idea) => idea.title)
       const made = (yield* requests.person({ params: { id: "7001" } })).filmography.map((entry) => entry.title)
-      const collected = (yield* requests.collection({ params: { id: "9100" } })).titles
+      const collected = (yield* Effect.forEach(["9100", "9101", "9102"], (id) =>
+        requests.collection({ params: { id } })))
+        .flatMap(({ titles }) => titles)
       for (const titles of [found, asked, ideas, made, collected]) {
         expect(titles.length).toBeGreaterThan(0)
         expect(

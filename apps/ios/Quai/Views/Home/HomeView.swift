@@ -141,6 +141,8 @@ struct HomeView: View {
     @State private var openedScreen: MenuScreen?
     /// The title a poster of a large tile opened: its page, or its preview.
     @State private var titlePages = TitleRequests()
+    /// The collection a large Collections tile opened.
+    @State private var openedCollection: CollectionRef?
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
@@ -216,6 +218,7 @@ struct HomeView: View {
         case .transfers: connection.transfers == nil && connection.transfersAnswered && connection.lastError == nil
         case .machine: connection.machine == nil && connection.machineAnswered && connection.lastError == nil
         case .forYou: connection.awaits(\.suggestions)
+        case .collections: connection.awaits(\.collections)
         case .spotted: connection.awaits(\.spotted)
         case .seerrLists: connection.awaits(\.seerrLists)
         default: false
@@ -292,8 +295,8 @@ struct HomeView: View {
             .sheet(isPresented: $showsGallery) {
                 TileGallery(
                     layout: layout, differ: viewsDiffer, offered: offers,
-                    // For you, once the home has ideas.
-                    seerr: seerrTiles + (has(.forYou) || layout.isOn(.forYou) ? [.forYou] : []),
+                    // For you once the home has ideas, Collections once one misses a movie.
+                    seerr: seerrTiles + [.forYou, .collections].filter { has($0) || layout.isOn($0) },
                     sizes: TileSize.allCases.filter(keeps), name: name,
                     add: { edit(.add($0, $1)) }, preview: galleryPreview
                 )
@@ -313,6 +316,10 @@ struct HomeView: View {
             // For you's ideas, once its tile is on the Home or the gallery opens: the Home reads them only for the tile.
             .task(id: layout.isOn(.forYou) || showsGallery) {
                 if layout.isOn(.forYou) || showsGallery, !connection.isRead(\.suggestions) { await connection.loadSuggestions() }
+            }
+            // The collections, as For you's ideas.
+            .task(id: layout.isOn(.collections) || showsGallery) {
+                if layout.isOn(.collections) || showsGallery, !connection.isRead(\.collections) { await connection.loadCollections() }
             }
             // The gallery draws the Spotted tile even off the Home: read for it, when the Home didn't.
             .task(id: showsGallery) {
@@ -340,6 +347,7 @@ struct HomeView: View {
                 list(of: tile).zooms(from: tile, in: zoom)
             }
             .titleRequests(titlePages)
+            .collectionSheet($openedCollection)
             // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers and Machine, which
             // are followed: Quai Home works the To fix list out every 2 minutes; a pull has it worked out again.
             .refreshable {
@@ -575,6 +583,7 @@ struct HomeView: View {
         if let id = tile.seerrListId { return connection.seerrList(id)?.titles.contains(where: SeerrListTile.isFree) ?? false }
         // One that its Quai Home can't read, or doesn't yet: none.
         if tile == .machine { return connection.machine?.now != nil }
+        if tile == .collections { return connection.collections?.items.isEmpty == false }
         return kindHas(tile.kind)
     }
 
@@ -700,6 +709,8 @@ struct HomeView: View {
             serviceTile(tile, of: service)
         } else if let id = tile.seerrListId {
             seerrListTile(tile, of: id, size: size)
+        } else if tile == .collections {
+            collectionsTile(size: size)
         } else {
             kindContent(tile, size: size)
         }
@@ -713,6 +724,7 @@ struct HomeView: View {
         .downloaded: ("arrow.down.to.line", Palette.downloads),
         .seerrLists: (SeerrListTile.symbol, ServiceLook.color("seerr")),
         .forYou: (ForYouTile.symbol, Palette.library),
+        .collections: (CollectionsTile.symbol, ServiceLook.color("seerr")),
         .spotted: (ServiceLook.symbol("spotarr"), ServiceLook.color("spotarr")),
         .storage: ("internaldrive.fill", Palette.storage),
         .services: ("server.rack", Palette.ok),
@@ -744,7 +756,7 @@ struct HomeView: View {
         case .machine: machineTile(small: small)
         case .forYou: forYouTile(size: size)
         case .spotted, .spottedLatest: spottedTile(tile, size: size)
-        // A service tile and a Seerr list's are drawn by `content`.
+        // A service tile, a Seerr list's and Collections are drawn by `content`.
         default: EmptyView()
         }
     }
@@ -787,6 +799,8 @@ struct HomeView: View {
             SeerrListView(id: id, name: name(tile))
         } else if tile.kind == .spotted {
             SpottedView()
+        } else if tile == .collections {
+            CollectionsView()
         } else {
             ForYouView()
         }
@@ -909,6 +923,22 @@ struct HomeView: View {
             } else {
                 ForYouTile(ideas: ideas, rows: TilePosters.rows(size), openList: { openedList = .forYou }, open: { titlePages.open($0.title, in: connection) })
             }
+        }
+    }
+
+    /// Only while a collection misses a movie. Small, it opens the list; large, its header does, and each collection opens.
+    @ViewBuilder private func collectionsTile(size: TileSize) -> some View {
+        if let collections = connection.collections?.items, !collections.isEmpty {
+            Group {
+                if size == .small {
+                    opening(.collections) { CollectionsView() } label: { CollectionsTile(collections: collections, size: .small) }
+                } else {
+                    CollectionsTile(
+                        collections: collections, size: size, openList: { openedList = .collections }, open: { openedCollection = $0.ref }
+                    )
+                }
+            }
+            .accessibilityIdentifier("collections-tile")
         }
     }
 

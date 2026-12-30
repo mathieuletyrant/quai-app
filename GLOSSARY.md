@@ -329,7 +329,7 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 library*, Wanted, *Downloaded*, the home's first **Seerr list**, *Spotted*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Added to library and Wanted small until chosen otherwise).
-A tile of posters (a Seerr list's, *For you*, Spotted's posters, Added to library, Downloaded) has a third size, *extra large*: two rows of four posters where a large one has one (`HomeTiles.extraLarge`; large to an app from before). Nothing scrolls inside a tile: a swipe there changes the board. Large or extra large, its header opens its list and each poster its title (its *Title page*, or its *Title preview*); small, the whole tile opens its list.
+Collections, whose large tile has two side by side and whose extra large one four, and a tile of posters (a Seerr list's, *For you*, Spotted's posters, Added to library, Downloaded) have a third size, *extra large*: two rows (of four posters) where a large one has one (`HomeTiles.extraLarge`; large to an app from before). Nothing scrolls inside a tile: a swipe there changes the board. Large or extra large, its header opens its list and each poster its title (its *Title page*, or its *Title preview*); small, the whole tile opens its list.
 Added to library, Downloaded and Wanted open their titles on a screen of their own (`TileTitles`), newest first: the **Library**'s order and filter stay the iPhone's.
 A **Seerr list** has a tile of its own (`seerr:trending`), added from the **Tile gallery**: the first one of the home is on every Home until its iPhone chooses, where *For you* was, and For you is a tile to add from the gallery.
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
@@ -357,7 +357,7 @@ the Services tile, in the same call. It opens the Services screen; a download cl
 _Avoid_: service card, service widget
 
 **Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as
-the Home draws it now, at the size chosen at its top (*Small*, *Large*, *Extra Large* for the tiles of posters); the size a tile has on the Home is marked, and another one gives it that size. Under *Seerr*, a tile for each **Seerr list** of the home, then *For you*; last, **Machine**. Views that draw the same now (Transfers' with a Quai Home
+the Home draws it now, at the size chosen at its top (*Small*, *Large*, *Extra Large* for the tiles of posters); the size a tile has on the Home is marked, and another one gives it that size. Under *Seerr*, a tile for each **Seerr list** of the home, then *For you* and *Collections* (**Collection**); last, **Machine**. Views that draw the same now (Transfers' with a Quai Home
 that keeps no **Transfer readings**, Trackers' before its downloads are counted) are one tile. A tap on + adds one
 at the end of the board on screen, at the size it is drawn. Opened from a tile's long press (*Add a Tile*) and by + while the Home is edited. A
 tile removed from the Home is added again there.
@@ -704,7 +704,10 @@ _Avoid_: metadata, details
 Part Two), as Seerr lists them, in the order they came out, those with no date yet last. In a home with Seerr,
 a movie's *Title page* and *Title preview* show the one it is part of: how many of its movies the *Library* has, and
 the missing ones to *add*, or to request, together. A movie not out yet is missing too; a collection of one movie
-isn't shown. Never Maintainerr's collection nor Spotarr's Jellyfin Collection, always said with the service's name.
+isn't shown. The *Collections* tile (`CollectionsTile`, `GET /api/collections`), added from the **Tile gallery**, under
+Seerr, shows those with a movie neither in the library nor requested: Radarr says which ones the library's movies are
+part of, Seerr each one's movies. Each with a segment a movie, green for those the library has, and one missing movie:
+the last one out (*New* for 30 days), else the next to come. The collection whose missing movie came out last is first. Never Maintainerr's collection nor Spotarr's Jellyfin Collection, always said with the service's name.
 _Avoid_: saga, franchise, box set
 
 **Search** (`searchTitles`). Radarr and Sonarr looking up titles by name, had or not: each in its

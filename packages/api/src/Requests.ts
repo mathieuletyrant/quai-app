@@ -165,6 +165,31 @@ export const MovieCollection = Schema.Struct({
 }).annotate({ identifier: "MovieCollection" })
 export type MovieCollection = typeof MovieCollection.Type
 
+/** A collection the library has some movies of, not all: what the Collections tile shows of it. */
+export const IncompleteCollection = Schema.Struct({
+  ...CollectionRef.fields,
+  /** How many of its movies the library has. */
+  have: Schema.Int,
+  /** How many it has in all, those not out yet too. */
+  total: Schema.Int,
+  /** The movie shown for it, one neither in the library nor requested: the last one out, else the next to come out. */
+  missing: Schema.String,
+  /** That movie came out in the last 30 days. */
+  isNew: Schema.Boolean,
+  /** That movie's wide picture, else the collection's; none when TMDB has neither. */
+  backdropUrl: Schema.optionalKey(Schema.String),
+  posterUrl: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "IncompleteCollection" })
+export type IncompleteCollection = typeof IncompleteCollection.Type
+
+/** The home's collections with a movie to add or to request, the one whose missing movie came out last first. */
+export const IncompleteCollections = Schema.Struct({
+  items: Schema.Array(IncompleteCollection),
+  /** `unavailable`: Radarr or Seerr didn't answer, the items are the last ones known. */
+  status: RequestsStatus
+}).annotate({ identifier: "IncompleteCollections" })
+export type IncompleteCollections = typeof IncompleteCollections.Type
+
 /**
  * Title info: what Seerr (TMDB) says of a title, in the library or not. Its rating, cast and crew,
  * studios, where it streams in the iPhone's region, and what TMDB recommends next.
@@ -316,6 +341,12 @@ export class RequestsGroup extends HttpApiGroup.make("requests")
       error: [RequestFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "getPerson"),
+    // `read=now`: Radarr's library and the requests read anew, as on a pull.
+    HttpApiEndpoint.get("collections", "/collections", {
+      query: { read: Schema.optionalKey(Schema.Literal("now")) },
+      success: IncompleteCollections
+    })
+      .annotate(OpenApi.Identifier, "listIncompleteCollections"),
     HttpApiEndpoint.get("collection", "/collections/:id", {
       params: id,
       success: MovieCollection,

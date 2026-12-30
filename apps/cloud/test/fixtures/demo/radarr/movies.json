@@ -1,7 +1,10 @@
 [
   {
     "title": "Big Buck Bunny",
-    "collection": { "title": "Open Movies Collection", "tmdbId": 9100 },
+    "collection": {
+      "title": "Open Movies Collection",
+      "tmdbId": 9100
+    },
     "originalTitle": "Big Buck Bunny",
     "originalLanguage": {
       "id": 1,
@@ -125,7 +128,11 @@
       "sizeOnDisk": 0,
       "releaseGroups": []
     },
-    "id": 48
+    "id": 48,
+    "collection": {
+      "title": "Machines Collection",
+      "tmdbId": 9102
+    }
   },
   {
     "title": "Elephants Dream",
@@ -235,11 +242,18 @@
       "sizeOnDisk": 0,
       "releaseGroups": []
     },
-    "id": 56
+    "id": 56,
+    "collection": {
+      "title": "Seasons Collection",
+      "tmdbId": 9101
+    }
   },
   {
     "title": "Sintel",
-    "collection": { "title": "Open Movies Collection", "tmdbId": 9100 },
+    "collection": {
+      "title": "Open Movies Collection",
+      "tmdbId": 9100
+    },
     "originalTitle": "Sintel",
     "originalLanguage": {
       "id": 1,

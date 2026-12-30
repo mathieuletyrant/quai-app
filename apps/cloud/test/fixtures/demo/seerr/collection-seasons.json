@@ -1,0 +1,33 @@
+{
+  "id": 9101,
+  "name": "Seasons Collection",
+  "overview": "",
+  "posterPath": null,
+  "backdropPath": null,
+  "parts": [
+    {
+      "id": 587807,
+      "mediaType": "movie",
+      "title": "Spring",
+      "originalTitle": "Spring",
+      "releaseDate": "2019-04-04",
+      "voteAverage": 7.1,
+      "voteCount": 300,
+      "posterPath": "https://quai.stream/posters/spring.jpg",
+      "mediaInfo": {
+        "tmdbId": 587807,
+        "status": 5
+      }
+    },
+    {
+      "id": 910002,
+      "mediaType": "movie",
+      "title": "Glass Orchard",
+      "originalTitle": "Glass Orchard",
+      "releaseDate": "2024-03-08",
+      "voteAverage": 7.1,
+      "voteCount": 300,
+      "posterPath": "https://quai.stream/posters/glass-orchard.jpg"
+    }
+  ]
+}

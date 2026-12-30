@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { appReads, appReadsHeader, DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { searchResults } from "@quai/domain/integrations/seerr.ts"
 import {
-  collectionTitles,
+  collectionMovies,
   filmography,
   personPage,
   regionOf,
@@ -99,7 +99,7 @@ describe("a title's info, read from Seerr", () => {
 
   it("lists a collection's movies as they came out, those with no date yet last", () => {
     const collection = Schema.decodeUnknownSync(SeerrCollection)(fixture("seerr/collection-dune.json"))
-    expect(collectionTitles(collection).map((title) => [title.title, title.year, title.state])).toEqual([
+    expect(collectionMovies(collection).map(({ title }) => [title.title, title.year, title.state])).toEqual([
       ["Dune", 2021, "available"],
       ["Dune: Part Two", 2024, "requested"],
       ["Dune: Part Three", undefined, "requestable"]

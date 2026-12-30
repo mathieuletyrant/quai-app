@@ -3,6 +3,8 @@ import SwiftUI
 typealias CollectionRef = Components.Schemas.CollectionRef
 typealias MovieCollection = Components.Schemas.MovieCollection
 
+extension CollectionRef: Identifiable {}
+
 extension MovieCollection {
     /// How many posters a tile's row holds.
     static let row = 5

@@ -309,7 +309,7 @@ export class Requests extends Context.Service<Requests, {
               Effect.flatMap(seerr.collection(id), answered),
               placing("movie")
             ], { concurrency: "unbounded" })
-            const titles = read.titles.map(place)
+            const titles = read.movies.map(({ title }) => place(title))
             remember(titles)
             return { id, name: read.name, titles }
           }),

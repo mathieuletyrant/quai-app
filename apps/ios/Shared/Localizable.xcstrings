@@ -4324,6 +4324,26 @@
         }
       }
     },
+    "Collections" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collections"
+          }
+        }
+      }
+    },
+    "Collections, on the Home" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos collections, sur l'Accueil"
+          }
+        }
+      }
+    },
     "Coming" : {
       "localizations" : {
         "fr" : {
@@ -7151,6 +7171,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chaînes"
+          }
+        }
+      }
+    },
+    "New.movie" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau"
           }
         }
       }
@@ -11072,6 +11109,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les demandes qui attendent votre approbation."
+          }
+        }
+      }
+    },
+    "Those you haven't completed, the movie you miss that came out last first. Add the Collections tile from the tile gallery." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celles qu'il vous reste à compléter, le dernier film sorti qui vous manque en premier. Ajoutez la tuile Collections depuis la galerie de tuiles."
           }
         }
       }

@@ -74,6 +74,21 @@ struct TitleSheet<Root: View>: View {
     }
 }
 
+/// The stack a collection opens in from the Home: as a title's sheet, but the collection has the system's bar.
+struct CollectionStack: View {
+    @Environment(\.dismiss) private var dismiss
+    let collection: CollectionRef
+
+    var body: some View {
+        NavigationStack {
+            CollectionView(collection: collection) { dismiss() }
+                .navigationDestination(for: DiscoverPage.self) { page in
+                    DiscoverDestination(page: page) { dismiss() }
+                }
+        }
+    }
+}
+
 /// A page pushed in a title's sheet: a title of the library opens on its Library page, any other
 /// on Seerr's.
 private struct DiscoverDestination: View {

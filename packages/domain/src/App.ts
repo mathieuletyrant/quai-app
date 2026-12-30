@@ -2,6 +2,7 @@ import { Layer } from "effect"
 import { AlertActions } from "./alerts/AlertActions.ts"
 import { Alerts } from "./alerts/Alerts.ts"
 import { ApiLive } from "./Api.ts"
+import { Collections } from "./collections/Collections.ts"
 import { Fixes } from "./fixes/Fixes.ts"
 import { FixNotices } from "./fixes/FixNotices.ts"
 import { ActionRunner } from "./flows/ActionRunner.ts"
@@ -56,8 +57,8 @@ const HomeData = FlowStore.layer.pipe(
  */
 export const HomeServices = Layer.mergeAll(
   ActionRunner.layer,
-  // The Seerr lists say which of their titles wait for approval: the requests' own list.
-  SeerrLists.layer.pipe(Layer.provideMerge(Requests.layer)),
+  // The Seerr lists and the collections say which of their titles wait for approval: the requests' own list.
+  Layer.mergeAll(SeerrLists.layer, Collections.layer).pipe(Layer.provideMerge(Requests.layer)),
   Suggestions.layer,
   AlertActions.layer,
   Playbacks.layer,

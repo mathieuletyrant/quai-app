@@ -47,7 +47,7 @@ enum HomeTile: Hashable, Identifiable {
     /// The first Seerr list of the home, where For you was: it holds that list's place on a Home that
     /// never chose a Seerr list, and is never drawn itself (`HomeLayout.placing`).
     case seerrLists
-    case forYou, spotted, storage, services, transfers, trackers, machine
+    case forYou, collections, spotted, storage, services, transfers, trackers, machine
     case upcomingCalendar, transfersSpeeds, trackersRatio, storageTrend, storageFills, spottedLatest
     // The service tiles (GLOSSARY), in the Services tile's order.
     case radarr, sonarr, prowlarr, qbittorrent, transmission, deluge, rtorrent, sabnzbd, nzbget, jellyfin, plex, silo, seerr
@@ -61,7 +61,7 @@ enum HomeTile: Hashable, Identifiable {
         // Named as it was first called: the name iPhones' preferences hold.
         (.addedToLibrary, "recentlyAdded"),
         (.wanted, "wanted"), (.downloaded, "downloaded"), (.seerrLists, "seerr"), (.forYou, "forYou"),
-        (.spotted, "spotted"), (.storage, "storage"), (.services, "services"), (.transfers, "transfers"),
+        (.collections, "collections"), (.spotted, "spotted"), (.storage, "storage"), (.services, "services"), (.transfers, "transfers"),
         (.trackers, "trackers"), (.machine, "machine"),
         (.upcomingCalendar, "upcoming:calendar"), (.transfersSpeeds, "transfers:speeds"),
         (.trackersRatio, "trackers:ratio"), (.storageTrend, "storage:trend"), (.storageFills, "storage:fills"),
@@ -125,13 +125,13 @@ enum HomeTile: Hashable, Identifiable {
     }
 
     /// Another view of a kind: on the Home only once added from the gallery, and gone when removed.
-    /// For you too, since the Seerr lists took its place, and Machine, which no Home has until asked.
-    var isOtherView: Bool { kind != self || self == .forYou || self == .machine }
+    /// For you too, since the Seerr lists took its place, and Collections and Machine, which no Home has until asked.
+    var isOtherView: Bool { kind != self || [.forYou, .collections, .machine].contains(self) }
 
-    /// A tile of posters: it has a third size, extra large, two rows of them.
+    /// A tile of posters, or of collections: it has a third size, extra large, two rows of them.
     var hasExtraLarge: Bool {
         switch self {
-        case .seerrLists, .seerrList, .forYou, .spotted, .addedToLibrary, .downloaded: true
+        case .seerrLists, .seerrList, .forYou, .collections, .spotted, .addedToLibrary, .downloaded: true
         default: false
         }
     }
@@ -171,6 +171,7 @@ enum HomeTile: Hashable, Identifiable {
         case .spotted: String(localized: "Spotted")
         case .seerrLists: ServiceLook.name("seerr")
         case .machine: String(localized: "Machine")
+        case .collections: String(localized: "Collections")
         default: String(localized: "For you")
         }
     }
@@ -212,6 +213,7 @@ enum HomeTile: Hashable, Identifiable {
         case .spotted: "rectangle.grid.1x2"
         case .spottedLatest: "star"
         case .machine: MachineTile.symbol
+        case .collections: CollectionsTile.symbol
         case .seerrList, .seerrLists, .forYou: SeerrListTile.symbol
         default: "square"
         }

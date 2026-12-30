@@ -328,6 +328,8 @@ export const SeerrSearchResult = Schema.Struct({
   releaseDate: Schema.optional(Schema.NullOr(Schema.String)),
   firstAirDate: Schema.optional(Schema.NullOr(Schema.String)),
   posterPath: Schema.optional(Schema.NullOr(Schema.String)),
+  /** A wide picture with nothing written on it; null for many a title not out yet. */
+  backdropPath: Schema.optional(Schema.NullOr(Schema.String)),
   overview: Schema.optional(Schema.NullOr(Schema.String)),
   voteAverage: Schema.optional(Schema.NullOr(Schema.Number)),
   voteCount: Schema.optional(Schema.NullOr(Schema.Number)),
@@ -476,16 +478,44 @@ export const collectionPath = (id: number) => `/api/v1/collection/${id}`
 export const SeerrCollection = Schema.Struct({
   id: Schema.Number,
   name: Schema.String,
+  backdropPath: Schema.optional(Schema.NullOr(Schema.String)),
   parts: Schema.Array(SeerrSearchResult)
 })
+
+/** A movie of a collection, as Seerr lists it. */
+export interface CollectionMovie {
+  readonly title: SeerrResult
+  /** YYYY-MM-DD; none while TMDB has no date for it. */
+  readonly releaseDate?: string
+  readonly backdropUrl?: string
+}
+
+/** A collection as Seerr says it, its movies in the order they came out. */
+export interface SeerrMovieCollection {
+  readonly name: string
+  readonly backdropUrl?: string
+  readonly movies: ReadonlyArray<CollectionMovie>
+}
 
 /**
  * A collection's movies in the order they came out. Seerr sorts them by date too, but puts those
  * with no date yet first: they go last.
  */
-export const collectionTitles = (collection: typeof SeerrCollection.Type): ReadonlyArray<SeerrResult> => {
-  const titles = searchResults({ results: collection.parts })
-  return [...titles.filter(({ year }) => year !== undefined), ...titles.filter(({ year }) => year === undefined)]
+export const collectionMovies = (collection: typeof SeerrCollection.Type): ReadonlyArray<CollectionMovie> => {
+  const movies = collection.parts.flatMap((part) =>
+    searchResults({ results: [part] }).map((title): CollectionMovie => {
+      const backdropUrl = posterUrl(part.backdropPath)
+      return {
+        title,
+        ...(part.releaseDate ? { releaseDate: part.releaseDate } : {}),
+        ...(backdropUrl === undefined ? {} : { backdropUrl })
+      }
+    })
+  )
+  return [
+    ...movies.filter(({ releaseDate }) => releaseDate !== undefined),
+    ...movies.filter(({ releaseDate }) => releaseDate === undefined)
+  ]
 }
 
 /** `GET /api/v1/genres/movie` and `/tv`: TMDB's genres of a kind, each number with its name. */
@@ -796,7 +826,7 @@ export class Seerr extends Context.Service<Seerr, {
   readonly collection: (
     id: number
   ) => Effect.Effect<
-    Option.Option<{ readonly name: string; readonly titles: ReadonlyArray<SeerrResult> } | "unknown">,
+    Option.Option<SeerrMovieCollection | "unknown">,
     HomeOffline
   >
   /**
@@ -923,7 +953,15 @@ export class Seerr extends Context.Service<Seerr, {
         collection: (id) =>
           Effect.map(
             tmdbPage(collectionPath(id), SeerrCollection),
-            Option.map((found) => found === "unknown" ? found : { name: found.name, titles: collectionTitles(found) })
+            Option.map((found) => {
+              if (found === "unknown") return found
+              const backdropUrl = posterUrl(found.backdropPath)
+              return {
+                name: found.name,
+                ...(backdropUrl === undefined ? {} : { backdropUrl }),
+                movies: collectionMovies(found)
+              }
+            })
           ),
         create: (request, userId) =>
           Effect.gen(function*() {
