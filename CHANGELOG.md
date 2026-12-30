@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.61.0](https://github.com/mathieuletyrant/quai-app/compare/v3.60.0...v3.61.0) (2026-12-30)
+
+
+### ✨ Features
+
+* several download clients of the same service ([#596](https://github.com/mathieuletyrant/quai-app/issues/596)) ([0b0ff2d](https://github.com/mathieuletyrant/quai-app/commit/0b0ff2dd051146cf494c0693e1817bc263dc80ae))
+
 ## [3.60.0](https://github.com/mathieuletyrant/quai-app/compare/v3.59.0...v3.60.0) (2026-12-30)
 
 
