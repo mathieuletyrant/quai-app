@@ -2,6 +2,7 @@ import { type IndexerState, say } from "@quai/api"
 import { Schema } from "effect"
 import type { Raised } from "../alerts/Alerts.ts"
 import type { Read } from "../home/HomeReads.ts"
+import { epochMilliseconds } from "./arr.ts"
 
 // Only Prowlarr says which indexer it leaves out: Radarr 7 and Sonarr 4 no longer answer
 // `/indexerstatus`, and their `/indexer` holds no status. Their own health check (Indexers
@@ -73,14 +74,9 @@ export type IndexerFailures =
   | { readonly _tag: "Unknown" }
   | { readonly _tag: "Unreadable" }
 
-const epochOf = (date: string | null | undefined): number | undefined => {
-  const at = typeof date === "string" ? Date.parse(date) : Number.NaN
-  return Number.isNaN(at) ? undefined : at
-}
-
 /** Until when Prowlarr leaves it out: it retries an indexer once that is past, and a success clears it. */
 const leftOutUntilOf = (status: IndexerStatus | undefined, now: number): number | undefined => {
-  const until = epochOf(status?.disabledTill)
+  const until = epochMilliseconds(status?.disabledTill)
   return until !== undefined && until > now ? until : undefined
 }
 
@@ -98,7 +94,7 @@ export const indexerState = (
   const status = statuses.find((each) => each.indexerId === indexer.id)
   const leftOutUntil = leftOutUntilOf(status, now)
   if (leftOutUntil === undefined) return { state: "works" }
-  const failingSince = epochOf(status?.initialFailure)
+  const failingSince = epochMilliseconds(status?.initialFailure)
   return { state: "failing", ...(failingSince === undefined ? {} : { failingSince }), leftOutUntil }
 }
 

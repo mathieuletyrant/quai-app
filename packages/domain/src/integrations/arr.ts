@@ -115,11 +115,16 @@ export const lookedUpPoster = (
 ): string | undefined =>
   posterOf((year === undefined ? found[0] : found.find((title) => knownYear(title.year) === year))?.images)
 
+/** Epoch milliseconds of a date a service wrote; undefined for none, or one that isn't a date. */
+export const epochMilliseconds = (iso: string | null | undefined): number | undefined => {
+  const at = typeof iso === "string" ? Date.parse(iso) : Number.NaN
+  return Number.isNaN(at) ? undefined : at
+}
+
 /** Epoch seconds of an *arr date; their "unknown" is year 1 (`0001-01-01T00:00:00Z`). */
 export const epochSeconds = (iso: string | undefined): number | undefined => {
-  if (iso === undefined) return undefined
-  const ms = Date.parse(iso)
-  return Number.isNaN(ms) || ms <= 0 ? undefined : Math.floor(ms / 1000)
+  const at = epochMilliseconds(iso)
+  return at === undefined || at <= 0 ? undefined : Math.floor(at / 1000)
 }
 
 /** A year the *arr knows: they write 0 when they don't. */
@@ -220,13 +225,13 @@ export const latestGrabs = <G extends { readonly date: string; readonly eventTyp
 export const grabbedSince = (latest: ReadonlyMap<number, number>, id: number, since: number) =>
   (latest.get(id) ?? -Infinity) >= since
 
+/** What a Live Activity says while Radarr or Sonarr waits for someone to import the download. */
+export const importBlockedDetail = say("arr.importBlocked")
+
 /**
  * A finished download the *arr won't import on its own: blocked (a sample, not an upgrade, no
  * match), or waiting for a manual import with a warning ("name doesn't match any episode").
  */
-/** What a Live Activity says while Radarr or Sonarr waits for someone to import the download. */
-export const importBlockedDetail = say("arr.importBlocked")
-
 export const isImportBlocked = (record: QueueRecord) => {
   const state = record.trackedDownloadState
   return state === "importBlocked" || state === "importFailed" ||

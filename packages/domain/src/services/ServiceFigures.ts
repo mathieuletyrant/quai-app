@@ -2,6 +2,7 @@ import { type HomeOffline, type InstanceId, type Service, type ServiceFigure, se
 import { Clock, Effect, Option } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
+import { epochMilliseconds } from "../integrations/arr.ts"
 import { arrApis, type ArrService, newVersionOf } from "../integrations/arrHealth.ts"
 import { badgesRead, bazarrStatusRead } from "../integrations/bazarr.ts"
 import { queueCleanerJobRead, strikesRead } from "../integrations/cleanuparr.ts"
@@ -80,15 +81,9 @@ export const indexerFigures = (indexers: ReadonlyArray<ProwlarrIndexer>, failing
   ...(failing === undefined ? [] : [{ what: "failing", count: failing }])
 ]
 
-/** When a moment a service wrote is, epoch milliseconds; undefined for none, or one that isn't a date. */
-const momentOf = (iso: string | null | undefined): number | undefined => {
-  const at = iso === null || iso === undefined ? Number.NaN : Date.parse(iso)
-  return Number.isNaN(at) ? undefined : at
-}
-
 /** Cleanuparr's: the downloads with strikes, and when its queue cleaner runs next. */
 export const strikeFigures = (struck: number, nextRunTime: string | null | undefined): Figures => {
-  const nextRun = momentOf(nextRunTime)
+  const nextRun = epochMilliseconds(nextRunTime)
   return [{ what: "struck", count: struck }, ...(nextRun === undefined ? [] : [{ what: "nextRun", at: nextRun }])]
 }
 
