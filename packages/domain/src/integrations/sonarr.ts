@@ -58,7 +58,11 @@ export const SonarrWebhook = Schema.Struct({
 })
 export type SonarrWebhook = typeof SonarrWebhook.Type
 
-const pad = (value: number) => value.toString().padStart(2, "0")
+/** "S02E03", "S02" for the season alone. */
+export const episodeCode = (season: number, episode?: number) => {
+  const twoDigits = (value: number) => value.toString().padStart(2, "0")
+  return `S${twoDigits(season)}${episode === undefined ? "" : `E${twoDigits(episode)}`}`
+}
 
 /** "Severance · S02E03", "Severance · S02" for a season pack, "Severance · 3 episodes" across seasons. */
 export const episodeLabel = (series: string, episodes: ReadonlyArray<typeof Episode.Type>) => {
@@ -66,9 +70,9 @@ export const episodeLabel = (series: string, episodes: ReadonlyArray<typeof Epis
   const seasons = new Set(episodes.map((episode) => episode.seasonNumber))
   if (episodes.length === 1) {
     const episode = episodes[0]!
-    return `${series} · S${pad(episode.seasonNumber)}E${pad(episode.episodeNumber)}`
+    return `${series} · ${episodeCode(episode.seasonNumber, episode.episodeNumber)}`
   }
-  if (seasons.size === 1) return `${series} · S${pad(episodes[0]!.seasonNumber)}`
+  if (seasons.size === 1) return `${series} · ${episodeCode(episodes[0]!.seasonNumber)}`
   return sayCount("sonarr.episodes", episodes.length, { series })
 }
 
@@ -439,9 +443,6 @@ export const seriesImportsRead = (seriesId: number): Read<ArrImports> & { readon
   path: `/api/v3/history/series?seriesId=${seriesId}&eventType=${importedEvent}`,
   schema: ArrImports
 })
-
-/** "S02E03" */
-export const episodeCode = (season: number, episode: number) => `S${pad(season)}E${pad(episode)}`
 
 // Today's releases: the episodes airing today, `GET /api/v3/calendar` with their series.
 

@@ -3,6 +3,7 @@ import { Effect, Option, Schema } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
 import { epochSeconds } from "./arr.ts"
+import { episodeCode } from "./sonarr.ts"
 
 /**
  * Maintainerr (github.com/maintainerr/maintainerr): rules that put what a media server (Plex,
@@ -131,29 +132,29 @@ export const isExcluded = (media: Media, excluded: ReadonlySet<string>): boolean
     typeof id === "string" && excluded.has(id)
   )
 
-const twoDigits = (value: number) => String(value).padStart(2, "0")
+/** What a media is of its title, as its planned deletion says it. */
+type TitlePart = Pick<Planned, "title" | "shownAs" | "year" | "scope" | "seasonNumber">
 
-/** The movie's or the series' title: a season or an episode is found in the library by its series'. */
-const titleOf = (type: string, data: NonNullable<Media["mediaData"]>): string =>
-  type === "season" || type === "episode" ? data.grandparentTitle ?? data.title : data.title
-
-/** "Severance S01", "Severance S01E02": a season or an episode after its series' title; none for a whole title. */
-const shownAsOf = (type: string, data: NonNullable<Media["mediaData"]>): string | undefined => {
-  const series = titleOf(type, data)
+/**
+ * What a media is, from its collection's type: a whole movie or series, a season ("Severance S01"), or
+ * less (an episode, "Severance S01E02"). A season or an episode is found in the library by its series' title.
+ */
+const titlePartOf = (type: string, data: NonNullable<Media["mediaData"]>): TitlePart => {
+  // Only a whole title's year helps to find it: a season's is its own, not its series'.
+  if (type === "movie" || type === "show") return { title: data.title, year: data.year ?? undefined, scope: "whole" }
+  if (type !== "season" && type !== "episode") return { title: data.title, scope: "part" }
+  const title = data.grandparentTitle ?? data.title
   const number = data.index ?? undefined
-  if (type === "season" && number !== undefined) return `${series} S${twoDigits(number)}`
-  const season = data.parentIndex ?? undefined
-  if (type === "episode" && number !== undefined && season !== undefined) {
-    return `${series} S${twoDigits(season)}E${twoDigits(number)}`
+  if (number === undefined) return { title, scope: "part" }
+  if (type === "season") {
+    return { title, shownAs: `${title} ${episodeCode(number)}`, scope: "season", seasonNumber: number }
   }
-  return undefined
-}
-
-/** How much of its title a media is: a movie's or a show's whole, a season, or less (an episode). */
-const scopeOf = (type: string, data: NonNullable<Media["mediaData"]>): Pick<Planned, "scope" | "seasonNumber"> => {
-  if (type === "movie" || type === "show") return { scope: "whole" }
-  const seasonNumber = data.index ?? undefined
-  return type === "season" && seasonNumber !== undefined ? { scope: "season", seasonNumber } : { scope: "part" }
+  const season = data.parentIndex ?? undefined
+  return {
+    title,
+    ...(season === undefined ? {} : { shownAs: `${title} ${episodeCode(season, number)}` }),
+    scope: "part"
+  }
 }
 
 const dayInSeconds = 86_400
@@ -171,19 +172,13 @@ export const plannedOf = (
   const data = media.mediaData ?? undefined
   const since = epochSeconds(media.addDate)
   if (data === undefined || since === undefined) return undefined
-  const whole = collection.type === "movie" || collection.type === "show"
-  const shownAs = shownAsOf(collection.type, data)
   return {
     service: "maintainerr",
     id: media.id,
     mediaServerId: media.mediaServerId,
-    title: titleOf(collection.type, data),
-    ...(shownAs === undefined ? {} : { shownAs }),
-    // A season's year is its own, not its series': only a whole title's helps to find it.
-    year: whole ? data.year ?? undefined : undefined,
+    ...titlePartOf(collection.type, data),
     tmdbId: media.tmdbId ?? undefined,
     media: collection.type === "movie" ? "movie" : "series",
-    ...scopeOf(collection.type, data),
     sizeBytes: media.sizeBytes ?? undefined,
     // Maintainerr says no more of why than the collection its rules put it in.
     reason: collection.title,

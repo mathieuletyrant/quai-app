@@ -3,6 +3,7 @@ import { Cron, Effect, Option, Result, Schema } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
 import { epochSeconds } from "./arr.ts"
+import { episodeCode } from "./sonarr.ts"
 
 /**
  * Reclaimerr (github.com/jessielw/Reclaimerr): rule-based cleanup for Jellyfin, Plex and Emby. Its
@@ -318,15 +319,12 @@ export const fileEventsRead = (type: FileEventType, now: number): Read<typeof Ev
   }
 }
 
-const twoDigits = (value: number) => String(value).padStart(2, "0")
-
 /** "Vampire Diaries S07", "Percy Jackson S03E04": a season or an episode after its series' title. */
 export const fileEventTitle = (event: FileEvent): string => {
   const title = event.payload.title ?? "A title"
   const season = event.payload.season_number ?? undefined
   if (season === undefined) return title
-  const episode = event.payload.episode_number ?? undefined
-  return `${title} S${twoDigits(season)}${episode === undefined ? "" : `E${twoDigits(episode)}`}`
+  return `${title} ${episodeCode(season, event.payload.episode_number ?? undefined)}`
 }
 
 /**

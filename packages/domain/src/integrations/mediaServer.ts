@@ -28,6 +28,7 @@ import {
   watchOf
 } from "./Integration.ts"
 import { makePlayedTitles } from "./playedTitles.ts"
+import { episodeCode } from "./sonarr.ts"
 
 /** Something playing on a player, as Quai follows it. */
 export type Playing = (typeof PlayingNow.Type)[number]
@@ -98,18 +99,10 @@ export const ServerTitles = Schema.Array(
 )
 export const EpisodesOnServer = Schema.Array(Schema.Struct({ season: Schema.Number, episode: Schema.Number }))
 
-const pad = (value: number) => value.toString().padStart(2, "0")
-
 /** "Severance · S02E03": how an episode playing is titled, whatever the server. */
 export const episodeTitle = (series: string, season: number, episode: number) =>
-  `${series} · S${pad(season)}E${pad(episode)}`
+  `${series} · ${episodeCode(season, episode)}`
 
-/**
- * A media server (GLOSSARY): everything Quai reads of one and asks of it, each in the server's own
- * API, answered in the same words. Adding a server is writing this for it and listing it in
- * `mediaServers.ts`; the playback flow, a download's "Ready to watch", For you and the Services
- * tile follow.
- */
 /** What a media server's library holds. */
 export interface LibraryCounts {
   readonly movies: number
@@ -130,6 +123,12 @@ export const completedBy = (
   reads: HomeReads["Service"]
 ) => completes === undefined || playing.length === 0 ? Effect.succeed(playing) : completes(playing, reads)
 
+/**
+ * A media server (GLOSSARY): everything Quai reads of one and asks of it, each in the server's own
+ * API, answered in the same words. Adding a server is writing this for it and listing it in
+ * `mediaServers.ts`; the playback flow, a download's "Ready to watch", For you and the Services
+ * tile follow.
+ */
 export interface MediaServer {
   readonly service: MediaServerService
   /** What plays on it now. */
