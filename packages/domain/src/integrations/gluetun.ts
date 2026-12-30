@@ -129,13 +129,13 @@ export const vpnStateOf = (
     }
   })
 
+/** A status as it is shown: Gluetun's own word as it is, Quai's (*no way out*) in each language. */
+const statusWords = (status: string) => status === vpnNoWayOut ? say("gluetun.noWayOut") : status
+
 /**
  * What the Services screen of an app from before its VPN card says under Gluetun: its VPN and where
  * it comes out, then its address and the port forwarded. No VPN to show: no line.
  */
-/** A status as it is shown: Gluetun's own word as it is, Quai's (*no way out*) in each language. */
-const statusWords = (status: string) => status === vpnNoWayOut ? say("gluetun.noWayOut") : status
-
 export const vpnDetails = (vpn: Option.Option<VpnState>): ReadonlyArray<string> =>
   Option.match(vpn, {
     onNone: () => [],

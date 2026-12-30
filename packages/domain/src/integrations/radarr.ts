@@ -268,10 +268,6 @@ export const movieImportsRead = (movieId: number): Read<ArrImports> & { readonly
   schema: ArrImports
 })
 
-/**
- * A movie as the library lists it: on disk when it has its file; else wanted while Radarr is
- * monitoring it (before it's out too: Radarr grabs it once it is), not monitored otherwise.
- */
 /** The movie's page at each of Radarr's web addresses. */
 export const movieWebUrls = (movie: RadarrMovie, bases: ReadonlyArray<string>) =>
   movie.titleSlug === undefined ? [] : bases.map((base) => `${base}/movie/${encodeURIComponent(movie.titleSlug!)}`)
@@ -296,6 +292,10 @@ export const homeReleaseDays = (
 export const movieReleaseDay = (movie: Pick<RadarrMovie, "digitalRelease" | "physicalRelease">) =>
   homeReleaseDays(movie).sort()[0]
 
+/**
+ * A movie as the library lists it: on disk when it has its file; else wanted while Radarr is
+ * monitoring it (before it's out too: Radarr grabs it once it is), not monitored otherwise.
+ */
 export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string> = []): LibraryItem => {
   const webUrls = movieWebUrls(movie, webBases)
   const year = knownYear(movie.year)
