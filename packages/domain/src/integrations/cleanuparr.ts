@@ -21,7 +21,7 @@ import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
 import { cleanedCopiesLeft, cleanedSpaceBack } from "../upcoming/SpaceBack.ts"
 import { epochSeconds, type QueueRecord } from "./arr.ts"
-import { DownloadCleaner, sameId } from "./DownloadCleaner.ts"
+import { CleanuparrDownloadCleaner, sameId } from "./cleanuparrDownloadCleaner.ts"
 import { downloadClients, seedingClientsOf, spaceClientsOf } from "./downloadClients.ts"
 import { eventFeed, unseenSince } from "./EventFeed.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
@@ -550,7 +550,7 @@ export const cleanuparr = Effect.gen(function*() {
     Effect.gen(function*() {
       const clients = spaceClientsOf(context)
       const seeding = seedingClientsOf(context)
-      const downloadCleaner = yield* DownloadCleaner.read(reads, seeding).pipe(
+      const downloadCleaner = yield* CleanuparrDownloadCleaner.read(reads, seeding).pipe(
         Effect.orElseSucceed(() => Option.none())
       )
       const atHome = Option.isNone(downloadCleaner)

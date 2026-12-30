@@ -173,7 +173,8 @@ export const seedItems = (
     return {
       id: `seed-${week}`,
       kind: "seedCleanup",
-      service: "cleanuparr",
+      // A home has one download cleaner: the same for each.
+      service: weekCleanups[0]!.service,
       title: torrents(weekCleanups.length),
       ...(dates.length === 0
         ? {}

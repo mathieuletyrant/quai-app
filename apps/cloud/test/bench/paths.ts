@@ -89,7 +89,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
       unavailable: []
     },
     downloadCleaner: Option.some(home.downloadCleaner),
-    job: Option.some({ nextRunTime: new Date(nextRunAt).toISOString() }),
+    downloadCleanerNextRunAt: Option.some(nextRunAt),
     finishedTorrents: new FinishedTorrents([{ client: qbittorrent, answer: Option.some(home.torrents) }])
   }
   const planned = plannedDeletions(home.candidates, undefined)
