@@ -1,11 +1,11 @@
-import type { HomeOffline, InstanceId, ServiceFigure } from "@quai/api"
+import { type HomeOffline, type InstanceId, type Service, type ServiceFigure, serviceOf } from "@quai/api"
 import { Clock, Effect, Option } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
-import { isArr, newVersionOf, updatesReads, versionReads } from "../integrations/arrHealth.ts"
+import { type ArrService, newVersionOf, updatesReads, versionReads } from "../integrations/arrHealth.ts"
 import { badgesRead, bazarrStatusRead } from "../integrations/bazarr.ts"
 import { queueCleanerJobRead, strikesRead } from "../integrations/cleanuparr.ts"
-import { type ListedTorrent, torrentStateOf } from "../integrations/downloadClient.ts"
+import { type DownloadClient, type ListedTorrent, torrentStateOf } from "../integrations/downloadClient.ts"
 import { downloadClientOf, seeds } from "../integrations/downloadClients.ts"
 import {
   indexerFailures,
@@ -14,7 +14,7 @@ import {
   prowlarrIndexerStatusRead
 } from "../integrations/indexerAlert.ts"
 import * as maintainerr from "../integrations/maintainerr.ts"
-import type { LibraryCounts } from "../integrations/mediaServer.ts"
+import type { LibraryCounts, MediaServer } from "../integrations/mediaServer.ts"
 import { mediaServers } from "../integrations/mediaServers.ts"
 import { type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
 import { candidatesRead, plannedDeletions, readDeletionTask } from "../integrations/reclaimerr.ts"
@@ -92,144 +92,124 @@ export const strikeFigures = (struck: number, nextRunTime: string | null | undef
   return [{ what: "struck", count: struck }, ...(nextRun === undefined ? [] : [{ what: "nextRun", at: nextRun }])]
 }
 
-const read = <A>(reads: Reads, from: Read<A>, figures: (answer: A) => Figures) =>
-  Effect.map(reads.read(from), Option.map(figures))
-
-const prowlarrFigures = (reads: Reads) =>
-  Effect.gen(function*() {
-    const [indexers, statuses, now] = yield* Effect.all([
-      reads.read(prowlarrIndexersRead),
-      reads.read(prowlarrIndexerStatusRead),
-      Clock.currentTimeMillis
-    ], { concurrency: "unbounded" })
-    return Option.map(indexers, (list) => {
-      const failures = indexerFailures({ indexers: list, statuses: Option.getOrUndefined(statuses) }, now)
-      return indexerFigures(list, failures._tag === "Read" ? failures.failures.length : undefined)
-    })
-  })
-
-const reclaimerrFigures = (reads: Reads) =>
-  Effect.gen(function*() {
-    const [candidates, task] = yield* Effect.all([reads.read(candidatesRead), readDeletionTask(reads)], {
-      concurrency: "unbounded"
-    })
-    return Option.map(candidates, (page) => plannedFigures(plannedDeletions(page.items, task)))
-  })
-
-const cleanuparrFigures = (reads: Reads) =>
-  Effect.gen(function*() {
-    const [strikes, job] = yield* Effect.all([reads.read(strikesRead), reads.read(queueCleanerJobRead)], {
-      concurrency: "unbounded"
-    })
-    return Option.map(
-      strikes,
-      (page) => strikeFigures(page.items.length, Option.getOrUndefined(job)?.nextRunTime)
-    )
-  })
-
-const seerrFigures = (reads: Reads) =>
-  read(reads, seerr.requestCountRead, (count) => [
-    { what: "toAnswer", count: count.pending ?? 0 },
-    { what: "approved", count: count.approved ?? 0 },
-    { what: "available", count: count.available ?? 0 }
-  ])
-
-const bazarrFigures = (reads: Reads) =>
-  read(reads, badgesRead, (badges) => [
-    { what: "subtitlesMissing", count: (badges.episodes ?? 0) + (badges.movies ?? 0) },
-    { what: "episodes", count: badges.episodes ?? 0 },
-    { what: "movies", count: badges.movies ?? 0 }
-  ])
-
-const none = Effect.succeed(Option.none<Figures>())
-
-/** What a service says of itself for its service tile (GLOSSARY); None when it says nothing Quai reads, or didn't answer. */
-export const readFigures = (
-  id: InstanceId,
-  reads: Reads
-): Effect.Effect<Option.Option<Figures>, HomeOffline> => {
-  const client = downloadClientOf(id)
-  if (client !== undefined) {
-    return read(reads, client.torrentsRead, (torrents) => torrentFigures(torrents, seeds(client)))
-  }
-  if (id === "jellyfin" || id === "plex" || id === "silo") {
-    const counts = mediaServers[id].counts
-    return counts === undefined ? none : Effect.map(counts(reads), Option.map(libraryFigures))
-  }
-  switch (id) {
-    case "radarr":
-      return read(reads, radarrMoviesRead, movieFigures)
-    case "sonarr":
-      return read(reads, sonarrSeriesRead, seriesFigures)
-    case "prowlarr":
-      return prowlarrFigures(reads)
-    case "seerr":
-      return seerrFigures(reads)
-    case "bazarr":
-      return bazarrFigures(reads)
-    case "reclaimerr":
-      return reclaimerrFigures(reads)
-    case "maintainerr":
-      return Effect.map(maintainerr.plannedDeletionsRead(reads), Option.map(plannedFigures))
-    case "cleanuparr":
-      return cleanuparrFigures(reads)
-    default:
-      return none
-  }
-}
-
 /**
  * A version as its tile shows it: the numbers alone, without what a service writes around them
  * ("v5.1.2", "4.0.6 (38c164933e)", "1.42.1.10060-4e8b05daf").
  */
 export const plainVersion = (version: string): string | undefined => /\d+(\.\d+)+/.exec(version)?.[0]
 
-const versionAs = <A>(reads: Reads, from: Read<A>, version: (answer: A) => string) =>
-  Effect.map(reads.read(from), Option.flatMapNullishOr((answer) => plainVersion(version(answer))))
+/** One thing a tile says, asked of its service; None when it didn't answer, or didn't say it. */
+type TileRead<A> = (reads: Reads) => Effect.Effect<Option.Option<A>, HomeOffline>
 
-const noVersion = Effect.succeed(Option.none<string>())
-
-/** The read that says a service's version, for one that says it where Quai knows to look. */
-const readVersion = (
-  id: InstanceId,
-  reads: Reads
-): Effect.Effect<Option.Option<string>, HomeOffline> => {
-  if (isArr(id)) return versionAs(reads, versionReads[id], (status) => status.version)
-  const client = downloadClientOf(id)
-  if (client !== undefined) return versionAs(reads, client.versionRead, (version) => version)
-  if (id === "jellyfin" || id === "plex" || id === "silo") {
-    const versionRead = mediaServers[id].versionRead
-    return versionRead === undefined ? noVersion : versionAs(reads, versionRead, (version) => version)
-  }
-  switch (id) {
-    case "seerr":
-      return versionAs(reads, seerr.versionRead, (version) => version)
-    case "bazarr":
-      return versionAs(reads, bazarrStatusRead, (status) => status.data.bazarr_version)
-    case "maintainerr":
-      return versionAs(reads, maintainerr.statusRead, (status) => status.version)
-    case "spotarr":
-      return versionAs(reads, spotarrStatusRead, (status) => status.version)
-    default:
-      return noVersion
-  }
+/** Where a service says what its service tile (GLOSSARY) adds to whether it answers: what it leaves out, Quai doesn't read. */
+interface TileReads {
+  readonly version?: TileRead<string>
+  /** The later version it says it can be updated to. */
+  readonly newVersion?: TileRead<string>
+  readonly figures?: TileRead<Figures>
 }
 
-/** The later version a service says it can be updated to: Radarr's, Sonarr's, Prowlarr's. */
-const readNewVersion = (id: InstanceId, reads: Reads) =>
-  isArr(id)
-    ? Effect.map(reads.read(updatesReads[id]), Option.flatMapNullishOr(newVersionOf))
-    : noVersion
+/** What one read's answer says on the tile. */
+const tileRead = <A, B>(read: Read<A>, says: (answer: A) => B | undefined): TileRead<B> => (reads) =>
+  Effect.map(reads.read(read), Option.flatMapNullishOr(says))
+
+const arrVersions = (service: ArrService): TileReads => ({
+  version: tileRead(versionReads[service], ({ version }) => plainVersion(version)),
+  newVersion: tileRead(updatesReads[service], newVersionOf)
+})
+
+const downloadClientTile = (client: DownloadClient): TileReads => ({
+  version: tileRead(client.versionRead, plainVersion),
+  figures: tileRead(client.torrentsRead, (torrents) => torrentFigures(torrents, seeds(client)))
+})
+
+const mediaServerTile = ({ counts, versionRead }: MediaServer): TileReads => ({
+  ...(versionRead === undefined ? {} : { version: tileRead(versionRead, plainVersion) }),
+  ...(counts === undefined ? {} : { figures: (reads) => Effect.map(counts(reads), Option.map(libraryFigures)) })
+})
+
+/** What each service says of itself, but the download clients (`downloadClientTile`), which may be several. */
+const serviceTiles: Partial<Record<Service, TileReads>> = {
+  radarr: { ...arrVersions("radarr"), figures: tileRead(radarrMoviesRead, movieFigures) },
+  sonarr: { ...arrVersions("sonarr"), figures: tileRead(sonarrSeriesRead, seriesFigures) },
+  prowlarr: {
+    ...arrVersions("prowlarr"),
+    figures: (reads) =>
+      Effect.gen(function*() {
+        const [indexers, statuses, now] = yield* Effect.all([
+          reads.read(prowlarrIndexersRead),
+          reads.read(prowlarrIndexerStatusRead),
+          Clock.currentTimeMillis
+        ], { concurrency: "unbounded" })
+        return Option.map(indexers, (list) => {
+          const failures = indexerFailures({ indexers: list, statuses: Option.getOrUndefined(statuses) }, now)
+          return indexerFigures(list, failures._tag === "Read" ? failures.failures.length : undefined)
+        })
+      })
+  },
+  jellyfin: mediaServerTile(mediaServers.jellyfin),
+  plex: mediaServerTile(mediaServers.plex),
+  silo: mediaServerTile(mediaServers.silo),
+  seerr: {
+    version: tileRead(seerr.versionRead, plainVersion),
+    figures: tileRead(seerr.requestCountRead, (count) => [
+      { what: "toAnswer", count: count.pending ?? 0 },
+      { what: "approved", count: count.approved ?? 0 },
+      { what: "available", count: count.available ?? 0 }
+    ])
+  },
+  bazarr: {
+    version: tileRead(bazarrStatusRead, (status) => plainVersion(status.data.bazarr_version)),
+    figures: tileRead(badgesRead, (badges) => [
+      { what: "subtitlesMissing", count: (badges.episodes ?? 0) + (badges.movies ?? 0) },
+      { what: "episodes", count: badges.episodes ?? 0 },
+      { what: "movies", count: badges.movies ?? 0 }
+    ])
+  },
+  reclaimerr: {
+    figures: (reads) =>
+      Effect.gen(function*() {
+        const [candidates, task] = yield* Effect.all([reads.read(candidatesRead), readDeletionTask(reads)], {
+          concurrency: "unbounded"
+        })
+        return Option.map(candidates, (page) => plannedFigures(plannedDeletions(page.items, task)))
+      })
+  },
+  maintainerr: {
+    version: tileRead(maintainerr.statusRead, ({ version }) => plainVersion(version)),
+    figures: (reads) => Effect.map(maintainerr.plannedDeletionsRead(reads), Option.map(plannedFigures))
+  },
+  cleanuparr: {
+    figures: (reads) =>
+      Effect.gen(function*() {
+        const [strikes, job] = yield* Effect.all([reads.read(strikesRead), reads.read(queueCleanerJobRead)], {
+          concurrency: "unbounded"
+        })
+        return Option.map(
+          strikes,
+          (page) => strikeFigures(page.items.length, Option.getOrUndefined(job)?.nextRunTime)
+        )
+      })
+  },
+  spotarr: { version: tileRead(spotarrStatusRead, ({ version }) => plainVersion(version)) }
+}
+
+const notSaid = () => Effect.succeed(Option.none<never>())
 
 /** What a service's tile adds to whether it answers: its version, a later one, its figures, each when it said it. */
-export const readServiceTile = (id: InstanceId, reads: Reads) =>
-  Effect.map(
-    Effect.all([readVersion(id, reads), readNewVersion(id, reads), readFigures(id, reads)], {
-      concurrency: "unbounded"
-    }),
+export const readServiceTile = (id: InstanceId, reads: Reads) => {
+  const client = downloadClientOf(id)
+  const tile = client === undefined ? serviceTiles[serviceOf(id)] : downloadClientTile(client)
+  return Effect.map(
+    Effect.all([
+      (tile?.version ?? notSaid)(reads),
+      (tile?.newVersion ?? notSaid)(reads),
+      (tile?.figures ?? notSaid)(reads)
+    ], { concurrency: "unbounded" }),
     ([version, newVersion, figures]) => ({
       ...(Option.isSome(version) ? { version: version.value } : {}),
       ...(Option.isSome(newVersion) ? { newVersion: newVersion.value } : {}),
       ...(Option.isSome(figures) ? { figures: figures.value } : {})
     })
   )
+}
