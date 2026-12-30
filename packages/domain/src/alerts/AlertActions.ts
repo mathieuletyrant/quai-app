@@ -3,9 +3,8 @@ import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeReads } from "../home/HomeReads.ts"
 import {
+  arrApis,
   type ArrService,
-  checkHealthCall,
-  commandCall,
   commandIdOf,
   commandOver,
   healthCheckedAfter,
@@ -34,10 +33,10 @@ const healthCheckFollowedFor = "1 minute"
  */
 const checkHealth = (reads: HomeReads["Service"], arr: ArrService, refused: (message: string) => AlertActionFailed) =>
   Effect.gen(function*() {
-    const id = commandIdOf(yield* reads.write(checkHealthCall(arr), refused))
+    const id = commandIdOf(yield* reads.write(arrApis[arr].checkHealth(), refused))
     if (id === undefined) return
     // Its answer comes from `write`, never kept: each ask reads how it goes now.
-    const over = reads.write(commandCall(arr, id), refused).pipe(
+    const over = reads.write(arrApis[arr].command(id), refused).pipe(
       Effect.map(commandOver),
       Effect.catchTag("AlertActionFailed", () => Effect.succeed(false))
     )

@@ -28,31 +28,54 @@ export type HealthCheck = typeof HealthCheck.Type
 
 export type ArrService = "radarr" | "sonarr" | "prowlarr"
 
-/** `GET /api/v3/health` (`/api/v1/health` on Prowlarr): what each one reports about itself. */
-export const healthReads = {
-  radarr: { service: "radarr", path: "/api/v3/health", schema: HealthChecks },
-  sonarr: { service: "sonarr", path: "/api/v3/health", schema: HealthChecks },
-  prowlarr: { service: "prowlarr", path: "/api/v1/health", schema: HealthChecks }
-} as const satisfies Record<ArrService, Read<typeof HealthChecks.Type>>
-
 const Version = Schema.Struct({ version: Schema.String })
-
-/** `GET /system/status`, read for its version alone: "6.0.4.10291". */
-export const versionReads = {
-  radarr: { service: "radarr", path: "/api/v3/system/status", schema: Version, tolerated: true },
-  sonarr: { service: "sonarr", path: "/api/v3/system/status", schema: Version, tolerated: true },
-  prowlarr: { service: "prowlarr", path: "/api/v1/system/status", schema: Version, tolerated: true }
-} as const satisfies Record<ArrService, Read<typeof Version.Type>>
 
 /** One version an *arr knows of itself: `installable` on the latest, when it is later than the one running. */
 const Updates = Schema.Array(Schema.Struct({ version: Schema.String, installable: Schema.optional(Schema.Boolean) }))
 
-/** `GET /update`: its recent versions, the latest first. */
-export const updatesReads = {
-  radarr: { service: "radarr", path: "/api/v3/update", schema: Updates, tolerated: true },
-  sonarr: { service: "sonarr", path: "/api/v3/update", schema: Updates, tolerated: true },
-  prowlarr: { service: "prowlarr", path: "/api/v1/update", schema: Updates, tolerated: true }
-} as const satisfies Record<ArrService, Read<typeof Updates.Type>>
+/**
+ * Radarr's, Sonarr's or Prowlarr's API, as far as its health and its version go: what Quai reads there,
+ * and the calls it makes. The same routes on all three, under each one's `path`.
+ */
+class ArrApi {
+  readonly service: ArrService
+  readonly path: string
+  /** `GET /health`: what it reports about itself. */
+  readonly healthRead: Read<typeof HealthChecks.Type>
+  /** `GET /system/status`, read for its version alone: "6.0.4.10291". */
+  readonly versionRead: Read<typeof Version.Type>
+  /** `GET /update`: its recent versions, the latest first. */
+  readonly updatesRead: Read<typeof Updates.Type>
+
+  constructor(service: ArrService, path: string) {
+    this.service = service
+    this.path = path
+    this.healthRead = { service, path: `${path}/health`, schema: HealthChecks }
+    this.versionRead = { service, path: `${path}/system/status`, schema: Version, tolerated: true }
+    this.updatesRead = { service, path: `${path}/update`, schema: Updates, tolerated: true }
+  }
+
+  /** It tests every provider of a kind it has ("indexer"). */
+  testAll(provider: string): CallRequest {
+    return { service: this.service, method: "POST", path: `${this.path}/${provider}/testall` }
+  }
+
+  /** `CheckHealth`: it runs every health check now, as its System > Tasks does. */
+  checkHealth(): CallRequest {
+    return { service: this.service, method: "POST", path: `${this.path}/command`, body: { name: "CheckHealth" } }
+  }
+
+  /** Where a command says how it goes. */
+  command(id: number): CallRequest {
+    return { service: this.service, method: "GET", path: `${this.path}/command/${id}` }
+  }
+}
+
+export const arrApis: Readonly<Record<ArrService, ArrApi>> = {
+  radarr: new ArrApi("radarr", "/api/v3"),
+  sonarr: new ArrApi("sonarr", "/api/v3"),
+  prowlarr: new ArrApi("prowlarr", "/api/v1")
+}
 
 /** The version an *arr can be updated to: its latest, when it says it is later than the one running. */
 export const newVersionOf = (updates: typeof Updates.Type): string | undefined =>
@@ -67,9 +90,6 @@ export const arrHealthWatchId = (service: ArrService) => `arr-health:${service}`
 /** The *arr's levels, lowest first: `ok` and `notice` never alert. */
 const levels = ["ok", "notice", "warning", "error"]
 
-/** Each one's API, where its providers are tested. */
-const apiBase: Record<ArrService, string> = { radarr: "/api/v3", sonarr: "/api/v3", prowlarr: "/api/v1" }
-
 /**
  * The checks of a provider failing (an indexer, a proxy, a download client), by `source`, and the
  * kind of provider they're about. An *arr marks a provider failing after an error and leaves it out
@@ -80,14 +100,6 @@ const testedAgain: Readonly<Record<string, string>> = {
   IndexerLongTermStatusCheck: "indexer",
   IndexerProxyStatusCheck: "indexerproxy",
   DownloadClientStatusCheck: "downloadclient"
-}
-
-/** *Test again* on a check: the *arr tests every provider of its kind (`testall`); undefined for any other check. */
-export const testAgainCall = (service: ArrService, source: string): CallRequest | undefined => {
-  const provider = testedAgain[source]
-  return provider === undefined
-    ? undefined
-    : { service, method: "POST", path: `${apiBase[service]}/${provider}/testall` }
 }
 
 /**
@@ -109,27 +121,12 @@ export const healthCheckedAfter = (scope: string, what: string): ArrService | un
   return scope === "prowlarr" && checkedAtHealthOnly.has(what) ? scope : undefined
 }
 
-/** `CheckHealth`: the *arr runs every health check now, as its System > Tasks does. */
-export const checkHealthCall = (service: ArrService): CallRequest => ({
-  service,
-  method: "POST",
-  path: `${apiBase[service]}/command`,
-  body: { name: "CheckHealth" }
-})
-
 /** A command of an *arr, as it answers when it takes it and when asked how it goes. */
 const ArrCommand = Schema.Struct({ id: Schema.Finite, status: Schema.optional(Schema.String) })
 
 /** The command's id, from its answer; undefined when there is none to follow. */
 export const commandIdOf = (body: string): number | undefined =>
   Option.getOrUndefined(Option.map(readJson(ArrCommand, body), (command) => command.id))
-
-/** Where a command says how it goes. */
-export const commandCall = (service: ArrService, id: number): CallRequest => ({
-  service,
-  method: "GET",
-  path: `${apiBase[service]}/command/${id}`
-})
 
 /** Whether a command's answer says it's over (completed, failed, aborted…); an answer Quai can't read isn't. */
 export const commandOver = (body: string): boolean =>
@@ -268,14 +265,11 @@ const testedFirst: ReadonlyArray<ArrService> = ["prowlarr", "radarr", "sonarr"]
 
 /** Each *arr reached tests its indexers, in that order. */
 export const indexerTests = (services: ReadonlyArray<string>): ReadonlyArray<CallRequest> =>
-  testedFirst.filter((arr) => services.includes(arr)).map((arr) => ({
-    service: arr,
-    method: "POST",
-    path: `${apiBase[arr]}/indexer/testall`
-  }))
+  testedFirst.filter((arr) => services.includes(arr)).map((arr) => arrApis[arr].testAll("indexer"))
 
 /**
- * *Test again* on an alert, in its scope: the calls, in order. On an indexer alert, each *arr
+ * *Test again* on an alert, in its scope: the calls, in order. On a check, its *arr tests every provider
+ * of the kind it is about (`testall`). On an indexer alert, each *arr
  * reached tests its indexers, Prowlarr first: Radarr and Sonarr don't retry one they left out for
  * hours on their own.
  */
@@ -287,8 +281,9 @@ export const testAgainCalls = (
   if (scope === indexersScope) {
     return isIndexerWhat(what) ? indexerTests(services) : []
   }
-  const call = isArr(scope) ? testAgainCall(scope, what) : undefined
-  return call === undefined ? [] : [call]
+  // A check about no provider has none to test: its health check runs again instead (`healthCheckedAfter`).
+  const provider = testedAgain[what]
+  return isArr(scope) && provider !== undefined ? [arrApis[scope].testAll(provider)] : []
 }
 
 export const prowlarrIndexerStatusWatchId = "arr-indexer-status:prowlarr"
@@ -311,7 +306,7 @@ const watchesOf = (context: WatchContext): ReadonlyArray<Watch> => {
     ]
     : []
   return [
-    ...reached.map((service) => watchOf(arrHealthWatchId(service), healthReads[service], arrHealthEverySeconds)),
+    ...reached.map((service) => watchOf(arrHealthWatchId(service), arrApis[service].healthRead, arrHealthEverySeconds)),
     ...indexers
   ]
 }
@@ -336,7 +331,7 @@ export const arrHealth = Effect.sync(() => {
       if (!isArr(id)) return false
       const watchId = snapshot.watch.id
       if (watchId === arrHealthWatchId(id)) {
-        const checks = yield* readSnapshot(healthReads[id], snapshot)
+        const checks = yield* readSnapshot(arrApis[id].healthRead, snapshot)
         // Not answering: what it said before no longer holds, and its alerts stay as they are.
         if (Option.isSome(checks)) health.set(id, checks.value)
         else health.delete(id)

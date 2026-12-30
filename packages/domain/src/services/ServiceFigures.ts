@@ -2,7 +2,7 @@ import { type HomeOffline, type InstanceId, type Service, type ServiceFigure, se
 import { Clock, Effect, Option } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
-import { type ArrService, newVersionOf, updatesReads, versionReads } from "../integrations/arrHealth.ts"
+import { arrApis, type ArrService, newVersionOf } from "../integrations/arrHealth.ts"
 import { badgesRead, bazarrStatusRead } from "../integrations/bazarr.ts"
 import { queueCleanerJobRead, strikesRead } from "../integrations/cleanuparr.ts"
 import { type DownloadClient, type ListedTorrent, torrentStateOf } from "../integrations/downloadClient.ts"
@@ -114,8 +114,8 @@ const tileRead = <A, B>(read: Read<A>, says: (answer: A) => B | undefined): Tile
   Effect.map(reads.read(read), Option.flatMapNullishOr(says))
 
 const arrVersions = (service: ArrService): TileReads => ({
-  version: tileRead(versionReads[service], ({ version }) => plainVersion(version)),
-  newVersion: tileRead(updatesReads[service], newVersionOf)
+  version: tileRead(arrApis[service].versionRead, ({ version }) => plainVersion(version)),
+  newVersion: tileRead(arrApis[service].updatesRead, newVersionOf)
 })
 
 const downloadClientTile = (client: DownloadClient): TileReads => ({

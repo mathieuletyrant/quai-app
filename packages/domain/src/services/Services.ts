@@ -11,7 +11,7 @@ import { alertId, Alerts } from "../alerts/Alerts.ts"
 import { HomeLink, linkedHome, type WebUrls } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { type HomeInstances, instanceField, toldApart } from "../home/Instances.ts"
-import { healthReads } from "../integrations/arrHealth.ts"
+import { arrApis } from "../integrations/arrHealth.ts"
 import { bazarrStatusRead } from "../integrations/bazarr.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
@@ -29,9 +29,7 @@ import { readServiceTile } from "./ServiceFigures.ts"
  */
 const answerReadsOf = (home: HomeInstances): ReadonlyArray<Read<unknown>> => [
   // Not their libraries: those are kept 10 minutes, and would say a service answers long after it stopped.
-  healthReads.radarr,
-  healthReads.sonarr,
-  healthReads.prowlarr,
+  ...Object.values(arrApis).map((arr) => arr.healthRead),
   ...downloadClientsOf(home).map((client) => client.transferRead),
   ...Object.values(mediaServers).map((server) => server.playingRead),
   pendingRead,
