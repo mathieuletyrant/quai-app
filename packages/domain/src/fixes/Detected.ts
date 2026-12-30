@@ -1,13 +1,13 @@
-import type { Fix, TrackerId } from "@quai/api"
+import type { Fix, PlannedDeletionServiceName, TrackerId } from "@quai/api"
 import type { MovieTarget } from "./movies.ts"
 import type { SeriesTarget } from "./series.ts"
 
 /** A planned deletion: what its service is going to delete, by that service's id of it. */
 export interface DeletionTarget {
   readonly kind: "deletion"
-  readonly service: "reclaimerr" | "maintainerr"
+  readonly service: PlannedDeletionServiceName
   readonly deletionId: number
-  /** The media server's id of what goes: what Maintainerr excludes it by. */
+  /** The media server's id of what goes: what a service that acts on it by that id keeps it by. */
   readonly mediaServerId?: string | undefined
   /** The Radarr movie or the Sonarr series it is, when found: the title its Upcoming row opens. */
   readonly libraryId?: string | undefined

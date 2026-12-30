@@ -12,6 +12,7 @@ import {
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import { type Planned, plannedFixId } from "../fixes/PlannedDeletion.ts"
+import { plannedDeletionServices } from "../fixes/plannedDeletionServices.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf, hourOf } from "../home/Day.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
@@ -262,8 +263,9 @@ export const unavailableOf = (
   const down: ReadonlyArray<readonly [UpcomingService, boolean]> = [
     ["radarr", silent.includes("radarr")],
     ["sonarr", silent.includes("sonarr")],
-    ["reclaimerr", reach.has("reclaimerr") && toFix.unavailable.includes("reclaimerr")],
-    ["maintainerr", reach.has("maintainerr") && toFix.unavailable.includes("maintainerr")],
+    ...Object.values(plannedDeletionServices).map(({ service }) =>
+      [service, reach.has(service) && toFix.unavailable.includes(service)] as const
+    ),
     [
       "cleanuparr",
       silent.includes("cleanuparr") || (reach.has("cleanuparr") && toFix.unavailable.includes("cleanuparr"))
@@ -437,7 +439,7 @@ export const carryOverReads = (
 
 /**
  * Since when (epoch seconds) each service of `unavailable` hasn't answered: as Upcoming read it,
- * and, for Reclaimerr, Maintainerr and Cleanuparr, whose plans are the To fix list's, as To fix did (the first).
+ * and, for the services that plan deletions and Cleanuparr, whose plans are the To fix list's, as To fix did (the first).
  */
 export const upcomingSinceOf = (
   unavailable: ReadonlyArray<UpcomingService>,
@@ -445,7 +447,7 @@ export const upcomingSinceOf = (
   toFix: Pick<ToFix, "since">
 ): Array<UpcomingUnavailableSince> =>
   unavailable.flatMap((service) => {
-    const fromToFix = service === "reclaimerr" || service === "maintainerr" || service === "cleanuparr"
+    const fromToFix = service in plannedDeletionServices || service === "cleanuparr"
     const serviceSilences = ownReads.since.filter((entry) => serviceOf(entry.service) === service)
     const seconds = (at: ReadonlyArray<number>) => Math.floor(Math.min(...at) / 1000)
     const silentClients = serviceSilences.flatMap(({ service: id }) =>

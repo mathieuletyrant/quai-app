@@ -1267,7 +1267,8 @@ Maintainerr removing a title from the library, on its own, at a date it planned:
 candidates it deletes by itself, the media of Maintainerr's collections that delete, each its
 collection's days after it entered it (the earliest: Quai doesn't read when Maintainerr's handler
 runs). It is a fix (notified), and an Upcoming row, then *gone* once Reclaimerr did it (what
-Maintainerr did isn't said gone yet).
+Maintainerr did isn't said gone yet). Everything Quai reads of these plans and asks for them (Keep) goes through
+one interface, `PlannedDeletionService`: adding a service that plans deletions is writing it for that service.
 _Avoid_: deletion, scheduled deletion, candidate
 
 **Stuck removal**. Cleanuparr's queue cleaner taking a download that doesn't move out of an *arr
