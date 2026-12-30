@@ -93,7 +93,7 @@ struct CollectionTests {
     }
 
     private let home = Home()
-    private let movies = (1...3).map { SearchResult(kind: .movie, tmdbId: $0, title: "Movie \($0)", state: .requestable) }
+    private let movies = (1...3).map { (id: Int) in SearchResult(kind: .movie, tmdbId: id, title: "Movie \(id)", state: .requestable) }
 
     private func paired() -> Connection {
         let session = ServerSession(token: "julie", urls: [URL(string: "http://quai")!])
