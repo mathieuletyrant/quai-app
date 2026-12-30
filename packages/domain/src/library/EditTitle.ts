@@ -1,7 +1,7 @@
 import { type EditChoices, type EditTitle, type JournalMetadatum, say, SeriesType } from "@quai/api"
 import { Schema } from "effect"
 import type { QualityProfiles, Tags } from "../integrations/arr.ts"
-import { amongListed, byLabel, sameFolder, tagSet, unlistedTag } from "./AddTitle.ts"
+import { amongListed, byLabel, distinctInOrder, sameFolder, unlistedTag } from "./AddTitle.ts"
 
 /**
  * Edit (GLOSSARY): a title's quality profile, its root folder, its tags and a series' type, changed in Radarr
@@ -106,7 +106,7 @@ const tagsChange = (asked: ReadonlyArray<number> | undefined, has: EditChoices, 
   if (unlistedTag(asked, has.tags)) {
     return say("editTitle.tagGone", { service })
   }
-  const tags = tagSet(asked)
+  const tags = distinctInOrder(asked)
   if (tags.join() === has.tagIds.join()) return undefined
   const labels = has.tags.filter((tag) => tags.includes(tag.id)).map((tag) => tag.label)
   return labels.length === 0
