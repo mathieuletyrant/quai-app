@@ -8,6 +8,7 @@ import {
   isLaterInstance,
   serviceOf,
   takesLogin,
+  variableOf,
   variablePrefix,
   type WebAddresses
 } from "@quai/api"
@@ -51,9 +52,8 @@ const yesOrNo = (variable: string) =>
 const instancesFromEnvironment = Effect.gen(function*() {
   const instances: Partial<Record<InstanceId, EnvironmentInstance>> = {}
   for (const id of downloadInstances) {
-    const prefix = variablePrefix(id)
-    const name = Option.getOrElse(yield* Config.option(Config.String(`QUAI_${prefix}_NAME`)), () => "").trim()
-    const filesOnAnotherServer = yield* yesOrNo(`QUAI_${prefix}_FILES_ON_ANOTHER_SERVER`)
+    const name = Option.getOrElse(yield* Config.option(Config.String(variableOf(id, "name"))), () => "").trim()
+    const filesOnAnotherServer = yield* yesOrNo(variableOf(id, "filesOnAnotherServer"))
     if (name === "" && filesOnAnotherServer === undefined) continue
     instances[id] = {
       ...(name === "" ? {} : { name }),
@@ -64,18 +64,26 @@ const instancesFromEnvironment = Effect.gen(function*() {
 })
 
 /**
- * The instance among `others` that has this one's address, of the same service, or its name: no two do. Every
+ * The instance among `otherInstances` that has this one's address, of the same service, or its name: no two do. Every
  * torrent would be there twice, or no one could tell which is which.
  */
-export const clashOf = (id: InstanceId, own: InstanceInfo, others: Partial<Record<InstanceId, InstanceInfo>>) => {
-  const ids = (Object.keys(others) as Array<InstanceId>).filter((other) => other !== id)
-  const address = own.address === undefined
+export const clashOf = (
+  id: InstanceId,
+  instance: InstanceInfo,
+  otherInstances: Partial<Record<InstanceId, InstanceInfo>>
+) => {
+  const otherIds = (Object.keys(otherInstances) as Array<InstanceId>).filter((otherId) => otherId !== id)
+  const idWithAddress = instance.address === undefined
     ? undefined
-    : ids.find((other) => serviceOf(other) === serviceOf(id) && others[other]?.address === own.address)
-  if (address !== undefined) return { same: "address", as: address } as const
-  const name = instanceName(id, own.name).toLowerCase()
-  const named = ids.find((other) => instanceName(other, others[other]?.name).toLowerCase() === name)
-  return named === undefined ? undefined : { same: "name", as: named } as const
+    : otherIds.find((otherId) =>
+      serviceOf(otherId) === serviceOf(id) && otherInstances[otherId]?.address === instance.address
+    )
+  if (idWithAddress !== undefined) return { same: "address", as: idWithAddress } as const
+  const lowerCaseName = instanceName(id, instance.name).toLowerCase()
+  const idWithName = otherIds.find((otherId) =>
+    instanceName(otherId, otherInstances[otherId]?.name).toLowerCase() === lowerCaseName
+  )
+  return idWithName === undefined ? undefined : { same: "name", as: idWithName } as const
 }
 
 /**
@@ -83,19 +91,21 @@ export const clashOf = (id: InstanceId, own: InstanceInfo, others: Partial<Recor
  * access headers do.
  */
 const checkInstances = (endpoints: Endpoints, instances: Partial<Record<InstanceId, EnvironmentInstance>>) => {
-  const before: Partial<Record<InstanceId, InstanceInfo>> = {}
+  const checkedInstances: Partial<Record<InstanceId, InstanceInfo>> = {}
   for (const id of downloadInstances) {
     const endpoint = endpointAt(endpoints, id)
     if (endpoint === null) continue
-    const own = { ...instances[id], address: plainAddress(endpoint.url) ?? endpoint.url }
-    const clash = clashOf(id, own, before)
+    const instance = { ...instances[id], address: plainAddress(endpoint.url) ?? endpoint.url }
+    const clash = clashOf(id, instance, checkedInstances)
     if (clash !== undefined) {
-      const [mine, other] = [variablePrefix(id), variablePrefix(clash.as)]
+      const [variables, clashingVariables] = [variablePrefix(id), variablePrefix(clash.as)]
       return Effect.fail(
-        new InvalidInstance({ message: `QUAI_${mine}_* has the same ${clash.same} as QUAI_${other}_*` })
+        new InvalidInstance({
+          message: `QUAI_${variables}_* has the same ${clash.same} as QUAI_${clashingVariables}_*`
+        })
       )
     }
-    before[id] = own
+    checkedInstances[id] = instance
   }
   return Effect.void
 }
@@ -107,9 +117,9 @@ const checkInstances = (endpoints: Endpoints, instances: Partial<Record<Instance
 const accessHeadersFromEnvironment = Effect.gen(function*() {
   const accessHeaders: Partial<Record<InstanceId, ReadonlyArray<AccessHeader>>> = {}
   for (const id of instanceIds) {
-    const variable = `QUAI_${variablePrefix(id)}_HEADERS`
-    const text = yield* Config.option(Config.String(variable))
-    const headers = Option.isSome(text) ? yield* parseAccessHeaders(text.value, variable) : []
+    const variable = variableOf(id, "accessHeaders")
+    const headersText = yield* Config.option(Config.String(variable))
+    const headers = Option.isSome(headersText) ? yield* parseAccessHeaders(headersText.value, variable) : []
     if (headers.length > 0) accessHeaders[id] = headers
   }
   return accessHeaders
@@ -119,9 +129,8 @@ const accessHeadersFromEnvironment = Effect.gen(function*() {
 const webAddressesFromEnvironment = Effect.gen(function*() {
   const webAddresses: Partial<Record<InstanceId, WebAddresses>> = {}
   for (const id of instanceIds) {
-    const prefix = variablePrefix(id)
-    const webUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_WEB_URL`)))
-    const publicUrl = webAddressOf(yield* Config.option(Config.String(`QUAI_${prefix}_PUBLIC_URL`)))
+    const webUrl = webAddressOf(yield* Config.option(Config.String(variableOf(id, "webUrl"))))
+    const publicUrl = webAddressOf(yield* Config.option(Config.String(variableOf(id, "publicUrl"))))
     if (webUrl !== undefined || publicUrl !== undefined) {
       webAddresses[id] = {
         ...(webUrl === undefined ? {} : { webUrl }),
@@ -265,8 +274,10 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         })
       const laterInstances: Partial<Record<InstanceId, ServiceEndpoint | LoginEndpoint>> = {}
       for (const id of downloadInstances.filter(isLaterInstance)) {
-        const read = yield* takesLogin(serviceOf(id)) ? login(variablePrefix(id)) : endpoint(variablePrefix(id))
-        if (read !== null) laterInstances[id] = read
+        const laterEndpoint = yield* takesLogin(serviceOf(id))
+          ? login(variablePrefix(id))
+          : endpoint(variablePrefix(id))
+        if (laterEndpoint !== null) laterInstances[id] = laterEndpoint
       }
       const instances = yield* instancesFromEnvironment
       const internalUrl = yield* opt("QUAI_INTERNAL_URL")

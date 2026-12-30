@@ -34,27 +34,27 @@ const asQuery = (filters: JournalFilters): Omit<JournalQuery, "before" | "limit"
  * `frozenAt` while paused), then the history pages; newest first, each line once.
  */
 export const visibleLines = (
-  live: ReadonlyArray<JournalEntry>,
-  history: ReadonlyArray<JournalEntry>,
+  liveLines: ReadonlyArray<JournalEntry>,
+  historyLines: ReadonlyArray<JournalEntry>,
   filters: JournalFilters,
   frozenAt: string | null
 ) => {
-  const newest = history[0]?.id ?? ""
+  const newestHistoryId = historyLines[0]?.id ?? ""
   const query = asQuery(filters)
-  const seen = new Set<string>()
-  const fresh: Array<JournalEntry> = []
+  const seenIds = new Set<string>()
+  const freshLines: Array<JournalEntry> = []
   let held = 0
-  for (const entry of live) {
-    if (entry.id <= newest || !journalMatches(entry, query)) continue
+  for (const entry of liveLines) {
+    if (entry.id <= newestHistoryId || !journalMatches(entry, query)) continue
     if (frozenAt !== null && entry.id > frozenAt) {
       held++
       continue
     }
-    fresh.push(entry)
+    freshLines.push(entry)
   }
-  const lines = [...fresh, ...history]
-    .sort((left, right) => left.id < right.id ? 1 : left.id > right.id ? -1 : 0)
-    .filter((entry) => !seen.has(entry.id) && seen.add(entry.id))
+  const lines = [...freshLines, ...historyLines]
+    .sort((leftLine, rightLine) => leftLine.id < rightLine.id ? 1 : leftLine.id > rightLine.id ? -1 : 0)
+    .filter((entry) => !seenIds.has(entry.id) && seenIds.add(entry.id))
   return { lines, held }
 }
 
@@ -82,8 +82,8 @@ export const byDay = (lines: ReadonlyArray<JournalEntry>, now: number) => {
   const days: Array<{ label: string; lines: Array<JournalEntry> }> = []
   for (const line of lines) {
     const label = dayLabel(line.at, now)
-    const last = days.at(-1)
-    if (last?.label === label) last.lines.push(line)
+    const lastDay = days.at(-1)
+    if (lastDay?.label === label) lastDay.lines.push(line)
     else days.push({ label, lines: [line] })
   }
   return days
@@ -116,14 +116,12 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   cloud: "cloud"
 }
 
-export const sourceName = (source: JournalSource) => journalSourceNames[source]
-
 /** "All sources", "Radarr", "Radarr, Sonarr", "4 sources". */
 export const sourcesLabel = (sources: ReadonlyArray<JournalSource>) =>
   sources.length === 0
     ? tell("journal.sources.all")
     : sources.length <= 2
-    ? sources.map(sourceName).join(", ")
+    ? sources.map((source) => journalSourceNames[source]).join(", ")
     : tell("journal.sources.count", { count: sources.length })
 
 /** "12 new lines". */

@@ -6,7 +6,7 @@ import { HttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { Calls, maxBodyBytes } from "../src/Calls.ts"
 import { Journal } from "../src/Journal.ts"
-import { delugeCookie, delugeHangMs, ServiceAuth, sessionCookie } from "../src/ServiceAuth.ts"
+import { delugeHangMs, ServiceAuth, sessionCookie } from "../src/ServiceAuth.ts"
 import { configLayer, journalLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
@@ -437,9 +437,11 @@ describe("qBittorrent session", () => {
   const info = request({ service: "qbittorrent", method: "GET", path: "/api/v2/torrents/info?hashes=a|b" })
 
   it("reads the session cookie of qBittorrent 4 and 5", () => {
-    expect(sessionCookie("SID=abc; HttpOnly; path=/")).toEqual(["SID", "abc"])
-    expect(sessionCookie(["QBT_SID_8080=xyz; HttpOnly; SameSite=Strict; path=/"])).toEqual(["QBT_SID_8080", "xyz"])
-    expect(sessionCookie(undefined)).toBeNull()
+    expect(sessionCookie("qbittorrent", "SID=abc; HttpOnly; path=/")).toBe("SID=abc")
+    expect(sessionCookie("qbittorrent", ["QBT_SID_8080=xyz; HttpOnly; SameSite=Strict; path=/"])).toBe(
+      "QBT_SID_8080=xyz"
+    )
+    expect(sessionCookie("qbittorrent", undefined)).toBeNull()
   })
 
   it.effect("a 403 logs in, then retries with the cookie", () => {
@@ -810,9 +812,10 @@ describe("Deluge's Web UI", () => {
   })
 
   it("its session cookie, among what a login's answer sets", () => {
-    expect(delugeCookie(`${cookie}; Expires=Tue, 15 Dec 2026 08:54:39 GMT; Path=/json`)).toBe(cookie)
-    expect(delugeCookie(["other=1; Path=/", `${cookie}; Path=/json`])).toBe(cookie)
-    expect([delugeCookie(undefined), delugeCookie("other=1"), delugeCookie([])]).toEqual([null, null, null])
+    expect(sessionCookie("deluge", `${cookie}; Expires=Tue, 15 Dec 2026 08:54:39 GMT; Path=/json`)).toBe(cookie)
+    expect(sessionCookie("deluge", ["other=1; Path=/", `${cookie}; Path=/json`])).toBe(cookie)
+    expect([sessionCookie("deluge", undefined), sessionCookie("deluge", "other=1"), sessionCookie("deluge", [])])
+      .toEqual([null, null, null])
   })
 })
 

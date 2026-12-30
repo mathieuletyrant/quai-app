@@ -17,7 +17,7 @@ import { Link, type LinkDiagnostics } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { checkService, verdict } from "../src/ServiceCheck.ts"
-import { endpointOf, merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
+import { endpointOf, mergedService, mergedWebAddresses, ServiceSettings } from "../src/ServiceSettings.ts"
 import { configLayer, NodeFileSystem, noDocker, tempDir, trackerAccountsLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
@@ -357,31 +357,37 @@ describe("services page", () => {
   })
 
   it("checks what it saves, and keeps the saved key when none is sent", () => {
-    expect(merged("radarr", { url: "radarr:7878", secret: "k" }, undefined)).toMatchObject({ _tag: "InvalidService" })
-    expect(merged("radarr", { url: "http://radarr:7878" }, undefined)).toMatchObject({ _tag: "InvalidService" })
+    expect(mergedService("radarr", { url: "radarr:7878", secret: "k" }, undefined)).toMatchObject({
+      _tag: "InvalidService"
+    })
+    expect(mergedService("radarr", { url: "http://radarr:7878" }, undefined)).toMatchObject({ _tag: "InvalidService" })
     const refusal = (url: string, language: "en" | "fr") => {
-      const refused = merged("radarr", { url }, undefined)
+      const refused = mergedService("radarr", { url }, undefined)
       return refused instanceof InvalidService ? inLanguage(refused.message, language) : ""
     }
     expect(refusal("radarr:7878", "en")).toBe("The address must start with http:// or https://")
     expect(refusal("radarr:7878", "fr")).toBe("L'adresse doit commencer par http:// ou https://")
     expect(refusal("http://radarr:7878", "en")).toBe("The API key is missing")
     expect(refusal("http://radarr:7878", "fr")).toBe("Il manque la clé d'API")
-    expect(merged("radarr", { url: "http://radarr:7878/", secret: "k" }, undefined)).toEqual({
+    expect(mergedService("radarr", { url: "http://radarr:7878/", secret: "k" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
     })
-    expect(merged("radarr", { url: "http://radarr2:7878", secret: "" }, { url: "http://radarr:7878", secret: "k" }))
+    expect(
+      mergedService("radarr", { url: "http://radarr2:7878", secret: "" }, { url: "http://radarr:7878", secret: "k" })
+    )
       .toEqual({ url: "http://radarr2:7878", secret: "k" })
-    expect(merged("qbittorrent", { url: "http://qb:8080", username: " admin " }, undefined)).toEqual({
+    expect(mergedService("qbittorrent", { url: "http://qb:8080", username: " admin " }, undefined)).toEqual({
       url: "http://qb:8080",
       username: "admin"
     })
     // Transmission too takes a login, which it may do without.
-    expect(merged("transmission", { url: "http://transmission:9091/" }, undefined)).toEqual({
+    expect(mergedService("transmission", { url: "http://transmission:9091/" }, undefined)).toEqual({
       url: "http://transmission:9091"
     })
-    expect(merged("transmission", { url: "http://transmission:9091", username: "quai", secret: "pw" }, undefined))
+    expect(
+      mergedService("transmission", { url: "http://transmission:9091", username: "quai", secret: "pw" }, undefined)
+    )
       .toEqual({ url: "http://transmission:9091", username: "quai", secret: "pw" })
     expect(endpointOf("transmission", { url: "http://transmission:9091" })).toEqual({
       url: "http://transmission:9091",
@@ -389,7 +395,7 @@ describe("services page", () => {
       password: null
     })
     // Deluge and rTorrent too.
-    expect(merged("deluge", { url: "http://deluge:8112/", secret: "pw" }, undefined)).toEqual({
+    expect(mergedService("deluge", { url: "http://deluge:8112/", secret: "pw" }, undefined)).toEqual({
       url: "http://deluge:8112",
       secret: "pw"
     })
@@ -404,10 +410,12 @@ describe("services page", () => {
     })
     expect(endpointOf("sabnzbd", { url: "http://sabnzbd:8080" })).toBeNull()
     expect([takesLogin("sabnzbd"), takesLogin("nzbget"), takesLogin("rtorrent")]).toEqual([false, true, true])
-    expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
-      url: "http://radarr:7878",
-      secret: "k"
-    })
+    expect(mergedService("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual(
+      {
+        url: "http://radarr:7878",
+        secret: "k"
+      }
+    )
   })
 
   it.effect("Reclaimerr's key without events:read or tasks:read passes its check, which says what each leaves out", () => {
@@ -479,7 +487,11 @@ describe("services page", () => {
   it("checks the access headers it saves: left out they stay, none sent they go, one that can't be used is refused", () => {
     const before = { url: "http://radarr:7878", secret: "k", accessHeaders: [{ name: "X-Token", value: "old" }] }
     const save = (accessHeaders?: ReadonlyArray<{ name: string; value?: string }>) =>
-      merged("radarr", { url: "http://radarr:7878", ...(accessHeaders === undefined ? {} : { accessHeaders }) }, before)
+      mergedService(
+        "radarr",
+        { url: "http://radarr:7878", ...(accessHeaders === undefined ? {} : { accessHeaders }) },
+        before
+      )
     const refused = (message: string) => new InvalidService({ message: `Access headers: ${message}` })
     expect(save()).toEqual(before)
     expect(save([])).toEqual({ url: "http://radarr:7878", secret: "k" })
@@ -498,7 +510,7 @@ describe("services page", () => {
     expect(inLanguage(twice instanceof InvalidService ? twice.message : "", "fr"))
       .toBe("En-têtes d'accès\u00a0: x-token est donné deux fois")
     // The web addresses saved for the service keep its access headers.
-    expect(mergedWeb({ webUrl: "http://umbrel.local:7878" }, before)).toEqual({
+    expect(mergedWebAddresses({ webUrl: "http://umbrel.local:7878" }, before)).toEqual({
       ...before,
       webUrl: "http://umbrel.local:7878"
     })
@@ -549,17 +561,22 @@ describe("services page", () => {
 
   it("checks the web addresses it saves: each http(s) or empty to clear it; the address and key stay", () => {
     const before = { url: "http://radarr:7878", secret: "k", webUrl: "http://umbrel.local:7878" }
-    expect(mergedWeb({ webUrl: "umbrel.local:7878" }, before)).toMatchObject({ _tag: "InvalidService" })
-    expect(mergedWeb({ webUrl: " http://umbrel.local:7878/ ", publicUrl: "https://radarr.example.com" }, undefined))
+    expect(mergedWebAddresses({ webUrl: "umbrel.local:7878" }, before)).toMatchObject({ _tag: "InvalidService" })
+    expect(
+      mergedWebAddresses({ webUrl: " http://umbrel.local:7878/ ", publicUrl: "https://radarr.example.com" }, undefined)
+    )
       .toEqual({ webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" })
-    expect(mergedWeb({ webUrl: "", publicUrl: "https://radarr.example.com" }, before)).toEqual({
+    expect(mergedWebAddresses({ webUrl: "", publicUrl: "https://radarr.example.com" }, before)).toEqual({
       url: "http://radarr:7878",
       secret: "k",
       publicUrl: "https://radarr.example.com"
     })
-    expect(mergedWeb({}, { webUrl: "http://umbrel.local:7878" })).toEqual({})
+    expect(mergedWebAddresses({}, { webUrl: "http://umbrel.local:7878" })).toEqual({})
     // Saving the address and key keeps the web addresses.
-    expect(merged("radarr", { url: "http://radarr2:7878" }, before)).toEqual({ ...before, url: "http://radarr2:7878" })
+    expect(mergedService("radarr", { url: "http://radarr2:7878" }, before)).toEqual({
+      ...before,
+      url: "http://radarr2:7878"
+    })
   })
 
   it.effect("saves web addresses, even for a service the environment sets; the environment's own can't be changed", () => {

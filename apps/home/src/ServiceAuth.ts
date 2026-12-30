@@ -15,15 +15,21 @@ const unreachable = say("serviceAuth.unreachable")
 const notConfigured = say("serviceAuth.notConfigured")
 const noPassword = say("serviceAuth.noPassword")
 
-/**
- * The session cookie: `SID` up to qBittorrent 4, `QBT_SID_<port>` since 5 (one per instance).
- * Set-Cookie may come as one string or several.
- */
-export const sessionCookie = (header: string | ReadonlyArray<string> | undefined): readonly [string, string] | null => {
-  const lines = header === undefined ? [] : typeof header === "string" ? [header] : header
-  for (const line of lines) {
-    const match = line.match(/(?:^|[;,]\s*)((?:QBT_)?SID(?:_\d+)?)=([^;]+)/)
-    if (match !== null) return [match[1]!, match[2]!]
+/** The session cookies of the services that open one: qBittorrent's is `SID` up to 4, `QBT_SID_<port>` since 5. */
+const sessionCookiePatterns = {
+  qbittorrent: /(?:^|[;,]\s*)((?:QBT_)?SID(?:_\d+)?=[^;]+)/,
+  deluge: /(?:^|[;,]\s*)(_session_id=[^;]+)/
+}
+
+/** The session cookie a login's answer sets, as it is sent back. Set-Cookie may come as one string or several. */
+export const sessionCookie = (
+  service: keyof typeof sessionCookiePatterns,
+  setCookie: string | ReadonlyArray<string> | undefined
+): string | null => {
+  const setCookieLines = setCookie === undefined ? [] : typeof setCookie === "string" ? [setCookie] : setCookie
+  for (const setCookieLine of setCookieLines) {
+    const match = setCookieLine.match(sessionCookiePatterns[service])
+    if (match !== null) return match[1]!
   }
   return null
 }
@@ -67,8 +73,8 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
             endpoint.password === null ? null : Redacted.value(endpoint.password),
             (accessHeaders ?? []).map((header) => [header.name, Redacted.value(header.value)])
           ])
-          const open = qbSessions.get(id)
-          if (open !== undefined && open.login === login) return open.send
+          const openSession = qbSessions.get(id)
+          if (openSession !== undefined && openSession.login === login) return openSession.send
           // qBittorrent logs in and is called through the same client: its access headers go on both.
           const send = yield* qbittorrentSession(id, withAccessHeaders(plain, accessHeaders), endpoint)
           qbSessions.set(id, { login, send })
@@ -167,7 +173,7 @@ const qbittorrentSession = (id: InstanceId, client: HttpClient.HttpClient, confi
           error(say("serviceAuth.loginBanned"))
         )
       }
-      const session = sessionCookie(response.headers["set-cookie"])
+      const session = sessionCookie("qbittorrent", response.headers["set-cookie"])
       if (session === null) {
         const body = yield* Effect.orElseSucceed(response.text, () => "")
         if (body.trim() === "Fails.") {
@@ -180,7 +186,7 @@ const qbittorrentSession = (id: InstanceId, client: HttpClient.HttpClient, confi
         }
         return yield* Effect.fail(error(say("serviceAuth.loginRefused", { status: response.status })))
       }
-      yield* Ref.set(cookie, `${session[0]}=${session[1]}`)
+      yield* Ref.set(cookie, session)
     })
 
     /** `stale` is the cookie the 403 came with: if another call replaced it meanwhile, that one is used. */
@@ -204,8 +210,8 @@ const qbittorrentSession = (id: InstanceId, client: HttpClient.HttpClient, confi
       Effect.gen(function*() {
         // A 403 means the session expired (or never existed): log in once and retry.
         const session = yield* Ref.get(cookie)
-        const first = yield* send(request, session)
-        if (first.status !== 403) return first
+        const firstResponse = yield* send(request, session)
+        if (firstResponse.status !== 403) return firstResponse
         yield* login(session)
         return yield* send(request, yield* Ref.get(cookie))
       })
@@ -261,16 +267,6 @@ const delugeAnswer = Schema.decodeUnknownOption(DelugeAnswer)
 /** How long a call to Deluge may stay unanswered before Quai Home asks its Web UI whether it still has its daemon. */
 export const delugeHangMs = 3000
 
-/** The Web UI's session cookie in a login's answer. */
-export const delugeCookie = (header: string | ReadonlyArray<string> | undefined): string | null => {
-  const lines = header === undefined ? [] : typeof header === "string" ? [header] : header
-  for (const line of lines) {
-    const match = line.match(/(?:^|[;,]\s*)(_session_id=[^;]+)/)
-    if (match !== null) return match[1]!
-  }
-  return null
-}
-
 /**
  * Deluge's Web UI: a session cookie, got with its password, and a daemon it must be connected to.
  * It answers 200 to everything: `error.code` 1 is a call without a session (Quai Home logs in and
@@ -302,7 +298,7 @@ export const delugeExchange =
     const login = Effect.gen(function*() {
       if (endpoint.password === null) return yield* Effect.fail(error(noPassword))
       const { answer, response } = yield* asked(post(jsonRpcBody("auth.login", [Redacted.value(endpoint.password)])))
-      const cookie = delugeCookie(response.headers["set-cookie"])
+      const cookie = sessionCookie("deluge", response.headers["set-cookie"])
       if (answer?.result !== true || cookie === null) {
         return yield* Effect.fail(error(say("serviceAuth.wrongPassword")))
       }
@@ -313,7 +309,8 @@ export const delugeExchange =
     const inSession = (ask: HttpClientRequest.HttpClientRequest) =>
       Effect.flatMap(
         asked(ask),
-        (first) => first.answer?.error?.code === 1 ? Effect.flatMap(login, () => asked(ask)) : Effect.succeed(first)
+        (firstAnswer) =>
+          firstAnswer.answer?.error?.code === 1 ? Effect.flatMap(login, () => asked(ask)) : Effect.succeed(firstAnswer)
       )
 
     /** Has the Web UI connect to its daemon: the first it knows, as its own page offers. */
@@ -327,11 +324,11 @@ export const delugeExchange =
     })
 
     return Effect.gen(function*() {
-      const first = yield* Effect.timeoutOption(inSession(request), delugeHangMs)
-      if (Option.isSome(first) && first.value.answer?.error?.code !== 2) return first.value.response
-      if (Option.isNone(first)) {
-        const connected = (yield* inSession(post(jsonRpcBody("web.connected", [])))).answer?.result
-        if (connected !== false) return yield* Effect.fail(error(say("serviceAuth.timedOut")))
+      const firstAnswer = yield* Effect.timeoutOption(inSession(request), delugeHangMs)
+      if (Option.isSome(firstAnswer) && firstAnswer.value.answer?.error?.code !== 2) return firstAnswer.value.response
+      if (Option.isNone(firstAnswer)) {
+        const hasDaemon = (yield* inSession(post(jsonRpcBody("web.connected", [])))).answer?.result
+        if (hasDaemon !== false) return yield* Effect.fail(error(say("serviceAuth.timedOut")))
       }
       yield* connect
       return (yield* inSession(request)).response
@@ -348,20 +345,22 @@ export const transmissionSessionHeader = "x-transmission-session-id"
  */
 export const transmissionExchange = (
   endpoint: LoginEndpoint,
-  ids: Map<string, string>,
+  sessionIds: Map<string, string>,
   send: Send
 ) =>
 (request: HttpClientRequest.HttpClientRequest) => {
-  const attempt = (id: string | undefined) =>
+  const attempt = (sessionId: string | undefined) =>
     send(request.pipe(
       atRpcAddress(endpoint.url),
       withLogin(endpoint),
-      id === undefined ? (unchanged) => unchanged : HttpClientRequest.setHeader(transmissionSessionHeader, id)
+      sessionId === undefined
+        ? (unchanged) => unchanged
+        : HttpClientRequest.setHeader(transmissionSessionHeader, sessionId)
     ))
-  return Effect.flatMap(attempt(ids.get(endpoint.url)), (first) => {
-    const given = first.headers[transmissionSessionHeader]
-    if (first.status !== 409 || given === undefined) return Effect.succeed(first)
-    ids.set(endpoint.url, given)
-    return attempt(given)
+  return Effect.flatMap(attempt(sessionIds.get(endpoint.url)), (firstResponse) => {
+    const newSessionId = firstResponse.headers[transmissionSessionHeader]
+    if (firstResponse.status !== 409 || newSessionId === undefined) return Effect.succeed(firstResponse)
+    sessionIds.set(endpoint.url, newSessionId)
+    return attempt(newSessionId)
   })
 }

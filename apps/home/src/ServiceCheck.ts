@@ -14,97 +14,89 @@ import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { ServiceAuth } from "./ServiceAuth.ts"
 
-/**
- * What the Services page reads to check a service: a route that needs the key (a public one would
- * answer even with a wrong key), and that says nothing secret.
- */
-export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly path: string; readonly body: unknown }> =
-  {
-    radarr: "/api/v3/system/status",
-    sonarr: "/api/v3/system/status",
-    prowlarr: "/api/v1/system/status",
-    qbittorrent: "/api/v2/app/version",
-    // Its RPC reads by POST: its version, which needs its login.
-    transmission: probes.transmission as { readonly path: string; readonly body: unknown },
-    deluge: probes.deluge as { readonly path: string; readonly body: unknown },
-    rtorrent: probes.rtorrent as { readonly path: string; readonly body: unknown },
-    // Its JSON-RPC reads by POST: its version, which needs its login.
-    nzbget: probes.nzbget as { readonly path: string; readonly body: unknown },
-    // Its queue, a job at most: its version, which needs the key (its `mode=version` answers without).
-    sabnzbd: "/api?mode=queue&limit=1&output=json",
-    jellyfin: "/System/Info",
-    // The server's own description: its version, which needs the token.
-    plex: "/",
-    // Its build, which only an administrator reads: Quai reads Silo with an administrator's key.
-    silo: "/api/v2/admin/system/build",
-    reclaimerr: "/api/v1/system",
-    // Its status, as JSON though it says `text/html`: its version.
-    maintainerr: "/api/app/status",
-    seerr: "/api/v1/auth/me",
-    cleanuparr: "/api/jobs/QueueCleaner",
-    // Its VPN's status: refused (401) unless its role allows the route with this key.
-    gluetun: "/v1/vpn/status",
-    bazarr: bazarrStatusRead.path,
-    // Its version, by its RPC, which needs the token.
-    spotarr: probes.spotarr as { readonly path: string; readonly body: unknown }
-  }
+/** How the Services page checks a service: what it reads there, and the version the answer says. */
+interface ServiceCheckRead {
+  /** A route that needs the key (a public one would answer even with a wrong key), and that says nothing secret. */
+  readonly path: string
+  /** Sent by POST, as its RPC reads: text is XML, anything else JSON. Without one, a GET. */
+  readonly body?: unknown
+  /** The version a 2xx answer says; none when it says none Quai reads. */
+  readonly readVersion: (answer: string) => Option.Option<string>
+}
 
-const decodeVersion = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))
+/** The version in a JSON answer that has this shape. */
+const versionReader = <A>(answerSchema: Schema.Codec<A, unknown>, versionOf: (answer: A) => string | undefined) => {
+  const decodeAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(answerSchema))
+  return (answer: string) => Option.flatMapNullishOr(decodeAnswer(answer), versionOf)
+}
 
-/** Transmission's `session-get`: "4.0.5 (a6fe2a64aa)", its build left out. */
-const decodeRpcVersion = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ arguments: Schema.Struct({ version: Schema.String }) }))
-)
+/** `{"version": "6.0.4"}`, as most services say it. */
+const readVersionField = versionReader(Schema.Struct({ version: Schema.String }), (answer) => answer.version)
+/** A JSON-RPC's answer to a call for its version. */
+const readResultField = versionReader(Schema.Struct({ result: Schema.String }), (answer) => answer.result)
 
-/** Plex's `/`: "1.41.3.9314-a0bfb8370", its build left out. */
-const decodePlexVersion = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ MediaContainer: Schema.Struct({ version: Schema.String }) }))
-)
-
-/** Silo's build: it has no release yet, its images are tagged by it (`build-2069`). */
-const decodeSiloBuild = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ build_number: Schema.Number }))
-)
-
-const decodeResultVersion = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ result: Schema.String }))
-)
-
-/** SABnzbd's queue: its version with it. */
-const decodeQueueVersion = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ queue: Schema.Struct({ version: Schema.String }) }))
-)
-
-const decodeBazarrVersion = Schema.decodeUnknownOption(Schema.fromJsonString(BazarrStatus))
-
-/** The version a 2xx answer says, each service its own way; none when it says none Quai reads. */
-const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Option<string> => {
-  switch (service) {
-    // qBittorrent answers its version as plain text: "v5.1.2".
-    case "qbittorrent":
-      return Option.some(body.trim()).pipe(Option.filter((text) => /^v?\d[\w.-]*$/.test(text)))
-    case "transmission":
-      return Option.map(decodeRpcVersion(body), (decoded) => decoded.arguments.version.split(" ")[0]!)
-    // Deluge's JSON-RPC, and NZBGet's: `result` is the version.
-    case "deluge":
-    case "nzbget":
-      return Option.map(decodeResultVersion(body), (decoded) => decoded.result)
-    case "rtorrent":
-      return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>
-    case "sabnzbd":
-      return Option.map(decodeQueueVersion(body), (decoded) => decoded.queue.version)
-    case "plex":
-      return Option.map(decodePlexVersion(body), (decoded) => decoded.MediaContainer.version.split("-")[0]!)
-    case "silo":
-      return decodeSiloBuild(body).pipe(
-        Option.filter((decoded) => decoded.build_number > 0),
-        Option.map((decoded) => `build-${decoded.build_number}`)
-      )
-    case "bazarr":
-      return Option.map(decodeBazarrVersion(body), (decoded) => decoded.data.bazarr_version)
-    default:
-      return Option.map(decodeVersion(body), (decoded) => decoded.version)
-  }
+const serviceCheckReads: Record<HomeProtocol.HomeService, ServiceCheckRead> = {
+  radarr: { path: "/api/v3/system/status", readVersion: readVersionField },
+  sonarr: { path: "/api/v3/system/status", readVersion: readVersionField },
+  prowlarr: { path: "/api/v1/system/status", readVersion: readVersionField },
+  qbittorrent: {
+    path: "/api/v2/app/version",
+    // Plain text: "v5.1.2".
+    readVersion: (answer) => Option.filter(Option.some(answer.trim()), (text) => /^v?\d[\w.-]*$/.test(text))
+  },
+  // `session-get`: "4.0.5 (a6fe2a64aa)", its build left out.
+  transmission: {
+    ...probes.transmission,
+    readVersion: versionReader(
+      Schema.Struct({ arguments: Schema.Struct({ version: Schema.String }) }),
+      (answer) => answer.arguments.version.split(" ")[0]
+    )
+  },
+  deluge: { ...probes.deluge, readVersion: readResultField },
+  rtorrent: {
+    ...probes.rtorrent,
+    readVersion: (answer) => Option.filter(xmlRpcAnswer(answer), (version) => typeof version === "string")
+  },
+  nzbget: { ...probes.nzbget, readVersion: readResultField },
+  // Its queue, a job at most: its version, which needs the key (its `mode=version` answers without).
+  sabnzbd: {
+    path: "/api?mode=queue&limit=1&output=json",
+    readVersion: versionReader(
+      Schema.Struct({ queue: Schema.Struct({ version: Schema.String }) }),
+      (answer) => answer.queue.version
+    )
+  },
+  jellyfin: { path: "/System/Info", readVersion: readVersionField },
+  // The server's own description, which needs the token: "1.41.3.9314-a0bfb8370", its build left out.
+  plex: {
+    path: "/",
+    readVersion: versionReader(
+      Schema.Struct({ MediaContainer: Schema.Struct({ version: Schema.String }) }),
+      (answer) => answer.MediaContainer.version.split("-")[0]
+    )
+  },
+  // Its build, which only an administrator reads: Quai reads Silo with an administrator's key. It has no
+  // release yet, its images are tagged by it (`build-2069`).
+  silo: {
+    path: "/api/v2/admin/system/build",
+    readVersion: versionReader(
+      Schema.Struct({ build_number: Schema.Number }),
+      (answer) => answer.build_number > 0 ? `build-${answer.build_number}` : undefined
+    )
+  },
+  reclaimerr: { path: "/api/v1/system", readVersion: readVersionField },
+  // Its status, as JSON though it says `text/html`.
+  maintainerr: { path: "/api/app/status", readVersion: readVersionField },
+  seerr: { path: "/api/v1/auth/me", readVersion: readVersionField },
+  cleanuparr: { path: "/api/jobs/QueueCleaner", readVersion: readVersionField },
+  // Its VPN's status: refused (401) unless its role allows the route with this key.
+  gluetun: { path: "/v1/vpn/status", readVersion: readVersionField },
+  bazarr: {
+    path: bazarrStatusRead.path,
+    readVersion: versionReader(BazarrStatus, (answer) => answer.data.bazarr_version)
+  },
+  // Its RPC, which needs the token.
+  spotarr: { ...probes.spotarr, readVersion: readVersionField }
 }
 
 /** What an answer means: reached (with its version when it says one), the key refused, or another failure. */
@@ -126,10 +118,13 @@ export const verdict = (
       message: say("serviceCheck.answered", { service: name, status })
     }
   }
-  return Option.match(Option.map(versionOf(service, body), (raw) => raw.replace(/^v/, "")), {
-    onNone: () => ({ outcome: "ok", message: say("serviceCheck.reached", { service: name }) }),
-    onSome: (versionNumber) => ({ outcome: "ok", message: `${name} ${versionNumber}`, version: versionNumber })
-  })
+  return Option.match(
+    Option.map(serviceCheckReads[service].readVersion(body), (versionText) => versionText.replace(/^v/, "")),
+    {
+      onNone: () => ({ outcome: "ok", message: say("serviceCheck.reached", { service: name }) }),
+      onSome: (versionNumber) => ({ outcome: "ok", message: `${name} ${versionNumber}`, version: versionNumber })
+    }
+  )
 }
 
 /** A scope a key may lack, the call that needs it, and what Quai can't do without it (a said text). */
@@ -173,12 +168,12 @@ export const checkService = (id: InstanceId) =>
   Effect.flatMap(reachService(id), (check) => {
     const scopes = scopePaths[serviceOf(id)] ?? []
     if (scopes.length === 0 || check.outcome !== "ok") return Effect.succeed(check)
-    return Effect.reduce(scopes, () => check, (checked: ServiceCheck, scope) =>
+    return Effect.reduce(scopes, () => check, (checkSoFar: ServiceCheck, scope) =>
       Effect.gen(function*() {
         const auth = yield* ServiceAuth
         const response = yield* auth.execute(id, HttpClientRequest.get(scope.path))
-        return withScope(checked, scope, response.status)
-      }).pipe(Effect.timeout("10 seconds"), Effect.orElseSucceed(() => checked)))
+        return withScope(checkSoFar, scope, response.status)
+      }).pipe(Effect.timeout("10 seconds"), Effect.orElseSucceed(() => checkSoFar)))
   })
 
 const reachService = (id: InstanceId) =>
@@ -186,14 +181,16 @@ const reachService = (id: InstanceId) =>
     const auth = yield* ServiceAuth
     const service = serviceOf(id)
     const name = yield* auth.nameOf(id)
-    const check = checkPaths[service]
-    const request = typeof check === "string"
-      ? HttpClientRequest.get(check)
-      : typeof check.body === "string"
-      ? HttpClientRequest.bodyText(HttpClientRequest.post(check.path), check.body, "text/xml")
-      : HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post(check.path), check.body)
+    const { body, path } = serviceCheckReads[service]
+    const request = body === undefined
+      ? HttpClientRequest.get(path)
+      : typeof body === "string"
+      ? HttpClientRequest.bodyText(HttpClientRequest.post(path), body, "text/xml")
+      : HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post(path), body)
     return yield* auth.execute(id, request).pipe(
-      Effect.flatMap((response) => Effect.map(response.text, (body) => verdict(service, response.status, body, name))),
+      Effect.flatMap((response) =>
+        Effect.map(response.text, (answer) => verdict(service, response.status, answer, name))
+      ),
       Effect.timeout("10 seconds"),
       Effect.catch((error): Effect.Effect<ServiceCheck> => {
         // Anything but a `ServiceError` is the request itself failing: no answer either.

@@ -1,14 +1,15 @@
 import {
   type DockerSetup,
   DownloadClientService,
+  type EnvironmentSetting,
   type HomeProtocol,
-  type InstanceId,
   instanceIdsOf,
   instanceName,
+  MediaServerService,
   type ServiceCheck,
   type ServiceSetup,
   takesLogin,
-  variablePrefix
+  variableOf
 } from "@quai/api"
 import { tell, type TextKey } from "../text.ts"
 
@@ -39,20 +40,17 @@ export const serviceGroups: ReadonlyArray<
     title: "services.group.library",
     services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"]
   },
-  {
-    title: "services.group.downloads",
-    services: ["qbittorrent", "transmission", "deluge", "rtorrent", "sabnzbd", "nzbget"]
-  },
-  { title: "services.group.mediaServers", services: ["jellyfin", "plex", "silo"] },
+  { title: "services.group.downloads", services: DownloadClientService.literals },
+  { title: "services.group.mediaServers", services: MediaServerService.literals },
   { title: "services.group.vpn", services: ["gluetun"] }
 ]
 
 /** The services by group, each group in its own order; a group none of them is in is left out. */
-export const groupedServices = (list: ReadonlyArray<ServiceSetup>) =>
+export const groupedServices = (setups: ReadonlyArray<ServiceSetup>) =>
   serviceGroups
     .map((group) => ({
       title: tell(group.title),
-      setups: group.services.flatMap((service) => list.filter((setup) => setup.service === service))
+      setups: group.services.flatMap((service) => setups.filter((setup) => setup.service === service))
     }))
     .filter((group) => group.setups.length > 0)
 
@@ -82,11 +80,20 @@ export const nextInstances = (setups: ReadonlyArray<ServiceSetup>): ReadonlyArra
     }]
   })
 
-/** The start of an instance's variables on Quai Home: `QUAI_QBITTORRENT_2`. */
-export const variableOf = (id: InstanceId) => `QUAI_${variablePrefix(id)}`
+/** What a setting Quai Home's environment holds says under it: the variable to change. None for one this page sets. */
+export const setByVariableHint = (setup: ServiceSetup, setting: EnvironmentSetting) => {
+  const environmentSettings: ReadonlyArray<EnvironmentSetting> = [
+    ...setup.instanceFromEnvironment,
+    ...setup.webFromEnvironment,
+    ...(setup.accessHeadersFromEnvironment ? ["accessHeaders"] as const : [])
+  ]
+  return environmentSettings.includes(setting)
+    ? tell("services.setByVariable", { variable: variableOf(setup.id, setting) })
+    : undefined
+}
 
 /** Docker's line on the Services page: not set, why it doesn't answer, or the services whose container it found. */
-export const dockerLine = (docker: DockerSetup, list: ReadonlyArray<ServiceSetup> = []) =>
+export const dockerLine = (docker: DockerSetup, setups: ReadonlyArray<ServiceSetup> = []) =>
   docker.state === "notSet"
     ? tell("services.docker.notSet")
     : docker.state === "notAnswering"
@@ -94,5 +101,5 @@ export const dockerLine = (docker: DockerSetup, list: ReadonlyArray<ServiceSetup
     : docker.services.length === 0
     ? tell("services.docker.noContainer")
     : tell("services.docker.containers", {
-      services: docker.services.map((id) => setupName(list.find((setup) => setup.id === id) ?? { id })).join(", ")
+      services: docker.services.map((id) => setupName(setups.find((setup) => setup.id === id) ?? { id })).join(", ")
     })

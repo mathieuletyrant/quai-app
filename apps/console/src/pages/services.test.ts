@@ -7,8 +7,8 @@ import {
   groupedServices,
   nextInstances,
   serviceGroups,
-  setupName,
-  variableOf
+  setByVariableHint,
+  setupName
 } from "./services.ts"
 
 afterEach(() => showIn("en"))
@@ -122,17 +122,44 @@ describe("a download client's instances", () => {
     expect(next()).toEqual([])
   })
 
-  it("is listed after the first, under its name, else its number; its variables under its number", () => {
+  it("is listed after the first, under its name, else its number", () => {
     const [group] = groupedServices([
       setup("qbittorrent"),
       setup("qbittorrent-2", { instance: seedbox }),
       setup("deluge-2")
     ])
     expect(group?.setups.map(setupName)).toEqual(["qBittorrent", "Seedbox", "Deluge 2"])
-    expect([variableOf("qbittorrent"), variableOf("qbittorrent-2")]).toEqual(["QUAI_QBITTORRENT", "QUAI_QBITTORRENT_2"])
     const docker = { state: "answering", services: ["radarr", "qbittorrent-2"] } as const
     expect(dockerLine(docker, group!.setups)).toContain("Radarr, Seedbox")
     expect(dockerLine(docker)).toContain("Radarr, qBittorrent 2")
+  })
+
+  it("a setting the environment holds names the variable to change, under its number; one this page sets, none", () => {
+    const allFromEnvironment = {
+      instanceFromEnvironment: ["name", "filesOnAnotherServer"],
+      webFromEnvironment: ["webUrl", "publicUrl"],
+      accessHeadersFromEnvironment: true
+    } as const
+    const variablesNamed = (serviceSetup: ServiceSetup) =>
+      (["name", "filesOnAnotherServer", "webUrl", "publicUrl", "accessHeaders"] as const)
+        .map((setting) => setByVariableHint(serviceSetup, setting)?.match(/QUAI_\w+/)?.[0])
+    expect(variablesNamed(setup("qbittorrent", allFromEnvironment))).toEqual([
+      "QUAI_QBITTORRENT_NAME",
+      "QUAI_QBITTORRENT_FILES_ON_ANOTHER_SERVER",
+      "QUAI_QBITTORRENT_WEB_URL",
+      "QUAI_QBITTORRENT_PUBLIC_URL",
+      "QUAI_QBITTORRENT_HEADERS"
+    ])
+    expect(variablesNamed(setup("qbittorrent-2", { webFromEnvironment: ["publicUrl"] }))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "QUAI_QBITTORRENT_2_PUBLIC_URL",
+      undefined
+    ])
+    expect(setByVariableHint(setup("radarr", { accessHeadersFromEnvironment: true }), "accessHeaders")).toBe(
+      "Set by QUAI_RADARR_HEADERS on Quai Home: change it there."
+    )
   })
 })
 

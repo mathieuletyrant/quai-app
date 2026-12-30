@@ -1,27 +1,16 @@
-import { type FormEvent, useState } from "react"
+import { useState } from "react"
 import { callHome, refreshSession } from "../client.ts"
+import { useSave } from "../load.ts"
 import { tell } from "../text.ts"
 import { Button, CenteredCard, ErrorCallout, Field, Input, Logo, Told } from "../ui"
 
 /** The console's password is Quai Home's `QUAI_HOME_PASSWORD`. */
 export function SignInPage() {
   const [password, setPassword] = useState("")
-  const [error, setError] = useState<unknown>(null)
-  const [signingIn, setSigningIn] = useState(false)
-
-  const signIn = async (event: FormEvent) => {
-    event.preventDefault()
-    setSigningIn(true)
-    setError(null)
-    try {
-      await callHome((api) => api.session.signIn({ payload: { password } }))
-      await refreshSession()
-    } catch (failure) {
-      setError(failure)
-    } finally {
-      setSigningIn(false)
-    }
-  }
+  const { isSaving: isSigningIn, save: signIn, saveError: signInError } = useSave(async () => {
+    await callHome((api) => api.session.signIn({ payload: { password } }))
+    await refreshSession()
+  })
 
   return (
     <CenteredCard
@@ -32,7 +21,7 @@ export function SignInPage() {
       }
     >
       <form onSubmit={signIn} className="flex flex-col gap-4">
-        <ErrorCallout error={error} />
+        <ErrorCallout error={signInError} />
         <Field
           label={tell("signIn.password")}
           hint={<Told text="signIn.passwordHint" />}
@@ -46,8 +35,8 @@ export function SignInPage() {
             required
           />
         </Field>
-        <Button type="submit" disabled={signingIn}>
-          {signingIn ? tell("signIn.signingIn") : tell("signIn.signIn")}
+        <Button type="submit" disabled={isSigningIn}>
+          {isSigningIn ? tell("signIn.signingIn") : tell("signIn.signIn")}
         </Button>
       </form>
     </CenteredCard>

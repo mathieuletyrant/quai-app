@@ -1,4 +1,4 @@
-import { type DependencyList, useCallback, useEffect, useRef, useState } from "react"
+import { type DependencyList, type SyntheticEvent, useCallback, useEffect, useRef, useState } from "react"
 import { isNotReady } from "./client.ts"
 
 /**
@@ -32,10 +32,10 @@ export const viewOf = <A>({ data, error }: Loaded<A>): View<A> =>
  */
 export function useLoad<A>(load: () => Promise<A>, deps: DependencyList) {
   const [state, setState] = useState<Loaded<A>>({ data: null, error: null })
-  const latest = useRef(load)
-  latest.current = load
+  const latestLoad = useRef(load)
+  latestLoad.current = load
   const refresh = useCallback(() => {
-    latest.current().then(
+    latestLoad.current().then(
       (data) => setState({ data, error: null }),
       (error: unknown) => setState((current) => ({ ...current, error }))
     )
@@ -48,4 +48,26 @@ export function useLoad<A>(load: () => Promise<A>, deps: DependencyList) {
       setState((current) => ({ ...current, data: current.data === null ? null : update(current.data) })),
     setError: (error: unknown) => setState((current) => ({ ...current, error }))
   }
+}
+
+/**
+ * What a form sends, or a button asks: `save` runs `request`, `isSaving` until it ends, `saveError` why it failed
+ * (null when it didn't, and while it runs again).
+ */
+export function useSave(request: () => Promise<void>) {
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState<unknown>(null)
+  const save = async (event?: SyntheticEvent) => {
+    event?.preventDefault()
+    setIsSaving(true)
+    setSaveError(null)
+    try {
+      await request()
+    } catch (failure) {
+      setSaveError(failure)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+  return { isSaving, saveError, setSaveError, save }
 }
