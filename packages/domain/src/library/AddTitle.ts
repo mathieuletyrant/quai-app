@@ -46,7 +46,7 @@ export interface AddedTitle {
 /** The title last added, by anyone: what the next one gets. */
 export const lastAdded = <T extends AddedTitle>(titles: ReadonlyArray<T>): T | undefined =>
   titles.reduce<T | undefined>(
-    (last, title) => (epochSeconds(title.added) ?? 0) > (epochSeconds(last?.added) ?? 0) ? title : last,
+    (lastTitle, title) => (epochSeconds(title.added) ?? 0) > (epochSeconds(lastTitle?.added) ?? 0) ? title : lastTitle,
     undefined
   )
 
@@ -74,36 +74,36 @@ export const choicesOf = (
   folders: ReadonlyArray<string>,
   tags?: typeof Tags.Type
 ): Choices => {
-  const last = lastAdded(titles)
-  const profile = profiles.find((listed) => listed.id === last?.qualityProfileId) ?? profiles[0]
-  const folder = folders.find((listed) => sameFolder(listed, last?.rootFolderPath)) ?? folders[0]
-  const listed = { profiles, folders, ...(tags === undefined ? {} : { tags }) }
-  if (profile === undefined || folder === undefined) return listed
-  const languageProfileId = last?.languageProfileId
+  const lastTitle = lastAdded(titles)
+  const profile = profiles.find((listedProfile) => listedProfile.id === lastTitle?.qualityProfileId) ?? profiles[0]
+  const folder = folders.find((listedFolder) => sameFolder(listedFolder, lastTitle?.rootFolderPath)) ?? folders[0]
+  const listedChoices = { profiles, folders, ...(tags === undefined ? {} : { tags }) }
+  if (profile === undefined || folder === undefined) return listedChoices
+  const languageProfileId = lastTitle?.languageProfileId
   return {
-    ...listed,
+    ...listedChoices,
     settings: {
       qualityProfileId: profile.id,
       rootFolderPath: folder,
-      tags: [...(last?.tags ?? [])],
-      ...(last?.minimumAvailability === undefined ? {} : { minimumAvailability: last.minimumAvailability }),
-      ...(last?.seasonFolder === undefined ? {} : { seasonFolder: last.seasonFolder }),
+      tags: [...(lastTitle?.tags ?? [])],
+      ...(lastTitle?.minimumAvailability === undefined ? {} : { minimumAvailability: lastTitle.minimumAvailability }),
+      ...(lastTitle?.seasonFolder === undefined ? {} : { seasonFolder: lastTitle.seasonFolder }),
       ...(languageProfileId === undefined || languageProfileId <= 0 ? {} : { languageProfileId })
     }
   }
 }
 
 /** A tag asked that the service doesn't list. */
-export const unlistedTag = (asked: ReadonlyArray<number> | undefined, listed: typeof Tags.Type) =>
-  (asked ?? []).some((id) => !listed.some((tag) => tag.id === id))
+export const unlistedTag = (askedTags: ReadonlyArray<number> | undefined, listedTags: typeof Tags.Type) =>
+  (askedTags ?? []).some((id) => !listedTags.some((tag) => tag.id === id))
 
 /** The tags by label, as a menu lists them. */
 export const byLabel = (tags: typeof Tags.Type) =>
   [...tags].sort((left, right) => left.label.localeCompare(right.label, "en"))
 
 /** Those of these tags the service still lists, each once. */
-export const amongListed = (ids: ReadonlyArray<number>, listed: typeof Tags.Type) =>
-  distinctInOrder(ids).filter((id) => listed.some((tag) => tag.id === id))
+export const amongListed = (ids: ReadonlyArray<number>, listedTags: typeof Tags.Type) =>
+  distinctInOrder(ids).filter((id) => listedTags.some((tag) => tag.id === id))
 
 /** Numbers each once, the smallest first: tags by id, as Radarr or Sonarr keeps them, or seasons. */
 export const distinctInOrder = (numbers: ReadonlyArray<number>) =>
@@ -131,7 +131,7 @@ export const chosenSettings = (
   }
   const folder = rootFolderPath === undefined
     ? undefined
-    : choices.folders.find((listed) => sameFolder(listed, rootFolderPath))
+    : choices.folders.find((listedFolder) => sameFolder(listedFolder, rootFolderPath))
   if (rootFolderPath !== undefined && folder === undefined) {
     return say("addTitle.folderGone", { service })
   }
@@ -207,9 +207,9 @@ export const movieBody = (lookup: Lookup, settings: AddSettings, { monitor, sear
 })
 
 /** Whether every season but the specials is chosen: the whole series, its new seasons with it. */
-const wholeSeries = (lookup: Lookup, chosen: ReadonlyArray<number>) => {
-  const all = (decodeLooked(lookup).seasons ?? []).filter((season) => season.seasonNumber > 0)
-  return all.length > 0 && all.every((season) => chosen.includes(season.seasonNumber))
+const wholeSeries = (lookup: Lookup, chosenSeasons: ReadonlyArray<number>) => {
+  const allSeasons = (decodeLooked(lookup).seasons ?? []).filter((season) => season.seasonNumber > 0)
+  return allSeasons.length > 0 && allSeasons.every((season) => chosenSeasons.includes(season.seasonNumber))
 }
 
 /**
@@ -234,17 +234,17 @@ export const seriesBody = (lookup: Lookup, settings: AddSettings, request: AddTi
   if (!monitorAndSearch.monitor) {
     return { ...base, monitored: false, monitorNewItems: "all", addOptions: { monitor: "none", ...noSearch } }
   }
-  const chosen = request.seasons ?? []
+  const chosenSeasons = request.seasons ?? []
   return {
     ...base,
     // No `monitor` option: Sonarr then keeps the seasons as they are sent.
     seasons: (decodeLooked(lookup).seasons ?? []).map((season) => ({
       ...season,
       // The specials never.
-      monitored: season.seasonNumber > 0 && chosen.includes(season.seasonNumber)
+      monitored: season.seasonNumber > 0 && chosenSeasons.includes(season.seasonNumber)
     })),
     monitored: true,
-    monitorNewItems: wholeSeries(lookup, chosen) ? "all" : "none",
+    monitorNewItems: wholeSeries(lookup, chosenSeasons) ? "all" : "none",
     addOptions: { searchForMissingEpisodes: monitorAndSearch.search === "now", searchForCutoffUnmetEpisodes: false }
   }
 }
@@ -279,8 +279,8 @@ const unsearchable = (request: AddTitle, monitorAndSearch: Asked | undefined): s
 export const misasked = (request: AddTitle): string | undefined => {
   const seasons = request.seasons ?? []
   const monitorAndSearch = asked(request)
-  const wrong = unsearchable(request, monitorAndSearch)
-  if (wrong !== undefined) return wrong
+  const whyUnsearchable = unsearchable(request, monitorAndSearch)
+  if (whyUnsearchable !== undefined) return whyUnsearchable
   if (request.kind === "movie") {
     if (request.tmdbId === undefined) {
       return say("addTitle.movieByTmdbId")
@@ -334,32 +334,32 @@ const seriesHeld = (id: number, request: AddTitle, monitorAndSearch: Asked | und
   if (!monitor) {
     return { _tag: "Refused", message: say("addTitle.sonarrHasIt") }
   }
-  const chosen = distinctInOrder(request.seasons ?? [])
+  const chosenSeasons = distinctInOrder(request.seasons ?? [])
   return {
     _tag: "Change",
     id,
     calls: [
-      monitorSeasonsOf(id, chosen),
-      ...(search === "now" ? chosen : []).map((seasonNumber) => searchSeason(id, seasonNumber))
+      monitorSeasonsOf(id, chosenSeasons),
+      ...(search === "now" ? chosenSeasons : []).map((seasonNumber) => searchSeason(id, seasonNumber))
     ]
   }
 }
 
 /** What adding the title takes, from Radarr's or Sonarr's lookup of it and what it is added with. */
 export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle): AddPlan => {
-  const held = looked(lookup)
+  const lookedTitle = looked(lookup)
   const monitorAndSearch = asked(request)
   if (request.kind === "movie") {
     if (monitorAndSearch === undefined) {
       return { _tag: "Refused", message: say("addTitle.movieNoSeasons") }
     }
-    if (held.id !== undefined) return movieHeld(held.id, held.hasFile === true, monitorAndSearch)
+    if (lookedTitle.id !== undefined) return movieHeld(lookedTitle.id, lookedTitle.hasFile === true, monitorAndSearch)
     return {
       _tag: "Post",
       call: libraryServices.movie.add(movieBody(lookup, settings, monitorAndSearch))
     }
   }
-  if (held.id !== undefined) return seriesHeld(held.id, request, monitorAndSearch)
+  if (lookedTitle.id !== undefined) return seriesHeld(lookedTitle.id, request, monitorAndSearch)
   return {
     _tag: "Post",
     call: libraryServices.series.add(seriesBody(lookup, settings, request))
@@ -370,7 +370,7 @@ export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle
 export const Added = Schema.Struct({ id: Schema.Number })
 
 /** The journal's line: "Added Dune from iPhone de Julie", then what was left out: "…, not monitored, its release to pick". */
-export const addedText = (request: AddTitle, title: string, from: string, held: boolean) => {
+export const addedText = (request: AddTitle, title: string, deviceName: string, alreadyHeld: boolean) => {
   const monitorAndSearch = asked(request)
   const seasons = request.seasons ?? []
   const how = monitorAndSearch === undefined
@@ -378,11 +378,11 @@ export const addedText = (request: AddTitle, title: string, from: string, held: 
     : seasons.length > 0
     ? ` (${seasonsLabel(seasons)})`
     : ""
-  const added = held
-    ? say("addTitle.monitoredFrom", { title, how, from })
-    : say("addTitle.addedFrom", { title, how, from })
+  const addedWords = alreadyHeld
+    ? say("addTitle.monitoredFrom", { title, how, from: deviceName })
+    : say("addTitle.addedFrom", { title, how, from: deviceName })
   return [
-    added,
+    addedWords,
     ...(monitorAndSearch === undefined || monitorAndSearch.monitor ? [] : [say("addTitle.notMonitored")]),
     ...(monitorAndSearch?.search === "interactive" ? [say("addTitle.releaseToPick")] : []),
     ...(monitorAndSearch?.search === "none" ? [say("addTitle.nothingSearched")] : [])

@@ -7,6 +7,7 @@ import {
   type MachineNow
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
+import { hourOf } from "../home/Day.ts"
 import { HomeDocuments, HomeLink, type MachineCounters, toOffline } from "../home/HomeLink.ts"
 import { hourMs } from "../storage/DiskReadings.ts"
 import { addedSince, shownHours } from "./TransferReadings.ts"
@@ -37,8 +38,6 @@ const shortestMs = 1000
 /** Two reads further apart than this are no longer "now". */
 const longestMs = 15_000
 
-const hourOf = (at: number) => Math.floor(at / hourMs) * hourMs
-
 /** What crossed the network between two reads; none when either has no counters, or not the same interface's. */
 const networkBetween = (before: Counted, after: Counted): MachineNetwork | undefined => {
   const from = before.counters.network
@@ -68,8 +67,8 @@ export const machineBetween = (before: Counted, after: Counted): Option.Option<M
 
 /** The hours the tile shows at `now`, oldest first. */
 const lastDayOf = (hours: ReadonlyArray<StoredHour>, now: number) => {
-  const last = hourOf(now)
-  return hours.filter((hour) => hour.at > last - shownHours * hourMs && hour.at <= last)
+  const currentHour = hourOf(now)
+  return hours.filter((hour) => hour.at > currentHour - shownHours * hourMs && hour.at <= currentHour)
 }
 
 /** The hours with these `measuredMs` more averaged into the hour of `at`; those before the last 24 are let go. */
@@ -80,27 +79,27 @@ export const withMeasured = (
   now: MachineNow
 ): ReadonlyArray<StoredHour> => {
   const hour = hourOf(at)
-  const kept = hours.find((known) => known.at === hour)
+  const keptHour = hours.find((storedHour) => storedHour.at === hour)
   const mean = (before: number | undefined, measured: number) =>
-    kept === undefined || before === undefined
+    keptHour === undefined || before === undefined
       ? measured
-      : (before * kept.measuredMs + measured * measuredMs) / (kept.measuredMs + measuredMs)
-  const network = now.network === undefined ? kept?.network : {
-    down: mean(kept?.network?.down, now.network.down),
-    up: mean(kept?.network?.up, now.network.up)
+      : (before * keptHour.measuredMs + measured * measuredMs) / (keptHour.measuredMs + measuredMs)
+  const network = now.network === undefined ? keptHour?.network : {
+    down: mean(keptHour?.network?.down, now.network.down),
+    up: mean(keptHour?.network?.up, now.network.up)
   }
   const temperature = now.temperature === undefined
-    ? kept?.temperature
-    : mean(kept?.temperature, now.temperature)
+    ? keptHour?.temperature
+    : mean(keptHour?.temperature, now.temperature)
   const averaged: StoredHour = {
     at: hour,
-    measuredMs: (kept?.measuredMs ?? 0) + measuredMs,
-    cpu: mean(kept?.cpu, now.cpu),
-    memory: mean(kept?.memory, now.memory.usedBytes / now.memory.totalBytes),
+    measuredMs: (keptHour?.measuredMs ?? 0) + measuredMs,
+    cpu: mean(keptHour?.cpu, now.cpu),
+    memory: mean(keptHour?.memory, now.memory.usedBytes / now.memory.totalBytes),
     ...(temperature === undefined ? {} : { temperature }),
     ...(network === undefined ? {} : { network })
   }
-  return [...lastDayOf(hours, at).filter((known) => known.at !== hour), averaged]
+  return [...lastDayOf(hours, at).filter((storedHour) => storedHour.at !== hour), averaged]
     .sort((left, right) => left.at - right.at)
 }
 
@@ -150,17 +149,21 @@ export class Machine extends Context.Service<Machine, {
 
     const hours = Effect.map(
       store.get(readingsKey),
-      (value) => Option.match(Option.flatMap(value, decodeHours), { onNone: () => [], onSome: (kept) => kept.hours })
+      (value) =>
+        Option.match(Option.flatMap(value, decodeHours), {
+          onNone: () => [],
+          onSome: (storedHours) => storedHours.hours
+        })
     )
 
     const read = Effect.gen(function*() {
       const machine = yield* now
       const at = yield* Clock.currentTimeMillis
       // Hours that can't be read are no hours: the tile keeps what the machine does now.
-      const kept = yield* Effect.catch(hours, () => Effect.succeed<ReadonlyArray<StoredHour>>([]))
+      const keptHours = yield* Effect.catch(hours, () => Effect.succeed<ReadonlyArray<StoredHour>>([]))
       return {
         ...Option.match(machine, { onNone: () => ({}), onSome: (now) => ({ now }) }),
-        hours: lastDayOf(kept, at).map(({ measuredMs: _, ...hour }): MachineHour => hour)
+        hours: lastDayOf(keptHours, at).map(({ measuredMs: _, ...hour }): MachineHour => hour)
       }
     }).pipe(Effect.mapError(toOffline))
 

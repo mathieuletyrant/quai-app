@@ -37,7 +37,7 @@ export class Owners {
       (this.removersOf(hash) ?? []).map((client) => ({ client, hash }))
     )
     return [...Map.groupBy(removals, ({ client }) => client)]
-      .map(([client, theirs]) => ({ client, hashes: theirs.map(({ hash }) => hash) }))
+      .map(([client, clientRemovals]) => ({ client, hashes: clientRemovals.map(({ hash }) => hash) }))
   }
 }
 

@@ -54,7 +54,7 @@ export type MovieTarget =
 
 /** When the movie became something Radarr searches for: its minimum availability, never before it was added. */
 export const availableSince = (movie: MissingMovie): number | undefined => {
-  const added = epochSeconds(movie.added)
+  const addedAt = epochSeconds(movie.added)
   const dates = movie.minimumAvailability === "announced"
     ? []
     : movie.minimumAvailability === "inCinemas"
@@ -62,8 +62,8 @@ export const availableSince = (movie: MissingMovie): number | undefined => {
     : [movie.digitalRelease, movie.physicalRelease]
   const released = dates.map(epochSeconds).filter((date): date is number => date !== undefined)
   const availableAt = released.length === 0 ? undefined : Math.min(...released)
-  if (added === undefined) return availableAt
-  return availableAt === undefined ? added : Math.max(added, availableAt)
+  if (addedAt === undefined) return availableAt
+  return availableAt === undefined ? addedAt : Math.max(addedAt, availableAt)
 }
 
 /** A download in Radarr's queue: its movie, or the release when Radarr doesn't know which movie it is. */
@@ -141,7 +141,7 @@ export const moviesWithoutSource = (
     if (grabbedSince(grabbed, movie.id, since)) return []
     const year = knownYear(movie.year)
     const posterUrl = posterOf(movie.images)
-    const added = epochSeconds(movie.added)
+    const addedAt = epochSeconds(movie.added)
     return [{
       fix: {
         id: FixId.missingMovie(movie.id),
@@ -150,7 +150,7 @@ export const moviesWithoutSource = (
         title: movie.title,
         ...(year === undefined ? {} : { year }),
         ...(posterUrl === undefined ? {} : { posterUrl }),
-        reason: added !== undefined && since > added
+        reason: addedAt !== undefined && since > addedAt
           ? say("movies.noReleaseSinceOut")
           : say("movies.noReleaseSinceAdded"),
         since,

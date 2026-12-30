@@ -1,5 +1,6 @@
 import { inLanguage, type TransferHour } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
+import { hourOf } from "../home/Day.ts"
 import { HomeDocuments, HomeLink } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import type { Transfer } from "../integrations/downloadClient.ts"
@@ -27,8 +28,6 @@ type Hours = Pick<Month, "hours">
 const decodeOr = <A>(schema: Schema.Codec<A, unknown>, fallback: A) => (value: Option.Option<unknown>): A =>
   Option.getOrElse(Option.flatMap(value, Schema.decodeUnknownOption(schema)), () => fallback)
 
-const hourOf = (at: number) => Math.floor(at / hourMs) * hourMs
-
 /** How many hours the tile shows. */
 export const shownHours = 24
 
@@ -55,11 +54,13 @@ export const addedBy = (
  */
 export const withAdded = (month: Hours, at: number, uploaded: number, downloaded: number): Hours | null => {
   const hour = hourOf(at)
-  const kept = month.hours.find((known) => known[0] === hour)
-  if (kept !== undefined && uploaded === 0 && downloaded === 0) return null
-  const added: typeof StoredHour.Type = [hour, (kept?.[1] ?? 0) + uploaded, (kept?.[2] ?? 0) + downloaded]
+  const keptHour = month.hours.find((storedHour) => storedHour[0] === hour)
+  if (keptHour !== undefined && uploaded === 0 && downloaded === 0) return null
+  const addedHour: typeof StoredHour.Type = [hour, (keptHour?.[1] ?? 0) + uploaded, (keptHour?.[2] ?? 0) + downloaded]
   return {
-    hours: [...month.hours.filter((known) => known[0] !== hour), added].sort((left, right) => left[0] - right[0])
+    hours: [...month.hours.filter((storedHour) => storedHour[0] !== hour), addedHour].sort((left, right) =>
+      left[0] - right[0]
+    )
   }
 }
 
@@ -68,14 +69,14 @@ export const withAdded = (month: Hours, at: number, uploaded: number, downloaded
  * while no hour of them was kept.
  */
 export const lastDayOf = (months: ReadonlyArray<Hours>, now: number): Option.Option<ReadonlyArray<TransferHour>> => {
-  const last = hourOf(now)
-  const kept = new Map(months.flatMap((month) => month.hours).map((hour) => [hour[0], hour] as const))
+  const currentHour = hourOf(now)
+  const keptHours = new Map(months.flatMap((month) => month.hours).map((hour) => [hour[0], hour] as const))
   const hours = Array.from({ length: shownHours }, (_, index): TransferHour => {
-    const at = last - (shownHours - 1 - index) * hourMs
-    const hour = kept.get(at)
+    const at = currentHour - (shownHours - 1 - index) * hourMs
+    const hour = keptHours.get(at)
     return { at, uploadedBytes: hour?.[1] ?? 0, downloadedBytes: hour?.[2] ?? 0 }
   })
-  return hours.some((hour) => kept.has(hour.at)) ? Option.some(hours) : Option.none()
+  return hours.some((hour) => keptHours.has(hour.at)) ? Option.some(hours) : Option.none()
 }
 
 /** A client's counters, when its answer gives both. */
@@ -104,33 +105,33 @@ export class TransferReadings extends Context.Service<TransferReadings, {
     const month = (at: number) => Effect.map(store.get(readingsKey(at)), decodeOr(Month, { hours: [] }))
 
     /** The counters of the last read: this month's, or on its first hour the ones the month before ended with. */
-    const countersBefore = (kept: Month, at: number) =>
-      kept.counters !== undefined || monthOf(at - hourMs) === monthOf(at)
-        ? Effect.succeed(kept.counters ?? {})
-        : Effect.map(month(at - hourMs), (before) => before.counters ?? {})
+    const countersBefore = (keptMonth: Month, at: number) =>
+      keptMonth.counters !== undefined || monthOf(at - hourMs) === monthOf(at)
+        ? Effect.succeed(keptMonth.counters ?? {})
+        : Effect.map(month(at - hourMs), (monthBefore) => monthBefore.counters ?? {})
 
     const record = Effect.gen(function*() {
       const home = yield* link.home
       if (Option.isNone(home)) return
       const at = yield* Clock.currentTimeMillis
-      const kept = yield* month(at)
-      const known = yield* countersBefore(kept, at)
-      const next: Record<string, Counted> = { ...known }
-      const added = { uploaded: 0, downloaded: 0 }
-      let read = false
+      const keptMonth = yield* month(at)
+      const countersKnown = yield* countersBefore(keptMonth, at)
+      const countersNow: Record<string, Counted> = { ...countersKnown }
+      const addedBytes = { uploaded: 0, downloaded: 0 }
+      let someAnswered = false
       for (const client of downloadClientsOf(home.value)) {
         const counted = Option.flatMap(yield* reads.read(client.transferRead), countedBy)
         if (Option.isNone(counted)) continue
-        const by = addedBy(known[client.id], at, counted.value)
-        added.uploaded += by.uploaded
-        added.downloaded += by.downloaded
-        next[client.id] = [at, counted.value.uploaded, counted.value.downloaded]
-        read = true
+        const by = addedBy(countersKnown[client.id], at, counted.value)
+        addedBytes.uploaded += by.uploaded
+        addedBytes.downloaded += by.downloaded
+        countersNow[client.id] = [at, counted.value.uploaded, counted.value.downloaded]
+        someAnswered = true
       }
       // No client that counts answered: no hour is kept, the tile draws none.
-      if (!read) return
-      const hours = withAdded(kept, at, added.uploaded, added.downloaded)?.hours ?? kept.hours
-      yield* store.put(readingsKey(at), { hours, counters: next })
+      if (!someAnswered) return
+      const hours = withAdded(keptMonth, at, addedBytes.uploaded, addedBytes.downloaded)?.hours ?? keptMonth.hours
+      yield* store.put(readingsKey(at), { hours, counters: countersNow })
     }).pipe(
       Effect.catch((error) => Effect.logDebug(`transfer readings not kept: ${inLanguage(error.message, "en")}`)),
       lock.withPermits(1)

@@ -72,29 +72,29 @@ interface Titles {
 /** Each list's index, made once however many planned deletions look it up. */
 const indexes = new WeakMap<ReadonlyArray<Listed>, Titles>()
 
-const titlesOf = (listed: ReadonlyArray<Listed>): Titles => {
-  const known = indexes.get(listed)
-  if (known !== undefined) return known
+const titlesOf = (listedTitles: ReadonlyArray<Listed>): Titles => {
+  const indexedTitles = indexes.get(listedTitles)
+  if (indexedTitles !== undefined) return indexedTitles
   const byTmdbId = new Map<number, Listed>()
-  for (const entry of listed) {
+  for (const entry of listedTitles) {
     if (entry.tmdbId !== undefined && !byTmdbId.has(entry.tmdbId)) byTmdbId.set(entry.tmdbId, entry)
   }
-  const titles = { byTmdbId, byTitle: Map.groupBy(listed, (entry) => normalized(entry.title)) }
-  indexes.set(listed, titles)
+  const titles = { byTmdbId, byTitle: Map.groupBy(listedTitles, (entry) => normalized(entry.title)) }
+  indexes.set(listedTitles, titles)
   return titles
 }
 
 /** By TMDB id first; else by title, and year when both know it. None when it's ambiguous. */
-const matching = (planned: Planned, listed: ReadonlyArray<Listed>): Listed | undefined => {
-  const titles = titlesOf(listed)
+const matching = (planned: Planned, listedTitles: ReadonlyArray<Listed>): Listed | undefined => {
+  const titles = titlesOf(listedTitles)
   const tmdbId = planned.tmdbId ?? 0
   const byId = tmdbId <= 0 ? undefined : titles.byTmdbId.get(tmdbId)
   if (byId !== undefined) return byId
   const year = knownYear(planned.year)
-  const named = titles.byTitle.get(normalized(planned.title)) ?? []
+  const sameTitle = titles.byTitle.get(normalized(planned.title)) ?? []
   const dated = year === undefined
-    ? named
-    : named.filter((entry) => knownYear(entry.year) === undefined || knownYear(entry.year) === year)
+    ? sameTitle
+    : sameTitle.filter((entry) => knownYear(entry.year) === undefined || knownYear(entry.year) === year)
   return dated.length === 1 ? dated[0] : undefined
 }
 
@@ -124,16 +124,16 @@ export interface PlannedTitle {
   readonly posterUrl: string | undefined
 }
 
-const deletedWhole = (planned: Planned, listed: Listed): LibraryId.LibraryId | undefined => {
+const deletedWhole = (planned: Planned, listedTitle: Listed): LibraryId.LibraryId | undefined => {
   if (planned.operation === "move") return undefined
   if (planned.media === "movie") {
-    const whole = planned.scope === "whole" || (planned.scope === "version" && isRadarrFile(planned, listed))
-    return whole ? LibraryId.movie(listed.id) : undefined
+    const wholeMovie = planned.scope === "whole" || (planned.scope === "version" && isRadarrFile(planned, listedTitle))
+    return wholeMovie ? LibraryId.movie(listedTitle.id) : undefined
   }
   if (planned.scope === "season" && planned.seasonNumber !== undefined) {
-    return LibraryId.season(listed.id, planned.seasonNumber)
+    return LibraryId.season(listedTitle.id, planned.seasonNumber)
   }
-  return planned.scope === "whole" ? LibraryId.series(listed.id) : undefined
+  return planned.scope === "whole" ? LibraryId.series(listedTitle.id) : undefined
 }
 
 /** The Radarr movie or Sonarr series the planned deletion is of; undefined when it isn't found. */

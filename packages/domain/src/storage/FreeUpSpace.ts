@@ -42,21 +42,21 @@ type Asked = {
 }
 
 /** A title as the app asked it: without its poster or its torrents' seed time, for an app that can't read them. */
-const titleAsAsked = ({ posterUrl, torrents, ...title }: SeedingOnlyTitle, asked: Asked): SeedingOnlyTitle => ({
+const titleAsAsked = ({ posterUrl, torrents, ...title }: SeedingOnlyTitle, askedFields: Asked): SeedingOnlyTitle => ({
   ...title,
-  ...(asked.posters && posterUrl !== undefined ? { posterUrl } : {}),
-  torrents: asked.seedTime ? torrents : torrents.map(({ seedingSeconds: _, ...torrent }) => torrent)
+  ...(askedFields.posters && posterUrl !== undefined ? { posterUrl } : {}),
+  torrents: askedFields.seedTime ? torrents : torrents.map(({ seedingSeconds: _, ...torrent }) => torrent)
 })
 
 /**
  * The list as the app asked it: without the posters, the seed times, the time of its check or
  * since when, for an app that can't read them.
  */
-const asAsked = ({ checkedAt, unavailableSince, ...list }: SeedingOnlyList, asked: Asked): SeedingOnlyList => ({
+const asAsked = ({ checkedAt, unavailableSince, ...list }: SeedingOnlyList, askedFields: Asked): SeedingOnlyList => ({
   ...list,
-  items: list.items.map((item) => titleAsAsked(item, asked)),
-  ...(asked.checkedAt && checkedAt !== undefined ? { checkedAt } : {}),
-  ...(asked.since && unavailableSince !== undefined ? { unavailableSince } : {})
+  items: list.items.map((item) => titleAsAsked(item, askedFields)),
+  ...(askedFields.checkedAt && checkedAt !== undefined ? { checkedAt } : {}),
+  ...(askedFields.since && unavailableSince !== undefined ? { unavailableSince } : {})
 })
 
 /** The list as last worked out, and the download clients reached for it: none, when none can remove with the files. */
@@ -83,12 +83,12 @@ export const carryOverSeedingOnly = (
     service,
     since: sinceBefore.get(service) ?? Math.floor(startedAt / 1000)
   }))
-  const kept = before !== undefined && before.clients.length > 0 && next.list.items.length === 0 && why !== "change"
+  const keptList = before !== undefined && before.clients.length > 0 && next.list.items.length === 0 && why !== "change"
     ? before.list
     : next.list
   return {
     clients: next.clients,
-    list: { ...next.list, items: kept.items, sizeBytes: kept.sizeBytes, unavailableSince }
+    list: { ...next.list, items: keptList.items, sizeBytes: keptList.sizeBytes, unavailableSince }
   }
 }
 
@@ -141,16 +141,18 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const posters = new Map<string, string | undefined>()
 
     /** Each title with its poster, when Radarr or Sonarr (reached) finds it by name; without, otherwise. */
-    const withPosters = (items: ReadonlyArray<SeedingOnlyTitle>, reached: ReadonlyArray<string>) =>
+    const withPosters = (items: ReadonlyArray<SeedingOnlyTitle>, reachedServices: ReadonlyArray<string>) =>
       Effect.gen(function*() {
         const lookups = items.map((item) => {
           const lookup = posterLookup(item)
           // A movie is looked up in Radarr, a series in Sonarr: one Quai Home doesn't reach, no poster.
-          if (lookup === undefined || !reached.includes(lookup.kind === "movie" ? "radarr" : "sonarr")) return undefined
+          if (lookup === undefined || !reachedServices.includes(lookup.kind === "movie" ? "radarr" : "sonarr")) {
+            return undefined
+          }
           return { ...lookup, key: `${lookup.kind} ${lookup.year} ${lookup.term}` }
         })
-        const asked = new Set(lookups.flatMap((lookup) => lookup === undefined ? [] : [lookup.key]))
-        for (const key of posters.keys()) if (!asked.has(key)) posters.delete(key)
+        const askedKeys = new Set(lookups.flatMap((lookup) => lookup === undefined ? [] : [lookup.key]))
+        for (const key of posters.keys()) if (!askedKeys.has(key)) posters.delete(key)
         return yield* Effect.forEach(
           items,
           (item, index) => {
@@ -159,9 +161,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
             const withPoster = (posterUrl: string | undefined) =>
               posterUrl === undefined ? item : { ...item, posterUrl }
             if (posters.has(lookup.key)) return Effect.succeed(withPoster(posters.get(lookup.key)))
-            return Effect.map(reads.read(lookupRead(lookup.kind, lookup.term, LookupTitles)), (found) => {
-              if (Option.isNone(found)) return item
-              const posterUrl = lookedUpPoster(found.value, lookup.year)
+            return Effect.map(reads.read(lookupRead(lookup.kind, lookup.term, LookupTitles)), (foundTitles) => {
+              if (Option.isNone(foundTitles)) return item
+              const posterUrl = lookedUpPoster(foundTitles.value, lookup.year)
               posters.set(lookup.key, posterUrl)
               return withPoster(posterUrl)
             })
@@ -174,7 +176,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
         const home = yield* reads.home
-        const reached = home.services
+        const reachedServices = home.services
         const clients = spaceClientsOf(home)
         const nothingListed: SeedingOnlyList & { readonly owners: Owners } = {
           items: [],
@@ -185,29 +187,34 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         }
         if (!clients.some(canRemove)) return nothingListed
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
-        const [read, finishedTorrents] = yield* Effect.all([
+        const [queuesRead, finishedTorrents] = yield* Effect.all([
           reads.all({
-            radarrQueue: reached.includes("radarr") ? radarrQueueRowsRead : null,
-            sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
+            radarrQueue: reachedServices.includes("radarr") ? radarrQueueRowsRead : null,
+            sonarrQueue: reachedServices.includes("sonarr") ? sonarrQueueRowsRead : null
           }),
           torrentReader.finishedTorrents(clients)
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
-        const silent = finishedTorrents.notAnswering
-        const servicesSilent: ReadonlyArray<string> = [...read.unavailable, ...silent.unavailable]
+        const notAnswering = finishedTorrents.notAnswering
+        const servicesSilent: ReadonlyArray<string> = [...queuesRead.unavailable, ...notAnswering.unavailable]
         const unavailable = SeedingOnlyService.literals.filter((service) => servicesSilent.includes(service))
-        const names = silent.unavailableNames
+        const silentClientNames = notAnswering.unavailableNames
         if (unavailable.length > 0) {
           return {
             ...nothingListed,
             unavailable,
-            ...(names === undefined
+            ...(silentClientNames === undefined
               ? {}
-              : { unavailableNames: [...read.unavailable.map((service) => instanceName(service)), ...names] })
+              : {
+                unavailableNames: [
+                  ...queuesRead.unavailable.map((service) => instanceName(service)),
+                  ...silentClientNames
+                ]
+              })
           }
         }
         const owners = new Owners(finishedTorrents)
-        const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
+        const queued = [queuesRead.values.radarrQueue, queuesRead.values.sonarrQueue].flatMap((queue) =>
           Option.isSome(queue) ? queuedHashes(queue.value.records) : []
         )
         const items = seedingOnly({
@@ -216,7 +223,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           now
         }).filter((item) => item.torrents.every((torrent) => owners.removersOf(torrent.hash) !== undefined))
         return {
-          items: asked.posters ? [...yield* withPosters(items, reached)] : [...items],
+          items: asked.posters ? [...yield* withPosters(items, reachedServices)] : [...items],
           sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
           unavailable,
           checkedAt: now,
@@ -231,7 +238,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     })
 
     /** The list worked out with its posters, kept to serve (GLOSSARY: worked-out list). */
-    const kept = yield* workedOutList<SeedingOnlyWorkedOut, HomeOffline, never>({
+    const keptSeedingOnly = yield* workedOutList<SeedingOnlyWorkedOut, HomeOffline, never>({
       name: "seeding only",
       everyMs: seedingOnlyKeptMs,
       // A title deleted's torrents, left seeding, only seed now; a torrent removed no longer does.
@@ -246,13 +253,15 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const list = (asked: Asked & { readonly now: boolean }) =>
       Effect.gen(function*() {
         const clients = yield* clientsNow
-        const last = (yield* kept.latest({ pull: asked.now })).value
+        const lastWorkedOut = (yield* keptSeedingOnly.latest({ pull: asked.now })).value
         // A download client reached since, or no longer: the list kept can't say.
-        const served = last.clients.join() === clients.join() ? last : yield* kept.workOut("change")
+        const served = lastWorkedOut.clients.join() === clients.join()
+          ? lastWorkedOut
+          : yield* keptSeedingOnly.workOut("change")
         return asAsked(served.list, asked)
       })
     const remove = (ids: ReadonlyArray<string>) =>
-      kept.changing(Effect.gen(function*() {
+      keptSeedingOnly.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
         if ((yield* clientsNow).length === 0) {
           return yield* Effect.fail(
@@ -270,28 +279,30 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
             })
           )
         }
-        const chosen = [...new Set(ids)].map((id) => items.find((item) => item.id === id))
-        if (chosen.some((item) => item === undefined)) return yield* Effect.fail(new HttpApiError.NotFound())
-        const titles = chosen.flatMap((item) => item === undefined ? [] : [item])
+        const chosenTitles = [...new Set(ids)].map((id) => items.find((item) => item.id === id))
+        if (chosenTitles.some((item) => item === undefined)) return yield* Effect.fail(new HttpApiError.NotFound())
+        const titles = chosenTitles.flatMap((item) => item === undefined ? [] : [item])
         const sizeBytes = titles.reduce((total, item) => total + item.sizeBytes, 0)
         const removals = owners.removalsOf(titles.flatMap((item) => item.torrents.map((torrent) => torrent.hash)))
         // One client: the space it gives back is the whole of it. Several: Quai can't tell each one's share.
         const size = sizeText(sizeBytes)
-        const back = removals.length === 1 ? say("freeUpSpace.spaceBack", { size }) : ""
+        const spaceBackWords = removals.length === 1 ? say("freeUpSpace.spaceBack", { size }) : ""
         // Each client its own removal, journaled as its own: one refusing stops there, what the others removed is gone.
-        yield* Effect.forEach(removals, ({ client, hashes: theirs }) => {
-          const titlesRemoved = titles.filter((item) => item.torrents.some((torrent) => theirs.includes(torrent.hash)))
+        yield* Effect.forEach(removals, ({ client, hashes: clientHashes }) => {
+          const titlesRemoved = titles.filter((item) =>
+            item.torrents.some((torrent) => clientHashes.includes(torrent.hash))
+          )
           return journal.outcome(
             {
               level: "info",
               source: client.service,
               kind: "storage.freeUpSpace",
-              text: `${sayCount("freeUpSpace.onlySeededRemoved", theirs.length)}${
+              text: `${sayCount("freeUpSpace.onlySeededRemoved", clientHashes.length)}${
                 titlesText([...new Set(titlesRemoved.map((item) => item.title))])
-              }${client.journaled}${back}`
+              }${client.journaled}${spaceBackWords}`
             },
             // With the files: what frees the space.
-            removeWithFiles(reads, client, theirs, (message) => new FreeUpSpaceFailed({ message }))
+            removeWithFiles(reads, client, clientHashes, (message) => new FreeUpSpaceFailed({ message }))
           )
         }, { discard: true })
         // Each title a gone mark, on every media disk: Quai can't tell which disk the client keeps it on.

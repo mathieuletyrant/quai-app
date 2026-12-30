@@ -34,8 +34,8 @@ type Torrents = ReadonlyArray<FinishedTorrent>
 
 /** Finished more than `importWindowMs` ago, every one of them: Radarr or Sonarr had their time to import. */
 const settled = (torrents: Torrents, now: number) => {
-  const finished = Math.max(...torrents.map((torrent) => torrent.completion_on ?? 0)) * 1000
-  return finished <= 0 || now - finished >= importWindowMs
+  const finishedAt = Math.max(...torrents.map((torrent) => torrent.completion_on ?? 0)) * 1000
+  return finishedAt <= 0 || now - finishedAt >= importWindowMs
 }
 
 /**
