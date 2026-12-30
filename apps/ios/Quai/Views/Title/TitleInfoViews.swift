@@ -48,10 +48,12 @@ enum WhereToWatch {
 
 // MARK: Navigation
 
-/// What a title's sheet opens in place: a person's page, or another title.
+/// What a title's sheet opens in place: a person's page, another title, or its collection.
 enum DiscoverPage: Hashable {
     case person(id: Int, name: String)
     case title(SearchResult)
+    /// `read`: its movies, when the tile that opens it has them.
+    case collection(CollectionRef, read: MovieCollection?)
 }
 
 /// The stack a title's page opens in: a face or a poster opens its page in place, with a back button.
@@ -83,6 +85,8 @@ private struct DiscoverDestination: View {
         switch page {
         case let .person(id, name):
             PersonView(id: id, name: name, close: close)
+        case let .collection(collection, read):
+            CollectionView(collection: collection, read: read, close: close)
         case let .title(result):
             if let item = result.match(in: connection.library) {
                 TitleDetailView(item: item, closeSheet: close)

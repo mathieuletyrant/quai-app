@@ -17,6 +17,14 @@ export const TitleState = Schema.Literals(["requestable", "requested", "partial"
 })
 export type TitleState = typeof TitleState.Type
 
+/** A collection (GLOSSARY), named: enough to open it. */
+export const CollectionRef = Schema.Struct({
+  /** TMDB's collection id. */
+  id: Schema.Int,
+  name: Schema.String
+}).annotate({ identifier: "CollectionRef" })
+export type CollectionRef = typeof CollectionRef.Type
+
 /** A season of a series, as the season picker shows it. Specials (season 0) are left out. */
 export const SeasonChoice = Schema.Struct({
   number: Schema.Int,

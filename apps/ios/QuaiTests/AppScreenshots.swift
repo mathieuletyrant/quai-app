@@ -707,6 +707,15 @@ struct AppScreenshots {
         Self.screenshot(fileSection, "02-library-title-file")
         guard everyScreen else { return }
 
+        // Its collection, the missing movies ticked, with an add's settings under them.
+        let collection = try #require(try await connection.titleDetail(item).collection, "Sintel is in no collection in the preview")
+        let collected = try Self.show(
+            NavigationStack { CollectionView(collection: collection) {} }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(collected, "02-library-collection")
+
         // A series of the library: its Add more seasons button, for the seasons not in Sonarr yet.
         let series = try #require(connection.library?.items.first { $0.moreSeasons != nil }, "No series with an id in the preview's library")
         let seriesDetail = try Self.show(

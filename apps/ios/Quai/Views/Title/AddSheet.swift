@@ -7,14 +7,17 @@ struct AddForm {
     let result: SearchResult
     /// Requested through Seerr, else added straight to Radarr or Sonarr.
     let requests: Bool
+    /// The same settings for several movies (a collection's): no interactive search, which is for one title.
+    let several: Bool
     /// Radarr's or Sonarr's profiles and folders, once read, for an add.
     private(set) var choices: Components.Schemas.AddChoices?
     private(set) var seasons: [SeasonChoice]?
     var choice = AddChoice()
 
-    init(result: SearchResult, requests: Bool) {
+    init(result: SearchResult, requests: Bool, several: Bool = false) {
         self.result = result
         self.requests = requests
+        self.several = several
     }
 
     var isSeries: Bool { result.kind == .series }
@@ -43,6 +46,10 @@ struct AddForm {
     /// Home from before Monitor and Search only adds monitored and searched (or, a newer one, its release to
     /// pick), or neither.
     var searches: [Components.Schemas.AddSearch] {
+        several ? searchesOfOne.filter { $0 != .interactive } : searchesOfOne
+    }
+
+    private var searchesOfOne: [Components.Schemas.AddSearch] {
         guard choices?.monitor == true else {
             if !choice.monitor { return [.none] }
             return choices?.interactiveSearch == true ? [.now, .interactive] : [.now]
@@ -160,15 +167,13 @@ struct AddSheet: View {
                         }
                     }
                     if form.choosesSettings, form.isLoaded {
-                        monitorAndSearch
+                        AddMonitorAndSearch(form: $form)
                     }
                     loading
                     if form.choosesSeasons, let seasons = form.seasons {
                         seasonList(seasons)
                     }
-                    if form.isNew, let choices = form.choices {
-                        settings(choices)
-                    }
+                    if form.isNew { AddServiceSettings(form: $form) }
                 }
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.vertical, 8)
@@ -197,32 +202,6 @@ struct AddSheet: View {
                     get: { form.isChosen(season.number) },
                     set: { form.choose(season.number, $0) }
                 ))
-            }
-        }
-    }
-
-    /// The two settings of an add, Radarr's and Sonarr's own words.
-    private var monitorAndSearch: some View {
-        GroupedSection {
-            ToggleRow(title: String(localized: "Monitor"), isOn: $form.monitor)
-            MenuPickerRow(title: String(localized: "Search"), selection: $form.choice.search, options: form.searches, label: \.label)
-                .disabled(form.searches.count < 2)
-        }
-    }
-
-    /// The profile and folder in Radarr or Sonarr, those of the title last added at first, as its tags; a series' type, Sonarr's.
-    private func settings(_ choices: Components.Schemas.AddChoices) -> some View {
-        GroupedSection(header: String(localized: "In \(service)")) {
-            MenuPickerRow(title: String(localized: "Quality profile"), selection: $form.choice.qualityProfileId, options: choices.profiles.map { Optional($0.id) }, label: form.profileName)
-            MenuPickerRow(title: String(localized: "Folder"), selection: $form.choice.rootFolderPath, options: choices.folders.map(Optional.some)) { $0 ?? "" }
-            if choices.seriesType != nil {
-                MenuPickerRow(title: String(localized: "Series type"), selection: $form.choice.seriesType, options: SeriesType.all.map(Optional.some)) { $0?.label ?? "" }
-            }
-            if let tags = choices.tags, !tags.isEmpty {
-                MenuMultiPickerRow(
-                    title: String(localized: "Tags"), selection: Binding(get: { form.choice.tags ?? [] }, set: { form.choice.tags = $0 }),
-                    options: tags.map(\.id), staysOpen: true
-                ) { id in tags.first { $0.id == id }?.label ?? "" }
             }
         }
     }
@@ -263,6 +242,43 @@ struct AddSheet: View {
             }
         } catch {
             self.error = error.message(replacing: self.error)
+        }
+    }
+}
+
+/// The two settings of an add, Radarr's and Sonarr's own words.
+struct AddMonitorAndSearch: View {
+    @Binding var form: AddForm
+
+    var body: some View {
+        GroupedSection {
+            ToggleRow(title: String(localized: "Monitor"), isOn: $form.monitor)
+            MenuPickerRow(title: String(localized: "Search"), selection: $form.choice.search, options: form.searches, label: \.label)
+                .disabled(form.searches.count < 2)
+        }
+    }
+}
+
+/// The profile and folder in Radarr or Sonarr, those of the title last added at first, as its tags; a series' type, Sonarr's.
+/// Nothing until they are read.
+struct AddServiceSettings: View {
+    @Binding var form: AddForm
+
+    var body: some View {
+        if let choices = form.choices {
+            GroupedSection(header: String(localized: "In \(form.result.kind.serviceName)")) {
+                MenuPickerRow(title: String(localized: "Quality profile"), selection: $form.choice.qualityProfileId, options: choices.profiles.map { Optional($0.id) }, label: form.profileName)
+                MenuPickerRow(title: String(localized: "Folder"), selection: $form.choice.rootFolderPath, options: choices.folders.map(Optional.some)) { $0 ?? "" }
+                if choices.seriesType != nil {
+                    MenuPickerRow(title: String(localized: "Series type"), selection: $form.choice.seriesType, options: SeriesType.all.map(Optional.some)) { $0?.label ?? "" }
+                }
+                if let tags = choices.tags, !tags.isEmpty {
+                    MenuMultiPickerRow(
+                        title: String(localized: "Tags"), selection: Binding(get: { form.choice.tags ?? [] }, set: { form.choice.tags = $0 }),
+                        options: tags.map(\.id), staysOpen: true
+                    ) { id in tags.first { $0.id == id }?.label ?? "" }
+                }
+            }
         }
     }
 }

@@ -2,9 +2,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, inLanguage, inLanguageDeep, QuaiApi } from "@quai/api"
 import { searchResults } from "@quai/domain/integrations/seerr.ts"
 import {
+  collectionTitles,
   filmography,
   personPage,
   regionOf,
+  SeerrCollection,
   SeerrCombinedCredits,
   SeerrPerson,
   SeerrRecommendations,
@@ -89,6 +91,21 @@ describe("a title's info, read from Seerr", () => {
     expect(videos([])).toBeUndefined()
   })
 
+  it("names the collection a movie is part of; none for a movie in none", () => {
+    expect(titleInfo(page("movie-dune"), [], "FR").collection).toEqual({ id: 726871, name: "Dune Collection" })
+    expect(titleInfo(Schema.decodeUnknownSync(SeerrTitlePage)({ collection: null }), [], "FR").collection)
+      .toBeUndefined()
+  })
+
+  it("lists a collection's movies as they came out, those with no date yet last", () => {
+    const collection = Schema.decodeUnknownSync(SeerrCollection)(fixture("seerr/collection-dune.json"))
+    expect(collectionTitles(collection).map((title) => [title.title, title.year, title.state])).toEqual([
+      ["Dune", 2021, "available"],
+      ["Dune: Part Two", 2024, "requested"],
+      ["Dune: Part Three", undefined, "requestable"]
+    ])
+  })
+
   it("a page with nothing but its id: no rating, empty lists", () => {
     expect(titleInfo(Schema.decodeUnknownSync(SeerrTitlePage)({ voteAverage: 0, voteCount: 0 }), [], "FR")).toEqual({
       cast: [],
@@ -166,6 +183,7 @@ describe("title info and person routes", () => {
       "seerr GET /api/v1/movie/438631": "seerr/movie-dune.json",
       "seerr GET /api/v1/movie/438631/recommendations": "seerr/movie-dune-recommendations.json",
       "seerr GET /api/v1/tv/90228": "seerr/tv-prophecy-info.json",
+      "seerr GET /api/v1/collection/726871": "seerr/collection-dune.json",
       "seerr GET /api/v1/person/137427": "seerr/person-villeneuve.json",
       "seerr GET /api/v1/person/137427/combined_credits": "seerr/person-villeneuve-credits.json"
     }, overrides)
@@ -206,6 +224,46 @@ describe("title info and person routes", () => {
         answer: seerr({ "seerr GET /api/v1/person/137427/combined_credits": { status: 500 } })
       })
       expect((yield* api.person({ params: { id: "137427" } })).filmography).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a collection's movies, in the library by Radarr whatever Seerr says", () =>
+    Effect.gen(function*() {
+      const held = { id: 7, title: "Dune: Part Three", tmdbId: 1225914 }
+      const { api } = yield* setUp({ services, answer: seerr({ "radarr GET /api/v3/movie": { json: [held] } }) })
+      const collection = yield* api.collection({ params: { id: "726871" } })
+      expect([collection.id, collection.name]).toEqual([726871, "Dune Collection"])
+      expect(collection.titles.map((title) => title.state)).toEqual(["available", "requested", "available"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a collection's movie waiting for approval is requested, before Seerr says so", () =>
+    Effect.gen(function*() {
+      const waits = {
+        id: 5,
+        status: 1,
+        type: "movie",
+        is4k: false,
+        media: { id: 9, tmdbId: 1225914, mediaType: "movie", status: 2 },
+        requestedBy: { displayName: "Julie" }
+      }
+      const { api } = yield* setUp({
+        services,
+        answer: seerr({ "seerr GET /api/v1/request": { json: { results: [waits] } } })
+      })
+      const { titles } = yield* api.collection({ params: { id: "726871" } })
+      expect(titles.find((title) => title.tmdbId === 1225914)?.state).toBe("requested")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a collection Seerr can't read is a RequestFailed; an id that isn't one, or a home without Seerr, NotFound", () =>
+    Effect.gen(function*() {
+      // Seerr answers a 500, never a 404, for a collection TMDB doesn't know.
+      const { api } = yield* setUp({
+        services,
+        answer: seerr({ "seerr GET /api/v1/collection/726871": { status: 500 } })
+      })
+      expect((yield* Effect.flip(api.collection({ params: { id: "726871" } })))._tag).toBe("RequestFailed")
+      expect((yield* Effect.flip(api.collection({ params: { id: "0" } })))._tag).toBe("NotFound")
+      const { api: without } = yield* setUp({ services: ["radarr"], answer: seerr() })
+      expect((yield* Effect.flip(without.collection({ params: { id: "726871" } })))._tag).toBe("NotFound")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("what TMDB doesn't know, or an id that isn't one: NotFound; Seerr not answering: RequestFailed", () =>

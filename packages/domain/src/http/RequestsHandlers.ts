@@ -26,6 +26,7 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
       .handle("seasons", ({ params }) => requests.seasons(params.tmdbId))
       .handle("titleInfo", ({ params, query }) => requests.info(params.kind, params.tmdbId, query.region))
       .handle("person", ({ params }) => requests.person(params.id))
+      .handle("collection", ({ params }) => requests.collection(params.id))
       .handle(
         "suggestions",
         ({ query }) => suggestions.list({ pull: query.read === "now", since: query.unavailable === "since" })

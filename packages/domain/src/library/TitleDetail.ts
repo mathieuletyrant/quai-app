@@ -25,12 +25,21 @@ export const movieSearchable = (movie: RadarrMovie) =>
 const overviewOf = ({ overview }: { readonly overview?: string | undefined }) =>
   overview === undefined || overview === "" ? {} : { overview }
 
+/** The collection Radarr says the movie is part of; none without its name or its id. */
+const collectionOf = ({ collection }: RadarrMovie) => {
+  const { title, tmdbId } = collection ?? {}
+  return title === undefined || title === null || title === "" || tmdbId === undefined || tmdbId <= 0
+    ? {}
+    : { collection: { id: tmdbId, name: title } }
+}
+
 export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): TitleDetail => {
   const file = movie.hasFile === true ? files[0] : undefined
   return {
     id: LibraryId.movie(movie.id),
     ...overviewOf(movie),
     ...(file === undefined ? {} : { file: mediaFile(file) }),
+    ...collectionOf(movie),
     searchable: movieSearchable(movie),
     monitored: movie.monitored !== false,
     // Not monitored too: the release picked is grabbed, the movie left as it is. Not out too.

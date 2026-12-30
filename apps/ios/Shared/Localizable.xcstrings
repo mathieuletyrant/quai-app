@@ -2764,6 +2764,16 @@
         }
       }
     },
+    "A movie's collection" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La collection d'un film"
+          }
+        }
+      }
+    },
     "A newer Quai Home is out. Update it where you installed it: your server's app store, or its new image. This iPhone stays paired." : {
       "localizations" : {
         "fr" : {
@@ -2980,6 +2990,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter %@"
+          }
+        }
+      }
+    },
+    "Add %lld movies" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld movie"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld movies"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ajouter %lld film"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ajouter %lld films"
+                }
+              }
+            }
           }
         }
       }
@@ -4364,6 +4414,16 @@
         }
       }
     },
+    "Couldn't add them" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout impossible"
+          }
+        }
+      }
+    },
     "Couldn't bring it back" : {
       "localizations" : {
         "fr" : {
@@ -4545,6 +4605,16 @@
       }
     },
     "Couldn't request it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande impossible"
+          }
+        }
+      }
+    },
+    "Couldn't request them" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -9512,6 +9582,46 @@
         }
       }
     },
+    "Request %lld movies" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Request %lld movie"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Request %lld movies"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demander %lld film"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demander %lld films"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Request more seasons" : {
       "localizations" : {
         "fr" : {
@@ -12195,6 +12305,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avec Bazarr, la page d'un titre montre ses sous-titres et ceux qui manquent."
+          }
+        }
+      }
+    },
+    "With Seerr, a movie's page shows the others of its collection: add or request those you miss, together." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec Seerr, la page d'un film montre les autres de sa collection : ajoutez ou demandez d'un coup ceux qui vous manquent."
           }
         }
       }

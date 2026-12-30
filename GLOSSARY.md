@@ -700,6 +700,13 @@ kept. Shown, in a home with Seerr, on the *Title page* and on the *Title preview
 also in a title's long press in the *Library*.
 _Avoid_: metadata, details
 
+**Collection** (`MovieCollection`, `GET /api/collections/:id`). The movies TMDB groups as one story (Dune, Dune:
+Part Two), as Seerr lists them, in the order they came out, those with no date yet last. In a home with Seerr,
+a movie's *Title page* and *Title preview* show the one it is part of: how many of its movies the *Library* has, and
+the missing ones to *add*, or to request, together. A movie not out yet is missing too; a collection of one movie
+isn't shown. Never Maintainerr's collection nor Spotarr's Jellyfin Collection, always said with the service's name.
+_Avoid_: saga, franchise, box set
+
 **Search** (`searchTitles`). Radarr and Sonarr looking up titles by name, had or not: each in its
 own order, a movie and a series in turn. Seerr has no part in it: in a home with Seerr, it only says
 which of them were already requested. The Search *tab* shows the **Seerr lists** before a search, while
@@ -1291,6 +1298,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | Seerr list / Trending / Popular / Upcoming (a list) | Liste Seerr / Tendances / Populaires / À venir |
 | Genre / Movie genres / Series genres | Genre / Genres de films / Genres de séries |
 | Studio / Network | Studio / Chaîne |
+| Collection | Collection |
 | Popularity / Newest / Release date / Seerr's order (a list's order) | Popularité / Plus récents / Date de sortie / Ordre de Seerr |
 | Small / Large / Extra Large (a tile) | Petite / Grande / Très grande |
 | Spotted / a share / Identifying / Hint / Clues | Repérés / un partage / Identification / Indice / Indices |

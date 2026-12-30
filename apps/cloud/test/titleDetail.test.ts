@@ -138,6 +138,24 @@ describe("GET /api/library/:id", () => {
       expect("overview" in (yield* api.title({ params: { id: "movie:51" } }))).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("the collection Radarr says a movie is part of; none without a name or an id", () =>
+    Effect.gen(function*() {
+      const collections: Readonly<Record<number, unknown>> = {
+        12: { title: "Dune Collection", tmdbId: 726871 },
+        48: { title: "Dune Collection", tmdbId: 0 },
+        51: { tmdbId: 726871 }
+      }
+      const movies = (fixture("radarr/movies.json") as ReadonlyArray<{ readonly id: number }>).map((movie) => ({
+        ...movie,
+        collection: collections[movie.id] ?? null
+      }))
+      const { api } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": { json: movies } }) })
+      const named = (id: string) => Effect.map(api.title({ params: { id } }), (title) => title.collection)
+      expect(yield* named("movie:12")).toEqual({ id: 726871, name: "Dune Collection" })
+      expect(yield* named("movie:48")).toBeUndefined()
+      expect(yield* named("movie:51")).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a movie Radarr waits for: no file to read, Search now offered", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })

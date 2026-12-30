@@ -1,0 +1,47 @@
+{
+  "id": 726871,
+  "name": "Dune Collection",
+  "overview": "",
+  "posterPath": "/masked-collection.jpg",
+  "backdropPath": null,
+  "parts": [
+    {
+      "id": 1225914,
+      "mediaType": "movie",
+      "title": "Dune: Part Three",
+      "originalTitle": "Dune: Part Three",
+      "releaseDate": "",
+      "voteAverage": 0,
+      "voteCount": 0,
+      "posterPath": null
+    },
+    {
+      "id": 438631,
+      "mediaType": "movie",
+      "title": "Dune",
+      "originalTitle": "Dune",
+      "releaseDate": "2021-09-15",
+      "voteAverage": 7.8,
+      "voteCount": 13000,
+      "posterPath": "/masked-dune.jpg",
+      "mediaInfo": {
+        "tmdbId": 438631,
+        "status": 5
+      }
+    },
+    {
+      "id": 693134,
+      "mediaType": "movie",
+      "title": "Dune: Part Two",
+      "originalTitle": "Dune: Part Two",
+      "releaseDate": "2024-02-27",
+      "voteAverage": 8.1,
+      "voteCount": 7000,
+      "posterPath": "/masked-dune-two.jpg",
+      "mediaInfo": {
+        "tmdbId": 693134,
+        "status": 2
+      }
+    }
+  ]
+}

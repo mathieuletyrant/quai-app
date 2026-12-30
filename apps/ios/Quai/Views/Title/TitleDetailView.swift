@@ -61,6 +61,12 @@ struct TitleDetailView: View {
         return connection.reaches(.seerr) && series.tmdbId != nil ? series : nil
     }
 
+    /// The collection a movie is part of: Radarr names it with the rest of the page, before Seerr does. Its movies are
+    /// Seerr's to say: none in a home without it.
+    private var collection: CollectionRef? {
+        connection.reaches(.seerr) ? detail?.collection ?? info?.collection : nil
+    }
+
     private var shortcuts: [TitleShortcut] {
         var shown: [TitleShortcut] = []
         if let trailer = info?.trailer { shown.append(.trailer { openURL(trailer) }) }
@@ -136,6 +142,7 @@ struct TitleDetailView: View {
         } details: {
             // Its page's; its library row's from a Quai Home older than that.
             StoryCard(overview: detail?.overview ?? item.overview)
+            if let collection { CollectionTile(collection: collection, open: item.tmdbId) }
             GroupedSection {
                 if let episodesLine = item.episodesLine {
                     ListRow(title: String(localized: "Episodes"), value: episodesLine)

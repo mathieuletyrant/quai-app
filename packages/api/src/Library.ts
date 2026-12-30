@@ -4,7 +4,7 @@ import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { GrabRelease, Releases } from "./Releases.ts"
 import { SeedingTorrent } from "./SeedingTorrent.ts"
 import { DownloadClientService, Service } from "./Service.ts"
-import { SeasonChoice, TitleKind } from "./Title.ts"
+import { CollectionRef, SeasonChoice, TitleKind } from "./Title.ts"
 
 /**
  * Where a title stands:
@@ -217,6 +217,8 @@ export const TitleDetail = Schema.Struct({
   overview: Schema.optionalKey(Schema.String),
   /** A movie's file, once on disk. */
   file: Schema.optionalKey(MediaFile),
+  /** The collection a movie is part of, as Radarr names it: known before its *Title info* is read from Seerr. */
+  collection: Schema.optionalKey(CollectionRef),
   /** A series' seasons, the specials last. */
   seasons: Schema.optionalKey(Schema.Array(SeasonDetail)),
   /** A series' next episode to air. */

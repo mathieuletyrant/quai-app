@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { WorkedOutQuery } from "./Fixes.ts"
-import { SeasonChoice, TitleKind, TitleState } from "./Title.ts"
+import { CollectionRef, SeasonChoice, TitleKind, TitleState } from "./Title.ts"
 
 /**
  * A request made in Seerr that waits for an admin's approval. Requests Seerr approved on its own
@@ -157,6 +157,14 @@ export const StreamingService = Schema.Struct({
 }).annotate({ identifier: "StreamingService" })
 export type StreamingService = typeof StreamingService.Type
 
+/** The movies of a collection (GLOSSARY: Collection), and where each stands in this home. */
+export const MovieCollection = Schema.Struct({
+  ...CollectionRef.fields,
+  /** In the order they came out, those with no date yet last. */
+  titles: Schema.Array(SearchResult)
+}).annotate({ identifier: "MovieCollection" })
+export type MovieCollection = typeof MovieCollection.Type
+
 /**
  * Title info: what Seerr (TMDB) says of a title, in the library or not. Its rating, cast and crew,
  * studios, where it streams in the iPhone's region, and what TMDB recommends next.
@@ -174,6 +182,8 @@ export const TitleInfo = Schema.Struct({
   crew: Schema.Array(Credit),
   /** A series' networks, then the production companies. */
   studios: Schema.Array(Schema.String),
+  /** The collection a movie is part of; none for a series, or a movie in none. */
+  collection: Schema.optionalKey(CollectionRef),
   /** On subscription in the region asked for, TMDB's order (JustWatch's data); empty without a region. */
   streaming: Schema.Array(StreamingService),
   /** TMDB's recommendations, with where each stands in Seerr, the first 20. */
@@ -255,7 +265,7 @@ const id = { id: Schema.String }
 
 /**
  * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), a
- * worked-out list, requesting a title and its seasons, a title's info and a person's page, and For you. The
+ * worked-out list, requesting a title and its seasons, a title's info, a person's page and a collection, and For you. The
  * *Search* is here too, though it asks Radarr and Sonarr: Seerr only says what was requested.
  */
 export class RequestsGroup extends HttpApiGroup.make("requests")
@@ -306,6 +316,12 @@ export class RequestsGroup extends HttpApiGroup.make("requests")
       error: [RequestFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "getPerson"),
+    HttpApiEndpoint.get("collection", "/collections/:id", {
+      params: id,
+      success: MovieCollection,
+      error: [RequestFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getCollection"),
     HttpApiEndpoint.get("suggestions", "/suggestions", { query: WorkedOutQuery, success: Suggestions })
       .annotate(OpenApi.Identifier, "listSuggestions"),
     // For the whole home: an idea hidden on one iPhone is gone on the others too.

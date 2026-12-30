@@ -70,7 +70,7 @@ struct SearchResultRow: View {
 }
 
 /// A title the library doesn't have (GLOSSARY: Title preview): what Radarr or Sonarr say of it, the
-/// Add (or Request) button, and, with Seerr, its title info (Cast & Crew, Where to watch,
+/// Add (or Request) button, and, with Seerr, its collection and its title info (Cast & Crew, Where to watch,
 /// Recommendations, Studios).
 struct SearchResultDetail: View {
     @Environment(Connection.self) private var connection
@@ -114,6 +114,7 @@ struct SearchResultDetail: View {
         } details: {
             StoryCard(overview: result.overview)
             if let info {
+                if let collection = info.collection { CollectionTile(collection: collection, open: result.tmdbId) }
                 TitleInfoSections(info: info)
             }
         }
