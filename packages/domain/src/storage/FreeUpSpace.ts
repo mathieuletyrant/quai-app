@@ -22,8 +22,8 @@ import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { FinishedTorrents } from "./FinishedTorrents.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
+import { TorrentReader } from "./TorrentReader.ts"
 import { noOwner, type Owners, ownersOf, removersOf, removeWithFiles } from "./TorrentRemoval.ts"
 
 /** The services of `unavailable` that Free up space reads, in order. */
@@ -176,7 +176,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const reads = yield* HomeReads
     const journal = yield* Journal
     const diskReadings = yield* DiskReadings
-    const finishedTorrents = yield* FinishedTorrents
+    const torrentReader = yield* TorrentReader
 
     /**
      * Each lookup's poster (none when the title wasn't found), kept once Radarr or Sonarr
@@ -224,15 +224,15 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const none = { ...nothing([]), checkedAt: now, owners: noOwner }
         if (!clients.some(canRemove)) return none
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
-        const [read, finished] = yield* Effect.all([
+        const [read, finishedTorrents] = yield* Effect.all([
           reads.all({
             radarrQueue: reached.includes("radarr") ? radarrQueueRowsRead : null,
             sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
           }),
-          finishedTorrents.read(clients)
+          torrentReader.finishedTorrents(clients)
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
-        const silent = finished.notAnswering
+        const silent = finishedTorrents.notAnswering
         const unavailable = ofSeedingOnly([...read.unavailable, ...silent.unavailable])
         const names = silent.unavailableNames
         if (unavailable.length > 0) {
@@ -244,12 +244,12 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               : { unavailableNames: [...read.unavailable.map((service) => instanceName(service)), ...names] })
           }
         }
-        const owners = ownersOf(finished)
+        const owners = ownersOf(finishedTorrents)
         const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
           Option.isSome(queue) ? queuedHashes(queue.value.records) : []
         )
         const items = seedingOnly({
-          copies: (yield* finishedTorrents.onDisk(finished)).copies(),
+          copies: (yield* torrentReader.filesOnDisk(finishedTorrents)).copies(),
           queued: new Set(queued),
           now
         }).filter((item) => item.torrents.every((torrent) => removersOf(owners, torrent.hash) !== undefined))
