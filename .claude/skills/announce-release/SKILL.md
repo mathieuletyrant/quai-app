@@ -33,8 +33,10 @@ Done when each entry is either in the texts or on the list of what was left out 
 **What goes in**: what someone sees or does in the app. Entries that are one feature to them make one item. The biggest
 goes first; six items at most, the small ones joined or left out. A fix goes in only when people met the bug.
 
-**Words**: those the app shows (`GLOSSARY.md` for the rest), short sentences, plain facts: what it does, and where to
-find it.
+**Words**: write as the developer telling a friend what changed. Everyday words, one short sentence an item (two if it
+must say where to find it), understood at first read by someone who never opened that screen. The app's own names for its
+screens. Reread each sentence: one that would fit any app's announcement ("Here's what's new", "Tell us what you think",
+"right at your fingertips") is cut, and so is an adjective that sells.
 
 **What it needs**: name the service a feature depends on (Seerr, Radarr…). The Quai Home line gives the highest
 `needsHome` among the items (a constant in `WhatsNew.swift`), without its `.0`; no `needsHome`, no line.
@@ -45,7 +47,7 @@ The example's layout, 2,000 characters at most:
 
 - `## ` title with 🚢, then one line saying the version is on its way to TestFlight and the App Store. Already out: it
   says so instead.
-- An item: one emoji that pictures it, its name in bold, a sentence or two on the same line. An emoji serves once.
+- An item: one emoji that pictures it, its name in bold, then its sentence on the same line. An emoji serves once.
 - 🐛 for the fixes, on one line, when there are any.
 - 🏠 for Quai Home: it is out before the app, so people can update it now.
 - The links last, in `<…>` so that Discord shows no preview.
@@ -74,37 +76,35 @@ limit. Then, outside the blocks, one line each:
 **Discord**
 
 ```text
-## 🚢 Quai 3.60 is coming!
-On its way to TestFlight and the App Store, as soon as Apple approves it. Here's what's new:
+## 🚢 Quai 3.60
+Coming to TestFlight and the App Store once Apple approves it.
 
-🎬 **Movie collections**: with Seerr, a movie's page shows the rest of its collection. Add or request the ones you're missing, all at once.
-🧩 **Collections tile**: the collections you haven't completed, right on your Home. Add it from the tile gallery.
-🎭 **Genres in Search**: Seerr's movie and series genres, at the top of the Search tab.
-🔎 **Sort and filter**: Seerr's lists, studios and networks, by rating, release date or genre, or without what you already have.
-🧹 **Free up space**: select every title in one tap, and see how much space you get back.
+🎬 **Collections**: a movie's page shows the other movies of its collection. Add the ones you don't have in one go.
+🧩 **Collections tile**: a new Home tile with the collections you haven't finished.
+🎭 **Genres**: browse movies and series by genre in the Search tab.
+🔎 **Sort and filter**: sort Seerr's lists by rating or date, or hide what you already have.
+🧹 **Free up space**: you can now select everything at once.
 
-🏠 These need **Quai Home 3.60**, except Free up space. It's already out, so you can update it now.
+🏠 Update Quai Home to 3.60 to get all of this. It's already out. Everything but Free up space needs Seerr.
 
 📱 App Store: <https://apps.apple.com/app/id6836390669>
 🧪 TestFlight: <https://testflight.apple.com/join/RpYX68mQ>
-
-Tell us what you think! 💬
 ```
 
 **What's New in This Version**
 
 ```text
-• Collections: with Seerr, a movie's page shows the rest of its collection. Add or request the missing movies together.
-• Collections tile: see the collections you haven't completed on your Home.
-• Genres: browse Seerr's movie and series genres from the Search tab.
-• Sort and filter: Seerr's lists, studios and networks, by rating, release date or genre.
-• Free up space: select every title at once.
+• Collections: a movie's page shows the other movies of its collection. Add the ones you don't have in one go.
+• Collections tile: a new Home tile with the collections you haven't finished.
+• Genres: browse movies and series by genre in the Search tab.
+• Sort and filter: sort Seerr's lists by rating or date, or hide what you already have.
+• Free up space: you can now select everything at once.
 
-Some features need Quai Home 3.60.
+Some features need Seerr and Quai Home 3.60.
 ```
 
 **Promotional text**
 
 ```text
-Complete your movie collections: see which films you're missing and add them all at once. And browse movies and series by genre, right from Search.
+See which movies you're missing from a collection and add them in one go. Browse movies and series by genre.
 ```
