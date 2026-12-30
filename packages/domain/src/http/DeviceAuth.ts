@@ -1,11 +1,11 @@
-import { appReads, appReadsHeader, CurrentDevice, DeviceAuth, InvalidSignature, RequestSignature } from "@quai/api"
+import { appReadsHeader, CurrentDevice, DeviceAuth, InvalidSignature, RequestSignature } from "@quai/api"
 import { Clock, Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiError } from "effect/http-api"
 import { Devices } from "../home/Devices.ts"
 import { HomeReads, ReadSince } from "../home/HomeReads.ts"
 import { makeNonces, problemMessages, signatureProblem } from "../home/RequestSignature.ts"
-import { AppReads, appReadsOf } from "./AppReads.ts"
+import { AppReads } from "./AppReads.ts"
 
 /** The request's body as it was sent, to check its signature; none for a GET. */
 const bodyOf = (request: HttpServerRequest.HttpServerRequest) =>
@@ -18,8 +18,8 @@ const bodyOf = (request: HttpServerRequest.HttpServerRequest) =>
  * which can't say its pull (`read=now`). Each of its reads is taken as one, or its pull would show
  * a library up to 10 minutes old.
  */
-export const isLibraryReadWithoutPull = (url: string, reads: string | undefined) =>
-  /\/library(\?|$)/.test(url) && !(reads ?? "").split(",").includes(appReads.libraryPull)
+export const isLibraryReadWithoutPull = (url: string, appReads: AppReads) =>
+  /\/library(\?|$)/.test(url) && !appReads.has("libraryPull")
 
 /** A pull, as every list's route says it in its query: `read=now`. */
 export const isPull = (url: string) => {
@@ -66,9 +66,10 @@ export const DeviceAuthLive = Layer.effect(
           if (Option.isNone(device)) return yield* Effect.fail(new HttpApiError.Unauthorized())
           if (device.value.deviceKey !== null) yield* signed(device.value.deviceKey)
           const request = yield* HttpServerRequest.HttpServerRequest
+          const appReads = AppReads.ofHeader(request.headers[appReadsHeader])
           // What acts decides on what the services say now (a grab over a file that just arrived), as a pull does.
           const readsAnew = isPull(request.url) || request.method !== "GET" ||
-            isLibraryReadWithoutPull(request.url, request.headers[appReadsHeader])
+            isLibraryReadWithoutPull(request.url, appReads)
           const pulledAt = readsAnew ? yield* reads.readSoFar : null
           return yield* httpEffect.pipe(
             Effect.provideService(CurrentDevice, {
@@ -76,7 +77,7 @@ export const DeviceAuthLive = Layer.effect(
               name: device.value.name,
               signs: device.value.deviceKey !== null
             }),
-            Effect.provideService(AppReads, appReadsOf(request.headers[appReadsHeader])),
+            Effect.provideService(AppReads.ofRequest, appReads),
             // A pull, whichever list it is for, and what acts read the services anew: said once, here.
             Effect.provideService(ReadSince, pulledAt)
           )

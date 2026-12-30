@@ -5,195 +5,89 @@ import {
   appReadsHeader,
   defaultAlertSettings,
   HomeProtocol,
-  isLaterDownloadClient,
-  isLaterMediaServer,
-  isMaintainerrService,
-  isSiloService,
-  isSpottingService,
-  isUsenetClient
+  readsOfService
 } from "@quai/api"
-import {
-  appReadsOf,
-  notifiedWithUnread,
-  readable,
-  readableAlerts,
-  readableAlertSettings,
-  readableCollection,
-  readableEvents,
-  readableFlow,
-  readableFollows,
-  readableKind,
-  readableOnly
-} from "@quai/domain/http/AppReads.ts"
+import { AppReads } from "@quai/domain/http/AppReads.ts"
 
-const before = appReadsOf(undefined)
-const current = appReadsOf(appReads.downloadClients)
+const before = AppReads.ofHeader(undefined)
+const current = AppReads.ofHeader(appReads.downloadClients)
 
 describe("what the app says it reads", () => {
   it("named in a header the Cloud passes on to the home; an app from before sends none", () => {
     expect(HomeProtocol.relayedHeaders).toContain(appReadsHeader)
-    expect(before).toEqual({
-      downloadClients: false,
-      mediaServers: false,
-      vpn: false,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(current).toEqual({
-      downloadClients: true,
-      mediaServers: false,
-      vpn: false,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(appReadsOf(" other , downloadClients ")).toEqual({
-      downloadClients: true,
-      mediaServers: false,
-      vpn: false,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(appReadsOf("")).toEqual({
-      downloadClients: false,
-      mediaServers: false,
-      vpn: false,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(appReadsOf("downloadclients")).toEqual({
-      downloadClients: false,
-      mediaServers: false,
-      vpn: false,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(appReadsOf("downloadClients,mediaServers")).toEqual({
-      downloadClients: true,
-      mediaServers: true,
-      vpn: false,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
+    expect([...before.namesRead]).toEqual([])
+    expect([...current.namesRead]).toEqual(["downloadClients"])
+    expect([...AppReads.ofHeader(" other , downloadClients ").namesRead]).toEqual(["downloadClients"])
+    expect([...AppReads.ofHeader("").namesRead]).toEqual([])
+    expect([...AppReads.ofHeader("downloadclients").namesRead]).toEqual([])
+    expect([...AppReads.ofHeader("downloadClients,mediaServers").namesRead]).toEqual([
+      "downloadClients",
+      "mediaServers"
+    ])
   })
 
   it("Silo, a media server after Plex: an app that reads Plex gets Silo only once it says it reads it", () => {
-    expect(["jellyfin", "plex", "silo"].map(isSiloService)).toEqual([false, false, true])
-    expect(isLaterMediaServer("silo")).toBe(true)
-    expect(["jellyfin", "plex", "silo"].filter(readable(before))).toEqual(["jellyfin"])
-    expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("mediaServers")))).toEqual(["jellyfin", "plex"])
-    expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("mediaServers,silo")))).toHaveLength(3)
+    expect((["jellyfin", "plex", "silo"] as const).map((service) => readsOfService[service].includes("silo"))).toEqual([
+      false,
+      false,
+      true
+    ])
+    expect(readsOfService.silo).toContain("mediaServers")
+    expect(["jellyfin", "plex", "silo"].filter(before.readsService)).toEqual(["jellyfin"])
+    expect(["jellyfin", "plex", "silo"].filter(AppReads.ofHeader("mediaServers").readsService)).toEqual([
+      "jellyfin",
+      "plex"
+    ])
+    expect(["jellyfin", "plex", "silo"].filter(AppReads.ofHeader("mediaServers,silo").readsService)).toHaveLength(3)
     // Silo alone, without the media servers after Jellyfin, isn't enough.
-    expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("silo")))).toEqual(["jellyfin"])
-    expect(appReadsOf("mediaServers,silo")).toMatchObject({ mediaServers: true, silo: true, noWebhook: false })
+    expect(["jellyfin", "plex", "silo"].filter(AppReads.ofHeader("silo").readsService)).toEqual(["jellyfin"])
+    expect([...AppReads.ofHeader("mediaServers,silo").namesRead]).toEqual(["mediaServers", "silo"])
   })
 
   it("Maintainerr: an app reads its planned deletions only once it says it reads it", () => {
-    expect(["reclaimerr", "maintainerr"].map(isMaintainerrService)).toEqual([false, true])
-    expect(["reclaimerr", "maintainerr"].filter(readable(before))).toEqual(["reclaimerr"])
-    expect(["reclaimerr", "maintainerr"].filter(readable(appReadsOf("maintainerr")))).toHaveLength(2)
+    expect((["reclaimerr", "maintainerr"] as const).map((service) => readsOfService[service].includes("maintainerr")))
+      .toEqual([false, true])
+    expect(["reclaimerr", "maintainerr"].filter(before.readsService)).toEqual(["reclaimerr"])
+    expect(["reclaimerr", "maintainerr"].filter(AppReads.ofHeader("maintainerr").readsService)).toHaveLength(2)
     const fixes = [{ service: "reclaimerr", id: "deletion-1" }, {
       service: "maintainerr",
       id: "deletion-maintainerr-1"
     }]
-    expect(readableOnly(before, fixes).map((fix) => fix.id)).toEqual(["deletion-1"])
-    expect(readableOnly(appReadsOf("maintainerr"), fixes)).toHaveLength(2)
+    expect(before.readableEntries(fixes).map((fix) => fix.id)).toEqual(["deletion-1"])
+    expect(AppReads.ofHeader("maintainerr").readableEntries(fixes)).toHaveLength(2)
   })
 
   it("the later media servers are every one but Jellyfin: Plex, which an app reads only once it says so", () => {
-    expect(["jellyfin", "plex", "radarr", "home"].map(isLaterMediaServer)).toEqual([false, true, false, false])
+    expect((["jellyfin", "plex", "radarr"] as const).map((service) => readsOfService[service].includes("mediaServers")))
+      .toEqual([false, true, false])
+    // No service at all (the journal's `home`): every app reads it.
+    expect(before.readsService("home")).toBe(true)
     // An app that reads the later download clients but not the media servers still gets no Plex.
-    expect(["jellyfin", "plex", "transmission"].filter(readable(before))).toEqual(["jellyfin"])
-    expect(["jellyfin", "plex", "transmission"].filter(readable(current))).toEqual(["jellyfin", "transmission"])
-    expect(["jellyfin", "plex", "transmission"].filter(readable(appReadsOf("mediaServers")))).toEqual([
+    expect(["jellyfin", "plex", "transmission"].filter(before.readsService)).toEqual(["jellyfin"])
+    expect(["jellyfin", "plex", "transmission"].filter(current.readsService)).toEqual(["jellyfin", "transmission"])
+    expect(["jellyfin", "plex", "transmission"].filter(AppReads.ofHeader("mediaServers").readsService)).toEqual([
       "jellyfin",
       "plex"
     ])
-    expect(["jellyfin", "plex", "transmission"].filter(readable(appReadsOf("downloadClients,mediaServers"))))
+    expect(["jellyfin", "plex", "transmission"].filter(AppReads.ofHeader("downloadClients,mediaServers").readsService))
       .toHaveLength(3)
   })
 
   it("the later download clients are every one but qBittorrent, which every app reads", () => {
-    expect(["qbittorrent", "transmission", "radarr", "home"].map(isLaterDownloadClient)).toEqual([
-      false,
-      true,
-      false,
-      false
-    ])
-    expect(["qbittorrent", "transmission", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
-    expect(["qbittorrent", "transmission", "radarr"].filter(readable(current))).toHaveLength(3)
+    expect(
+      (["qbittorrent", "transmission", "radarr"] as const).map((service) =>
+        readsOfService[service].includes("downloadClients")
+      )
+    ).toEqual([false, true, false])
+    expect(["qbittorrent", "transmission", "radarr"].filter(before.readsService)).toEqual(["qbittorrent", "radarr"])
+    expect(["qbittorrent", "transmission", "radarr"].filter(current.readsService)).toHaveLength(3)
   })
 
   it("entries naming a service the app can't read are left out: one would fail its whole answer", () => {
     const entries = [{ service: "radarr", since: 1 }, { service: "transmission", since: 2 }]
-    expect(readableOnly(before, entries)).toEqual([{ service: "radarr", since: 1 }])
-    expect(readableOnly(current, entries)).toEqual(entries)
-    expect(readableOnly(before, [])).toEqual([])
+    expect(before.readableEntries(entries)).toEqual([{ service: "radarr", since: 1 }])
+    expect(current.readableEntries(entries)).toEqual(entries)
+    expect(before.readableEntries([])).toEqual([])
   })
 
   it("an alert about a service the app can't read stays, without its source; the services reached, without it", () => {
@@ -218,7 +112,7 @@ describe("what the app says it reads", () => {
       enabled: ["serviceDown"],
       services: ["radarr", "transmission"]
     }
-    const read = readableAlerts(before, alerts)
+    const read = before.readableAlerts(alerts)
     expect(read.items.map((alert) => [alert.title, alert.source])).toEqual([
       ["Transmission isn't answering", undefined],
       ["Radarr isn't answering", "radarr"],
@@ -226,9 +120,9 @@ describe("what the app says it reads", () => {
     ])
     expect("source" in read.items[0]!).toBe(false)
     expect(read.services).toEqual(["radarr"])
-    expect(readableAlerts(current, alerts)).toEqual(alerts)
+    expect(current.readableAlerts(alerts)).toEqual(alerts)
     // From a home that is away: no services, and none made up.
-    expect("services" in readableAlerts(before, { items: [], enabled: [] })).toBe(false)
+    expect("services" in before.readableAlerts({ items: [], enabled: [] })).toBe(false)
   })
 
   it("an alert of an instance after the first: under its name, without a source Restart would take for the first", () => {
@@ -244,59 +138,26 @@ describe("what the app says it reads", () => {
       items: [of("qbittorrent", "Local"), of("qbittorrent-2", "Seedbox")],
       enabled: ["serviceDown"]
     }
-    const read = readableAlerts(before, alerts).items
+    const read = before.readableAlerts(alerts).items
     expect(read.map((alert) => [alert.title, alert.source])).toEqual([["Local", "qbittorrent"], ["Seedbox", undefined]])
     expect(read.every((alert) => !("instance" in alert))).toBe(true)
-    expect(readableAlerts(appReadsOf(appReads.instances), alerts)).toEqual(alerts)
+    expect(AppReads.ofHeader(appReads.instances).readableAlerts(alerts)).toEqual(alerts)
   })
 
-  const readsVpn = appReadsOf("downloadClients,mediaServers,vpn")
+  const readsVpn = AppReads.ofHeader("downloadClients,mediaServers,vpn")
 
   it("the VPN: Gluetun, which an app reads only once it says so", () => {
-    expect(readsVpn).toEqual({
-      downloadClients: true,
-      mediaServers: true,
-      vpn: true,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(appReadsOf("vpn")).toEqual({
-      downloadClients: false,
-      mediaServers: false,
-      vpn: true,
-      subtitles: false,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
-    expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
-      "qbittorrent",
-      "radarr"
-    ])
-    expect(["gluetun", "qbittorrent", "radarr"].filter(readable(readsVpn))).toHaveLength(3)
-    expect((["serviceDown", "vpnDown"] as const).filter(readableKind(before))).toEqual(["serviceDown"])
-    expect((["serviceDown", "vpnDown"] as const).filter(readableKind(readsVpn))).toHaveLength(2)
+    expect([...readsVpn.namesRead]).toEqual(["downloadClients", "mediaServers", "vpn"])
+    expect([...AppReads.ofHeader("vpn").namesRead]).toEqual(["vpn"])
+    expect(["gluetun", "qbittorrent", "radarr"].filter(before.readsService)).toEqual(["qbittorrent", "radarr"])
+    expect(["gluetun", "qbittorrent", "radarr"].filter(AppReads.ofHeader("downloadClients,mediaServers").readsService))
+      .toEqual([
+        "qbittorrent",
+        "radarr"
+      ])
+    expect(["gluetun", "qbittorrent", "radarr"].filter(readsVpn.readsService)).toHaveLength(3)
+    expect((["serviceDown", "vpnDown"] as const).filter(before.readsAlertKind)).toEqual(["serviceDown"])
+    expect((["serviceDown", "vpnDown"] as const).filter(readsVpn.readsAlertKind)).toHaveLength(2)
   })
 
   it("a VPN down alert is left out for an app that can't read its kind, and the kind from those watched", () => {
@@ -321,7 +182,7 @@ describe("what the app says it reads", () => {
       enabled: ["serviceDown", "vpnDown"],
       services: ["radarr", "gluetun"]
     }
-    const read = readableAlerts(before, alerts)
+    const read = before.readableAlerts(alerts)
     // Gluetun down stays, a service down like any other, without the source that app can't read.
     expect(read.items).toEqual([{
       id: "serviceDown:gluetun:down",
@@ -331,31 +192,33 @@ describe("what the app says it reads", () => {
     }])
     expect(read.enabled).toEqual(["serviceDown"])
     expect(read.services).toEqual(["radarr"])
-    expect(readableAlerts(readsVpn, alerts)).toEqual(alerts)
+    expect(readsVpn.readableAlerts(alerts)).toEqual(alerts)
   })
 
   it("the home's alert settings: without VPN down for an app that can't read it, whole for one that can", () => {
-    expect(Object.keys(readableAlertSettings(before, defaultAlertSettings))).toEqual([
+    expect(Object.keys(before.readableAlertSettings(defaultAlertSettings))).toEqual([
       "serviceDown",
       "diskLow",
       "arrHealth",
       "notConnectable"
     ])
     const { noWebhook: _, ...withVpn } = defaultAlertSettings
-    expect(readableAlertSettings(readsVpn, defaultAlertSettings)).toEqual(withVpn)
+    expect(readsVpn.readableAlertSettings(defaultAlertSettings)).toEqual(withVpn)
   })
 
-  const readsNoWebhook = appReadsOf("downloadClients,mediaServers,vpn,noWebhook")
+  const readsNoWebhook = AppReads.ofHeader("downloadClients,mediaServers,vpn,noWebhook")
 
   it("No webhook: an alert kind an app reads only once it says so, whatever else it reads", () => {
-    expect(readsNoWebhook.noWebhook).toBe(true)
-    expect(appReadsOf("noWebhook")).toMatchObject({ vpn: false, noWebhook: true })
-    expect((["serviceDown", "vpnDown", "noWebhook"] as const).filter(readableKind(readsVpn))).toEqual([
+    expect(readsNoWebhook.has("noWebhook")).toBe(true)
+    expect([...AppReads.ofHeader("noWebhook").namesRead]).toEqual(["noWebhook"])
+    expect((["serviceDown", "vpnDown", "noWebhook"] as const).filter(readsVpn.readsAlertKind)).toEqual([
       "serviceDown",
       "vpnDown"
     ])
-    expect((["vpnDown", "noWebhook"] as const).filter(readableKind(appReadsOf("noWebhook")))).toEqual(["noWebhook"])
-    expect((["serviceDown", "vpnDown", "noWebhook"] as const).filter(readableKind(readsNoWebhook))).toHaveLength(3)
+    expect((["vpnDown", "noWebhook"] as const).filter(AppReads.ofHeader("noWebhook").readsAlertKind)).toEqual([
+      "noWebhook"
+    ])
+    expect((["serviceDown", "vpnDown", "noWebhook"] as const).filter(readsNoWebhook.readsAlertKind)).toHaveLength(3)
     const alerts: ActiveAlerts = {
       items: [
         {
@@ -378,15 +241,15 @@ describe("what the app says it reads", () => {
       services: ["radarr", "sonarr"]
     }
     // An app from before: the alert and its kind are left out, the rest is as it was.
-    expect(readableAlerts(readsVpn, alerts)).toEqual({
+    expect(readsVpn.readableAlerts(alerts)).toEqual({
       items: [alerts.items[1]],
       enabled: ["serviceDown"],
       services: ["radarr", "sonarr"]
     })
-    expect(readableAlerts(readsNoWebhook, alerts)).toEqual(alerts)
+    expect(readsNoWebhook.readableAlerts(alerts)).toEqual(alerts)
     // Its settings: without the kind for the one, whole for the other, and VPN down on its own say.
-    expect(readableAlertSettings(readsNoWebhook, defaultAlertSettings)).toEqual(defaultAlertSettings)
-    expect(Object.keys(readableAlertSettings(appReadsOf("noWebhook"), defaultAlertSettings))).toEqual([
+    expect(readsNoWebhook.readableAlertSettings(defaultAlertSettings)).toEqual(defaultAlertSettings)
+    expect(Object.keys(AppReads.ofHeader("noWebhook").readableAlertSettings(defaultAlertSettings))).toEqual([
       "serviceDown",
       "diskLow",
       "arrHealth",
@@ -394,42 +257,25 @@ describe("what the app says it reads", () => {
       "noWebhook"
     ])
     // What an iPhone is notified of, sent by an app that can't read it: that kind stays as it was.
-    expect(notifiedWithUnread(readsVpn, ["diskLow"], ["noWebhook"])).toEqual(["diskLow", "noWebhook"])
-    expect(notifiedWithUnread(readsNoWebhook, ["diskLow"], ["noWebhook"])).toEqual(["diskLow"])
+    expect(readsVpn.notifiedWithUnread(["diskLow"], ["noWebhook"])).toEqual(["diskLow", "noWebhook"])
+    expect(readsNoWebhook.notifiedWithUnread(["diskLow"], ["noWebhook"])).toEqual(["diskLow"])
   })
 
   it("an iPhone's notifications sent by an app that can't read VPN down: that kind stays as it was", () => {
     // It was notified of it: still is, whatever the app listed.
-    expect(notifiedWithUnread(before, ["diskLow"], ["serviceDown", "vpnDown"])).toEqual(["diskLow", "vpnDown"])
-    expect(notifiedWithUnread(before, [], ["vpnDown"])).toEqual(["vpnDown"])
+    expect(before.notifiedWithUnread(["diskLow"], ["serviceDown", "vpnDown"])).toEqual(["diskLow", "vpnDown"])
+    expect(before.notifiedWithUnread([], ["vpnDown"])).toEqual(["vpnDown"])
     // It wasn't: still isn't.
-    expect(notifiedWithUnread(before, ["diskLow"], ["serviceDown"])).toEqual(["diskLow"])
+    expect(before.notifiedWithUnread(["diskLow"], ["serviceDown"])).toEqual(["diskLow"])
     // An app that reads it says it all itself.
-    expect(notifiedWithUnread(readsVpn, ["diskLow"], ["vpnDown"])).toEqual(["diskLow"])
-    expect(notifiedWithUnread(readsVpn, ["diskLow", "vpnDown"], [])).toEqual(["diskLow", "vpnDown"])
+    expect(readsVpn.notifiedWithUnread(["diskLow"], ["vpnDown"])).toEqual(["diskLow"])
+    expect(readsVpn.notifiedWithUnread(["diskLow", "vpnDown"], [])).toEqual(["diskLow", "vpnDown"])
   })
 
   it("the subtitles: Bazarr, which an app reads only once it says so", () => {
-    expect(appReadsOf("subtitles")).toEqual({
-      downloadClients: false,
-      mediaServers: false,
-      vpn: false,
-      subtitles: true,
-      silo: false,
-      noWebhook: false,
-      maintainerr: false,
-      downloaded: false,
-      flowFollows: false,
-      spotarr: false,
-      usenetClients: false,
-      machineTemperature: false,
-      restart: false,
-      titleFiles: false,
-      collections: false,
-      instances: false
-    })
-    expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
-    expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)
+    expect([...AppReads.ofHeader("subtitles").namesRead]).toEqual(["subtitles"])
+    expect(["bazarr", "gluetun", "radarr"].filter(readsVpn.readsService)).toEqual(["gluetun", "radarr"])
+    expect(["bazarr", "gluetun", "radarr"].filter(AppReads.ofHeader("vpn,subtitles").readsService)).toHaveLength(3)
     // Bazarr down stays for an app that can't read it, without its source; it isn't among the services.
     const down = {
       id: "serviceDown:bazarr:down",
@@ -438,7 +284,7 @@ describe("what the app says it reads", () => {
       since: 2
     } as const
     expect(
-      readableAlerts(readsVpn, {
+      readsVpn.readableAlerts({
         items: [{ ...down, source: "bazarr" }],
         enabled: ["serviceDown"],
         services: ["radarr", "bazarr"]
@@ -447,11 +293,15 @@ describe("what the app says it reads", () => {
   })
 
   it("Spotarr: among the services only for an app that says it reads it", () => {
-    expect(appReadsOf("spotarr").spotarr).toBe(true)
-    expect(["bazarr", "spotarr"].map(isSpottingService)).toEqual([false, true])
-    const beforeSpotarr = appReadsOf("vpn,subtitles")
-    expect(["spotarr", "bazarr", "radarr"].filter(readable(beforeSpotarr))).toEqual(["bazarr", "radarr"])
-    expect(["spotarr", "bazarr", "radarr"].filter(readable(appReadsOf("vpn,subtitles,spotarr")))).toHaveLength(3)
+    expect(AppReads.ofHeader("spotarr").has("spotarr")).toBe(true)
+    expect((["bazarr", "spotarr"] as const).map((service) => readsOfService[service].includes("spotarr"))).toEqual([
+      false,
+      true
+    ])
+    const beforeSpotarr = AppReads.ofHeader("vpn,subtitles")
+    expect(["spotarr", "bazarr", "radarr"].filter(beforeSpotarr.readsService)).toEqual(["bazarr", "radarr"])
+    expect(["spotarr", "bazarr", "radarr"].filter(AppReads.ofHeader("vpn,subtitles,spotarr").readsService))
+      .toHaveLength(3)
     // Spotarr down stays for an app that can't read it, without its source; it isn't among the services.
     const down = {
       id: "serviceDown:spotarr:down",
@@ -460,7 +310,7 @@ describe("what the app says it reads", () => {
       since: 2
     } as const
     expect(
-      readableAlerts(beforeSpotarr, {
+      beforeSpotarr.readableAlerts({
         items: [{ ...down, source: "spotarr" }],
         enabled: ["serviceDown"],
         services: ["radarr", "spotarr"]
@@ -469,31 +319,42 @@ describe("what the app says it reads", () => {
   })
 
   it("the Usenet clients: among the services only for an app that says it reads them, though it reads the torrent ones", () => {
-    expect(appReadsOf("usenetClients").usenetClients).toBe(true)
+    expect(AppReads.ofHeader("usenetClients").has("usenetClients")).toBe(true)
     // A service's container, for Restart: named, or not read.
-    expect([appReadsOf("restart").restart, appReadsOf("vpn").restart]).toEqual([true, false])
-    expect(["rtorrent", "sabnzbd", "nzbget", "radarr"].map(isUsenetClient)).toEqual([false, true, true, false])
-    const beforeUsenet = appReadsOf("downloadClients")
-    expect(["sabnzbd", "nzbget", "rtorrent", "radarr"].filter(readable(beforeUsenet))).toEqual(["rtorrent", "radarr"])
-    expect(["sabnzbd", "nzbget", "rtorrent"].filter(readable(appReadsOf("downloadClients,usenetClients"))))
+    expect([AppReads.ofHeader("restart").has("restart"), AppReads.ofHeader("vpn").has("restart")]).toEqual([
+      true,
+      false
+    ])
+    expect(
+      (["rtorrent", "sabnzbd", "nzbget", "radarr"] as const).map((service) =>
+        readsOfService[service].includes("usenetClients")
+      )
+    ).toEqual([false, true, true, false])
+    const beforeUsenet = AppReads.ofHeader("downloadClients")
+    expect(["sabnzbd", "nzbget", "rtorrent", "radarr"].filter(beforeUsenet.readsService)).toEqual([
+      "rtorrent",
+      "radarr"
+    ])
+    expect(["sabnzbd", "nzbget", "rtorrent"].filter(AppReads.ofHeader("downloadClients,usenetClients").readsService))
       .toHaveLength(3)
     // An app from before the later download clients reads none of them.
-    expect(["sabnzbd", "rtorrent", "qbittorrent"].filter(readable(appReadsOf("usenetClients")))).toEqual([
+    expect(["sabnzbd", "rtorrent", "qbittorrent"].filter(AppReads.ofHeader("usenetClients").readsService)).toEqual([
       "qbittorrent"
     ])
   })
 
   it("the players and viewers a playback flow follows: an app from before reads a filter without them", () => {
-    const follows = { filter: { players: ["TV"], viewers: { names: ["Admin"], notNamed: false } } }
-    expect(readableFollows(appReadsOf(appReads.flowFollows), follows)).toBe(follows)
-    expect(readableFollows(before, follows)).toEqual({ filter: {} })
-    expect(readableFollows(before, { filter: { mediaType: "movie", players: [] } })).toEqual({
-      filter: { mediaType: "movie" }
+    const follows = { filter: { players: ["TV"], viewers: { names: ["Admin"], notNamed: false } }, steps: [] }
+    expect(AppReads.ofHeader(appReads.flowFollows).readableFlow(follows)).toBe(follows)
+    expect(before.readableFlow(follows)).toEqual({ filter: {}, steps: [] })
+    expect(before.readableFlow({ filter: { mediaType: "movie", players: [] }, steps: [] })).toEqual({
+      filter: { mediaType: "movie" },
+      steps: []
     })
     // Neither in it: as it is.
-    const none = { filter: { mediaType: "any" as const } }
-    expect(readableFollows(before, none)).toBe(none)
-    expect(appReadsOf(appReads.flowFollows).flowFollows).toBe(true)
+    const none = { filter: { mediaType: "any" as const }, steps: [] }
+    expect(before.readableFlow(none)).toBe(none)
+    expect(AppReads.ofHeader(appReads.flowFollows).has("flowFollows")).toBe(true)
   })
 
   it("Downloaded, a flow's event: an app from before reads it as Imported, and not among the events to pick", () => {
@@ -504,23 +365,29 @@ describe("what the app says it reads", () => {
       on,
       show: {}
     })
-    const reads = appReadsOf(appReads.downloaded)
-    const flow = { name: "Download", steps: [step("media.grabbed"), step("media.downloaded")] }
-    expect(readableFlow(reads, flow)).toBe(flow)
-    expect(readableFlow(before, flow)).toEqual({
+    const reads = AppReads.ofHeader(appReads.downloaded)
+    const flow = { name: "Download", filter: {}, steps: [step("media.grabbed"), step("media.downloaded")] }
+    expect(reads.readableFlow(flow)).toBe(flow)
+    expect(before.readableFlow(flow)).toEqual({
       name: "Download",
+      filter: {},
       steps: [step("media.grabbed"), { ...step("media.downloaded"), on: "media.imported" }]
     })
     // Imported a step of it already: two steps on one event would be a flow it can't save.
-    const both = { steps: [step("media.downloaded"), step("media.imported")] }
-    expect(readableFlow(before, both)).toEqual({ steps: [step("media.imported")] })
+    const both = { filter: {}, steps: [step("media.downloaded"), step("media.imported")] }
+    expect(before.readableFlow(both)).toEqual({ filter: {}, steps: [step("media.imported")] })
+    // It may follow players too: both are left out at once.
+    expect(before.readableFlow({ ...both, filter: { players: ["TV"] } })).toEqual({
+      filter: {},
+      steps: [step("media.imported")]
+    })
     // No step on it, no step at all: as it is.
-    const none = { steps: [step("media.grabbed")] }
-    expect(readableFlow(before, none)).toBe(none)
-    expect(readableFlow(before, { steps: [] })).toEqual({ steps: [] })
+    const none = { filter: {}, steps: [step("media.grabbed")] }
+    expect(before.readableFlow(none)).toBe(none)
+    expect(before.readableFlow({ filter: {}, steps: [] })).toEqual({ filter: {}, steps: [] })
     const events = [{ type: "media.grabbed" }, { type: "media.downloaded" }]
-    expect(readableEvents(before, events)).toEqual([{ type: "media.grabbed" }])
-    expect(readableEvents(reads, events)).toBe(events)
+    expect(before.readableEvents(events)).toEqual([{ type: "media.grabbed" }])
+    expect(reads.readableEvents(events)).toBe(events)
   })
 })
 
@@ -531,8 +398,8 @@ describe("a movie's collection", () => {
   }
 
   it("only to an app that reads it: an app from before refuses the whole answer for it", () => {
-    expect(readableCollection(appReadsOf(appReads.collections), title)).toEqual(title)
-    expect(readableCollection(appReadsOf(appReads.titleFiles), title)).toEqual({ rating: 7 })
-    expect(readableCollection<typeof title>(before, { rating: 7 })).toEqual({ rating: 7 })
+    expect(AppReads.ofHeader(appReads.collections).readableCollection(title)).toEqual(title)
+    expect(AppReads.ofHeader(appReads.titleFiles).readableCollection(title)).toEqual({ rating: 7 })
+    expect(before.readableCollection<typeof title>({ rating: 7 })).toEqual({ rating: 7 })
   })
 })

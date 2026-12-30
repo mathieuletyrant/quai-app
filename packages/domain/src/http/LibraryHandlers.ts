@@ -4,7 +4,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { DeleteTitle } from "../library/DeleteTitle.ts"
 import { Library } from "../library/Library.ts"
 import { TitleSubtitles } from "../library/TitleSubtitles.ts"
-import { AppReads, readableCollection, readableNames, readableTitle } from "./AppReads.ts"
+import { AppReads } from "./AppReads.ts"
 
 export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handlers) =>
   Effect.gen(function*() {
@@ -22,20 +22,23 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
       .handle("downloaded", () => library.downloaded)
       .handle("title", ({ params }) =>
         Effect.gen(function*() {
-          const appReads = yield* AppReads
-          return readableCollection(appReads, readableTitle(appReads, yield* library.title(params.id)))
+          const appReads = yield* AppReads.ofRequest
+          return appReads.readableCollection(appReads.readableTitle(yield* library.title(params.id)))
         }))
       .handle("torrents", ({ params }) =>
-        Effect.flatMap(AppReads, (reads) =>
+        Effect.flatMap(AppReads.ofRequest, (appReads) =>
           Effect.map(library.torrents(params.id), (list) =>
-            readableNames(reads, list))))
+            appReads.readableUnavailableNames(list))))
       .handle("subtitles", ({ params }) =>
         subtitles.read(params.id))
       .handle("searchSubtitles", ({ params }) => subtitles.search(params.id))
       .handle("search", ({ params }) => library.search(params.id))
       .handle("releases", ({ params }) =>
         // An app from before can't say that a grab replaces a file: it is offered none that would.
-        Effect.flatMap(AppReads, (reads) => library.releases(params.id, { replacing: reads.titleFiles })))
+        Effect.flatMap(
+          AppReads.ofRequest,
+          (appReads) => library.releases(params.id, { replacing: appReads.has("titleFiles") })
+        ))
       .handle("grab", ({ params, payload }) => library.grab(params.id, payload))
       .handle("addChoices", ({ query }) => library.choices(query))
       .handle("add", ({ payload }) => Effect.flatMap(CurrentDevice, (device) => library.add(device, payload)))
@@ -43,10 +46,13 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
       .handle("setMonitored", ({ params, payload }) => library.setMonitored(params.id, payload.monitored))
       .handle("setNextSeasons", ({ params, payload }) => library.setNextSeasons(params.id, payload.monitored))
       .handle("edit", ({ params, payload }) => library.edit(params.id, payload))
-      .handle("deletion", ({ params }) =>
-        Effect.flatMap(CurrentDevice, (device) =>
-          deleteTitle.deletion(device, params.id)))
-      .handle("delete", ({ params, payload }) =>
-        Effect.flatMap(CurrentDevice, (device) =>
-          deleteTitle.delete(device, params.id, payload)))
+      .handle(
+        "deletion",
+        ({ params }) => Effect.flatMap(CurrentDevice, (device) => deleteTitle.deletion(device, params.id))
+      )
+      .handle(
+        "delete",
+        ({ params, payload }) =>
+          Effect.flatMap(CurrentDevice, (device) => deleteTitle.delete(device, params.id, payload))
+      )
   }))

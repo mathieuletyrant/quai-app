@@ -3,6 +3,7 @@ import { appReads, appReadsHeader, builtInFlows, DeviceAuth, type DeviceId, type
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { slowAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
+import { AppReads } from "@quai/domain/http/AppReads.ts"
 import { isLibraryReadWithoutPull } from "@quai/domain/http/DeviceAuth.ts"
 import { libraryMovie, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, librarySeries, sonarrEvents, SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
@@ -346,11 +347,11 @@ describe("GET /api/library", () => {
       yield* listed(api)
       yield* listed(api)
       expect(home.calls.filter((call) => call.path === "/api/v3/movie")).toHaveLength(2)
-      expect(isLibraryReadWithoutPull("/api/library?unless=abc", undefined)).toBe(true)
-      expect(isLibraryReadWithoutPull("/api/library", "spotarr,libraryPull")).toBe(false)
+      expect(isLibraryReadWithoutPull("/api/library?unless=abc", AppReads.ofHeader(undefined))).toBe(true)
+      expect(isLibraryReadWithoutPull("/api/library", AppReads.ofHeader("spotarr,libraryPull"))).toBe(false)
       // Only the Library: a title's page, what was downloaded are read as kept.
-      expect(isLibraryReadWithoutPull("/api/library/movie:1", undefined)).toBe(false)
-      expect(isLibraryReadWithoutPull("/api/library/downloaded", undefined)).toBe(false)
+      expect(isLibraryReadWithoutPull("/api/library/movie:1", AppReads.ofHeader(undefined))).toBe(false)
+      expect(isLibraryReadWithoutPull("/api/library/downloaded", AppReads.ofHeader(undefined))).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the same library has the same version; one with a service that didn't answer, its own", () =>

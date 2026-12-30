@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { FreeUpSpace } from "../storage/FreeUpSpace.ts"
 import { Storage } from "../storage/Storage.ts"
-import { AppReads, readable, readableNames, readableOnly } from "./AppReads.ts"
+import { AppReads } from "./AppReads.ts"
 
 export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handlers) =>
   Effect.gen(function*() {
@@ -12,17 +12,19 @@ export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handler
     return handlers
       .handle("storage", ({ query }) =>
         Effect.gen(function*() {
-          const reads = yield* AppReads
+          const appReads = yield* AppReads.ofRequest
           const read = yield* storage.read(query.period ?? "30d", {
             freeUpSpaceMarks: query.marks === "withFreeUpSpace"
           })
-          return { ...read, disks: read.disks.map((disk) => ({ ...disk, marks: readableOnly(reads, disk.marks) })) }
+          return {
+            ...read,
+            disks: read.disks.map((disk) => ({ ...disk, marks: appReads.readableEntries(disk.marks) }))
+          }
         }))
       .handle("seedingOnly", ({ query }) =>
         Effect.gen(function*() {
-          const reads = yield* AppReads
-          const list = readableNames(
-            reads,
+          const appReads = yield* AppReads.ofRequest
+          const list = appReads.readableUnavailableNames(
             yield* freeUpSpace.list({
               posters: query.with === "posters",
               now: query.read === "now",
@@ -31,13 +33,7 @@ export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handler
               seedTime: query.seed === "time"
             })
           )
-          return {
-            ...list,
-            unavailable: list.unavailable.filter(readable(reads)),
-            ...(list.unavailableSince === undefined
-              ? {}
-              : { unavailableSince: readableOnly(reads, list.unavailableSince) })
-          }
+          return { ...list, ...appReads.readableUnavailable(list) }
         }))
       .handle("removeSeedingOnly", ({ payload }) => freeUpSpace.remove(payload.ids))
   }))

@@ -2,7 +2,7 @@ import { QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Transfers } from "../services/Transfers.ts"
-import { AppReads, readable, readableInstances, readableNames, readableSilent } from "./AppReads.ts"
+import { AppReads } from "./AppReads.ts"
 
 /** The Home's Transfers tile, `/api/transfers`, and the torrents its screen lists, behind the iPhone's token. */
 export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (handlers) =>
@@ -10,22 +10,24 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
     const transfers = yield* Transfers
     return handlers.handle("transfers", () =>
       Effect.gen(function*() {
-        const reads = yield* AppReads
+        const appReads = yield* AppReads.ofRequest
         const { notAnsweringNames, silent, ...read } = yield* transfers.read
         // A client the app can't read would fail its whole answer: its speeds stay, its name doesn't.
         return {
           ...read,
-          notAnswering: readableSilent(reads, read.notAnswering, silent),
-          ...(reads.instances && notAnsweringNames !== undefined ? { notAnsweringNames } : {})
+          notAnswering: appReads.readableSilentServices(read.notAnswering, silent),
+          ...(appReads.has("instances") && notAnsweringNames !== undefined ? { notAnsweringNames } : {})
         }
       })).handle("torrents", () =>
         Effect.gen(function*() {
-          const reads = yield* AppReads
-          const { silent, ...read } = readableNames(reads, yield* transfers.torrents)
+          const appReads = yield* AppReads.ofRequest
+          const { silent, ...read } = appReads.readableUnavailableNames(yield* transfers.torrents)
           return {
             ...read,
-            torrents: readableInstances(reads, read.torrents.filter((torrent) => readable(reads)(torrent.client))),
-            unavailable: readableSilent(reads, read.unavailable, silent)
+            torrents: appReads.readableInstances(
+              read.torrents.filter((torrent) => appReads.readsService(torrent.client))
+            ),
+            unavailable: appReads.readableSilentServices(read.unavailable, silent)
           }
         })).handle("act", ({ params, payload }) => transfers.act(params.action, payload))
   }))
