@@ -17,14 +17,14 @@ import { sizeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
-import { canRemove, type FreeingClient, type SeedingClient, spaceClientsOf } from "../integrations/downloadClients.ts"
+import { canRemove, spaceClientsOf } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { FinishedTorrents } from "./FinishedTorrents.ts"
+import { Finished, FinishedTorrents } from "./FinishedTorrents.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
-import { noOwner, type Owners, ownersOf, removersOf, removeWithFiles } from "./TorrentRemoval.ts"
+import { Owners, removeWithFiles } from "./TorrentRemoval.ts"
 
 /** The services of `unavailable` that Free up space reads, in order. */
 const ofSeedingOnly = (services: ReadonlyArray<string>): Array<SeedingOnlyService> =>
@@ -99,32 +99,6 @@ export const carryOverSeedingOnly = (
     clients: next.clients,
     list: { ...next.list, items: kept.items, sizeBytes: kept.sizeBytes, unavailableSince }
   }
-}
-
-/**
- * What each client is asked to remove: its torrents among the titles chosen, each once (a title lists a torrent
- * once per client that has it), and those titles.
- */
-const removalsOf = (titles: ReadonlyArray<SeedingOnlyTitle>, owners: Owners) => {
-  const removals = new Map<
-    SeedingClient & FreeingClient,
-    { readonly hashes: Set<string>; readonly titles: Set<string> }
-  >()
-  for (const item of titles) {
-    for (const torrent of item.torrents) {
-      for (const client of removersOf(owners, torrent.hash) ?? []) {
-        const removal = removals.get(client) ?? { hashes: new Set<string>(), titles: new Set<string>() }
-        removal.hashes.add(torrent.hash)
-        removal.titles.add(item.title)
-        removals.set(client, removal)
-      }
-    }
-  }
-  return [...removals].map(([client, removal]) => ({
-    client,
-    hashes: [...removal.hashes],
-    titles: [...removal.titles]
-  }))
 }
 
 /** "About Time (2013)", "About Time (2013) and Andor · Season 1", "About Time (2013) and 2 more". */
@@ -221,7 +195,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const home = yield* reads.home
         const reached = home.services
         const clients = spaceClientsOf(home)
-        const none = { ...nothing([]), checkedAt: now, owners: noOwner }
+        const none = { ...nothing([]), checkedAt: now, owners: new Owners(new Finished([])) }
         if (!clients.some(canRemove)) return none
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
         const [read, finished] = yield* Effect.all([
@@ -244,7 +218,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               : { unavailableNames: [...read.unavailable.map((service) => instanceName(service)), ...names] })
           }
         }
-        const owners = ownersOf(finished)
+        const owners = new Owners(finished)
         const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
           Option.isSome(queue) ? queuedHashes(queue.value.records) : []
         )
@@ -252,7 +226,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           copies: (yield* finishedTorrents.onDisk(finished)).copies(),
           queued: new Set(queued),
           now
-        }).filter((item) => item.torrents.every((torrent) => removersOf(owners, torrent.hash) !== undefined))
+        }).filter((item) => item.torrents.every((torrent) => owners.removersOf(torrent.hash) !== undefined))
         return {
           items: asked.posters ? [...yield* withPosters(items, reached)] : [...items],
           sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
@@ -307,28 +281,32 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         if (chosen.some((item) => item === undefined)) return yield* Effect.fail(new HttpApiError.NotFound())
         const titles = chosen.flatMap((item) => item === undefined ? [] : [item])
         const sizeBytes = titles.reduce((total, item) => total + item.sizeBytes, 0)
-        const removals = removalsOf(titles, owners)
+        const removals = owners.removalsOf(titles.flatMap((item) => item.torrents.map((torrent) => torrent.hash)))
         // One client: the space it gives back is the whole of it. Several: Quai can't tell each one's share.
         const size = sizeText(sizeBytes)
         const back = removals.length === 1 ? say("freeUpSpace.spaceBack", { size }) : ""
         // Each client its own removal, journaled as its own: one refusing stops there, what the others removed is gone.
-        yield* Effect.forEach(removals, ({ client, hashes: theirs, titles: named }) =>
-          journal.outcome(
+        yield* Effect.forEach(removals, ({ client, hashes: theirs }) => {
+          const named = titles.filter((item) => item.torrents.some((torrent) => theirs.includes(torrent.hash)))
+          return journal.outcome(
             {
               level: "info",
               source: client.service,
               kind: "storage.freeUpSpace",
-              text: `${onlySeededRemoved(theirs.length)}${titlesText(named)}${client.journaled}${back}`
+              text: `${onlySeededRemoved(theirs.length)}${
+                titlesText([...new Set(named.map((item) => item.title))])
+              }${client.journaled}${back}`
             },
             // With the files: what frees the space.
             removeWithFiles(reads, client, theirs, (message) => new FreeUpSpaceFailed({ message }))
-          ), { discard: true })
+          )
+        }, { discard: true })
         // Each title a gone mark, on every media disk: Quai can't tell which disk the client keeps it on.
         // Items of one title (two of its releases, each with its cross-seeds) are one mark, its first client's.
         const at = yield* Clock.currentTimeMillis
         const byTitle = new Map<string, { bytes: number; readonly service: SeedingClientService }>()
         for (const item of titles) {
-          const service = removersOf(owners, item.torrents[0]!.hash)![0]!.service
+          const service = owners.removersOf(item.torrents[0]!.hash)![0]!.service
           const mark = byTitle.get(item.title) ?? { bytes: 0, service }
           mark.bytes += item.sizeBytes
           byTitle.set(item.title, mark)

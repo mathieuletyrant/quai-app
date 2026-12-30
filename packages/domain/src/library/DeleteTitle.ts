@@ -17,7 +17,6 @@ import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { type Asking, signing } from "../home/Signing.ts"
 import { type ArrFile, isStillDownloading } from "../integrations/arr.ts"
-import type { FreeingClient } from "../integrations/downloadClients.ts"
 import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { Seerr } from "../integrations/seerr.ts"
 import { episodesRead } from "../integrations/sonarr.ts"
@@ -25,7 +24,7 @@ import { Journal } from "../journal/Journal.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { DiskReadings } from "../storage/DiskReadings.ts"
 import { holdsOf } from "../storage/MediaDisks.ts"
-import { ownersOf, removersOf, removeWithFiles } from "../storage/TorrentRemoval.ts"
+import { Owners, removeWithFiles } from "../storage/TorrentRemoval.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { deleteSeason, deletionSpace, hasNextSeasons, keepForNextSeasons, seasonShare } from "./TitleDeletion.ts"
 import { awaitsEpisodes, seasonName } from "./TitleDetail.ts"
@@ -48,8 +47,6 @@ interface Going {
 /** Delete, refused to an iPhone that doesn't sign its requests. */
 const signingToDelete = (device: Asking) =>
   signing(device, () => new CantDelete({ message: say("deleteTitle.pairAgain") }))
-
-const torrentsText = (count: number) => sayCount("deleteTitle.torrents", count)
 
 /**
  * Delete (GLOSSARY): a title out of the library with its files, by someone, after a confirmation
@@ -167,7 +164,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               message: say("deleteTitle.seasonNoFile", { season: seasonName(title.season) })
             })
           }
-          const owners = ownersOf(seeded.finished)
+          const owners = new Owners(seeded.finished)
           const space = deletionSpace({
             ...seeded,
             files: going.files,
@@ -183,7 +180,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             torrents: going.torrents,
             ...(going.staying === undefined ? {} : { staying: going.staying }),
             torrentsCanGo: going.torrents.length > 0 &&
-              going.torrents.every(({ torrent }) => removersOf(owners, torrent.hash) !== undefined),
+              going.torrents.every(({ torrent }) => owners.removersOf(torrent.hash) !== undefined),
             ...(space === undefined
               ? {}
               : { spaceBack: { leaveSeeding: space.leaveSeeding, withTorrents: space.withTorrents } }),
@@ -277,34 +274,27 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
 
       /** Each client's torrents, out with their files. Gives those that went, and what is still there. */
       const removeTorrents = ({ owners, title }: WorkedOut, hashes: ReadonlyArray<string>) =>
-        Effect.gen(function*() {
-          const byClient = new Map<FreeingClient, Array<string>>()
-          for (const hash of hashes) {
-            for (const client of removersOf(owners, hash) ?? []) {
-              byClient.set(client, [...(byClient.get(client) ?? []), hash])
-            }
-          }
-          return yield* Effect.forEach(byClient, ([client, theirs]) => {
-            const name = client.name
-            return following(
-              say("deleteTitle.clientStillHas", { name, torrents: torrentsText(theirs.length) }),
-              journal.outcome(
-                {
-                  level: "info",
-                  source: client.service,
-                  kind: "library.delete",
-                  title: title.title,
-                  text: `${
-                    sayCount("deleteTitle.torrentsRemovedOf", theirs.length, { title: title.named })
-                  }${client.journaled}`,
-                  headline: title.named,
-                  subline: `${sayCount("deleteTitle.torrentsRemoved", theirs.length)}${client.journaled}`
-                },
-                removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
-              )
+        Effect.forEach(owners.removalsOf(hashes), ({ client, hashes: theirs }) =>
+          following(
+            say("deleteTitle.clientStillHas", {
+              name: client.name,
+              torrents: sayCount("deleteTitle.torrents", theirs.length)
+            }),
+            journal.outcome(
+              {
+                level: "info",
+                source: client.service,
+                kind: "library.delete",
+                title: title.title,
+                text: `${
+                  sayCount("deleteTitle.torrentsRemovedOf", theirs.length, { title: title.named })
+                }${client.journaled}`,
+                headline: title.named,
+                subline: `${sayCount("deleteTitle.torrentsRemoved", theirs.length)}${client.journaled}`
+              },
+              removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
             )
-          })
-        })
+          ))
 
       const fromSeerr = ({ deletion, title }: WorkedOut) =>
         Effect.gen(function*() {
