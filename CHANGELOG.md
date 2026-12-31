@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.62.1](https://github.com/mathieuletyrant/quai-app/compare/v3.62.0...v3.62.1) (2026-12-31)
+
+
+### 🐛 Fixes
+
+* a page opened in a title's sheet no longer drops into place ([#618](https://github.com/mathieuletyrant/quai-app/issues/618)) ([efe26f4](https://github.com/mathieuletyrant/quai-app/commit/efe26f4d103a709dcea2f8c4bda8d0be39cd9634))
+
 ## [3.62.0](https://github.com/mathieuletyrant/quai-app/compare/v3.61.0...v3.62.0) (2026-12-31)
 
 
