@@ -136,7 +136,7 @@ describe("a download client's instances", () => {
     const page = renderToStaticMarkup(createElement(ServiceGroup, { title: "Downloads", setups, onChanged: () => {} }))
     vi.unstubAllGlobals()
     const told = [...page.matchAll(/Add another \w+|<p class="[^"]*font-semibold">(.*?)<\/p>/g)]
-      .map(([line, title]) => (title ?? line).replace(/<[^>]+>/g, " ").trim())
+      .map(([line, title]) => (title ?? line).replace(/<[^>]+>/g, ""))
     expect(told).toEqual([
       "qBittorrent",
       "Seedbox qBittorrent",

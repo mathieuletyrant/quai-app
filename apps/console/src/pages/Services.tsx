@@ -8,7 +8,7 @@ import {
   takesLogin,
   type WebAddresses
 } from "@quai/api"
-import { Fragment, type ReactNode, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
 import { useLoad, useSave } from "../load.ts"
 import { tell, tellCount, type TextKey } from "../text.ts"
@@ -600,7 +600,9 @@ function ServiceRow(
       title={
         <>
           {setupName(setup)}
-          {setup.instance?.name && <span className="ml-2 font-normal text-muted">{instanceName(setup.service)}</span>}
+          {setup.instance?.name && (
+            <span className="ml-1 font-normal text-muted">{` ${instanceName(setup.service)}`}</span>
+          )}
         </>
       }
       subtitle={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
@@ -665,15 +667,16 @@ export function ServiceGroup(
       <h2 className={cx(overline, "px-1")}>{title}</h2>
       <Panel flush>
         <ItemList>
-          {setups.map((setup, index) => {
+          {setups.flatMap((setup, index) => {
             const isLastInstance = setups[index + 1]?.service !== setup.service
             const nextInstance = isLastInstance && offered.find((next) => next.service === setup.service)
-            return (
-              <Fragment key={setup.id}>
-                <ServiceRow setup={setup} onChanged={onChanged} />
-                {nextInstance && <AnotherInstance nextInstance={nextInstance} onChanged={onChanged} />}
-              </Fragment>
-            )
+            return [
+              <ServiceRow key={setup.id} setup={setup} onChanged={onChanged} />,
+              // Keyed by its client: a form being filled stays when an instance above it is removed.
+              nextInstance && (
+                <AnotherInstance key={`another ${setup.service}`} nextInstance={nextInstance} onChanged={onChanged} />
+              )
+            ]
           })}
         </ItemList>
       </Panel>
