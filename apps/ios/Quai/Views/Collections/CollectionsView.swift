@@ -69,7 +69,7 @@ private struct CollectionSheet: ViewModifier {
             // What was just added or requested there is no longer missing.
             Task { await connection.loadCollections() }
         } content: { collection in
-            TitleSheet(showsBar: true) { CollectionView(collection: collection) { opened = nil } }
+            TitleSheet { CollectionView(collection: collection) { opened = nil } }
                 .presentationSizing(.page)
         }
     }

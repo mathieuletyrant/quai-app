@@ -1,32 +1,5 @@
 import SwiftUI
 
-/// A round glass button: a sheet's close.
-struct GlassIconButton: View {
-    var systemImage: String
-    var label: String
-    var opening = false
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Group {
-                if opening {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: systemImage)
-                }
-            }
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(Palette.primaryText)
-            .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Circle())
-        .accessibilityLabel(label)
-        .disabled(opening)
-    }
-}
-
 /// A full-width capsule button: the accent one for the main action, raised for the others.
 struct PillButtonStyle: ButtonStyle {
     var prominent = true

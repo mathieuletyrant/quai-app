@@ -111,9 +111,7 @@ struct SearchResultDetail: View {
             title: result.title,
             facts: [result.pageFacts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "),
             genres: result.genres.flatMap { $0.isEmpty ? nil : $0.prefix(3).joined(separator: ", ") },
-            status: stateLine,
-            shortcuts: shortcuts,
-            close: closeSheet == nil ? { dismiss() } : nil
+            status: stateLine
         ) {
             if let notice {
                 MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
@@ -134,7 +132,7 @@ struct SearchResultDetail: View {
             }
         }
         .posterBackdrop(PosterSize.grid.url(result.posterUrl))
-        .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
+        .titleSheetBar(shortcuts: shortcuts) { if let closeSheet { closeSheet() } else { dismiss() } }
         .task(id: result.id) {
             guard connection.reaches(.seerr), let tmdbId = result.tmdbId else { return }
             info = try? await connection.titleInfo(result.kind, tmdbId: tmdbId)

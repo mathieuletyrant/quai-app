@@ -102,10 +102,6 @@ struct TitlePage<Actions: View, Details: View>: View {
     let facts: String
     var genres: String?
     let status: (text: String, color: Color)
-    /// Icons beside `close`.
-    var shortcuts: [TitleShortcut] = []
-    /// Closes the page from its own button; nil where the navigation bar has one.
-    let close: (() -> Void)?
     @ViewBuilder let actions: Actions
     @ViewBuilder let details: Details
     @State private var columns = TitlePageColumns(in: .zero)
@@ -115,47 +111,28 @@ struct TitlePage<Actions: View, Details: View>: View {
             ? AnyLayout(HStackLayout(alignment: .top, spacing: TitlePageColumns.gap))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if !columns.wide { closeRow }
-                layout {
-                    VStack(alignment: .leading, spacing: 16) {
-                        heading
-                        actions
-                    }
-                    .frame(width: columns.wide ? TitlePageColumns.side : nil)
-                    .visualEffect { [wide = columns.wide] content, geometry in
-                        content.offset(y: wide ? TitlePageColumns.pinned(
-                            top: geometry.frame(in: .scrollView).minY - Metrics.gutter,
-                            height: geometry.size.height + 2 * Metrics.gutter,
-                            room: geometry.bounds(of: .scrollView)?.height ?? 0
-                        ) : 0)
-                    }
-                    VStack(alignment: .leading, spacing: 16) {
-                        if columns.wide { closeRow }
-                        details
-                    }
-                    .frame(maxWidth: .infinity)
+            layout {
+                VStack(alignment: .leading, spacing: 16) {
+                    heading
+                    actions
                 }
+                .frame(width: columns.wide ? TitlePageColumns.side : nil)
+                .visualEffect { [wide = columns.wide] content, geometry in
+                    content.offset(y: wide ? TitlePageColumns.pinned(
+                        top: geometry.frame(in: .scrollView).minY - Metrics.gutter,
+                        height: geometry.size.height + 2 * Metrics.gutter,
+                        room: geometry.bounds(of: .scrollView)?.height ?? 0
+                    ) : 0)
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    details
+                }
+                .frame(maxWidth: .infinity)
             }
             .padding(Metrics.gutter)
         }
         .scrollIndicators(.hidden)
         .onGeometryChange(for: TitlePageColumns.self) { TitlePageColumns(in: $0.size) } action: { columns = $0 }
-    }
-
-    @ViewBuilder private var closeRow: some View {
-        if let close {
-            HStack(spacing: 10) {
-                Spacer()
-                ForEach(shortcuts) { shortcut in
-                    GlassIconButton(
-                        systemImage: shortcut.systemImage, label: shortcut.label, opening: shortcut.opening, action: shortcut.open
-                    )
-                    .accessibilityIdentifier(shortcut.id)
-                }
-                GlassIconButton(systemImage: "xmark", label: String(localized: "Close"), action: close)
-            }
-        }
     }
 
     private var heading: some View {

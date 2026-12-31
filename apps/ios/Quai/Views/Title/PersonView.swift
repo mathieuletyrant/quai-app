@@ -77,7 +77,7 @@ struct PersonView: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
-        .pushedInTitleSheet(close)
+        .titleSheetBar(close: close)
         .task(id: id) {
             do {
                 person = try await connection.person(id)

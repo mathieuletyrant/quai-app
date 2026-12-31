@@ -245,7 +245,7 @@ struct CollectionView: View {
         .safeAreaInset(edge: .bottom) {
             if hasMissing { sendButton }
         }
-        .pushedInTitleSheet(close)
+        .titleSheetBar(close: close)
         .failureAlert(sending)
         // Each time it shows: back from a movie's page, what was added there is there.
         .task(id: collection.id) { await load() }

@@ -1073,7 +1073,7 @@ struct AppScreenshots {
         // A result tapped that isn't in the library yet: what Sonarr says of it, Seerr's title
         // info, and the Add button.
         let preview = try Self.show(
-            SearchResultDetail(result: station, state: .requestable) {}.tint(.quaiAccent).preferredColorScheme(.dark),
+            TitleSheet { SearchResultDetail(result: station, state: .requestable) {} }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         try await Self.settle(5)
@@ -1081,7 +1081,7 @@ struct AppScreenshots {
 
         // A series asked for in Seerr: approved in Requests, so no button.
         let asked = try Self.show(
-            SearchResultDetail(result: station, state: .requested) {}.tint(.quaiAccent).preferredColorScheme(.dark),
+            TitleSheet { SearchResultDetail(result: station, state: .requested) {} }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         try await Self.settle(5)

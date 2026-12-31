@@ -57,18 +57,16 @@ enum DiscoverPage: Hashable {
 }
 
 /// The stack a title's page opens in: a face or a poster opens its page in place, with a back button.
-/// The root keeps its own close button; a pushed page has the system's bar, for the swipe back.
+/// Every page has the system's bar (`titleSheetBar`), the root too: were it hidden there, iOS would give the bar
+/// the sheet's top margin only once a pushed page is in, and that page would drop into place.
 struct TitleSheet<Root: View>: View {
     // Read outside the stack: the sheet's own dismiss, not a page's pop.
     @Environment(\.dismiss) private var dismiss
-    /// A root with the system's bar, as a pushed page's: a collection opened from the Home.
-    var showsBar = false
     @ViewBuilder var root: Root
 
     var body: some View {
         NavigationStack {
             root
-                .toolbar(showsBar ? .automatic : .hidden, for: .navigationBar)
                 .navigationDestination(for: DiscoverPage.self) { page in
                     DiscoverDestination(page: page) { dismiss() }
                 }
@@ -100,46 +98,42 @@ private struct DiscoverDestination: View {
 }
 
 extension View {
-    /// On a page pushed in a title's sheet (`close` set): the system's bar, see-through, with the
-    /// title's shortcuts and the sheet's close. On the root, nothing: it has its own.
-    func pushedInTitleSheet(_ close: (() -> Void)?, shortcuts: [TitleShortcut] = []) -> some View {
-        modifier(PushedInTitleSheet(close: close, shortcuts: shortcuts))
+    /// On a page of a title's sheet: the system's bar, see-through, with the title's shortcuts and the
+    /// sheet's close.
+    func titleSheetBar(shortcuts: [TitleShortcut] = [], close: @escaping () -> Void) -> some View {
+        modifier(TitleSheetBar(shortcuts: shortcuts, close: close))
     }
 }
 
-private struct PushedInTitleSheet: ViewModifier {
-    let close: (() -> Void)?
+private struct TitleSheetBar: ViewModifier {
     let shortcuts: [TitleShortcut]
+    let close: () -> Void
 
     func body(content: Content) -> some View {
-        if let close {
-            content
-                .navigationBarTitleDisplayMode(.inline)
-                // No hidden bar background here: it would take the scroll edge blur with it, and
-                // the page would scroll sharp under the back and close buttons.
-                .toolbar {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        ForEach(shortcuts) { shortcut in
-                            Button(action: shortcut.open) {
-                                if shortcut.opening {
-                                    ProgressView().controlSize(.small)
-                                } else {
-                                    Image(systemName: shortcut.systemImage)
-                                }
+        content
+            .navigationBarTitleDisplayMode(.inline)
+            // No hidden bar background here: it would take the scroll edge blur with it, and
+            // the page would scroll sharp under the back and close buttons.
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    ForEach(shortcuts) { shortcut in
+                        Button(action: shortcut.open) {
+                            if shortcut.opening {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: shortcut.systemImage)
                             }
-                            .accessibilityLabel(shortcut.label)
-                            .disabled(shortcut.opening)
-                            .accessibilityIdentifier(shortcut.id)
                         }
-                    }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(role: .close) { close() }
+                        .accessibilityLabel(shortcut.label)
+                        .disabled(shortcut.opening)
+                        .accessibilityIdentifier(shortcut.id)
                     }
                 }
-        } else {
-            content
-        }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(role: .close) { close() }
+                }
+            }
     }
 }
 
