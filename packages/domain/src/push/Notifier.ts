@@ -1,5 +1,5 @@
 import { type DeviceId, type Flow, type HomeOffline, inLanguageDeep, say, sayCount } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option } from "effect"
+import { Clock, Context, Effect, Layer, Option, Semaphore } from "effect"
 import type { Push } from "../flows/Engine.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { ownerOf, ownId, runningFlow } from "../flows/Owned.ts"
@@ -75,6 +75,12 @@ const reachOf = (outcomes: ReadonlyArray<Outcome>): Reach => ({
 
 /** `state/held-ends`: the ends Apple refused, still to send, an array of `HeldPush`. */
 export const heldEndsKey = "state/held-ends"
+
+/**
+ * How long a channel stays open after an end that went late, as long as APNs keeps a push
+ * (`apns-expiration`): an iPhone offline meanwhile still gets it.
+ */
+const lateEndMs = 60 * 60_000
 
 /** How a push is sent: to which iPhones, and whether a quiet iPhone is left alone. */
 interface Sending {
@@ -158,6 +164,11 @@ export class Notifier extends Context.Service<Notifier, {
       const loggedStep = new Map<string, number>()
       /** The pushes Apple asked to send later, by iPhone and activity. */
       const heldPushes = new HeldPushes()
+      /**
+       * One send at a time, the heartbeat's retries included: the answer to a held push sent again
+       * must not come after a newer one took its place.
+       */
+      const lock = yield* Semaphore.make(1)
       /** The held ends as Quai Home's document has them, as JSON; null until it was read. */
       let storedEnds: string | null = null
 
@@ -273,7 +284,7 @@ export class Notifier extends Context.Service<Notifier, {
                 yield* devices.closeChannel(
                   heldPush.target.deviceId,
                   heldPush.push.activity.key,
-                  heldPush.delivery.dismissAt
+                  Math.max(heldPush.delivery.dismissAt, now + lateEndMs)
                 )
               }
             }),
@@ -281,7 +292,8 @@ export class Notifier extends Context.Service<Notifier, {
         )
       }).pipe(
         Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`held pushes not sent: ${error.message}`)),
-        Effect.andThen(storeEnds)
+        Effect.andThen(storeEnds),
+        Semaphore.withPermits(lock, 1)
       )
 
       /** The ready notification, for an iPhone with no Live Activity of the download to say it's ready. */
@@ -370,7 +382,8 @@ export class Notifier extends Context.Service<Notifier, {
         }).pipe(
           // No home, no iPhone to push to: the activities live there too.
           Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`push skipped: ${error.message}`)),
-          Effect.andThen(storeEnds)
+          Effect.andThen(storeEnds),
+          Semaphore.withPermits(lock, 1)
         )
 
       return {

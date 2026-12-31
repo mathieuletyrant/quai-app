@@ -79,7 +79,9 @@ export class HeldPushes {
     const slowedSince = this.slowedSince.get(key)
     const dueAt = heldPush?.dueAt ?? (slowedSince === undefined ? now : slowedSince + Timing.slowedProgressMs)
     if (dueAt <= now || (refusals === 0 && !isProgress)) return false
-    this.heldPushes.set(key, { ...next, refusals, dueAt })
+    // An update that takes an end's place (the title grabbed again) has its own tries: it only waits as long.
+    const isNewRun = heldPush?.delivery._tag === "End" && next.delivery._tag === "Update"
+    this.heldPushes.set(key, { ...next, refusals: isNewRun ? 1 : refusals, dueAt })
     return true
   }
 
@@ -106,7 +108,9 @@ export class HeldPushes {
       this.heldPushes.delete(key)
       return false
     }
-    const refusals = (this.heldPushes.get(key)?.refusals ?? 0) + 1
+    const heldPush = this.heldPushes.get(key)
+    const isNewRun = heldPush?.delivery._tag === "End" && !isEnd
+    const refusals = (isNewRun ? 0 : heldPush?.refusals ?? 0) + 1
     const isGivenUp = isEnd
       ? now - (push.activity.endedAt ?? now) >= ChannelTiming.lifetimeMs
       : refusals >= Timing.updateAttempts

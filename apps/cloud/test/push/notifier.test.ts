@@ -15,7 +15,7 @@ import { Effect, Fiber, Layer, Option, Redacted } from "effect"
 import { TestClock } from "effect/testing"
 import { createPublicKey, generateKeyPairSync, verify } from "node:crypto"
 import { makeApns } from "../../src/push/ApnsClient.ts"
-import { cloud, makeFakeHome } from "../fakeHome.ts"
+import { cloud, makeFakeHome, settle } from "../fakeHome.ts"
 import { download, ev } from "../flows/helpers.ts"
 import { type ApnsHit, fakeApns } from "./fakeApns.ts"
 
@@ -732,6 +732,117 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
     )
   })
 
+  it.effect("an end Apple took after its linger keeps its channel for an hour: an offline iPhone still gets it", () => {
+    let busy = true
+    return onBusyHome(
+      busyApns([], () => busy),
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        const channels = yield* Channels
+        const devices = yield* Devices
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        busy = false
+        yield* TestClock.adjust("20 minutes")
+        yield* notifier.retryHeld
+        yield* TestClock.adjust("59 minutes")
+        yield* channels.sweep
+        expect(yield* devices.channels).toHaveLength(1)
+        yield* TestClock.adjust("1 minute")
+        yield* channels.sweep
+        expect(yield* devices.channels).toEqual([])
+      })
+    )
+  })
+
+  for (const isUpdateRefused of [false, true]) {
+    it.effect(`an end that comes while a held update is sent again, ${isUpdateRefused ? "refused" : "taken"} late, still goes`, () => {
+      const sent: Array<string> = []
+      let slowAnswer = false
+      let busy = true
+      const apns: Apns["Service"] = {
+        ...busyApns(sent, () => busy),
+        broadcast: (request) => {
+          const answer = busyApns(sent, () => busy).broadcast(request)
+          if (!slowAnswer) return answer
+          slowAnswer = false
+          return Effect.andThen(
+            Effect.sleep("5 seconds"),
+            isUpdateRefused
+              ? Effect.fail(new ApnsError({ status: 429, reason: "TooManyRequests", tokenGone: false }))
+              : Effect.void
+          )
+        }
+      }
+      return onBusyHome(
+        apns,
+        Effect.gen(function*() {
+          const engine = yield* Activities
+          const notifier = yield* Notifier
+          yield* notifier.send(yield* engine.handle(ev.added()))
+          yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
+          yield* TestClock.adjust("30 seconds")
+          slowAnswer = true
+          const retry = yield* Effect.forkChild(notifier.retryHeld)
+          yield* settle
+          const end = yield* Effect.forkChild(Effect.flatMap(engine.handle(ev.available()), notifier.send))
+          yield* settle
+          yield* TestClock.adjust("5 seconds")
+          yield* Fiber.join(retry)
+          yield* Fiber.join(end)
+          busy = false
+          yield* TestClock.adjust("5 minutes")
+          yield* notifier.retryHeld
+          expect(sent.at(-1)).toBe("end:3")
+          yield* TestClock.adjust("1 hour")
+          yield* notifier.retryHeld
+          expect(sent.filter((push) => push === "end:3")).toHaveLength(isUpdateRefused ? 1 : 2)
+        })
+      )
+    })
+  }
+
+  it.effect("a title grabbed again over an end refused many times has its own six tries", () => {
+    const sent: Array<string> = []
+    return onBusyHome(
+      busyApns(sent, () => true),
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        for (const wait of [...waits, "5 minutes"] as const) {
+          yield* TestClock.adjust(wait)
+          yield* notifier.retryHeld
+        }
+        sent.length = 0
+        yield* notifier.send(yield* engine.handle(ev.grabbed("again")))
+        for (let tries = 0; tries < 8; tries++) {
+          yield* TestClock.adjust("5 minutes")
+          yield* notifier.retryHeld
+        }
+        expect(sent).toEqual(Array.from({ length: 5 }, () => "update:1"))
+      })
+    )
+  })
+
+  it.effect("held ends that can't be read back are left out, and the pushes go on", () => {
+    const sent: Array<string> = []
+    return onBusyHome(
+      busyApns(sent, () => false),
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        yield* (yield* HomeDocuments).put(heldEndsKey, [null, 3, { delivery: { _tag: "End" } }])
+        yield* notifier.retryHeld
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        expect(sent).toEqual(["end:3"])
+      })
+    )
+  })
+
   it.effect("an end Apple refused still goes after Quai Home restarted, once", () => {
     const sent: Array<string> = []
     let busy = true
@@ -860,7 +971,7 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
     )
   })
 
-  it.effect("a held end keeps its channel, even on a flow with no linger: it closes once Apple took the end", () => {
+  it.effect("a held end keeps its channel, even on a flow with no linger: it closes an hour after Apple took the end", () => {
     const sent: Array<string> = []
     let busy = false
     return onBusyHome(
@@ -880,6 +991,7 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
         yield* TestClock.adjust("30 seconds")
         yield* notifier.retryHeld
         expect(sent).toEqual(["end:0", "end:0"])
+        yield* TestClock.adjust("1 hour")
         yield* channels.sweep
         expect(yield* devices.channels).toEqual([])
       })
