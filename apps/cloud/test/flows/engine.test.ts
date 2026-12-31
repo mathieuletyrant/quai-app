@@ -40,6 +40,8 @@ describe("download flow", () => {
       yield* engine.handle(ev.grabbed())
       // Within the progress throttle: a step doesn't wait.
       yield* TestClock.adjust("5 seconds")
+      expect(tags(yield* engine.handle(ev.progress(0.98)))).toEqual(["Update:1"])
+      yield* TestClock.adjust("5 seconds")
       expect(tags(yield* engine.handle(ev.progress(0.99)))).toEqual([])
       const downloaded = yield* engine.handle(ev.progress(1))
       expect(tags(downloaded)).toEqual(["Update:2"])
@@ -113,23 +115,45 @@ describe("download flow", () => {
       )
     }))
 
-  it.effect("one push of progress every 30 s at most, the last one flushed on tick", () =>
+  it.effect("a download's first progress goes within 5 s, then one every 2 min at most, the last one flushed on tick", () =>
     run(Effect.gen(function*() {
       const engine = yield* Activities
       yield* engine.handle(ev.grabbed())
       const sent: Array<Push> = []
-      for (let tick = 1; tick <= 13; tick++) {
+      for (let tick = 1; tick <= 50; tick++) {
         yield* TestClock.adjust("5 seconds")
         sent.push(...(yield* engine.handle(ev.progress(tick / 100))))
       }
-      // The grab went at 0 s: then 30 s, 60 s.
-      expect(sent.map((push) => push.activity.values.progress)).toEqual([0.06, 0.12])
-      yield* TestClock.adjust("20 seconds")
+      // The grab went at 0 s: then 5 s, 125 s, 245 s.
+      expect(sent.map((push) => push.activity.values.progress)).toEqual([0.01, 0.25, 0.49])
+      yield* TestClock.adjust("110 seconds")
       expect(yield* engine.tick()).toEqual([])
       yield* TestClock.adjust("5 seconds")
       const flushed = yield* engine.tick()
-      expect(flushed.map((push) => push.activity.values.progress)).toEqual([0.13])
+      expect(flushed.map((push) => push.activity.values.progress)).toEqual([0.5])
       expect(yield* engine.tick()).toEqual([])
+    })))
+
+  it.effect("says of each progress whether it reached another ten of percent; a step or a tone changed isn't one", () =>
+    run(Effect.gen(function*() {
+      const engine = yield* Activities
+      const progressOf = (pushes: ReadonlyArray<Push>) => pushes.map((push) => push.progress)
+      expect(progressOf(yield* engine.handle(ev.grabbed()))).toEqual([undefined])
+      const said: Array<Push["progress"]> = []
+      for (const progress of [0, 0.09, 0.1, 0.19, 0.35, 0.36]) {
+        yield* TestClock.adjust("2 minutes")
+        said.push(...progressOf(yield* engine.handle(ev.progress(progress))))
+      }
+      expect(said).toEqual(["ten", "between", "ten", "between", "ten", "between"])
+      yield* TestClock.adjust("2 hours")
+      const stalled = yield* engine.tick()
+      expect(stalled.map((push) => [push.activity.tone, push.progress])).toEqual([["stalled", undefined]])
+      // Moving again, then another download: its own first reading is a ten.
+      expect(progressOf(yield* engine.handle(ev.progress(0.37)))).toEqual([undefined])
+      yield* engine.handle(ev.grabbed("other"))
+      yield* TestClock.adjust("5 seconds")
+      expect(progressOf(yield* engine.handle(ev.progress(0.02, "other")))).toEqual(["ten"])
+      expect(progressOf(yield* engine.handle(ev.progress(1, "other")))).toEqual([undefined])
     })))
 
   it.effect("an ETA that turns unknown clears the last one", () =>
@@ -138,7 +162,7 @@ describe("download flow", () => {
       yield* engine.handle(ev.grabbed())
       yield* TestClock.adjust("30 seconds")
       expect((yield* engine.handle(ev.progress(0.3)))[0]!.activity.values.remainingSeconds).toBe(60)
-      yield* TestClock.adjust("30 seconds")
+      yield* TestClock.adjust("2 minutes")
       const paused = yield* engine.handle({
         type: "download.progress",
         downloadId: "abc",
@@ -374,7 +398,7 @@ describe("playback flow", () => {
       [playback]
     ))
 
-  it.effect("a seek goes 5 s after the last push: only a download's progress waits 30 s", () =>
+  it.effect("a seek goes 5 s after the last push: only a download's progress waits 2 min", () =>
     run(
       Effect.gen(function*() {
         const engine = yield* Activities

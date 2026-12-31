@@ -5,12 +5,13 @@ import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { testScript } from "@quai/domain/flows/TestScript.ts"
 import { Devices, type OpenedChannel } from "@quai/domain/home/Devices.ts"
+import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns, ApnsError } from "@quai/domain/push/Apns.ts"
 import { Channels, isDue } from "@quai/domain/push/Channels.ts"
-import { activityNote, Notifier, type Reach, refusedPushText } from "@quai/domain/push/Notifier.ts"
-import { Effect, Fiber, Layer, Redacted } from "effect"
+import { activityNote, heldEndsKey, Notifier, type Reach, refusedPushText } from "@quai/domain/push/Notifier.ts"
+import { Effect, Fiber, Layer, Option, Redacted } from "effect"
 import { TestClock } from "effect/testing"
 import { createPublicKey, generateKeyPairSync, verify } from "node:crypto"
 import { makeApns } from "../../src/push/ApnsClient.ts"
@@ -670,25 +671,171 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
     )
   })
 
-  it.effect("waits twice as long after each refusal, and drops the push after the sixth", () => {
+  const waits = ["30 seconds", "1 minute", "2 minutes", "4 minutes", "5 minutes"] as const
+
+  it.effect("waits twice as long after each refusal, and drops an update after the sixth", () => {
     const sent: Array<string> = []
     return onBusyHome(
-      busyApns(sent, () => sent.length > 1),
+      busyApns(sent, () => true),
       Effect.gen(function*() {
         const engine = yield* Activities
         const notifier = yield* Notifier
         yield* notifier.send(yield* engine.handle(ev.added()))
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
-        yield* notifier.send(yield* engine.handle(ev.available()))
-        expect(sent).toEqual(["update:1", "end:3"])
-        for (const wait of ["30 seconds", "1 minute", "2 minutes", "4 minutes", "5 minutes"] as const) {
+        for (const wait of waits) {
           yield* TestClock.adjust(wait)
           yield* notifier.retryHeld
         }
-        expect(sent).toHaveLength(7)
+        expect(sent).toHaveLength(6)
         yield* TestClock.adjust("1 hour")
         yield* notifier.retryHeld
-        expect(sent).toHaveLength(7)
+        expect(sent).toHaveLength(6)
+      })
+    )
+  })
+
+  it.effect("an end is tried until Apple takes it, however often refused, and the journal says the refusal once", () => {
+    const sent: Array<string> = []
+    let refusal: ApnsError | null = new ApnsError({ status: 429, reason: "TooManyRequests", tokenGone: false })
+    const apns: Apns["Service"] = {
+      ...busyApns(sent, () => false),
+      broadcast: () =>
+        Effect.suspend(() => {
+          sent.push("end")
+          return refusal === null ? Effect.void : Effect.fail(refusal)
+        })
+    }
+    return onBusyHome(
+      apns,
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        for (const wait of [...waits, "5 minutes", "5 minutes"] as const) {
+          yield* TestClock.adjust(wait)
+          yield* notifier.retryHeld
+        }
+        expect(sent).toHaveLength(8)
+        // Apple out of reach meanwhile: still kept.
+        refusal = ApnsError.unsent("no answer")
+        yield* TestClock.adjust("5 minutes")
+        yield* notifier.retryHeld
+        expect((yield* journalTexts).filter((text) => text.includes("refused"))).toHaveLength(1)
+        refusal = null
+        yield* TestClock.adjust("5 minutes")
+        yield* notifier.retryHeld
+        yield* TestClock.adjust("1 hour")
+        yield* notifier.retryHeld
+        expect(sent).toHaveLength(10)
+      })
+    )
+  })
+
+  it.effect("an end Apple refused still goes after Quai Home restarted, once", () => {
+    const sent: Array<string> = []
+    let busy = true
+    const apns = busyApns(sent, () => busy)
+    return onBusyHome(
+      apns,
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const documents = yield* HomeDocuments
+        yield* (yield* Notifier).send(yield* engine.handle(ev.added()))
+        yield* (yield* Notifier).send(yield* engine.handle(ev.available()))
+        expect(sent).toEqual(["end:3"])
+
+        busy = false
+        const restarted = Effect.flatMap(Notifier, (notifier) =>
+          Effect.gen(function*() {
+            yield* notifier.retryHeld
+            expect(sent).toEqual(["end:3"])
+            yield* TestClock.adjust("30 seconds")
+            yield* notifier.retryHeld
+            yield* TestClock.adjust("10 minutes")
+            yield* notifier.retryHeld
+          })).pipe(Effect.provide(Layer.fresh(Notifier.layer).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
+        yield* restarted
+        expect(sent).toEqual(["end:3", "end:3"])
+        expect(yield* documents.get(heldEndsKey)).toEqual(Option.some([]))
+      })
+    )
+  })
+
+  it.effect("once refused, a Live Activity's progress goes every 5 min at most; its steps still go at once", () => {
+    const sent: Array<string> = []
+    let busy = false
+    return onBusyHome(
+      busyApns(sent, () => busy),
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        const progress = (value: number) => Effect.flatMap(engine.handle(ev.progress(value, "h")), notifier.send)
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
+        busy = true
+        yield* TestClock.adjust("5 seconds")
+        yield* progress(0.01)
+        busy = false
+        yield* TestClock.adjust("30 seconds")
+        yield* notifier.retryHeld
+        expect(sent).toHaveLength(3)
+        // Accepted again: the next ones wait for 5 min since, the newest going then.
+        yield* TestClock.adjust("2 minutes")
+        yield* progress(0.05)
+        yield* TestClock.adjust("2 minutes")
+        yield* progress(0.09)
+        yield* notifier.retryHeld
+        expect(sent).toHaveLength(3)
+        yield* TestClock.adjust("1 minute")
+        yield* notifier.retryHeld
+        expect(sent).toHaveLength(4)
+        yield* TestClock.adjust("2 minutes")
+        yield* progress(0.2)
+        expect(sent).toHaveLength(4)
+        yield* progress(1)
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        expect(sent.slice(4)).toEqual(["update:2", "end:3"])
+      })
+    )
+  })
+
+  it.effect("a progress is low priority between two tens of percent, unless it takes the place of what isn't", () => {
+    const priorities: Array<number> = []
+    let busy = false
+    const apns: Apns["Service"] = {
+      ...busyApns([], () => false),
+      broadcast: (request) =>
+        Effect.suspend(() => {
+          priorities.push(request.priority)
+          return busy
+            ? Effect.fail(new ApnsError({ status: 429, reason: "TooManyRequests", tokenGone: false }))
+            : Effect.void
+        })
+    }
+    return onBusyHome(
+      apns,
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        const progress = (value: number) =>
+          Effect.andThen(
+            TestClock.adjust("2 minutes"),
+            Effect.flatMap(engine.handle(ev.progress(value, "h")), notifier.send)
+          )
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
+        yield* progress(0.01)
+        yield* progress(0.05)
+        yield* progress(0.12)
+        yield* progress(0.15)
+        expect(priorities).toEqual([10, 10, 5, 10, 5])
+        // The ten Apple refused is told by the reading after it.
+        busy = true
+        yield* progress(0.2)
+        busy = false
+        yield* progress(0.22)
+        expect(priorities.slice(5)).toEqual([10, 10])
       })
     )
   })
@@ -739,7 +886,7 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
     )
   })
 
-  it.effect("an end dropped after the sixth refusal closes its channel", () => {
+  it.effect("an end Apple still refuses after 12 hours, longer than any Live Activity, is given up and its channel closed", () => {
     const sent: Array<string> = []
     return onBusyHome(
       busyApns(sent, () => true),
@@ -749,10 +896,11 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
         const devices = yield* Devices
         yield* notifier.send(yield* engine.handle(ev.added()))
         yield* notifier.send(yield* engine.handle(ev.available()))
-        for (const wait of ["30 seconds", "1 minute", "2 minutes", "4 minutes", "5 minutes"] as const) {
-          yield* TestClock.adjust(wait)
-          yield* notifier.retryHeld
-        }
+        yield* TestClock.adjust("11 hours")
+        yield* notifier.retryHeld
+        expect((yield* devices.channels).map((channel) => channel.closesAt)).toEqual([null])
+        yield* TestClock.adjust("1 hour")
+        yield* notifier.retryHeld
         expect((yield* devices.channels).map((channel) => channel.closesAt !== null)).toEqual([true])
       })
     )

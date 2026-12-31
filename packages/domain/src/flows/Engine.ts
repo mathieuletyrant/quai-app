@@ -22,10 +22,11 @@ export const Timing = {
   /** At most one data update per activity every 5 s (the heartbeat flushes what it held back). */
   throttleMs: 5_000,
   /**
-   * A download's progress, at most every 30 s: Apple refuses a Live Activity's pushes for a while
-   * (TooManyRequests) once it got about ten in a minute, its end included.
+   * A download's progress, at most every 2 min: Apple refuses a Live Activity's pushes for a while
+   * (TooManyRequests), its end included, once it got more than about one a minute for long (seen
+   * 2026-12-30: at one every 30 s, two in three were refused for hours).
    */
-  progressThrottleMs: 30_000
+  progressThrottleMs: 2 * 60_000
 } as const
 
 export type Tone = "active" | "stalled" | "done"
@@ -55,6 +56,8 @@ export interface Activity {
   readonly pushedAt: number | null
   /** Fingerprint of the last pushed state, to skip pushes that change nothing. */
   readonly pushedFingerprint: string | null
+  /** The last pushed progress of this step's download. Absent: none pushed yet. */
+  readonly pushedProgress?: number | undefined
 }
 
 /** A playback as its activity keeps it, beyond its live values. */
@@ -101,6 +104,11 @@ export interface Push {
   readonly activity: Activity
   /** An end that leaves the screen at once, not after the flow's linger: a title deleted, an activity removed. */
   readonly deleted?: true
+  /**
+   * An update that only tells a download's progress: at another ten of percent than the last one
+   * pushed (its first reading included), or between two.
+   */
+  readonly progress?: "ten" | "between"
 }
 
 export interface Result {
@@ -168,13 +176,15 @@ export const movedOn = (progressBefore: number | undefined, progressAfter: numbe
 const withPushRecorded = (activity: Activity, now: number): Activity => ({
   ...activity,
   pushedAt: now,
-  pushedFingerprint: fingerprint(activity)
+  pushedFingerprint: fingerprint(activity),
+  pushedProgress: activity.values.progress
 })
 
 /** What one event or tick does to one activity: its new state, and the push it makes, if any. */
 interface Change {
   readonly activity: Activity
   readonly push: Push["_tag"] | null
+  readonly progress?: Push["progress"]
 }
 
 /** What one event or tick does to all the activities: them as it leaves them, and the pushes it makes, in order. */
@@ -194,7 +204,12 @@ class ActivityChanges {
   record(change: Change | null): void {
     if (change === null) return
     this.activities.set(change.activity.key, change.activity)
-    if (change.push !== null) this.pushes.push({ _tag: change.push, activity: change.activity })
+    if (change.push === null) return
+    this.pushes.push({
+      _tag: change.push,
+      activity: change.activity,
+      ...(change.progress === undefined ? {} : { progress: change.progress })
+    })
   }
 
   /** The activity goes, and what's on screen with it: an end, unless it had its own. */
@@ -212,10 +227,26 @@ const minutes = (count: number) => count * 60_000
 
 const showsProgress = (step: FlowStep) => step.show.progress === true
 
-/** Pushed less than the throttle's time ago (longer on a step that shows progress): a data update waits for the heartbeat. */
+/**
+ * Pushed less than the throttle's time ago: a data update waits for the heartbeat. Longer on a step
+ * that shows progress, once its first reading is on screen.
+ */
 const isThrottled = (activity: Activity, step: FlowStep, now: number) =>
   activity.pushedAt !== null &&
-  now - activity.pushedAt < (showsProgress(step) ? Timing.progressThrottleMs : Timing.throttleMs)
+  now - activity.pushedAt <
+    (showsProgress(step) && activity.pushedProgress !== undefined ? Timing.progressThrottleMs : Timing.throttleMs)
+
+/** An update of an activity's values within its step, neither its step nor its tone changed. */
+const valuesUpdate = (activity: Activity, step: FlowStep, now: number): Change => {
+  const tenOf = (progress: number | undefined) => Math.floor(percent(progress) / 10)
+  return {
+    activity: withPushRecorded(activity, now),
+    push: "Update",
+    ...(showsProgress(step) && activity.values.progress !== undefined
+      ? { progress: tenOf(activity.values.progress) > tenOf(activity.pushedProgress) ? "ten" : "between" }
+      : {})
+  }
+}
 
 /**
  * Applies one event to every flow it concerns. Pure: the same state, flows, event and time always
@@ -301,11 +332,13 @@ const movedToStep = (flow: Flow, index: number, activity: Activity, now: number)
 const dataChange = (activity: Activity, step: FlowStep, event: FlowEvent, now: number): Change => {
   if (event.type === "download.removed") return downloadRemoved(activity, event, now)
   const nextActivity = withData(activity, event, now)
-  const sendsUpdate = fingerprint(nextActivity) !== activity.pushedFingerprint &&
-    (!isThrottled(activity, step, now) || isUrgentChange(activity, nextActivity, event))
-  return sendsUpdate
-    ? { activity: withPushRecorded(nextActivity, now), push: "Update" }
-    : { activity: nextActivity, push: null }
+  if (fingerprint(nextActivity) === activity.pushedFingerprint) return { activity: nextActivity, push: null }
+  if (isUrgentChange(activity, nextActivity, event)) {
+    return { activity: withPushRecorded(nextActivity, now), push: "Update" }
+  }
+  return isThrottled(activity, step, now)
+    ? { activity: nextActivity, push: null }
+    : valuesUpdate(nextActivity, step, now)
 }
 
 /**
@@ -537,11 +570,11 @@ const tickChange = (flow: Flow, step: FlowStep, activity: Activity, now: number)
   if (hasExpired(flow, activity, now)) {
     return { activity: withPushRecorded({ ...activity, endedAt: now }, now), push: "End" }
   }
-  const stalledNow = hasStalled(flow, step, activity, now)
-  const nextActivity: Activity = stalledNow ? { ...activity, tone: "stalled" } : activity
   // Turning grey goes at once; what the throttle held back goes once its time is over.
-  if ((!isThrottled(activity, step, now) || stalledNow) && fingerprint(nextActivity) !== activity.pushedFingerprint) {
-    return { activity: withPushRecorded(nextActivity, now), push: "Update" }
+  if (hasStalled(flow, step, activity, now)) {
+    return { activity: withPushRecorded({ ...activity, tone: "stalled" }, now), push: "Update" }
   }
-  return stalledNow ? { activity: nextActivity, push: null } : null
+  return isThrottled(activity, step, now) || fingerprint(activity) === activity.pushedFingerprint
+    ? null
+    : valuesUpdate(activity, step, now)
 }
