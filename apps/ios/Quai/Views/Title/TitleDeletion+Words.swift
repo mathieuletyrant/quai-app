@@ -5,6 +5,8 @@ typealias TitleDeleted = Components.Schemas.TitleDeleted
 
 /// What Delete's confirmation says of a deletion, apart from its views: a movie's, a whole series' or one season's.
 extension TitleDeletion {
+    static let keepInSeerrStorageKey = "keepInSeerr"
+
     /// What will become of it, place by place: nothing is done yet. `keeping`: for its next seasons.
     func fates(keeping: Bool, staysInSeerr: Bool = false) -> [Fate] {
         if let season { return seasonFates(season) }

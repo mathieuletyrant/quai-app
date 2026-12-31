@@ -671,11 +671,18 @@ describe("POST /api/library/:id/delete", () => {
       expect(kept.writes()).toEqual([deleteSeries])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("without files, it leaves Seerr even when asked to stay: Seerr would never mark it as deleted", () =>
+  it.effect("without files, refused to stay in Seerr, which would never mark it as deleted: nothing goes", () =>
     Effect.gen(function*() {
       const { removeKeptInSeerr, writes } = yield* phoneOn({ "radarr GET /api/v3/moviefile": { json: [] } })
-      expect((yield* removeKeptInSeerr("movie:12")).notFollowed).toEqual([])
-      expect(writes()).toEqual([deleteMovie, "seerr DELETE /api/v1/media/77"])
+      const refused = yield* Effect.flip(removeKeptInSeerr("movie:12"))
+      expect(refused).toMatchObject({
+        _tag: "CantDelete",
+        message: "It has no file any more: kept in Seerr, it would stay requested"
+      })
+      expect(inLanguage(refused.message, "fr")).toBe(
+        "Ce titre n'a plus de fichier\u00a0: gardé dans Seerr, il y resterait demandé"
+      )
+      expect(writes()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("kept in Seerr, in a home without one: nothing to say", () =>

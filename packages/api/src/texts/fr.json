@@ -298,6 +298,7 @@
   "deleteTitle.seasonNotOver": "{season}\u00a0: tout n'est pas encore diffusé, Sonarr cesserait de télécharger ses épisodes à venir",
   "deleteTitle.seasonNoFile": "{season}\u00a0: aucun fichier sur le disque",
   "deleteTitle.movieNoSeasons": "Un film n'a pas de saisons",
+  "deleteTitle.noFileToKeepInSeerr": "Ce titre n'a plus de fichier : gardé dans Seerr, il y resterait demandé",
   "deleteTitle.seriesOver": "Elle est terminée\u00a0: aucune saison ne viendra",
   "deleteTitle.seasonSeriesStays": "La série d'une saison reste dans Sonarr telle qu'elle est",
   "deleteTitle.torrentFilesStay": "Son client de téléchargement ne peut pas supprimer les fichiers d'un torrent",

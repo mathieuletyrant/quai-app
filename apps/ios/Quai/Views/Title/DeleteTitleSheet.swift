@@ -24,7 +24,7 @@ struct DeleteTitleSheet: View {
     @State private var deletion: TitleDeletion?
     @State private var keeping = false
     /// Kept from one deletion to the next: a home that wants Seerr's history wants it for every title.
-    @AppStorage("keepInSeerr") private var keepInSeerr = false
+    @AppStorage(TitleDeletion.keepInSeerrStorageKey) private var keepInSeerr = false
     @State private var asking = Asking()
     /// Why what it would take couldn't be read.
     @State private var failure: String?
@@ -73,8 +73,8 @@ struct DeleteTitleSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .task(id: target.id) { await load() }
-        // Which Quai Home it is, for Keep in Seerr.
         .task { if connection.health == nil { await connection.loadHealth() } }
+        .onChange(of: offersToKeepInSeerr) { _, offered in if offered { detent = .large } }
     }
 
     private var header: some View {
@@ -166,7 +166,7 @@ struct DeleteTitleSheet: View {
         do {
             let found = try await connection.titleDeletion(target.id)
             deletion = found
-            if found.hasMoreToRead || found.canStayInSeerr { detent = .large }
+            if found.hasMoreToRead { detent = .large }
         } catch where error.isCancellation {
             return
         } catch ConnectionError.server(404) {
