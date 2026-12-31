@@ -77,6 +77,33 @@ struct ScreenTests {
         #expect(!Self.items(item.trailingItemGroups, item.rightBarButtonItems).isEmpty, "\(Self.classes(in: stack.navigationBar))")
     }
 
+    /// A page pushed in a title's sheet slides in at its place. Pushed over a root without a bar, it slid in too
+    /// high: iOS gives the bar the sheet's top margin only once the page is in, and the whole page then dropped.
+    @Test func aPagePushedInATitlesSheetDoesntDropOnceItIsIn() async throws {
+        let pages = Pages()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: TitleSheetAndPushed(pages: pages))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var sheet: UINavigationController?
+        for _ in 0..<30 where sheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            sheet = window.rootViewController?.presentedViewController.flatMap { Self.find(in: $0) }
+        }
+        let stack = try #require(sheet, "no sheet")
+        try await Task.sleep(for: .seconds(1))
+        pages.path.append(1)
+        var tops: [CGFloat] = []
+        for _ in 0..<75 {
+            try await Task.sleep(for: .milliseconds(20))
+            guard stack.viewControllers.count == 2 else { continue }
+            tops.append(stack.navigationBar.convert(CGPoint.zero, to: stack.view).y)
+        }
+        let settled = try #require(tops.last, "nothing pushed")
+        #expect(tops.allSatisfy { abs($0 - settled) < 1 }, "the bar's top while the page slid in: \(tops)")
+    }
+
     /// Free up space closes on a swipe down from anywhere: no pull to refresh to take the swipe,
     /// its refresh button in the bar instead.
     @Test func freeUpSpaceRefreshesFromItsBarNotOnAPull() async throws {
@@ -140,6 +167,23 @@ private struct SheetOverRoot: View {
     var body: some View {
         Color.clear.sheet(isPresented: $shows) {
             NavigationStack { Screen(isSheetRoot: true) { Text("Sheet") } content: { EmptyView() } }
+        }
+    }
+}
+
+/// A title's sheet, shown over a page, and the page pushed in it.
+private struct TitleSheetAndPushed: View {
+    @Bindable var pages: Pages
+    @State private var shows = true
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $shows) {
+            TitleSheet {
+                ScrollView { Text("Title") }
+                    .navigationDestination(isPresented: Binding { !pages.path.isEmpty } set: { if !$0 { pages.path = [] } }) {
+                        ScrollView { Text("Pushed") }.navigationBarTitleDisplayMode(.inline)
+                    }
+            }
         }
     }
 }
