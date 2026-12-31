@@ -1,5 +1,5 @@
 import { FixFailed, say } from "@quai/api"
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema } from "effect"
 import type { Planned, PlannedDeletionService } from "../fixes/PlannedDeletion.ts"
 import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds } from "./arr.ts"
@@ -194,9 +194,12 @@ export interface CollectionReading {
   readonly excluded: ReadonlySet<string>
 }
 
-/** Every planned deletion: the media of the collections that delete, but those excluded. Soonest first. */
-export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): ReadonlyArray<Planned> =>
-  readings
+/**
+ * Every planned deletion: the media of the collections that delete, but those excluded. Soonest first;
+ * a media in several of them goes once, with the first to take it.
+ */
+export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): ReadonlyArray<Planned> => {
+  const soonestFirst = readings
     .flatMap(({ collection, excluded, media }) =>
       media.flatMap((entry) => {
         if (isExcluded(entry, excluded)) return []
@@ -205,6 +208,8 @@ export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): Re
       })
     )
     .sort((left, right) => left.deletesAt - right.deletesAt)
+  return Arr.dedupeWith(soonestFirst, (left, right) => left.mediaServerId === right.mediaServerId)
+}
 
 /**
  * Maintainerr answers 201 to an exclusion it didn't make (a media its media server doesn't know:

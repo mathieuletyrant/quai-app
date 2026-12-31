@@ -161,6 +161,26 @@ describe("Maintainerr's planned deletions", () => {
     expect(isExcluded(episode, new Set(["another"]))).toBe(false)
   })
 
+  it("a media in two collections that delete goes once, with the one that takes it first", () => {
+    const later = reading(0, "content-movies.json", "exclusions-none.json")
+    const sooner = {
+      ...later,
+      collection: { ...later.collection, id: 4, title: "Seen movies", deleteAfterDays: 7 },
+      media: later.media.filter((media) => media.mediaData?.title === "Up").map((media) => ({ ...media, id: 9 }))
+    }
+    const planned = plannedDeletions([later, sooner])
+    expect(planned.map(({ deletesAt, id, reason, title }) => [title, id, reason, deletesAt])).toEqual([
+      ["Up", 9, "Seen movies", at("2026-12-29T00:00:00Z")],
+      ["Cars 2", 2, "Unwatched movies", at("2027-01-21T00:00:00Z")]
+    ])
+    // Excluded from the sooner one only, it goes with the other.
+    const excluded = { ...sooner, excluded: new Set(sooner.media.map((media) => media.mediaServerId)) }
+    expect(plannedDeletions([later, excluded]).map(({ reason, title }) => [title, reason])).toEqual([
+      ["Cars 2", "Unwatched movies"],
+      ["Up", "Unwatched movies"]
+    ])
+  })
+
   it("an episode is part of its series; a media the media server lost, or without a date, isn't planned", () => {
     const base = reading(1, "content-seasons.json", "exclusions-none.json")
     const [season] = base.media
