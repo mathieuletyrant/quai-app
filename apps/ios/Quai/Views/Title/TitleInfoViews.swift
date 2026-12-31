@@ -57,8 +57,8 @@ enum DiscoverPage: Hashable {
 }
 
 /// The stack a title's page opens in: a face or a poster opens its page in place, with a back button.
-/// Every page has the system's bar (`titleSheetBar`), the root too: were it hidden there, iOS would give the bar
-/// the sheet's top margin only once a pushed page is in, and that page would drop into place.
+/// Every page has the system's bar (`titleSheetBar`), the root too: were it hidden there, or without an item (iOS
+/// then hides it), the bar would get the sheet's top margin only once a pushed page is in, and that page would drop.
 struct TitleSheet<Root: View>: View {
     // Read outside the stack: the sheet's own dismiss, not a page's pop.
     @Environment(\.dismiss) private var dismiss

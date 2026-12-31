@@ -180,8 +180,9 @@ private struct TitleSheetAndPushed: View {
         Color.clear.sheet(isPresented: $shows) {
             TitleSheet {
                 ScrollView { Text("Title") }
+                    .titleSheetBar {}
                     .navigationDestination(isPresented: Binding { !pages.path.isEmpty } set: { if !$0 { pages.path = [] } }) {
-                        ScrollView { Text("Pushed") }.navigationBarTitleDisplayMode(.inline)
+                        ScrollView { Text("Pushed") }.titleSheetBar {}
                     }
             }
         }
