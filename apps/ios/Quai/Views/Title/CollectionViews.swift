@@ -67,8 +67,8 @@ struct CollectionPicks {
 }
 
 /// On a movie's page, the collection it is part of (GLOSSARY: Collection): how many of its movies the library has,
-/// and their posters, the missing ones faded. Opens the collection. Gone when Seerr can't say its movies, or when it
-/// has this one alone.
+/// and their posters, the missing ones faded. Its name opens the collection, a poster its movie's own page. Gone when
+/// Seerr can't say its movies, or when it has this one alone.
 struct CollectionTile: View {
     @Environment(Connection.self) private var connection
     let collection: CollectionRef
@@ -81,20 +81,23 @@ struct CollectionTile: View {
 
     var body: some View {
         if !hidden {
-            NavigationLink(value: DiscoverPage.collection(collection, read: read)) {
-                Card {
+            Card {
+                NavigationLink(value: page) {
                     heading
-                    posters
+                        // Taller than its line, for a finger.
+                        .contentShape(Rectangle().inset(by: -10))
+                        .accessibilityElement(children: .combine)
                 }
-                .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-                .accessibilityElement(children: .combine)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("collection")
+                posters
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("collection")
             // Each time the page shows: back from the collection, what was just added is there.
             .task(id: collection.id) { await load() }
         }
     }
+
+    private var page: DiscoverPage { .collection(collection, read: read) }
 
     private var heading: some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -117,15 +120,27 @@ struct CollectionTile: View {
         let taken = titles.count + (more > 0 ? 1 : 0)
         return HStack(spacing: 10) {
             ForEach(titles) { title in
-                poster(title)
+                // The open movie's page is this one: its poster opens nothing.
+                if title.tmdbId == open {
+                    poster(title)
+                } else {
+                    NavigationLink(value: DiscoverPage.title(title)) { poster(title) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(title.title)
+                        .accessibilityValue(title.state.badge?.text ?? String(localized: "Not in library"))
+                }
             }
             if more > 0 {
-                place(Palette.raised).overlay {
-                    Text(verbatim: "+\(more)")
-                        .font(QuaiFont.headline)
-                        .foregroundStyle(Palette.secondaryText)
-                        .minimumScaleFactor(0.6)
+                NavigationLink(value: page) {
+                    place(Palette.raised).overlay {
+                        Text(verbatim: "+\(more)")
+                            .font(QuaiFont.headline)
+                            .foregroundStyle(Palette.secondaryText)
+                            .minimumScaleFactor(0.6)
+                    }
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(read?.name ?? collection.name)
             }
             ForEach(taken..<max(taken, MovieCollection.row), id: \.self) { _ in
                 if read == nil { place(Palette.raised).shimmering() } else { place(.clear) }

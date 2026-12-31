@@ -20,6 +20,7 @@ Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the 
   could mean two of its terms: ask the user which word, then add it to `GLOSSARY.md`.
 - The services' keys never reach Quai Cloud, not even through a page it serves. All configuration is `QUAI_*`
   variables and the `/data` volume.
+- How code and screens are written: [`CODING_STANDARDS.md`](CODING_STANDARDS.md), read before writing either.
 - **Reuse before writing**: extend the module that owns the concept (a `Read`, an integration, a `ui/` component,
   `integrations/arr.ts`). One rule in one module, its test next to it. A function the lint finds too complex is cut
   along the decisions it makes, each named in the glossary's words.

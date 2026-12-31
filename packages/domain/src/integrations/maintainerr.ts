@@ -194,9 +194,12 @@ export interface CollectionReading {
   readonly excluded: ReadonlySet<string>
 }
 
-/** Every planned deletion: the media of the collections that delete, but those excluded. Soonest first. */
-export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): ReadonlyArray<Planned> =>
-  readings
+/**
+ * Every planned deletion: the media of the collections that delete, but those excluded. Soonest first;
+ * a media in several of them goes once, with the first to take it.
+ */
+export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): ReadonlyArray<Planned> => {
+  const soonestFirst = readings
     .flatMap(({ collection, excluded, media }) =>
       media.flatMap((entry) => {
         if (isExcluded(entry, excluded)) return []
@@ -205,6 +208,12 @@ export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): Re
       })
     )
     .sort((left, right) => left.deletesAt - right.deletesAt)
+  const planned = new Map<string | undefined, Planned>()
+  for (const entry of soonestFirst) {
+    if (!planned.has(entry.mediaServerId)) planned.set(entry.mediaServerId, entry)
+  }
+  return [...planned.values()]
+}
 
 /**
  * Maintainerr answers 201 to an exclusion it didn't make (a media its media server doesn't know:
@@ -259,5 +268,6 @@ export const maintainerrPlannedDeletions: PlannedDeletionService = {
         return yield* Effect.fail(new FixFailed({ message: say("fixes.maintainerrDidNotExclude") }))
       }
     }),
+  answerRead: collectionsRead,
   versionRead
 }
