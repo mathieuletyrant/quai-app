@@ -1225,7 +1225,7 @@ instead.
 first, then from Seerr with everyone's requests. Always confirmed, the confirmation showing the
 *title's torrents* and asking whether to leave them seeding or delete them too. It can be added
 again. A title with files can be kept in Seerr, with its requests (*Keep in Seerr*, `keepInSeerr`):
-Seerr shows it as deleted once its own check sees its files gone. A series that isn't over can stay
+Seerr shows it as deleted once its own check sees its files gone, and as available until then. A series that isn't over can stay
 in Sonarr for its *next seasons*, and then stays in Seerr too. Not offered while the
 title downloads. Its activities end with it, off the screen at once, whatever step they were on; so
 do they when the movie or the whole series is deleted in Radarr or Sonarr itself (their webhook).

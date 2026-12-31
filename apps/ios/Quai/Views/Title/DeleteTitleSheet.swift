@@ -73,6 +73,8 @@ struct DeleteTitleSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .task(id: target.id) { await load() }
+        // Which Quai Home it is, for Keep in Seerr.
+        .task { if connection.health == nil { await connection.loadHealth() } }
     }
 
     private var header: some View {
@@ -101,24 +103,14 @@ struct DeleteTitleSheet: View {
         .animation(.smooth(duration: 0.25), value: keepInSeerr)
         if deletion.nextSeasons {
             GroupedSection(footer: String(localized: "What aired isn't downloaded again; what airs from now on is.")) {
-                Toggle(isOn: $keeping) {
-                    Text("Keep for next seasons").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                }
-                .tint(.quaiAccent)
-                .padding(.horizontal, 14)
-                .rowHeight(52)
-                .accessibilityIdentifier("keep-for-next-seasons")
+                ToggleRow(title: String(localized: "Keep for next seasons"), isOn: $keeping)
+                    .accessibilityIdentifier("keep-for-next-seasons")
             }
         }
         if offersToKeepInSeerr {
             GroupedSection {
-                Toggle(isOn: $keepInSeerr) {
-                    Text("Keep in Seerr").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                }
-                .tint(.quaiAccent)
-                .padding(.horizontal, 14)
-                .rowHeight(52)
-                .accessibilityIdentifier("keep-in-seerr")
+                ToggleRow(title: String(localized: "Keep in Seerr"), isOn: $keepInSeerr)
+                    .accessibilityIdentifier("keep-in-seerr")
             }
         }
         if !deletion.torrents.isEmpty {
@@ -171,11 +163,10 @@ struct DeleteTitleSheet: View {
     }
 
     private func load() async {
-        if connection.health == nil { await connection.loadHealth() }
         do {
             let found = try await connection.titleDeletion(target.id)
             deletion = found
-            if found.hasMoreToRead || offersToKeepInSeerr { detent = .large }
+            if found.hasMoreToRead || found.canStayInSeerr { detent = .large }
         } catch where error.isCancellation {
             return
         } catch ConnectionError.server(404) {

@@ -397,7 +397,9 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             const torrentsStill = (yield* removeTorrents(workedOutDeletion, hashes)).flat()
             // Kept for its next seasons, or less one season, it stays in Seerr, which sees its files
             // gone at its own check. So does one kept in Seerr, which then shows it as deleted.
-            const seerrStill = choice.keepForNextSeasons || choice.keepInSeerr === true || !wholeTitle
+            // Without files, Seerr would see nothing go, and show it as requested for good: it leaves.
+            const keptInSeerr = choice.keepInSeerr === true && workedOutDeletion.files.length > 0
+            const seerrStill = choice.keepForNextSeasons || keptInSeerr || !wholeTitle
               ? []
               : yield* following(
                 say("deleteTitle.seerrStillHas"),

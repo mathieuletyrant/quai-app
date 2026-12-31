@@ -671,6 +671,13 @@ describe("POST /api/library/:id/delete", () => {
       expect(kept.writes()).toEqual([deleteSeries])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("without files, it leaves Seerr even when asked to stay: Seerr would never mark it as deleted", () =>
+    Effect.gen(function*() {
+      const { removeKeptInSeerr, writes } = yield* phoneOn({ "radarr GET /api/v3/moviefile": { json: [] } })
+      expect((yield* removeKeptInSeerr("movie:12")).notFollowed).toEqual([])
+      expect(writes()).toEqual([deleteMovie, "seerr DELETE /api/v1/media/77"])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("kept in Seerr, in a home without one: nothing to say", () =>
     Effect.gen(function*() {
       const { removeKeptInSeerr, writes } = yield* phoneOn({}, { services: ["radarr", "qbittorrent"] })
