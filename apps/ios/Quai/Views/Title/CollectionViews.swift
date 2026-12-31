@@ -127,7 +127,7 @@ struct CollectionTile: View {
                     NavigationLink(value: DiscoverPage.title(title)) { poster(title) }
                         .buttonStyle(.plain)
                         .accessibilityLabel(title.title)
-                        .accessibilityValue(title.state.badge?.text ?? "")
+                        .accessibilityValue(title.state.badge?.text ?? String(localized: "Not in library"))
                 }
             }
             if more > 0 {
@@ -140,6 +140,7 @@ struct CollectionTile: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(read?.name ?? collection.name)
             }
             ForEach(taken..<max(taken, MovieCollection.row), id: \.self) { _ in
                 if read == nil { place(Palette.raised).shimmering() } else { place(.clear) }
