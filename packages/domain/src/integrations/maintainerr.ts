@@ -1,5 +1,5 @@
 import { FixFailed, say } from "@quai/api"
-import { Array as Arr, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import type { Planned, PlannedDeletionService } from "../fixes/PlannedDeletion.ts"
 import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds } from "./arr.ts"
@@ -208,7 +208,11 @@ export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): Re
       })
     )
     .sort((left, right) => left.deletesAt - right.deletesAt)
-  return Arr.dedupeWith(soonestFirst, (left, right) => left.mediaServerId === right.mediaServerId)
+  const planned = new Map<string | undefined, Planned>()
+  for (const entry of soonestFirst) {
+    if (!planned.has(entry.mediaServerId)) planned.set(entry.mediaServerId, entry)
+  }
+  return [...planned.values()]
 }
 
 /**
