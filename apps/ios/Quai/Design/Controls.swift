@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A full-width capsule button: the accent one for the main action, raised for the others.
+/// A full-width capsule button: the accent one for the main action, a tile's color for the others: they sit on
+/// the page itself, where `raised`, made for a tile, all but disappears on a light screen.
 struct PillButtonStyle: ButtonStyle {
     var prominent = true
     /// What can't be undone: red.
@@ -16,7 +17,7 @@ struct PillButtonStyle: ButtonStyle {
     }
 
     private var ink: Color { destructive ? Palette.inkOnDeep : prominent ? Palette.onAccent : Palette.primaryText }
-    private var fill: Color { destructive ? Palette.alert : prominent ? Palette.accent : Palette.raised }
+    var fill: Color { destructive ? Palette.alert : prominent ? Palette.accent : Palette.tile }
 }
 
 /// A title's tick in a list where several are picked.

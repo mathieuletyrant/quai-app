@@ -55,6 +55,14 @@ struct ThemeTests {
         #expect(Self.hexes(colors.onAccent) == ["#FFFFFF", "#04201B"])
     }
 
+    /// A second button (Interactive search) stands out from the page it sits on, light or dark.
+    @Test func aSecondButtonStandsOutFromThePage() throws {
+        let fills = Self.hexes(PillButtonStyle(prominent: false).fill), pages = Self.hexes(Palette.background)
+        for (fill, page) in zip(fills, pages) {
+            #expect(try rgb(fill).contrast(with: rgb(page)) >= 1.1)
+        }
+    }
+
     @Test func theKeptChoiceReadsBackAndOneItCantReadIsNone() throws {
         let suite = "ThemeTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
