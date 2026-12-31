@@ -205,9 +205,9 @@ struct TitleDetailView: View {
             if outcome.opens != nil { Task { await loadDetail() } }
         }
         .interactiveSearchPage($interactive) { grabbed.insert($0) }
-        .titleSheetBar(shortcuts: shortcuts) { if let closeSheet { closeSheet() } else { dismiss() } }
+        .titleSheetBar(shortcuts: shortcuts, close: close)
         // Gone from the library, or without its files: its page closes.
-        .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
+        .deleteTitleSheet($toDelete, deleted: close)
         // A season gone: its series' page says so.
         .deleteTitleSheet($seasonToDelete) {
             Task {
@@ -224,6 +224,11 @@ struct TitleDetailView: View {
         .task(id: item.id) { await loadSubtitles() }
         .task(id: item.tmdbId) { await loadInfo() }
         .failureAlert(asking)
+    }
+
+    /// Closes the sheet, from its root or from a page pushed in it.
+    private func close() {
+        if let closeSheet { closeSheet() } else { dismiss() }
     }
 
     /// The Monitor button waits.

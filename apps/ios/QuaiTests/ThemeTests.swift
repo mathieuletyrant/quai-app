@@ -56,7 +56,7 @@ struct ThemeTests {
     }
 
     /// A second button (Interactive search) stands out from the page it sits on, light or dark.
-    @Test func aSecondButtonStandsOutFromThePage() throws {
+    @MainActor @Test func aSecondButtonStandsOutFromThePage() throws {
         let fills = Self.hexes(PillButtonStyle(prominent: false).fill), pages = Self.hexes(Palette.background)
         for (fill, page) in zip(fills, pages) {
             #expect(try rgb(fill).contrast(with: rgb(page)) >= 1.1)
