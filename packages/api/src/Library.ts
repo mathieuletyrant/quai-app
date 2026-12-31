@@ -414,7 +414,12 @@ export const DeleteTitle = Schema.Struct({
    */
   torrents: Schema.Array(Schema.String),
   /** A whole series: its files go, and it stays in Sonarr, which downloads only what airs from now on. */
-  keepForNextSeasons: Schema.Boolean
+  keepForNextSeasons: Schema.Boolean,
+  /**
+   * It stays in Seerr with its requests, which Seerr marks as deleted at its own check. Absent: it leaves Seerr too.
+   * Temporary (docs/temporary-code.md): optional for an app from before, which doesn't say it.
+   */
+  keepInSeerr: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "DeleteTitle" })
 export type DeleteTitle = typeof DeleteTitle.Type
 

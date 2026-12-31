@@ -415,6 +415,8 @@ struct WhatsNew {
     static let collectionsHome = "3.60.0"
     /// The first Quai Home that has several download clients of the same service.
     static let instancesHome = "3.61.0"
+    /// The first Quai Home that can leave a deleted title in Seerr.
+    static let keepInSeerrHome = "3.62.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
     static func home(_ version: String?, has needed: String?) -> Bool {

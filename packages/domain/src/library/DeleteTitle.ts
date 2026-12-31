@@ -82,7 +82,7 @@ const signingToDelete = (device: Asking) =>
  * Delete (GLOSSARY): a title out of the library with its files, by someone, after a confirmation
  * that says what goes. Radarr or Sonarr first: refused there, nothing else goes. Then its activities
  * (a search that won't find it any more), the torrents the confirmation showed, when they were to go
- * too, and Seerr's requests: what doesn't follow is said. One season of a series (`series:<id>:s<n>`)
+ * too, and Seerr's requests, unless it is kept in Seerr: what doesn't follow is said. One season of a series (`series:<id>:s<n>`)
  * goes the same way, its series staying where it is: only the season's files and the torrents that
  * hold no other season.
  */
@@ -396,8 +396,8 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             if (wholeTitle) yield* activities.deleted(workedOutDeletion.title.key, notifier.send)
             const torrentsStill = (yield* removeTorrents(workedOutDeletion, hashes)).flat()
             // Kept for its next seasons, or less one season, it stays in Seerr, which sees its files
-            // gone at its own check.
-            const seerrStill = choice.keepForNextSeasons || !wholeTitle
+            // gone at its own check. So does one kept in Seerr, which then shows it as deleted.
+            const seerrStill = choice.keepForNextSeasons || choice.keepInSeerr === true || !wholeTitle
               ? []
               : yield* following(
                 say("deleteTitle.seerrStillHas"),

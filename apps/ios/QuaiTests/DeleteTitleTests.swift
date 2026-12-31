@@ -46,6 +46,29 @@ struct DeleteTitleTests {
         #expect(try deletion(fields, seerr: false).fates(keeping: false).map(\.place) == ["Library files", "Radarr"])
     }
 
+    @Test func aTitleKeptInSeerrStaysThereAlone() throws {
+        func outcomes(_ kind: String) throws -> [String] {
+            let fields = #""kind":"\#(kind)","sizeBytes":0,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
+            return try deletion(fields).fates(keeping: false, keepingInSeerr: true).map(\.outcome)
+        }
+        #expect(try outcomes("movie") == ["None", "Will be removed", "Stays"])
+        #expect(try outcomes("series") == ["None", "Will be removed", "Stays"])
+    }
+
+    @Test func onlyATitleWithFilesCanStayInSeerr() throws {
+        func canStay(size: Int, seerr: Bool = true) throws -> Bool {
+            try deletion(#""kind":"movie","sizeBytes":\#(size),"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#, seerr: seerr).canStayInSeerr
+        }
+        #expect(try canStay(size: 1))
+        #expect(try !canStay(size: 0))
+        #expect(try !canStay(size: 1, seerr: false))
+    }
+
+    @Test func aQuaiHomeFromBeforeKeepsNoDeletedTitleInSeerr() {
+        #expect(!WhatsNew.home("3.61.0", has: WhatsNew.keepInSeerrHome))
+        #expect(WhatsNew.home(WhatsNew.keepInSeerrHome, has: WhatsNew.keepInSeerrHome))
+    }
+
     @Test func aHardlinkedMovieGivesNothingBackWhileItsTorrentsSeed() throws {
         let movie = try deletion(
             #""kind":"movie","sizeBytes":18000000000,"torrentsCanGo":true,"othersMaySeed":false,"nextSeasons":false,"spaceBack":{"leaveSeeding":0,"withTorrents":18000000000}"#,

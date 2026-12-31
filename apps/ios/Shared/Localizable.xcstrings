@@ -6370,6 +6370,16 @@
         }
       }
     },
+    "Keep in Seerr" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder dans Seerr"
+          }
+        }
+      }
+    },
     "Kept" : {
       "localizations" : {
         "fr" : {

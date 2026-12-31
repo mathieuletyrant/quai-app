@@ -126,10 +126,14 @@ extension Connection {
         try await reading { try await $0.getTitleDeletion(path: .init(id: id)).ok.body.json }
     }
 
+    /// Temporary (docs/temporary-code.md): whether this Quai Home can leave a deleted title in Seerr. One from before takes it out whatever is asked.
+    var keepsDeletedInSeerr: Bool { WhatsNew.home(health?.version, has: WhatsNew.keepInSeerrHome) }
+
     /// Deletes a title, or one season, with its files, and those torrents; or only a series' files, kept in Sonarr for its next seasons.
-    func deleteTitle(_ id: String, torrents: [String], keepForNextSeasons: Bool) async throws -> Components.Schemas.TitleDeleted {
+    /// `keepInSeerr`: it stays in Seerr with its requests.
+    func deleteTitle(_ id: String, torrents: [String], keepForNextSeasons: Bool, keepInSeerr: Bool) async throws -> Components.Schemas.TitleDeleted {
         let outcome = try await requiredClient()
-            .deleteLibraryTitle(path: .init(id: id), body: .json(.init(torrents: torrents, keepForNextSeasons: keepForNextSeasons)))
+            .deleteLibraryTitle(path: .init(id: id), body: .json(.init(torrents: torrents, keepForNextSeasons: keepForNextSeasons, keepInSeerr: keepInSeerr)))
             .ok.body.json
         // Deleted, it leaves the library with its page; the rest is read behind.
         if !keepForNextSeasons, var read = library {
