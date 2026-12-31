@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.62.0](https://github.com/mathieuletyrant/quai-app/compare/v3.61.0...v3.62.0) (2026-12-31)
+
+
+### ✨ Features
+
+* a deleted title can be kept in Seerr, with its requests ([#612](https://github.com/mathieuletyrant/quai-app/issues/612)) ([3ee0992](https://github.com/mathieuletyrant/quai-app/commit/3ee0992d99348e41f2ae514242567341ea90d955))
+
+
+### 🐛 Fixes
+
+* a Live Activity keeps up with a long download and always gets its end ([#616](https://github.com/mathieuletyrant/quai-app/issues/616)) ([72b2b51](https://github.com/mathieuletyrant/quai-app/commit/72b2b51afe31c2f6c33e09d3cc6a55d78c852d39))
+* a poster in a movie's collection opens that movie ([#613](https://github.com/mathieuletyrant/quai-app/issues/613)) ([9352d6f](https://github.com/mathieuletyrant/quai-app/commit/9352d6f83b61fcb3e3b5d1de444561bddb0a22c4))
+* Maintainerr is in the Services tile ([#610](https://github.com/mathieuletyrant/quai-app/issues/610)) ([3a449bf](https://github.com/mathieuletyrant/quai-app/commit/3a449bf21fbfbbf3dc2474bcf36eb3e5e418920a))
+* Stop asks before it ends someone's playback ([#611](https://github.com/mathieuletyrant/quai-app/issues/611)) ([28532e0](https://github.com/mathieuletyrant/quai-app/commit/28532e08a9775d2294efc9313124fb21fdfa0b0c))
+* the console adds another instance of a download client right under it ([#615](https://github.com/mathieuletyrant/quai-app/issues/615)) ([cbd5998](https://github.com/mathieuletyrant/quai-app/commit/cbd59987a54660cb7c128b91da09d6bb7f9316e9))
+* the console's check of Jellyfin says its version ([#605](https://github.com/mathieuletyrant/quai-app/issues/605)) ([cfb2d8e](https://github.com/mathieuletyrant/quai-app/commit/cfb2d8e322cf1c3519aeeeb5b93fa5b5be2dde16))
+
 ## [3.61.0](https://github.com/mathieuletyrant/quai-app/compare/v3.60.0...v3.61.0) (2026-12-30)
 
 
