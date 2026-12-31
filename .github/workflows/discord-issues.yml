@@ -1,0 +1,42 @@
+name: Discord issues
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  pull_request:
+    paths:
+      - 'tools/*discord_issues.py'
+      - '.github/workflows/discord-issues.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tools/test_discord_issues.py
+  sync:
+    needs: test
+    if: >-
+      github.repository == 'mathieuletyrant/quai-app' &&
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      vars.QUAI_DISCORD_START != ''
+    concurrency: quai-discord-issues
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tools/discord_issues.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QUAI_DISCORD_TOKEN: ${{ secrets.QUAI_DISCORD_TOKEN }}
+          QUAI_DISCORD_START: ${{ vars.QUAI_DISCORD_START }}
+          QUAI_DISCORD_LIVE: ${{ vars.QUAI_DISCORD_LIVE }}
