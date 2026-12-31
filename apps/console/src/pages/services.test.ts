@@ -1,5 +1,7 @@
 import { HomeProtocol, type InstanceId, instanceIdsOf, serviceOf, type ServiceSetup, takesLogin } from "@quai/api"
-import { afterEach, describe, expect, it } from "vitest"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { showIn } from "../text.ts"
 import {
   checkLabel,
@@ -120,6 +122,28 @@ describe("a download client's instances", () => {
     expect(next(setup("qbittorrent", { source: "none" }))).toEqual([])
     expect(next(...instanceIdsOf("qbittorrent").map((id) => setup(id)))).toEqual([])
     expect(next()).toEqual([])
+  })
+
+  it("another one is added right under those of its client, before the next service", async () => {
+    vi.stubGlobal("window", { location: { origin: "http://quai.local" } })
+    const { ServiceGroup } = await import("./Services.tsx")
+    const setups = [
+      setup("qbittorrent"),
+      setup("qbittorrent-2", { instance: seedbox }),
+      setup("transmission", { source: "none" }),
+      setup("deluge")
+    ]
+    const page = renderToStaticMarkup(createElement(ServiceGroup, { title: "Downloads", setups, onChanged: () => {} }))
+    vi.unstubAllGlobals()
+    const told = page.match(/Add another \w+|(?<=font-semibold">)[^<]+(?=<\/p>)/g)
+    expect(told).toEqual([
+      "qBittorrent",
+      "Seedbox",
+      "Add another qBittorrent",
+      "Transmission",
+      "Deluge",
+      "Add another Deluge"
+    ])
   })
 
   it("is listed after the first, under its name, else its number", () => {

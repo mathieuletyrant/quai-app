@@ -6,6 +6,7 @@ const paths = {
   settings: "M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4",
   check: "M5 12.5l4.5 4.5L19 7.5",
   x: "M6 6l12 12M18 6L6 18",
+  plus: "M12 5.5v13M5.5 12h13",
   signOut: "M13.5 4.5H5.5v15h8M10 12h10M16.5 8.5L20 12l-3.5 3.5",
   chevronDown: "M6.5 9.5L12 15l5.5-5.5",
   arrowUp: "M12 19V5M6 11l6-6 6 6",

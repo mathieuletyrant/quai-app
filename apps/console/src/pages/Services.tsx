@@ -8,7 +8,7 @@ import {
   takesLogin,
   type WebAddresses
 } from "@quai/api"
-import { type ReactNode, useState } from "react"
+import { Fragment, type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
 import { useLoad, useSave } from "../load.ts"
 import { tell, tellCount, type TextKey } from "../text.ts"
@@ -626,46 +626,52 @@ function ServiceRow(
   )
 }
 
-/** A group's services and, after them, a button per download client that can have another instance (GLOSSARY). */
-function ServiceGroup(
+/** Under a download client's instances (GLOSSARY), the way to add the next: its form opens there. */
+function AnotherInstance({ nextInstance, onChanged }: { nextInstance: ServiceSetup; onChanged: () => void }) {
+  const [adding, setAdding] = useState(false)
+  if (adding) {
+    return (
+      <ServiceRow
+        setup={nextInstance}
+        onChanged={() => {
+          setAdding(false)
+          onChanged()
+        }}
+        onDropped={() => setAdding(false)}
+      />
+    )
+  }
+  return (
+    <li className="px-2.5 py-2">
+      <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setAdding(true)}>
+        {tell("services.instance.add", { name: instanceName(nextInstance.service) })}
+      </Button>
+    </li>
+  )
+}
+
+/** A group's services, each download client's instances (GLOSSARY) followed by the way to add another. */
+export function ServiceGroup(
   { title, setups, onChanged }: { title: string; setups: ReadonlyArray<ServiceSetup>; onChanged: () => void }
 ) {
-  const [instanceToAdd, setInstanceToAdd] = useState<ServiceSetup | null>(null)
-  const dropInstanceToAdd = () => setInstanceToAdd(null)
+  const offered = nextInstances(setups)
   return (
     <section className="flex flex-col gap-2">
       <h2 className={cx(overline, "px-1")}>{title}</h2>
       <Panel flush>
         <ItemList>
-          {setups.map((setup) => <ServiceRow key={setup.id} setup={setup} onChanged={onChanged} />)}
-          {instanceToAdd !== null && (
-            <ServiceRow
-              key={`new ${instanceToAdd.id}`}
-              setup={instanceToAdd}
-              onChanged={() => {
-                dropInstanceToAdd()
-                onChanged()
-              }}
-              onDropped={dropInstanceToAdd}
-            />
-          )}
+          {setups.map((setup, index) => {
+            const isLastInstance = setups[index + 1]?.service !== setup.service
+            const nextInstance = isLastInstance && offered.find((next) => next.service === setup.service)
+            return (
+              <Fragment key={setup.id}>
+                <ServiceRow setup={setup} onChanged={onChanged} />
+                {nextInstance && <AnotherInstance nextInstance={nextInstance} onChanged={onChanged} />}
+              </Fragment>
+            )
+          })}
         </ItemList>
       </Panel>
-      {instanceToAdd === null && (
-        <div className="flex flex-wrap gap-2 empty:hidden">
-          {nextInstances(setups).map((nextInstance) => (
-            <Button
-              key={nextInstance.id}
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setInstanceToAdd(nextInstance)}
-            >
-              {tell("services.instance.add", { name: instanceName(nextInstance.service) })}
-            </Button>
-          ))}
-        </div>
-      )}
     </section>
   )
 }
