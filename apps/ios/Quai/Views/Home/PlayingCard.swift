@@ -35,6 +35,12 @@ extension RunningPlayback {
 
     /// The buttons its player takes, in their order.
     var buttons: [ActivityAction] { actions.compactMap { ActivityAction(rawValue: $0.rawValue) } }
+
+    /// What the app asks before an action: Stop cuts someone's playback, and sits where a scroll can tap it.
+    /// Nil for one run at once.
+    func question(before action: ActivityAction) -> String? {
+        action == .stop ? String(localized: "Stop “\(title)” on \(playback.player)?") : nil
+    }
 }
 
 extension Components.Schemas.PlaybackStream {
@@ -198,13 +204,14 @@ struct PlaybackPosition: Equatable {
     }
 }
 
-/// A playback's buttons (Play/Pause, Stop), those its player takes.
+/// A playback's buttons (Play/Pause, Stop), those its player takes. Stop is confirmed each time.
 struct PlaybackButtons: View {
     @Environment(Connection.self) private var connection
     let playback: RunningPlayback
     var only: Set<ActivityAction>?
     var size: CGFloat = 44
     @State private var asking = Asking()
+    @State private var confirming: ActivityAction?
 
     private var actions: [ActivityAction] {
         playback.buttons.filter { only?.contains($0) ?? true }
@@ -214,9 +221,7 @@ struct PlaybackButtons: View {
         HStack(spacing: 12) {
             ForEach(actions, id: \.self) { action in
                 Button {
-                    asking.run(failing: String(localized: "Couldn't control \(playback.title)"), felt: false) {
-                        try await connection.perform(action, on: playback)
-                    }
+                    if playback.question(before: action) == nil { perform(action) } else { confirming = action }
                 } label: {
                     Image(systemName: action.symbol(paused: playback.paused))
                         .font(.system(size: size * 0.4, weight: .bold))
@@ -228,6 +233,21 @@ struct PlaybackButtons: View {
                 .accessibilityLabel(action.label)
             }
         }
+        .confirmationDialog(
+            confirming.flatMap(playback.question) ?? "",
+            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+            titleVisibility: .visible,
+            presenting: confirming
+        ) { action in
+            Button(action.label, role: .destructive) { perform(action) }
+            Button("Cancel", role: .cancel) {}
+        }
         .failureAlert(asking)
+    }
+
+    private func perform(_ action: ActivityAction) {
+        asking.run(failing: String(localized: "Couldn't control \(playback.title)"), felt: false) {
+            try await connection.perform(action, on: playback)
+        }
     }
 }

@@ -10957,6 +10957,16 @@
         }
       }
     },
+    "Stop “%@” on %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter « %1$@ » sur %2$@ ?"
+          }
+        }
+      }
+    },
     "Stop dictation" : {
       "localizations" : {
         "fr" : {
