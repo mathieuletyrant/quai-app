@@ -11,7 +11,8 @@ code and screens are written, then how a reviewer, human or AI, applies all of i
   data: it would lose its methods.
 - **One interface per role of a service.** What Quai does with a kind of service goes through its interface
   (`DownloadClient`, `MediaServer`, `DownloadCleaner`, `PlannedDeletionService`): adding a service is writing it for that
-  service, with no `if` on its name elsewhere. What every service of the role has is required, not optional.
+  service, with no `if` on its name elsewhere. What every service of the role has is required; what one of them can't
+  say or do is optional, and what needs it does without.
 - **A name says what it holds.** `finishedTorrents`, not `finished`. Two things side by side don't get near-identical
   names: the data is `FinishedTorrents`, what reads it `TorrentReader`.
 - **A standard, not an option.** A new shape of an answer is every app's, with no flag to keep the old one.
@@ -22,7 +23,8 @@ code and screens are written, then how a reviewer, human or AI, applies all of i
 
 - It is made of the app's own tiles and rows (`SquareTile`, `TileHeader`, `SymbolSquare`, `GroupedSection`), color kept
   for the symbol and the large figure.
-- It carries no text that explains it (a footer, an info card, a caption): labels, values and states are enough.
+- What is added carries no text that explains it (a footer, an info card, a caption): labels, values and states are
+  enough. The texts already there aren't a finding.
 - One control per kind of choice: `SegmentedPicker` among a few, `MenuPickerRow` among many, `FilterChip` only to take
   off a filter that is on.
 - What is tapped opens what it shows: a poster its title's page, a heading the list under it.
