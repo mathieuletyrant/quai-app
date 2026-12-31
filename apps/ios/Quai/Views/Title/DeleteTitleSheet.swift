@@ -35,7 +35,7 @@ struct DeleteTitleSheet: View {
     private var deleting: Bool { asking.isWaiting }
     /// A series kept for its next seasons stays in Seerr anyway.
     private var offersToKeepInSeerr: Bool { deletion?.canStayInSeerr == true && !keeping && connection.keepsDeletedInSeerr }
-    private var keepingInSeerr: Bool { offersToKeepInSeerr && keepInSeerr }
+    private var staysInSeerr: Bool { offersToKeepInSeerr && keepInSeerr }
     /// The title in the Library, for its poster.
     private var item: LibraryItem? { connection.library?.items.first { $0.id == target.titleId ?? target.id } }
 
@@ -95,12 +95,12 @@ struct DeleteTitleSheet: View {
 
     @ViewBuilder private func details(_ deletion: TitleDeletion) -> some View {
         GroupedSection {
-            ForEach(deletion.fates(keeping: keeping, keepingInSeerr: keepingInSeerr)) { fate in
+            ForEach(deletion.fates(keeping: keeping, staysInSeerr: staysInSeerr)) { fate in
                 ListRow(title: fate.place, systemImage: fate.symbol, iconColor: fate.goes ? Palette.alert : Palette.ok, value: fate.outcome)
             }
         }
         .animation(.smooth(duration: 0.25), value: keeping)
-        .animation(.smooth(duration: 0.25), value: keepInSeerr)
+        .animation(.smooth(duration: 0.25), value: staysInSeerr)
         if deletion.nextSeasons {
             GroupedSection(footer: String(localized: "What aired isn't downloaded again; what airs from now on is.")) {
                 ToggleRow(title: String(localized: "Keep for next seasons"), isOn: $keeping)
@@ -178,7 +178,7 @@ struct DeleteTitleSheet: View {
 
     private func delete(_ torrents: [String]) {
         asking.run {
-            try await connection.deleteTitle(target.id, torrents: torrents, keepForNextSeasons: keeping, keepInSeerr: keepingInSeerr)
+            try await connection.deleteTitle(target.id, torrents: torrents, keepForNextSeasons: keeping, keepInSeerr: staysInSeerr)
         } then: { outcome in
             if outcome.notFollowed.isEmpty { close() } else { notFollowed = outcome.notFollowed }
         }

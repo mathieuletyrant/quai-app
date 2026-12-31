@@ -59,8 +59,8 @@ export interface PlannedDeletionService {
     reads: HomeReads["Service"],
     target: DeletionTarget
   ) => Effect.Effect<void, HomeOffline | FixFailed>
-  /** A light read that says whether it answers, for a service the Services tile shows. */
-  readonly answerRead?: Read<unknown>
+  /** A light read that says whether it answers, for its row in the Services tile. */
+  readonly answerRead: Read<unknown>
   /** Its version, as it says it, for a service whose answer Quai knows. */
   readonly versionRead?: Read<string>
 }

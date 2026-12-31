@@ -49,7 +49,7 @@ struct DeleteTitleTests {
     @Test func aTitleKeptInSeerrStaysThereAlone() throws {
         func outcomes(_ kind: String) throws -> [String] {
             let fields = #""kind":"\#(kind)","sizeBytes":0,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
-            return try deletion(fields).fates(keeping: false, keepingInSeerr: true).map(\.outcome)
+            return try deletion(fields).fates(keeping: false, staysInSeerr: true).map(\.outcome)
         }
         #expect(try outcomes("movie") == ["None", "Will be removed", "Stays"])
         #expect(try outcomes("series") == ["None", "Will be removed", "Stays"])

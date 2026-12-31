@@ -213,7 +213,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_BAZARR_URL`, `QUAI_BAZARR_API_KEY` | Bazarr (`http://bazarr:6767`) and its API key (Settings → General → Security): the subtitles beside the files on a title's page (those for the hearing impaired said so), those missing, and Search subtitles |
 | `QUAI_SPOTARR_URL`, `QUAI_SPOTARR_API_KEY` | Spotarr (`http://spotarr:3000`) and its API token (Settings → Access): listed among the services, with its version and whether it answers |
 | `QUAI_RECLAIMERR_URL`, `QUAI_RECLAIMERR_API_KEY` | Reclaimerr (Settings → Integrations; scopes `candidates:manage`, `system:read`, `events:read` for Gone, and `tasks:read` for when it deletes) |
-| `QUAI_MAINTAINERR_URL` | Maintainerr: its address alone, its API takes no key (`QUAI_MAINTAINERR_USERNAME`, `QUAI_MAINTAINERR_PASSWORD` for the login of a web server in front of it) |
+| `QUAI_MAINTAINERR_URL` | Maintainerr: its address alone, its API takes no key (`QUAI_MAINTAINERR_USERNAME`, `QUAI_MAINTAINERR_PASSWORD` for the login of a web server in front of it). It is on the Services tile and has its service tile: its version and what it is about to delete |
 | `QUAI_CLEANUPARR_URL`, `QUAI_CLEANUPARR_API_KEY` | Cleanuparr (Settings → Account); on Umbrel `http://mathieu-cleanuparr_server_1:11011` |
 
 A service set neither here nor in the console's Services page is skipped.

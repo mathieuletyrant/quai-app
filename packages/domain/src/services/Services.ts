@@ -33,7 +33,7 @@ const answerReadsOf = (home: HomeInstances): ReadonlyArray<Read<unknown>> => [
   ...downloadClientsOf(home).map((client) => client.transferRead),
   ...Object.values(mediaServers).map((server) => server.playingRead),
   pendingRead,
-  ...Object.values(plannedDeletionServices).flatMap((deletionService) => deletionService.answerRead ?? []),
+  ...Object.values(plannedDeletionServices).map((deletionService) => deletionService.answerRead),
   strikesRead,
   bazarrStatusRead,
   spotarrStatusRead,
