@@ -124,7 +124,7 @@ describe("a download client's instances", () => {
     expect(next()).toEqual([])
   })
 
-  it("another one is added right under those of its client, before the next service", async () => {
+  it("a named one says its client too, and another is added right under those of its client", async () => {
     vi.stubGlobal("window", { location: { origin: "http://quai.local" } })
     const { ServiceGroup } = await import("./Services.tsx")
     const setups = [
@@ -135,10 +135,11 @@ describe("a download client's instances", () => {
     ]
     const page = renderToStaticMarkup(createElement(ServiceGroup, { title: "Downloads", setups, onChanged: () => {} }))
     vi.unstubAllGlobals()
-    const told = page.match(/Add another \w+|(?<=font-semibold">)[^<]+(?=<\/p>)/g)
+    const told = [...page.matchAll(/Add another \w+|<p class="[^"]*font-semibold">(.*?)<\/p>/g)]
+      .map(([line, title]) => (title ?? line).replace(/<[^>]+>/g, " ").trim())
     expect(told).toEqual([
       "qBittorrent",
-      "Seedbox",
+      "Seedbox qBittorrent",
       "Add another qBittorrent",
       "Transmission",
       "Deluge",

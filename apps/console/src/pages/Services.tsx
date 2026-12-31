@@ -597,7 +597,12 @@ function ServiceRow(
 
   return (
     <Item
-      title={setupName(setup)}
+      title={
+        <>
+          {setupName(setup)}
+          {setup.instance?.name && <span className="ml-2 font-normal text-muted">{instanceName(setup.service)}</span>}
+        </>
+      }
       subtitle={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
       state={<CheckStatus setup={setup} check={checkAfterSave ?? loadedCheck.data} />}
       action={<ServiceAction setup={setup} editing={editing} onToggle={onDropped ?? (() => setEditing(!editing))} />}
