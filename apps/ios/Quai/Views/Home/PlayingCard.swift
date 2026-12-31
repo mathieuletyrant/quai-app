@@ -36,8 +36,7 @@ extension RunningPlayback {
     /// The buttons its player takes, in their order.
     var buttons: [ActivityAction] { actions.compactMap { ActivityAction(rawValue: $0.rawValue) } }
 
-    /// What the app asks before an action: Stop cuts someone's playback, and sits where a scroll can tap it.
-    /// Nil for one run at once.
+    /// The question the app asks before it runs an action; nil for one run at once.
     func question(before action: ActivityAction) -> String? {
         action == .stop ? String(localized: "Stop “\(title)” on \(playback.player)?") : nil
     }
@@ -241,6 +240,11 @@ struct PlaybackButtons: View {
                     Button("Cancel", role: .cancel) {}
                 }
             }
+        }
+        // Its button gone while it asks (the playback is read again every few seconds), the question goes with it:
+        // kept, it would open by itself once the button is back.
+        .onChange(of: actions) {
+            if let asked = confirming, !actions.contains(asked) { confirming = nil }
         }
         .failureAlert(asking)
     }
