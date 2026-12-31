@@ -35,6 +35,11 @@ extension RunningPlayback {
 
     /// The buttons its player takes, in their order.
     var buttons: [ActivityAction] { actions.compactMap { ActivityAction(rawValue: $0.rawValue) } }
+
+    /// The question the app asks before it runs an action; nil for one run at once.
+    func question(before action: ActivityAction) -> String? {
+        action == .stop ? String(localized: "Stop “\(title)” on \(playback.player)?") : nil
+    }
 }
 
 extension Components.Schemas.PlaybackStream {
@@ -198,13 +203,14 @@ struct PlaybackPosition: Equatable {
     }
 }
 
-/// A playback's buttons (Play/Pause, Stop), those its player takes.
+/// A playback's buttons (Play/Pause, Stop), those its player takes. Stop is confirmed each time.
 struct PlaybackButtons: View {
     @Environment(Connection.self) private var connection
     let playback: RunningPlayback
     var only: Set<ActivityAction>?
     var size: CGFloat = 44
     @State private var asking = Asking()
+    @State private var confirming: ActivityAction?
 
     private var actions: [ActivityAction] {
         playback.buttons.filter { only?.contains($0) ?? true }
@@ -214,9 +220,7 @@ struct PlaybackButtons: View {
         HStack(spacing: 12) {
             ForEach(actions, id: \.self) { action in
                 Button {
-                    asking.run(failing: String(localized: "Couldn't control \(playback.title)"), felt: false) {
-                        try await connection.perform(action, on: playback)
-                    }
+                    if playback.question(before: action) == nil { perform(action) } else { confirming = action }
                 } label: {
                     Image(systemName: action.symbol(paused: playback.paused))
                         .font(.system(size: size * 0.4, weight: .bold))
@@ -226,8 +230,28 @@ struct PlaybackButtons: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(action.label)
+                // On the button it is about: iOS 26 points the dialog at the view it hangs on.
+                .confirmationDialog(
+                    playback.question(before: action) ?? "",
+                    isPresented: Binding(get: { confirming == action }, set: { if !$0 { confirming = nil } }),
+                    titleVisibility: .visible
+                ) {
+                    Button(action.label, role: .destructive) { perform(action) }
+                    Button("Cancel", role: .cancel) {}
+                }
             }
         }
+        // Its button gone while it asks (the playback is read again every few seconds), the question goes with it:
+        // kept, it would open by itself once the button is back.
+        .onChange(of: actions) {
+            if let asked = confirming, !actions.contains(asked) { confirming = nil }
+        }
         .failureAlert(asking)
+    }
+
+    private func perform(_ action: ActivityAction) {
+        asking.run(failing: String(localized: "Couldn't control \(playback.title)"), felt: false) {
+            try await connection.perform(action, on: playback)
+        }
     }
 }

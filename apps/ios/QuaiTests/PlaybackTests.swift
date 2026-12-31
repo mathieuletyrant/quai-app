@@ -84,6 +84,12 @@ struct PlaybackCardTests {
         #expect(try RunningPlayback.test().appAndViewer == nil)
     }
 
+    @Test func stopAloneAsksFirstSayingWhatItStopsAndWhere() throws {
+        let playback = try RunningPlayback.test()
+        #expect(playback.question(before: .stop) == "Stop “Dune” on Living Room TV?")
+        #expect(playback.question(before: .playPause) == nil)
+    }
+
     @Test func onlyTheButtonsItsPlayerTakes() throws {
         #expect(try RunningPlayback.test().buttons == [.playPause, .stop])
         #expect(try RunningPlayback.test(more: #""actions":["playback.stop"]"#).buttons == [.stop])

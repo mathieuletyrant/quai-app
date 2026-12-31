@@ -597,7 +597,14 @@ function ServiceRow(
 
   return (
     <Item
-      title={setupName(setup)}
+      title={
+        <>
+          {setupName(setup)}
+          {setup.instance?.name && (
+            <span className="ml-1 font-normal text-muted">{` ${instanceName(setup.service)}`}</span>
+          )}
+        </>
+      }
       subtitle={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
       state={<CheckStatus setup={setup} check={checkAfterSave ?? loadedCheck.data} />}
       action={<ServiceAction setup={setup} editing={editing} onToggle={onDropped ?? (() => setEditing(!editing))} />}
@@ -626,46 +633,53 @@ function ServiceRow(
   )
 }
 
-/** A group's services and, after them, a button per download client that can have another instance (GLOSSARY). */
-function ServiceGroup(
+/** Under a download client's instances (GLOSSARY), the way to add the next: its form opens there. */
+function AnotherInstance({ nextInstance, onChanged }: { nextInstance: ServiceSetup; onChanged: () => void }) {
+  const [adding, setAdding] = useState(false)
+  if (adding) {
+    return (
+      <ServiceRow
+        setup={nextInstance}
+        onChanged={() => {
+          setAdding(false)
+          onChanged()
+        }}
+        onDropped={() => setAdding(false)}
+      />
+    )
+  }
+  return (
+    <li className="px-2.5 py-2">
+      <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setAdding(true)}>
+        {tell("services.instance.add", { name: instanceName(nextInstance.service) })}
+      </Button>
+    </li>
+  )
+}
+
+/** A group's services, each download client's instances (GLOSSARY) followed by the way to add another. */
+export function ServiceGroup(
   { title, setups, onChanged }: { title: string; setups: ReadonlyArray<ServiceSetup>; onChanged: () => void }
 ) {
-  const [instanceToAdd, setInstanceToAdd] = useState<ServiceSetup | null>(null)
-  const dropInstanceToAdd = () => setInstanceToAdd(null)
+  const offered = nextInstances(setups)
   return (
     <section className="flex flex-col gap-2">
       <h2 className={cx(overline, "px-1")}>{title}</h2>
       <Panel flush>
         <ItemList>
-          {setups.map((setup) => <ServiceRow key={setup.id} setup={setup} onChanged={onChanged} />)}
-          {instanceToAdd !== null && (
-            <ServiceRow
-              key={`new ${instanceToAdd.id}`}
-              setup={instanceToAdd}
-              onChanged={() => {
-                dropInstanceToAdd()
-                onChanged()
-              }}
-              onDropped={dropInstanceToAdd}
-            />
-          )}
+          {setups.flatMap((setup, index) => {
+            const isLastInstance = setups[index + 1]?.service !== setup.service
+            const nextInstance = isLastInstance && offered.find((next) => next.service === setup.service)
+            return [
+              <ServiceRow key={setup.id} setup={setup} onChanged={onChanged} />,
+              // Keyed by its client: a form being filled stays when an instance above it is removed.
+              nextInstance && (
+                <AnotherInstance key={`another ${setup.service}`} nextInstance={nextInstance} onChanged={onChanged} />
+              )
+            ]
+          })}
         </ItemList>
       </Panel>
-      {instanceToAdd === null && (
-        <div className="flex flex-wrap gap-2 empty:hidden">
-          {nextInstances(setups).map((nextInstance) => (
-            <Button
-              key={nextInstance.id}
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setInstanceToAdd(nextInstance)}
-            >
-              {tell("services.instance.add", { name: instanceName(nextInstance.service) })}
-            </Button>
-          ))}
-        </div>
-      )}
     </section>
   )
 }

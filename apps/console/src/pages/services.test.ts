@@ -1,5 +1,16 @@
-import { HomeProtocol, type InstanceId, instanceIdsOf, serviceOf, type ServiceSetup, takesLogin } from "@quai/api"
-import { afterEach, describe, expect, it } from "vitest"
+// @vitest-environment happy-dom
+import {
+  HomeProtocol,
+  type InstanceId,
+  instanceIdsOf,
+  type ServiceCheck,
+  serviceOf,
+  type ServiceSetup,
+  takesLogin
+} from "@quai/api"
+import { act, createElement } from "react"
+import { createRoot } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { showIn } from "../text.ts"
 import {
   checkLabel,
@@ -10,6 +21,15 @@ import {
   setByVariableHint,
   setupName
 } from "./services.ts"
+import { ServiceGroup } from "./Services.tsx"
+
+vi.mock("../client.ts", async (original) => ({
+  ...(await original<typeof import("../client.ts")>()),
+  callHome: () => Promise.resolve({ outcome: "ok", message: "" } satisfies ServiceCheck)
+}))
+
+beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true))
+afterEach(() => vi.unstubAllGlobals())
 
 afterEach(() => showIn("en"))
 
@@ -120,6 +140,68 @@ describe("a download client's instances", () => {
     expect(next(setup("qbittorrent", { source: "none" }))).toEqual([])
     expect(next(...instanceIdsOf("qbittorrent").map((id) => setup(id)))).toEqual([])
     expect(next()).toEqual([])
+  })
+
+  /** The group on a page: its lines (a named instance with its client), and what `onChanged` was called for. */
+  const renderGroup = () => {
+    const element = document.createElement("div")
+    const root = createRoot(element)
+    const onChanged = vi.fn()
+    const buttons = () => [...element.querySelectorAll("button")]
+    return {
+      onChanged,
+      show: (...setups: ReadonlyArray<ServiceSetup>) =>
+        act(async () => root.render(createElement(ServiceGroup, { title: "Downloads", setups, onChanged }))),
+      lines: () =>
+        [...element.querySelectorAll("section > div > ul > li")].map((line) =>
+          (line.querySelector("p.font-semibold") ?? line).textContent
+        ),
+      press: (text: string) => act(async () => buttons().find((button) => button.textContent === text)!.click()),
+      nameField: () => element.querySelector<HTMLInputElement>("input"),
+      send: () => act(async () => element.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true }))),
+      unmount: () => act(() => root.unmount())
+    }
+  }
+
+  it("a named one says its client too, and another is added right under those of its client", async () => {
+    const group = renderGroup()
+    await group.show(
+      setup("qbittorrent"),
+      setup("qbittorrent-2", { instance: seedbox }),
+      setup("transmission", { source: "none" }),
+      setup("deluge")
+    )
+    const closed = [
+      "qBittorrent",
+      "Seedbox qBittorrent",
+      "Add another qBittorrent",
+      "Transmission",
+      "Deluge",
+      "Add another Deluge"
+    ]
+    expect(group.lines()).toEqual(closed)
+    await group.press("Add another qBittorrent")
+    expect(group.lines()).toEqual(closed.with(2, "qBittorrent 3"))
+    await group.press("Close")
+    expect(group.lines()).toEqual(closed)
+    expect(group.onChanged).not.toHaveBeenCalled()
+    await group.press("Add another qBittorrent")
+    await group.send()
+    expect(group.lines()).toEqual(closed)
+    expect(group.onChanged).toHaveBeenCalledOnce()
+    group.unmount()
+  })
+
+  it("the form of one being added stays open when the instance above it is removed", async () => {
+    const group = renderGroup()
+    await group.show(setup("qbittorrent"), setup("qbittorrent-3", { instance: seedbox }))
+    await group.press("Add another qBittorrent")
+    const field = group.nameField()
+    expect(field).not.toBeNull()
+    await group.show(setup("qbittorrent"))
+    expect(group.lines()).toEqual(["qBittorrent", "qBittorrent 2"])
+    expect(group.nameField()).toBe(field)
+    group.unmount()
   })
 
   it("is listed after the first, under its name, else its number", () => {
