@@ -259,5 +259,6 @@ export const maintainerrPlannedDeletions: PlannedDeletionService = {
         return yield* Effect.fail(new FixFailed({ message: say("fixes.maintainerrDidNotExclude") }))
       }
     }),
+  answerRead: collectionsRead,
   versionRead
 }

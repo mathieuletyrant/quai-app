@@ -111,6 +111,7 @@ const readsOfApp = {
   beforePlex: appReads.downloadClients,
   beforeVpn: `${appReads.downloadClients},${appReads.mediaServers}`,
   beforeSubtitles: `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`,
+  beforeMaintainerr: allButOne(appReads.maintainerr),
   beforeSpotarr: allButOne(appReads.spotarr),
   beforeUsenet: allButOne(appReads.usenetClients)
 } as const
@@ -399,6 +400,52 @@ describe("GET /api/services", () => {
         ["reclaimerr", true],
         ["cleanuparr", true]
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  const maintainerrRoutes: Readonly<Record<string, Recording>> = {
+    "maintainerr GET /api/collections": "maintainerr/collections.json",
+    "maintainerr GET /api/collections/media/1/content/1": "maintainerr/content-movies.json",
+    "maintainerr GET /api/collections/media/2/content/1": "maintainerr/content-seasons.json",
+    "maintainerr GET /api/collections/exclusions/1/content/1": "maintainerr/exclusions-movies.json",
+    "maintainerr GET /api/collections/exclusions/2/content/1": "maintainerr/exclusions-none.json",
+    "maintainerr GET /api/app/status": "maintainerr/status.json"
+  }
+
+  it.effect("a home with Maintainerr: its row after Reclaimerr's, its version and what it is about to delete", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        services: ["cleanuparr", "maintainerr", "reclaimerr"],
+        answer: recordedHome(routes, maintainerrRoutes)
+      })
+      const overview = yield* api.overview({ query: {} })
+      expect(overview.items.map((item) => item.service)).toEqual(["reclaimerr", "maintainerr", "cleanuparr"])
+      expect(overview.items[1]).toEqual({
+        service: "maintainerr",
+        answers: true,
+        version: "3.34.0",
+        // Cars 2 and two seasons of Severance; Up is excluded.
+        figures: [
+          { what: "going", count: 3 },
+          { what: "next", at: Date.parse("2027-01-05T00:00:00Z") },
+          { what: "toWinBack", bytes: 231_096 }
+        ]
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Maintainerr not answering: its row says so", () =>
+    Effect.gen(function*() {
+      const silent = yield* phoneOn({ answer: recordedHome({}), services: ["maintainerr"] })
+      expect(yield* silent.api.overview({ query: {} })).toEqual({ items: [{ service: "maintainerr", answers: false }] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Maintainerr can't read it: its row is left out", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, maintainerrRoutes),
+        services: ["radarr", "maintainerr"]
+      }, "beforeMaintainerr")
+      const overview = yield* api.overview({ query: {} })
+      expect(overview.items.map((item) => item.service)).toEqual(["radarr"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home on Jellyfin and Plex: both answer", () =>
