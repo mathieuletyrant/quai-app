@@ -231,16 +231,16 @@ struct PlaybackButtons: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(action.label)
+                // On the button it is about: iOS 26 points the dialog at the view it hangs on.
+                .confirmationDialog(
+                    playback.question(before: action) ?? "",
+                    isPresented: Binding(get: { confirming == action }, set: { if !$0 { confirming = nil } }),
+                    titleVisibility: .visible
+                ) {
+                    Button(action.label, role: .destructive) { perform(action) }
+                    Button("Cancel", role: .cancel) {}
+                }
             }
-        }
-        .confirmationDialog(
-            confirming.flatMap(playback.question) ?? "",
-            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-            titleVisibility: .visible,
-            presenting: confirming
-        ) { action in
-            Button(action.label, role: .destructive) { perform(action) }
-            Button("Cancel", role: .cancel) {}
         }
         .failureAlert(asking)
     }
