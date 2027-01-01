@@ -20,7 +20,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
-    "tsx": "4.23.16",
+    "tsx": "4.23.18",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
