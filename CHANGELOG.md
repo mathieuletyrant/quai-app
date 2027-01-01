@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.63.0](https://github.com/mathieuletyrant/quai-app/compare/v3.62.1...v3.63.0) (2027-01-01)
+
+
+### ✨ Features
+
+* follow Usenet jobs through processing in Transfers ([#625](https://github.com/mathieuletyrant/quai-app/issues/625)) ([bc52055](https://github.com/mathieuletyrant/quai-app/commit/bc52055233bc5acf86550a0d361cb12c27ccdf09))
+
+
+### 🐛 Fixes
+
+* distinguish media disks with the same name and keep marks on their disk ([#626](https://github.com/mathieuletyrant/quai-app/issues/626)) ([d0f0529](https://github.com/mathieuletyrant/quai-app/commit/d0f052936d266c8a219af06b56c3ad121c325fc4))
+* **ios:** show Usenet jobs and their controls in Transfers ([#621](https://github.com/mathieuletyrant/quai-app/issues/621)) ([473161c](https://github.com/mathieuletyrant/quai-app/commit/473161cacc20a3dcee3246556b602c98b95b8281))
+* match shared media disks when Radarr or Sonarr omits a mount ([#620](https://github.com/mathieuletyrant/quai-app/issues/620)) ([9364197](https://github.com/mathieuletyrant/quai-app/commit/9364197bac34715b9731e850983f745eee581cd7))
+
 ## [3.62.1](https://github.com/mathieuletyrant/quai-app/compare/v3.62.0...v3.62.1) (2026-12-31)
 
 
