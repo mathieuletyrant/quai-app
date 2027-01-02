@@ -41,6 +41,10 @@ extension Releases {
         return first.rejections.filter { reason in items.allSatisfy { $0.rejections.contains(reason) } }
     }
 
+    /// Whether a release's Grab is greyed: rejected, unless they all are for a same reason, said over the list. Every
+    /// Grab is then alike: one grey among them would pass for the only one rejected.
+    func greysGrab(of release: Release) -> Bool { release.rejected && sharedRejections.isEmpty }
+
     /// What is said of them all, when the service rejected every one: on top of the list with what they share, or
     /// in its place while the rejected are hidden.
     func allRejected(by service: String) -> (title: String, reason: String)? {

@@ -220,10 +220,13 @@ struct InteractiveSearchTests {
         #expect(same.allRejected(by: "Radarr")?.title == "Radarr rejected them all")
         #expect(same.allRejected(by: "Radarr")?.reason == "No upgrade")
         #expect(same.items.map { $0.rejection(besides: same.sharedRejections) } == [nil, "Too small"])
+        #expect(same.items.map(same.greysGrab) == [false, false])
         let different = try rejected(["No upgrade"], ["Too small"], [])
         #expect(different.sharedRejections.isEmpty)
         #expect(different.allRejected(by: "Radarr")?.reason == "Each for its own reason.")
         #expect(different.items.map { $0.rejection(besides: []) } == ["No upgrade", "Too small", "Rejected"])
+        #expect(different.items.map(different.greysGrab) == [true, true, true])
+        #expect(try releases().items.map(try releases().greysGrab) == [false, true, true])
         // One alone keeps its reason on its row; one accepted among them, and nothing is said of all.
         let alone = try rejected(["Too small"])
         #expect(alone.sharedRejections.isEmpty)

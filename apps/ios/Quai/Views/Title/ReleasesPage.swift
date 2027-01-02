@@ -92,17 +92,19 @@ struct ReleasesPage: View {
                 Button("Show \(releases.items.count) releases") { interactive.hidesRejected = false }
                     .buttonStyle(PillButtonStyle(prominent: false))
             } else {
-                list(shown, sharing: releases.sharedRejections)
+                list(shown, of: releases)
             }
         }
     }
 
     /// Lazy: an indexer can answer hundreds.
-    private func list(_ shown: [Release], sharing shared: [String]) -> some View {
-        LongGroupedSection(items: shown) { release in
+    private func list(_ shown: [Release], of releases: Releases) -> some View {
+        let shared = releases.sharedRejections
+        return LongGroupedSection(items: shown) { release in
             ReleaseRow(
                 release: release,
                 rejection: release.rejection(besides: shared),
+                greysGrab: releases.greysGrab(of: release),
                 grabbing: interactive.grabbing == release.guid,
                 open: { opened = release },
                 grab: { interactive.pick(release, done: done) }
@@ -122,6 +124,7 @@ struct ReleasesPage: View {
 private struct ReleaseRow: View {
     let release: Release
     let rejection: String?
+    let greysGrab: Bool
     let grabbing: Bool
     let open: () -> Void
     let grab: () -> Void
@@ -173,7 +176,7 @@ private struct ReleaseRow: View {
                         Image(systemName: "arrow.down.circle.fill")
                             .font(.system(size: 28))
                             .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(rejection == nil ? Palette.accent : Palette.secondaryText)
+                            .foregroundStyle(greysGrab ? Palette.secondaryText : Palette.accent)
                     }
                 }
                 .frame(width: 44, height: 44)
