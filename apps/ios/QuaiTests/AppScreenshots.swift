@@ -820,6 +820,42 @@ struct AppScreenshots {
         Self.screenshot(notOutYet, "02-library-not-out-yet")
     }
 
+    /// An interactive search's releases, one of them opened, and the page once every release is rejected and hidden.
+    @Test func releases() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadLibrary()
+        let item = try #require(connection.library?.items.first { $0.title == "Tears of Steel" }, "Tears of Steel isn't in the preview's library")
+        let search = connection.interactiveSearch(item.id, title: item.title, in: item)
+        let list = try Self.show(ReleasesPage(interactive: search) {}.tint(.quaiAccent).preferredColorScheme(.dark), connection)
+        try await Self.until("the releases") { search.releases != nil }
+        try await Self.settle()
+        Self.screenshot(list, "02-library-releases")
+
+        let found = try #require(search.releases)
+        let linked = try #require(found.items.first { $0.page != nil && $0.freeleechLabel != nil }, "No release with a page in the preview")
+        let page = try Self.show(
+            NavigationStack { ReleasePage(release: linked, interactive: search) {} }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(page, "02-library-release")
+
+        let rejected = Releases(items: found.items.map { release in
+            var refused = release
+            refused.rejected = true
+            refused.rejections = ["Existing file and the Quality profile does not allow upgrades"]
+            return refused
+        })
+        let refused = InteractiveSearch(id: item.id, title: item.title, serviceName: "Radarr", search: { rejected }, grab: { _ in })
+        let hidden = try Self.show(ReleasesPage(interactive: refused) {}.tint(.quaiAccent).preferredColorScheme(.dark), connection)
+        try await Self.until("the rejected releases") { refused.releases != nil }
+        try await Self.settle()
+        Self.screenshot(hidden, "02-library-releases-rejected")
+        refused.hidesRejected = true
+        try await Self.settle()
+        Self.screenshot(hidden, "02-library-releases-hidden")
+    }
+
     /// Where the Downloaded tile leads: what came and when, under each title.
     @Test(.enabled(if: everyScreen, "not a main screen")) func downloaded() async throws {
         let connection = try await Self.pairedConnection()

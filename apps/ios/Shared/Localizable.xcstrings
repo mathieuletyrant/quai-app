@@ -691,6 +691,16 @@
         }
       }
     },
+    "%@ rejected them all" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ les a toutes rejetées"
+          }
+        }
+      }
+    },
     "%@ said:\n%@" : {
       "localizations" : {
         "fr" : {
@@ -2734,6 +2744,16 @@
         }
       }
     },
+    "A release's page" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page d'une release"
+          }
+        }
+      }
+    },
     "A second download client of the same kind, a seedbox say: add it on Quai Home's Services page, and it has its own name here." : {
       "localizations" : {
         "fr" : {
@@ -3394,6 +3414,16 @@
         }
       }
     },
+    "Age" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancienneté"
+          }
+        }
+      }
+    },
     "Alerts" : {
       "localizations" : {
         "fr" : {
@@ -3804,6 +3834,16 @@
         }
       }
     },
+    "Open on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir sur %@"
+          }
+        }
+      }
+    },
     "Opens Transfers" : {
       "localizations" : {
         "fr" : {
@@ -3830,6 +3870,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En attente"
+          }
+        }
+      }
+    },
+    "Rejected hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejetées masquées"
+          }
+        }
+      }
+    },
+    "Release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release"
           }
         }
       }
@@ -5670,6 +5730,26 @@
         }
       }
     },
+    "Each for its own reason." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chacune pour sa propre raison."
+          }
+        }
+      }
+    },
+    "Edition" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Édition"
+          }
+        }
+      }
+    },
     "EEE MMM d" : {
       "localizations" : {
         "fr" : {
@@ -6206,6 +6286,26 @@
         }
       }
     },
+    "Freeleech" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freeleech"
+          }
+        }
+      }
+    },
+    "Freeleech %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freeleech %@"
+          }
+        }
+      }
+    },
     "From Instagram, TikTok, YouTube or Safari: Share, then Quai. Spotarr identifies the link and the titles it spots show right there." : {
       "localizations" : {
         "fr" : {
@@ -6596,6 +6696,16 @@
         }
       }
     },
+    "In Interactive search, tap a release for all about it: freeleech, its group, and a link to its page on the tracker." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la recherche interactive, touchez une release pour tout savoir d'elle : freeleech, son groupe, et un lien vers sa page sur le tracker."
+          }
+        }
+      }
+    },
     "In Quai Home's console, on your computer: **iPhones**, then **Pair an iPhone**." : {
       "localizations" : {
         "fr" : {
@@ -6646,6 +6756,16 @@
         }
       }
     },
+    "Indexer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indexeur"
+          }
+        }
+      }
+    },
     "Indexers" : {
       "localizations" : {
         "fr" : {
@@ -6682,6 +6802,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La Recherche interactive, sur la page d'un titre, liste ce que les indexeurs ont pour ce qui manque."
+          }
+        }
+      }
+    },
+    "Internal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interne"
           }
         }
       }
@@ -6806,6 +6936,16 @@
         }
       }
     },
+    "Language" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
+          }
+        }
+      }
+    },
     "Large" : {
       "localizations" : {
         "fr" : {
@@ -6918,6 +7058,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitter la maison de démo ?"
+          }
+        }
+      }
+    },
+    "Leechers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leechers"
           }
         }
       }
@@ -10311,6 +10461,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Genres de séries"
+          }
+        }
+      }
+    },
+    "Show %lld releases" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld release"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld releases"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Afficher %lld release"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Afficher %lld releases"
+                }
+              }
+            }
           }
         }
       }
@@ -13912,6 +14102,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "−%1$@ dépensés %2$@"
+          }
+        }
+      }
+    },
+    "Group" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groupe"
+          }
+        }
+      }
+    },
+    "Custom formats" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formats personnalisés"
           }
         }
       }

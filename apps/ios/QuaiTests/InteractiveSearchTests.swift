@@ -142,10 +142,10 @@ struct InteractiveSearchTests {
     }
 
     @Test func aReleaseSaysItsScoreItsFiguresAndItsOrigin() throws {
-        #expect(try release("one", #""customFormatScore":1500"#).scoreLabel == "Score +1500")
-        #expect(try release("one", #""customFormatScore":0"#).scoreLabel == "Score 0")
-        #expect(try release("one", #""customFormatScore":-50"#).scoreLabel == "Score -50")
-        #expect(try release("one").scoreLabel == nil)
+        #expect(try release("one", #""customFormatScore":1500"#).signedScore == "+1500")
+        #expect(try release("one", #""customFormatScore":0"#).signedScore == "0")
+        #expect(try release("one", #""customFormatScore":-50"#).signedScore == "-50")
+        #expect(try release("one").signedScore == nil)
         let many = try release("one", #""seeders":1,"languages":["English","French"],"ageHours":50"#)
         let size = Format.bytes(1_000_000_000)
         #expect(many.figures.map(\.value) == ["1", size, "2 d"])
@@ -159,9 +159,83 @@ struct InteractiveSearchTests {
         #expect(try release("one").origin == "Aurora")
     }
 
-    @Test func aNameBreaksAfterItsDots() throws {
-        #expect(try release("Runner.2026.x264").brokenTitle == "Runner.\u{200B}2026.\u{200B}x264")
-        #expect(try release("Runner").brokenTitle == "Runner")
+    /// A row is titled by what tells its release from the others: not the title and year they all share.
+    @Test(arguments: [
+        ("Cellar.Door.2024.MULTI.VFF.1080p.WEB.EAC3.5.1.H265-FW", "MULTI VFF 1080p WEB EAC3 5.1 H265-FW"),
+        ("Runner.2049.2017.1080p.WEB-DL.DDP5.1.H.264-NTb", "1080p WEB-DL DDP5.1 H.264-NTb"),
+        ("Runner (2026) 1080p BluRay x264", "1080p BluRay x264"),
+        ("Severance.S02E09E10.720p.ATVP-NTb", "S02E09E10 720p ATVP-NTb"),
+        ("Severance.2022.S02.1080p.WEB-NTb", "S02 1080p WEB-NTb"),
+        ("Runner (2026) [1080p] [BluRay] [5.1] [YTS.MX]", "[1080p] [BluRay] [5.1] [YTS MX]"),
+        ("Runner.2024.1080p.WEB-DL (MULTI)", "1080p WEB-DL (MULTI)"),
+        // A year after its quality isn't where its own begins.
+        ("Runner.1080p.MULTi.BluRay.2019-GRP", "Runner 1080p MULTi BluRay 2019-GRP"),
+        // Nothing to cut at, or nothing left after it.
+        ("Runner.MULTi.1080p", "Runner MULTi 1080p"),
+        ("Runner.2026", "Runner.2026"),
+        ("", ""),
+    ])
+    func aRowIsTitledByWhatIsItsOwn(name: String, own: String) throws {
+        var one = try release("one")
+        one.title = name
+        #expect(one.ownName == own)
+    }
+
+    @Test func aReleaseSaysHowMuchOfItIsFreeleech() throws {
+        #expect(try release("one", #""freeleechPercent":100"#).freeleechLabel == "Freeleech")
+        #expect(try release("one", #""freeleechPercent":50"#).freeleechLabel == "Freeleech \(Format.percent(0.5))")
+        #expect(try release("one", #""freeleechPercent":0"#).freeleechLabel == nil)
+        #expect(try release("one").freeleechLabel == nil)
+    }
+
+    @Test func itsPageSaysOnlyWhatIsKnown() throws {
+        var full = try release("one", #"""
+        "seeders":6,"leechers":1,"languages":["French"],"releaseGroup":"NTb","internal":true,"edition":"Director's Cut",
+        "customFormats":["x265","MULTi"],"pageUrl":"https://tracker.example/torrents/42"
+        """#)
+        full.indexer = "Aurora (Prowlarr)"
+        #expect(full.measures.map(\.name) == ["Seeders", "Leechers", "Size", "Age"])
+        #expect(full.details.map(\.name) == ["Indexer", "Language", "Group", "Edition", "Custom formats"])
+        #expect(full.details.map(\.value) == ["Aurora", "French", "NTb · Internal", "Director's Cut", "x265\nMULTi"])
+        #expect(full.page?.absoluteString == "https://tracker.example/torrents/42")
+        // Usenet, or an older Quai Home.
+        let bare = try release("one")
+        #expect(bare.measures.map(\.name) == ["Size", "Age"])
+        #expect(bare.details.map(\.name) == ["Indexer"])
+        #expect(bare.page == nil)
+    }
+
+    private func rejected(_ reasons: [String]...) throws -> Releases {
+        let items = try reasons.enumerated().map { index, why in
+            let quoted = why.map { "\"\($0)\"" }.joined(separator: ",")
+            return try release("\(index)", #""rejected":true,"rejections":[\#(quoted)]"#)
+        }
+        return Releases(items: items)
+    }
+
+    /// The same reason on every release is said once, over the list; a row says only its own.
+    @Test func whatRejectsThemAllIsSaidOnce() throws {
+        let same = try rejected(["No upgrade"], ["No upgrade", "Too small"])
+        #expect(same.sharedRejections == ["No upgrade"])
+        #expect(same.allRejected(by: "Radarr")?.title == "Radarr rejected them all")
+        #expect(same.allRejected(by: "Radarr")?.reason == "No upgrade")
+        #expect(same.items.map { $0.rejection(besides: same.sharedRejections) } == [nil, "Too small"])
+        #expect(same.items.map(same.greysGrab) == [false, false])
+        let different = try rejected(["No upgrade"], ["Too small"], [])
+        #expect(different.sharedRejections.isEmpty)
+        #expect(different.allRejected(by: "Radarr")?.reason == "Each for its own reason.")
+        #expect(different.items.map { $0.rejection(besides: []) } == ["No upgrade", "Too small", "Rejected"])
+        #expect(different.items.map(different.greysGrab) == [true, true, true])
+        let mixed = try releases()
+        #expect(mixed.items.map(mixed.greysGrab) == [false, true, true])
+        // One alone keeps its reason on its row; one accepted among them, and nothing is said of all.
+        let alone = try rejected(["Too small"])
+        #expect(alone.sharedRejections.isEmpty)
+        #expect(alone.allRejected(by: "Radarr")?.title == "Radarr rejected it")
+        #expect(alone.allRejected(by: "Radarr")?.reason == "Too small")
+        #expect(try releases().allRejected(by: "Radarr") == nil)
+        #expect(try releases().sharedRejections.isEmpty)
+        #expect(Releases(items: []).allRejected(by: "Radarr") == nil)
     }
 
     @Test func theLineCountsWhatIsShown() throws {

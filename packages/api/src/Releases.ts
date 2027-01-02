@@ -21,6 +21,19 @@ export const Release = Schema.Struct({
   customFormatScore: Schema.optionalKey(Schema.Int),
   /** The custom formats it matches. Absent from a Quai Home older than it. */
   customFormats: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Its page on the indexer's site, without the account's key. Absent when none can be given, or from a Quai Home older than it. */
+  pageUrl: Schema.optionalKey(Schema.String),
+  /**
+   * The share of its size the tracker doesn't count as downloaded (GLOSSARY: Freeleech): 25, 50, 75, or 100 for all.
+   * Absent when all of it counts, or from a Quai Home older than it.
+   */
+  freeleechPercent: Schema.optionalKey(Schema.Int),
+  /** The group that made it, "NTb". Absent when its name doesn't say, or from a Quai Home older than it. */
+  releaseGroup: Schema.optionalKey(Schema.String),
+  /** Made by the tracker's own group. Absent when it isn't, or from a Quai Home older than it. */
+  internal: Schema.optionalKey(Schema.Boolean),
+  /** "Director's Cut". Absent when its name says none, or from a Quai Home older than it. */
+  edition: Schema.optionalKey(Schema.String),
   /** Radarr or Sonarr wouldn't grab it on its own: `rejections` says why. It can still be grabbed. */
   rejected: Schema.Boolean,
   rejections: Schema.Array(Schema.String)

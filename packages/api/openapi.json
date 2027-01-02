@@ -11905,6 +11905,23 @@
               "type": "string"
             }
           },
+          "pageUrl": {
+            "type": "string"
+          },
+          "freeleechPercent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "releaseGroup": {
+            "type": "string"
+          },
+          "internal": {
+            "type": "boolean"
+          },
+          "edition": {
+            "type": "string"
+          },
           "rejected": {
             "type": "boolean"
           },

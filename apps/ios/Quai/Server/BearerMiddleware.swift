@@ -13,7 +13,7 @@ struct BearerMiddleware: ClientMiddleware {
     /// the machine's temperature, the files of a title's page (their names, and that they can be replaced),
     /// a movie's collection, a service's instances after its first, Usenet job stages, and that its Library's pull says so (`libraryPull`).
     static let readsHeader = "x-quai-reads"
-    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded,flowFollows,spotarr,libraryPull,usenetClients,restart,machineTemperature,titleFiles,collections,instances,jobStages"
+    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded,flowFollows,spotarr,libraryPull,usenetClients,restart,machineTemperature,titleFiles,collections,instances,jobStages,releasePage"
 
     /// The language the app is shown in ("fr"): the iPhone's, or the one chosen for Quai in its Settings. Quai Home
     /// writes its answers in it, and its notifications once told (`Connection.reportDevice`).

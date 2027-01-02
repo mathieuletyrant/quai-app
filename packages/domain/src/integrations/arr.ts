@@ -2,6 +2,7 @@ import { type GrabRelease as AskedGrab, type JournalMetadatum, type MediaFile, t
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
+import { releaseFacts } from "../releases/ReleaseFacts.ts"
 
 /**
  * What Radarr and Sonarr share: they run on the same framework, so their images, dates, queue,
@@ -276,6 +277,13 @@ export const ReleaseRecord = Schema.Struct({
   qualityWeight: Schema.optional(Schema.Number),
   /** Its place in the order the *arr would pick from: 0 is the one it prefers. */
   releaseWeight: Schema.optional(Schema.Number),
+  /** Its page on the indexer's site; some trackers put the account's key in it. */
+  infoUrl: Schema.optional(Schema.NullOr(Schema.String)),
+  releaseGroup: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Radarr only. */
+  edition: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Freeleech, internal…: names from Radarr, their sum from Sonarr. */
+  indexerFlags: Schema.optional(Schema.NullOr(Schema.Union([Schema.Number, Schema.Array(Schema.String)]))),
   rejected: Schema.optional(Schema.Boolean),
   rejections: Schema.optional(
     Schema.NullOr(
@@ -313,6 +321,7 @@ const toRelease = (record: ReleaseRecord): Release => {
     ageHours: record.ageHours ?? (record.age ?? 0) * 24,
     ...(record.customFormatScore === undefined ? {} : { customFormatScore: Math.trunc(record.customFormatScore) }),
     ...(record.customFormats === undefined ? {} : { customFormats: namesOf(record.customFormats) }),
+    ...releaseFacts(record),
     rejected: record.rejected ?? rejections.length > 0,
     rejections
   }

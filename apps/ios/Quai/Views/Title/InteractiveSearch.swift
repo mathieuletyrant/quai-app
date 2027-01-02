@@ -34,6 +34,26 @@ extension Releases {
         return "\(count) · \(sort.label)"
     }
 
+    /// Why the service rejected every release, when it is the same for all of them: said once, not on each row.
+    /// Empty when they have nothing in common, or when one isn't rejected.
+    var sharedRejections: [String] {
+        guard items.count > 1, items.allSatisfy(\.rejected), let first = items.first else { return [] }
+        return first.rejections.filter { reason in items.allSatisfy { $0.rejections.contains(reason) } }
+    }
+
+    /// Whether a release's Grab is greyed: rejected, unless they all are for a same reason, said over the list. Every
+    /// Grab is then alike: one grey among them would pass for the only one rejected.
+    func greysGrab(of release: Release) -> Bool { release.rejected && sharedRejections.isEmpty }
+
+    /// What is said of them all, when the service rejected every one: on top of the list with what they share, or
+    /// in its place while the rejected are hidden.
+    func allRejected(by service: String) -> (title: String, reason: String)? {
+        guard !items.isEmpty, items.allSatisfy(\.rejected) else { return nil }
+        let title = items.count == 1 ? String(localized: "\(service) rejected it") : String(localized: "\(service) rejected them all")
+        let shared = items.count == 1 ? items[0].rejections : sharedRejections
+        return (title, shared.isEmpty ? String(localized: "Each for its own reason.") : shared.joined(separator: "\n"))
+    }
+
     /// What to confirm before grabbing a release: that it replaces a file, that something is already
     /// downloading, that the service rejected it, or several at once. Nil: grabbed at once.
     func question(grabbing release: Release, from service: String) -> String? {
@@ -48,15 +68,45 @@ extension Releases {
 }
 
 extension Release {
-    /// "Score +1500", "Score 0", "Score -50"; nil when the service gives none.
-    var scoreLabel: String? {
-        guard let score = customFormatScore else { return nil }
-        let signed = "\(score > 0 ? "+" : "")\(score)"
-        return String(localized: "Score \(signed)")
+    /// "+1500", "0", "-50"; nil when the service gives none.
+    var signedScore: String? { customFormatScore.map { "\($0 > 0 ? "+" : "")\($0)" } }
+
+    /// "Freeleech", "Freeleech 50%"; nil when the tracker counts all of it, or doesn't say.
+    var freeleechLabel: String? {
+        guard let freeleechPercent, freeleechPercent > 0 else { return nil }
+        guard freeleechPercent < 100 else { return String(localized: "Freeleech") }
+        return String(localized: "Freeleech \(Format.percent(Double(freeleechPercent) / 100))")
     }
 
-    /// Its name, which a line may break after a dot: it has no space, and would break inside a word.
-    var brokenTitle: String { title.breakingAfterDots }
+    /// What tells it from the others of its title: its name from its episodes on, or after its year, with spaces for
+    /// its dots: "MULTi 1080p WEB-DL DDP5.1 H.264-NTb". The whole name when it has neither.
+    var ownName: String {
+        // Simple word boundaries: Unicode's see none at the dot of "E10.720p".
+        let whole = title[...]
+        let episodes = title.firstMatch(of: /\bS\d{1,4}(?:E\d+|\b)/.ignoresCase().wordBoundaryKind(.simple)).map { title[$0.range.lowerBound...] }
+        // The last year before its quality: one at the end of the name has nothing of its own after it.
+        let quality = title.firstMatch(of: /\b(?:\d{3,4}[pi]|BluRay|BDRip|DVDRip|HDTV|WEB-?(?:DL|Rip))\b/.ignoresCase().wordBoundaryKind(.simple))
+        let beforeQuality = title[..<(quality?.range.lowerBound ?? title.endIndex)]
+        let afterYear = beforeQuality.matches(of: /\b(?:19|20)\d\d\b/.wordBoundaryKind(.simple)).last.map { title[$0.range.upperBound...] }
+        let own = String(episodes ?? afterYear ?? whole)
+            // The dots of "5.1" and "H.264" are not spaces.
+            .replacing(/([12567])\.([01])\b/.wordBoundaryKind(.simple)) { "\($0.1)\u{0}\($0.2)" }
+            .replacing(/\b([HhXx])\.(26\d)/.wordBoundaryKind(.simple)) { "\($0.1)\u{0}\($0.2)" }
+            .replacing(/[.\s_]+/, with: " ")
+            .replacing("\u{0}", with: ".")
+            .trimmingPrefix(/[\s\-)\]]+/)
+            .trimmingCharacters(in: .whitespaces)
+        return own.isEmpty ? title : own
+    }
+
+    /// The indexer without what Prowlarr adds to the name it gives Radarr and Sonarr: "V3X (Prowlarr)".
+    var indexerName: String { indexer.replacing(/\s*\(Prowlarr\)$/, with: "") }
+
+    /// "SERQPH", "SERQPH · Internal"; nil when its name says no group and it isn't the tracker's own.
+    var groupLabel: String? {
+        let parts = [releaseGroup, _internal == true ? String(localized: "Internal") : nil].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     /// One figure of its row: its symbol and its value, and what VoiceOver says.
     struct Figure: Equatable {
@@ -79,8 +129,49 @@ extension Release {
 
     /// "YggTorrent · English, French", "NZBgeek · Usenet · English"
     var origin: String {
-        [indexer, _protocol == "usenet" ? "Usenet" : "", languages.joined(separator: ", ")]
+        [indexerName, _protocol == "usenet" ? "Usenet" : "", languages.joined(separator: ", ")]
             .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+/// What its page says of a release.
+extension Release {
+    struct Fact: Equatable {
+        let name: String
+        let value: String
+    }
+
+    /// Its seeders and leechers (none on Usenet), its size and its age.
+    var measures: [Fact] {
+        [
+            seeders.map { Fact(name: String(localized: "Seeders"), value: "\($0)") },
+            leechers.map { Fact(name: String(localized: "Leechers"), value: "\($0)") },
+            Fact(name: String(localized: "Size"), value: Format.bytes(sizeBytes)),
+            Fact(name: String(localized: "Age"), value: Format.duration(ageHours * 3600, short: true)),
+        ].compactMap(\.self)
+    }
+
+    /// Where it comes from, its languages, who made it, its edition and its custom formats: only what is known.
+    var details: [Fact] {
+        let source = _protocol == "usenet" ? "\(indexerName) · Usenet" : indexerName
+        return [
+            (String(localized: "Indexer"), source),
+            (String(localized: "Language"), languages.joined(separator: ", ")),
+            (String(localized: "Group"), groupLabel ?? ""),
+            (String(localized: "Edition"), edition ?? ""),
+            (String(localized: "Custom formats"), (customFormats ?? []).joined(separator: "\n")),
+        ].filter { !$0.1.isEmpty }.map { Fact(name: $0.0, value: $0.1) }
+    }
+
+    /// Its page on the indexer's site; nil when Quai Home gives none.
+    var page: URL? { pageUrl.flatMap(URL.init(string:)) }
+
+    /// Why it is rejected, without what is said of every release already; nil when nothing is left to say.
+    func rejection(besides shared: [String]) -> String? {
+        guard rejected else { return nil }
+        guard !rejections.isEmpty else { return String(localized: "Rejected") }
+        let own = rejections.filter { !shared.contains($0) }
+        return own.isEmpty ? nil : own.joined(separator: "\n")
     }
 }
 
@@ -250,186 +341,5 @@ extension View {
         fullScreenCover(item: search) { opened in
             ReleasesPage(interactive: opened) { grabbed(opened.id) }
         }
-    }
-}
-
-/// The releases the indexers have for a title: sort them, grab one.
-private struct ReleasesPage: View {
-    @Bindable var interactive: InteractiveSearch
-    let grabbed: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage(ReleaseSort.storageKey) private var sort = ReleaseSort.best
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if let failure = interactive.failure {
-                    MessageTile.failure(failure.title, failure.message)
-                }
-                if let releases = interactive.releases {
-                    found(releases)
-                } else if interactive.failure == nil {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                        Text("Asking the indexers…")
-                            .font(QuaiFont.caption)
-                            .foregroundStyle(Palette.secondaryText)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 40)
-                }
-            }
-            .padding(Metrics.gutter)
-        }
-        .scrollIndicators(.hidden)
-        .background(Palette.background.ignoresSafeArea())
-        .toolbar {
-            if interactive.releases?.items.isEmpty == false {
-                ToolbarItem(placement: .topBarLeading) { sortMenu }
-            }
-        }
-        .sheetBar(String(localized: "Releases"), subtitle: interactive.title)
-        .onAppear { interactive.start() }
-        .alert(
-            "Grab it anyway?",
-            isPresented: Binding(get: { interactive.confirming != nil }, set: { if !$0 { interactive.confirming = nil } }),
-            presenting: interactive.confirming
-        ) { release in
-            Button("Grab") { interactive.grab(release, done: done) }
-            Button("Cancel", role: .cancel) {}
-        } message: { release in
-            Text(interactive.releases?.question(grabbing: release, from: interactive.serviceName) ?? "")
-        }
-    }
-
-    private var sortMenu: some View {
-        Menu {
-            Picker("Sort by", selection: $sort) {
-                ForEach(ReleaseSort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
-            }
-            Toggle("Hide rejected", systemImage: "hand.raised", isOn: $interactive.hidesRejected)
-        } label: {
-            Label("Sort by \(sort.label)", systemImage: "arrow.up.arrow.down").labelStyle(.iconOnly)
-        }
-        .accessibilityIdentifier("sort-releases")
-    }
-
-    @ViewBuilder private func found(_ releases: Releases) -> some View {
-        let shown = interactive.shown(by: sort)
-        if releases.items.isEmpty {
-            MessageTile(
-                title: releases.packsNotice?.title ?? String(localized: "No release found"),
-                message: releases.packsNotice?.reason ?? String(localized: "No indexer has it right now."),
-                systemImage: "magnifyingglass",
-                color: Palette.downloads
-            )
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(releases.line(shown: shown.count, by: sort))
-                if let notice = releases.packsNotice { Text("\(notice.title). \(notice.reason)") }
-            }
-            .font(QuaiFont.caption)
-            .foregroundStyle(Palette.secondaryText)
-            .padding(.horizontal, 4)
-        }
-        if !shown.isEmpty {
-            // Lazy: an indexer can answer hundreds.
-            LazyVStack(spacing: 0) {
-                ForEach(shown) { release in
-                    if release.id != shown.first?.id { Rectangle().fill(Palette.separator).frame(height: 1) }
-                    ReleaseRow(release: release, grabbing: interactive.grabbing == release.guid) {
-                        interactive.pick(release, done: done)
-                    }
-                    .disabled(interactive.grabbing != nil)
-                }
-            }
-            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-        }
-    }
-
-    private func done() {
-        grabbed()
-        dismiss()
-    }
-}
-
-/// One release: its name, its quality and score, its figures, where from, the custom formats it matches, why it is
-/// rejected; Grab at its end.
-private struct ReleaseRow: View {
-    let release: Release
-    let grabbing: Bool
-    let grab: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(release.brokenTitle)
-                    .accessibilityLabel(release.title)
-                    .scaledFont(14, weight: .semibold)
-                    .foregroundStyle(Palette.primaryText)
-                    .lineLimit(3)
-                FlowLayout(spacing: 6) {
-                    badge(release.quality, color: release.rejected ? Palette.secondaryText : Palette.ok)
-                    if let score = release.scoreLabel { badge(score, color: scoreColor) }
-                }
-                FlowLayout(spacing: 14) {
-                    ForEach(release.figures, id: \.systemImage) { figure in
-                        HStack(spacing: 4) {
-                            Image(systemName: figure.systemImage).imageScale(.small).foregroundStyle(Palette.tertiaryText)
-                            Text(figure.value).foregroundStyle(Palette.primaryText).monospacedDigit()
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(figure.spoken)
-                    }
-                }
-                .font(.system(.footnote, weight: .medium))
-                Text(release.origin)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                    .oneLineUnlessLarge()
-                if let formats = release.customFormats, !formats.isEmpty {
-                    Text(formats.joined(separator: ", "))
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.tertiaryText)
-                        .oneLineUnlessLarge()
-                }
-                if release.rejected {
-                    Text(release.rejections.isEmpty ? String(localized: "Rejected") : release.rejections.joined(separator: "\n"))
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.wantedText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            Button(action: grab) {
-                Group {
-                    if grabbing {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 28))
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(release.rejected ? Palette.secondaryText : Palette.accent)
-                    }
-                }
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Grab \(release.title)")
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
-        .padding(.vertical, 12)
-    }
-
-    private var scoreColor: Color {
-        let score = release.customFormatScore ?? 0
-        return score > 0 ? Palette.ok : score < 0 ? Palette.alert : Palette.secondaryText
-    }
-
-    private func badge(_ text: String, color: Color) -> some View {
-        Badge(text: text, fill: color == Palette.secondaryText ? Palette.raised : color.opacity(0.18), color: color)
     }
 }
