@@ -13,7 +13,7 @@ Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the 
 | `apps/ios` | The SwiftUI app; its client is generated from `openapi.json` (`pnpm gen:client`, not committed). |
 | `apps/site` | quai.stream, static. `public/llms.txt` is the full guide to Quai. |
 | `tools/releases` | What follows a release at Apple (TestFlight, the Discord announcements), and each version's texts. |
-| `deploy/` | Our Cloudflare hosting (the hosted Cloud, the demo home). Host-specific code lives only here. |
+| `deploy/` | Our Cloudflare hosting (the hosted Cloud, the demo home, the community Worker). Host-specific code lives only here. |
 
 ## Rules no check catches
 
