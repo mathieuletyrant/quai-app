@@ -29,7 +29,6 @@ export interface TestFlightBuild {
   readonly processing: string
   /** Apple's `ExternalBetaState`: where the build is for the external testers. */
   readonly external: string
-  readonly groupIds: ReadonlyArray<string>
 }
 
 export interface AppStoreVersion {
@@ -70,7 +69,7 @@ export class AppStoreConnect {
   async newestBuild(version: string): Promise<TestFlightBuild | undefined> {
     const answer = await this.#request<{ readonly version: string; readonly processingState: string }>(
       `builds?filter[app]=${quaiAppId}&filter[preReleaseVersion.version]=${version}` +
-        "&sort=-uploadedDate&limit=1&include=buildBetaDetail,betaGroups"
+        "&sort=-uploadedDate&limit=1&include=buildBetaDetail"
     )
     const build = answer.data[0]
     if (build === undefined) return undefined
@@ -79,14 +78,19 @@ export class AppStoreConnect {
       id: build.id,
       number: build.attributes.version,
       processing: build.attributes.processingState,
-      external: included.find(({ type }) => type === "buildBetaDetails")?.attributes.externalBuildState ?? "PROCESSING",
-      groupIds: included.filter(({ type }) => type === "betaGroups").map(({ id }) => id)
+      external: included.find(({ type }) => type === "buildBetaDetails")?.attributes.externalBuildState ?? "PROCESSING"
     }
   }
 
   async externalGroupIds(): Promise<ReadonlyArray<string>> {
     const answer = await this.#request<{ readonly isInternalGroup: boolean }>(`apps/${quaiAppId}/betaGroups?limit=200`)
     return answer.data.filter((group) => !group.attributes.isInternalGroup).map(({ id }) => id)
+  }
+
+  /** Asked from the group: a build read with its groups leaves the external one out. */
+  async isInGroup(groupId: string, build: TestFlightBuild): Promise<boolean> {
+    const answer = await this.#request<unknown>(`betaGroups/${groupId}/builds?limit=200&fields[builds]=version`)
+    return answer.data.some(({ id }) => id === build.id)
   }
 
   async addToGroup(groupId: string, build: TestFlightBuild): Promise<void> {
