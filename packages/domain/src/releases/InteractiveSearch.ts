@@ -36,23 +36,30 @@ export type Wanted =
 /** How long Radarr and Sonarr keep what a search found: past it, they grab none of it. */
 const foundKeptMs = 30 * 60_000
 
+/** How many are kept, the last found: a dozen large searches. */
+const foundKept = 5_000
+
 /**
- * The releases found lately, by the id the app knows each by. A release's own `guid` is often its download address,
- * with the account's key on the tracker in it: it stays on Quai Home.
+ * The releases found lately. A release's own `guid` is often its download address, with the account's key on the
+ * tracker in it: it stays on Quai Home, and the app gets an id that is good for 30 minutes, or until Quai Home restarts.
  */
 export class FoundReleases {
   private readonly found = new Map<string, { readonly guid: string; readonly foundAtMs: number }>()
 
-  /** These releases as the app gets them: the same id each time one is found, which tells nothing of its `guid`. */
+  /** The same release always gets the same id. */
   forApp(releases: ReadonlyArray<Release>, nowMs: number): ReadonlyArray<Release> {
-    for (const [id, { foundAtMs }] of this.found) {
-      if (nowMs - foundAtMs >= foundKeptMs) this.found.delete(id)
-    }
-    return releases.map((release) => {
+    const named = releases.map((release) => {
       const id = createHash("sha256").update(release.guid).digest("hex")
+      // Taken out first: the map's order is then when each was last found.
+      this.found.delete(id)
       this.found.set(id, { guid: release.guid, foundAtMs: nowMs })
       return { ...release, guid: id }
     })
+    for (const [id, { foundAtMs }] of this.found) {
+      if (this.found.size <= foundKept && nowMs - foundAtMs < foundKeptMs) break
+      this.found.delete(id)
+    }
+    return named
   }
 
   /** What Radarr or Sonarr calls the release the app picked; none when it was found too long ago, or before Quai Home restarted. */

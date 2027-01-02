@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { appReads, appReadsHeader, DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { offered } from "@quai/domain/releases/InteractiveSearch.ts"
+import { FoundReleases, offered } from "@quai/domain/releases/InteractiveSearch.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -489,6 +489,33 @@ describe("a release whose address carries the tracker's key", () => {
         expect(JSON.stringify(yield* (yield* Journal).since(undefined))).not.toContain("k3y")
       }).pipe(Effect.provide(TestApp)))
   }
+
+  it("only the last ones found are kept, however many searches", () => {
+    const found = new FoundReleases()
+    const search = (guids: ReadonlyArray<string>, nowMs: number) =>
+      found.forApp(
+        guids.map((guid) => ({
+          guid,
+          indexerId: 1,
+          indexer: "",
+          title: guid,
+          sizeBytes: 0,
+          protocol: "torrent",
+          quality: "",
+          languages: [],
+          ageHours: 0,
+          rejected: false,
+          rejections: []
+        })),
+        nowMs
+      ).map(({ guid }) => guid)
+    const [first, again] = search(["first", "again"], 0)
+    search(Array.from({ length: 4_998 }, (_, index) => `more ${index}`), 1)
+    expect(found.guidOf(first!, 1)).toBe("first")
+    search(["again", "last"], 2)
+    expect(found.guidOf(first!, 2)).toBeUndefined()
+    expect(found.guidOf(again!, 2)).toBe("again")
+  })
 
   it.effect("searched again: the release keeps its id, the one picked before is still grabbed", () =>
     Effect.gen(function*() {
