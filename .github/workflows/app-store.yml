@@ -1,0 +1,42 @@
+# The button that sends a version to the App Store: Actions → app-store → Run workflow. Apple reviews one version at a
+# time and Quai often releases faster, so it isn't done at each release. Once approved the version goes out by itself,
+# and follow-release announces it on Discord.
+name: app-store
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        description: Version to send (empty for the latest release)
+      preview:
+        type: boolean
+        description: Only say what would be done
+        default: false
+
+concurrency: app-store
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      - run: node tools/releases/src/main.ts send-to-app-store
+        env:
+          VERSION: ${{ inputs.version }}
+          PREVIEW: ${{ inputs.preview }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # The key's ids aren't secret; only the .p8 is.
+          ASC_KEY_ID: 4D6F68M2VA
+          ASC_ISSUER_ID: 29a0b9aa-1e02-48d7-9695-190bf0d3a923
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

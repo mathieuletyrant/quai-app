@@ -51,6 +51,11 @@ export class GitHubReleases {
     return this.#released(await this.#request<GitHubRelease>(`/tags/v${version}`))
   }
 
+  /** The build `testflight.yml` made of it from main. One made from a branch has its version too, and isn't the release. */
+  buildNumber(release: QuaiRelease): string | undefined {
+    return [...release.body.matchAll(/<!-- quai:build-(\d+) -->/g)].at(-1)?.[1]
+  }
+
   has(release: QuaiRelease, mark: Mark): boolean {
     return release.body.includes(`<!-- quai:${mark} -->`)
   }

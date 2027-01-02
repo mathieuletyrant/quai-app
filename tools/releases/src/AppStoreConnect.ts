@@ -29,7 +29,13 @@ export interface TestFlightBuild {
   readonly processing: string
   /** Apple's `ExternalBetaState`: where the build is for the external testers. */
   readonly external: string
-  readonly groupIds: ReadonlyArray<string>
+}
+
+export interface AppStoreVersion {
+  readonly id: string
+  readonly version: string
+  /** Apple's `AppVersionState`. */
+  readonly state: string
 }
 
 /** What a release needs of App Store Connect. */
@@ -47,20 +53,23 @@ export class AppStoreConnect {
     this.#authorization = `Bearer ${unsigned}.${encoded(signature)}`
   }
 
-  async #request<Attributes>(path: string, method = "GET", data?: unknown): Promise<Answer<Attributes>> {
-    const response = await fetch(`${api}/${path}`, {
+  #send(path: string, method: string, data?: unknown): Promise<Response> {
+    return fetch(`${api}/${path}`, {
       method,
       headers: { Authorization: this.#authorization, "Content-Type": "application/json" },
       ...(data === undefined ? {} : { body: JSON.stringify({ data }) })
     })
-    return readJson("App Store Connect", response)
   }
 
-  /** The version's last build, none while Apple hasn't received one. */
-  async newestBuild(version: string): Promise<TestFlightBuild | undefined> {
+  async #request<Attributes>(path: string, method = "GET", data?: unknown): Promise<Answer<Attributes>> {
+    return readJson("App Store Connect", await this.#send(path, method, data))
+  }
+
+  /** A version's build, none while Apple hasn't received it. */
+  async build(version: string, number: string): Promise<TestFlightBuild | undefined> {
     const answer = await this.#request<{ readonly version: string; readonly processingState: string }>(
-      `builds?filter[app]=${quaiAppId}&filter[preReleaseVersion.version]=${version}` +
-        "&sort=-uploadedDate&limit=1&include=buildBetaDetail,betaGroups"
+      `builds?filter[app]=${quaiAppId}&filter[preReleaseVersion.version]=${version}&filter[version]=${number}` +
+        "&limit=1&include=buildBetaDetail"
     )
     const build = answer.data[0]
     if (build === undefined) return undefined
@@ -69,14 +78,19 @@ export class AppStoreConnect {
       id: build.id,
       number: build.attributes.version,
       processing: build.attributes.processingState,
-      external: included.find(({ type }) => type === "buildBetaDetails")?.attributes.externalBuildState ?? "PROCESSING",
-      groupIds: included.filter(({ type }) => type === "betaGroups").map(({ id }) => id)
+      external: included.find(({ type }) => type === "buildBetaDetails")?.attributes.externalBuildState ?? "PROCESSING"
     }
   }
 
   async externalGroupIds(): Promise<ReadonlyArray<string>> {
     const answer = await this.#request<{ readonly isInternalGroup: boolean }>(`apps/${quaiAppId}/betaGroups?limit=200`)
     return answer.data.filter((group) => !group.attributes.isInternalGroup).map(({ id }) => id)
+  }
+
+  /** Asked from the group: a build read with its groups leaves the external one out. */
+  async isInGroup(groupId: string, build: TestFlightBuild): Promise<boolean> {
+    const answer = await this.#request<unknown>(`builds?filter[id]=${build.id}&filter[betaGroups]=${groupId}&limit=1`)
+    return answer.data.length > 0
   }
 
   async addToGroup(groupId: string, build: TestFlightBuild): Promise<void> {
@@ -121,13 +135,88 @@ export class AppStoreConnect {
     })
   }
 
+  async appStoreVersions(): Promise<ReadonlyArray<AppStoreVersion>> {
+    const answer = await this.#request<{ readonly versionString: string; readonly appVersionState: string }>(
+      `apps/${quaiAppId}/appStoreVersions?limit=200`
+    )
+    return answer.data.map(({ attributes, id }) => ({
+      id,
+      version: attributes.versionString,
+      state: attributes.appVersionState
+    }))
+  }
+
   /** The version people get from the App Store. Apple still lists the earlier ones as distributed. */
   async versionOnTheAppStore(): Promise<string | undefined> {
-    const answer = await this.#request<{ readonly versionString: string }>(
-      `apps/${quaiAppId}/appStoreVersions?filter[appVersionState]=READY_FOR_DISTRIBUTION&limit=200`
+    return (await this.appStoreVersions())
+      .filter(({ state }) => state === "READY_FOR_DISTRIBUTION")
+      .map(({ version }) => version)
+      .sort((one, other) => compareVersions(other, one))[0]
+  }
+
+  /** A version to fill in: the one already being prepared, if any, since Apple allows a single one, or a new one. */
+  async prepareVersion(version: string, prepared: AppStoreVersion | undefined): Promise<string> {
+    const type = "appStoreVersions"
+    const attributes = { versionString: version, releaseType: "AFTER_APPROVAL" }
+    if (prepared !== undefined) {
+      await this.#request(`${type}/${prepared.id}`, "PATCH", { type, id: prepared.id, attributes })
+      return prepared.id
+    }
+    const relationships = { app: { data: { type: "apps", id: quaiAppId } } }
+    return this.#create({ type, attributes: { platform: "IOS", ...attributes }, relationships })
+  }
+
+  /** The version's English texts, the only ones Quai has there. */
+  async writeAppStoreTexts(
+    versionId: string,
+    texts: { readonly whatsNew: string; readonly promotionalText: string }
+  ): Promise<void> {
+    const answer = await this.#request<{ readonly locale: string }>(
+      `appStoreVersions/${versionId}/appStoreVersionLocalizations`
     )
-    return answer.data
-      .map((version) => version.attributes.versionString)
-      .sort((one, other) => other.localeCompare(one, "en", { numeric: true }))[0]
+    const english = answer.data.find(({ attributes }) => attributes.locale === "en-US")
+    if (english === undefined) throw new Error("The version has no English texts in App Store Connect.")
+    const type = "appStoreVersionLocalizations"
+    await this.#request(`${type}/${english.id}`, "PATCH", { type, id: english.id, attributes: texts })
+  }
+
+  async attachBuild(versionId: string, build: TestFlightBuild): Promise<void> {
+    await this.#request(`appStoreVersions/${versionId}/relationships/build`, "PATCH", { type: "builds", id: build.id })
+  }
+
+  /** Puts the version in a submission to the App Store review: the one an interrupted run left open, if any. */
+  async prepareSubmission(versionId: string): Promise<string> {
+    const type = "reviewSubmissions"
+    const open = await this.#request<unknown>(
+      `${type}?filter[app]=${quaiAppId}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW` +
+        "&include=appStoreVersionForReview"
+    )
+    const submissionId = open.data[0]?.id ?? await this.#create({
+      type,
+      attributes: { platform: "IOS" },
+      relationships: { app: { data: { type: "apps", id: quaiAppId } } }
+    })
+    if (!open.included?.some(({ id }) => id === versionId)) {
+      await this.#create({
+        type: "reviewSubmissionItems",
+        relationships: {
+          reviewSubmission: { data: { type, id: submissionId } },
+          appStoreVersion: { data: { type: "appStoreVersions", id: versionId } }
+        }
+      })
+    }
+    return submissionId
+  }
+
+  async submitToReview(submissionId: string): Promise<void> {
+    const type = "reviewSubmissions"
+    await this.#request(`${type}/${submissionId}`, "PATCH", { type, id: submissionId, attributes: { submitted: true } })
+  }
+
+  async #create(resource: { readonly type: string; readonly [part: string]: unknown }): Promise<string> {
+    const response = await this.#send(resource.type, "POST", resource)
+    return (await readJson<{ readonly data: { readonly id: string } }>("App Store Connect", response)).data.id
   }
 }
+
+export const compareVersions = (one: string, other: string): number => one.localeCompare(other, "en", { numeric: true })

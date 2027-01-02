@@ -8,8 +8,9 @@ argument-hint: "[version] [since version]"
 
 Three texts in English, in `tools/releases/texts/<version>/`, committed on the version's release PR. Once they are on
 `main`, the `follow-release` workflow uses them by itself: What's New as the build's notes in TestFlight, the Discord
-message when the version is out on TestFlight and again when it is on the App Store. `promotional.txt`, and What's New on
-the App Store itself, are still pasted by the user. Talk to the user in their language.
+message when the version is out on TestFlight, then a short one, without the list, when it is on the App Store (the whole
+message if TestFlight had none). The `app-store` workflow, run by hand, sends the version to the App Store review with
+What's New and the promotional text. Talk to the user in their language.
 
 ## 1. Find what to announce
 
@@ -50,13 +51,11 @@ and "some features" cover them. No `needsHome` at all, no Quai Home line.
 
 The example's layout, 2,000 characters at most:
 
-- `## ` title with 🚢, then an empty line. Never say where the version is out, or that it is coming: the workflow adds
-  "Out now on TestFlight." or "Out now on the App Store." under the title.
+- `## ` title with 🚢, then an empty line. Never say where the version is out, or that it is coming, and put no link: the
+  workflow adds "Out now on TestFlight." or "Out now on the App Store." under the title, and that place's link at the end.
 - An item: one emoji that pictures it, its name in bold, then its sentence on the same line. An emoji serves once.
 - 🐛 for the fixes, on one line, when there are any.
 - 🏠 for Quai Home: it is out before the app, so people can update it now.
-- The App Store and TestFlight links last, in `<…>` so that Discord shows no preview. They are optional: left out when the
-  user says so.
 
 ### What's New in This Version
 
@@ -100,9 +99,6 @@ Then, outside the blocks, one line each:
 🧹 **Free up space**: you can now select everything at once.
 
 🏠 Update Quai Home to 3.60 to get all of this. It's already out. Everything but Free up space needs Seerr.
-
-📱 App Store: <https://apps.apple.com/app/id6836390669>
-🧪 TestFlight: <https://testflight.apple.com/join/RpYX68mQ>
 ```
 
 **What's New in This Version**

@@ -3,11 +3,18 @@ import { join } from "node:path"
 
 export type Place = "TestFlight" | "the App Store"
 
+/** Each message links to where the version just came out, and there only. In `<…>`, Discord shows no preview. */
+const links: Record<Place, string> = {
+  TestFlight: "🧪 TestFlight: <https://testflight.apple.com/join/RpYX68mQ>",
+  "the App Store": "📱 App Store: <https://apps.apple.com/app/id6836390669>"
+}
+
 /** The texts of a version, written with the announce-release skill in `texts/<version>/`. */
 export class Announcement {
   readonly #discord: string
   /** What's New on the App Store, and the build's notes in TestFlight. */
   readonly whatsNew: string
+  /** The App Store's promotional text. */
   readonly promotional: string
 
   constructor(folder: string) {
@@ -23,9 +30,15 @@ export class Announcement {
     return existsSync(folder) ? new Announcement(folder) : undefined
   }
 
-  /** The Discord message, its title followed by where the version is out. */
+  /** The Discord message: its title, where the version is out, what is new and the link. */
   discordMessage(place: Place): string {
     const [title, ...rest] = this.#discord.split("\n")
-    return [title, `Out now on ${place}.`, ...rest].join("\n")
+    return [title, `Out now on ${place}.`, ...rest, "", links[place]].join("\n")
+  }
+
+  /** For a version whose whole message went out with TestFlight: the same list isn't posted twice. */
+  shortAppStoreMessage(): string {
+    const title = this.#discord.split("\n")[0]
+    return [title, "Out now on the App Store.", "", links["the App Store"]].join("\n")
   }
 }

@@ -32,8 +32,9 @@ export const followRelease = async (services: ReleaseServices): Promise<void> =>
 const followTestFlight = async (services: ReleaseServices): Promise<void> => {
   const { apple, releases, run, texts } = services
   for (const release of await releases.recent()) {
-    const build = await apple.newestBuild(release.version)
-    if (build === undefined || build.processing === "PROCESSING") {
+    const number = releases.buildNumber(release)
+    const build = number && await apple.build(release.version, number)
+    if (!build || build.processing === "PROCESSING") {
       run.say(`${release.version}: Apple has no build ready yet.`)
       continue
     }
@@ -104,7 +105,7 @@ const openToTesters = async (
     await run.write(`send ${version} to the beta review`, () => apple.submitToBetaReview(build))
   }
   for (const groupId of await apple.externalGroupIds()) {
-    if (build.groupIds.includes(groupId)) continue
+    if (await apple.isInGroup(groupId, build)) continue
     await run.write(`give ${version} to the external testers`, () => apple.addToGroup(groupId, build))
   }
 }
@@ -117,6 +118,9 @@ const announce = async (
 ): Promise<void> => {
   const mark = place === "TestFlight" ? "announced-testflight" : "announced-app-store"
   if (releases.has(release, mark)) return
+  const content = place === "the App Store" && releases.has(release, "announced-testflight")
+    ? announcement.shortAppStoreMessage()
+    : announcement.discordMessage(place)
   await run.write(`announce ${release.version} on Discord, out on ${place}`, async () => {
     // Marked before it is posted: a connection lost in between leaves a message out rather than posts it twice.
     await releases.mark(release, mark)
@@ -124,7 +128,7 @@ const announce = async (
       const response = await fetch(`${discordWebhook}?wait=true`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: announcement.discordMessage(place), allowed_mentions: { parse: [] } })
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } })
       })
       await readJson("Discord", response)
     } catch (error) {

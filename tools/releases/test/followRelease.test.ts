@@ -20,6 +20,9 @@ interface FakeBuild {
   notes?: string
 }
 
+/** A release's text, with the build made of it. */
+const changelog = (build: string) => `changelog\n<!-- quai:build-${build} -->`
+
 /** Apple, GitHub and Discord, as the run sees them: each answers from this state, and its writes change it. */
 class FakeServices {
   builds: Record<string, FakeBuild> = {
@@ -29,7 +32,7 @@ class FakeServices {
   reviewingAnother = false
   appleRefusesGroups = false
   onTheAppStore = ["3.62.1", "3.9.0"]
-  bodies: Record<string, string> = { "3.64.0": "changelog", "3.62.1": "changelog" }
+  bodies: Record<string, string> = { "3.64.0": changelog("64"), "3.62.1": changelog("62") }
   discordStatus = 200
   discordLosesTheAnswer = false
   messages: Array<any> = []
@@ -86,7 +89,8 @@ class FakeServices {
 
   #appleRead(path: string, asked: URLSearchParams): unknown {
     if (path.endsWith("/appStoreVersions")) {
-      return { data: this.onTheAppStore.map((versionString) => ({ attributes: { versionString } })) }
+      const appVersionState = "READY_FOR_DISTRIBUTION"
+      return { data: this.onTheAppStore.map((versionString) => ({ attributes: { versionString, appVersionState } })) }
     }
     if (path.endsWith("/betaGroups")) {
       return { data: ["internal", "public"].map((id) => ({ id, attributes: { isInternalGroup: id === "internal" } })) }
@@ -99,14 +103,17 @@ class FakeServices {
     if (asked.has("filter[betaAppReviewSubmission.betaReviewState]")) {
       return { data: this.reviewingAnother ? [{}] : [] }
     }
+    if (asked.has("filter[betaGroups]")) {
+      const groups = this.builds[asked.get("filter[id]")!]!.groups
+      return { data: groups.includes(asked.get("filter[betaGroups]")!) ? [{}] : [] }
+    }
     const version = asked.get("filter[preReleaseVersion.version]")!
     const build = this.builds[version]
-    if (build === undefined) return { data: [] }
+    if (build === undefined || build.number !== asked.get("filter[version]")) return { data: [] }
     return {
       data: [{ id: version, attributes: { version: build.number, processingState: build.processing } }],
       included: [
-        { type: "buildBetaDetails", id: version, attributes: { externalBuildState: build.external } },
-        ...build.groups.map((id) => ({ type: "betaGroups", id }))
+        { type: "buildBetaDetails", id: version, attributes: { externalBuildState: build.external } }
       ]
     }
   }
@@ -171,7 +178,8 @@ describe("following a release", () => {
     await follow()
     await follow()
     expect(services.messages).toEqual([{
-      content: "## 🚢 Quai 3.64.0\nOut now on TestFlight.\n\n🎬 **Collections**: a sentence.",
+      content: "## 🚢 Quai 3.64.0\nOut now on TestFlight.\n\n🎬 **Collections**: a sentence.\n\n" +
+        "🧪 TestFlight: <https://testflight.apple.com/join/RpYX68mQ>",
       allowed_mentions: { parse: [] }
     }])
     expect(services.bodies["3.64.0"]).toMatch(/^changelog\n/)
@@ -184,13 +192,24 @@ describe("following a release", () => {
     expect(services.messages.map(({ content }) => content.split("\n")[1])).toEqual(["Out now on the App Store."])
   })
 
+  it("doesn't repeat on the App Store the list TestFlight's message had", async () => {
+    services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
+    await follow()
+    services.onTheAppStore = ["3.64.0"]
+    await follow()
+    expect(services.messages).toHaveLength(2)
+    expect(services.messages[1].content).toBe(
+      "## 🚢 Quai 3.64.0\nOut now on the App Store.\n\n📱 App Store: <https://apps.apple.com/app/id6836390669>"
+    )
+  })
+
   it("announces on the App Store a version that isn't the latest release", async () => {
     writeTexts("3.62.1")
-    services.bodies["3.62.1"] = "changelog\n<!-- quai:announced-testflight -->"
+    services.bodies["3.62.1"] += "\n<!-- quai:announced-testflight -->"
     await follow()
     expect(services.messages).toHaveLength(1)
     expect(services.bodies["3.62.1"]).toContain("announced-app-store")
-    expect(services.bodies["3.64.0"]).toBe("changelog")
+    expect(services.bodies["3.64.0"]).toBe(changelog("64"))
   })
 
   it("brings a version without texts to the testers, and announces nothing", async () => {
@@ -201,6 +220,18 @@ describe("following a release", () => {
     services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
     await follow()
     expect(services.messages).toEqual([])
+  })
+
+  it("writes nothing for a release the testers already have", async () => {
+    rmSync(join(texts, "3.64.0"), { recursive: true })
+    services.builds["3.64.0"] = {
+      number: "64",
+      processing: "VALID",
+      external: "IN_BETA_TESTING",
+      groups: ["internal", "public"]
+    }
+    await follow()
+    expect(services.writes).toEqual([])
   })
 
   it("corrects notes that changed, and leaves the same ones", async () => {
@@ -216,6 +247,14 @@ describe("following a release", () => {
     services.builds["3.64.0"]!.processing = "PROCESSING"
     await follow()
     delete services.builds["3.64.0"]
+    await follow()
+    expect(services.writes).toEqual([])
+  })
+
+  it("leaves a release whose build wasn't recorded, and one made from a branch", async () => {
+    services.bodies["3.64.0"] = "changelog"
+    await follow()
+    services.bodies["3.64.0"] = changelog("63")
     await follow()
     expect(services.writes).toEqual([])
   })
@@ -237,7 +276,7 @@ describe("following a release", () => {
     services.discordStatus = 503
     const failure = await follow().catch((error: Error) => error.message)
     expect(failure).toBe("Discord answered 503: down")
-    expect(services.bodies["3.64.0"]).toBe("changelog")
+    expect(services.bodies["3.64.0"]).toBe(changelog("64"))
     services.discordStatus = 200
     await follow()
     expect(services.messages).toHaveLength(1)
@@ -254,7 +293,7 @@ describe("following a release", () => {
   describe("when a newer release came out meanwhile", () => {
     beforeEach(() => {
       writeTexts("3.65.0")
-      services.bodies = { "3.65.0": "changelog", ...services.bodies }
+      services.bodies = { "3.65.0": changelog("65"), ...services.bodies }
       services.builds["3.65.0"] = {
         number: "65",
         processing: "VALID",
@@ -283,6 +322,7 @@ describe("following a release", () => {
     services.builds["3.64.0"]!.external = "BETA_REJECTED"
     await expect(follow()).rejects.toThrow("(64)")
     services.builds["3.64.0"]!.number = "65"
+    services.bodies["3.64.0"] += "\n<!-- quai:build-65 -->"
     await expect(follow()).rejects.toThrow("(65)")
   })
 
