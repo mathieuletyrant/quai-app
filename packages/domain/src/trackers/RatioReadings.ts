@@ -12,12 +12,15 @@ import {
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { thresholdOf } from "../fixes/ratio.ts"
 import { readFixSettings } from "../fixes/settings.ts"
+import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { seedingClientsOf } from "../integrations/downloadClients.ts"
 import { indexerState } from "../integrations/indexerAlert.ts"
 import { Journal } from "../journal/Journal.ts"
+import { Apns } from "../push/Apns.ts"
+import { type Plain, sendPlain } from "../push/PlainNotification.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
 import { TorrentReader } from "../storage/TorrentReader.ts"
 import { inPriorityOrder, trackerAdapters } from "./All.ts"
@@ -159,6 +162,19 @@ export const readNote = (
     }
 }
 
+/**
+ * A tracker's freeleech starting, as its notification says it: "V3X is in freeleech". Only from a reading that said it
+ * wasn't: not for a tracker just followed, nor after one that doesn't say; a read that failed in between keeps the last.
+ */
+export const freeleechStarting = (
+  adapter: TrackerAdapter,
+  before: TrackerStatus | undefined,
+  read: TrackerRead
+): Plain | undefined =>
+  read._tag === "Read" && read.account.freeleech === true && before?.freeleech === false
+    ? { title: say("ratioReadings.freeleech", { name: adapter.name }), thread: "trackers.freeleech", open: "trackers" }
+    : undefined
+
 /** What Prowlarr and the home say of a tracker: its threshold, its indexer's state, disabled by Quai since when. */
 export interface TrackerControl {
   readonly threshold?: number
@@ -201,7 +217,8 @@ export const followedAdapters = (followed: ReadonlyArray<TrackerId>): ReadonlyAr
 /**
  * The ratio readings (GLOSSARY), with the bonus points: each followed tracker's account read every hour through Quai Home,
  * kept for good as home documents, for the app's Trackers tile and screen. A read that fails is
- * kept as such (the screen says why) and journaled once; reading never fails.
+ * kept as such (the screen says why) and journaled once; reading never fails. A freeleech that starts
+ * is notified to the iPhones that want it.
  */
 export class RatioReadings extends Context.Service<RatioReadings, {
   /** Reads each followed tracker due (an hour since it was tried). Never fails: offline, next time. */
@@ -217,6 +234,8 @@ export class RatioReadings extends Context.Service<RatioReadings, {
     const reads = yield* HomeReads
     const store = yield* HomeDocuments
     const journal = yield* Journal
+    const devices = yield* Devices
+    const apns = yield* Apns
     const time = yield* HomeTime
     const torrentReader = yield* TorrentReader
     const lock = yield* Semaphore.make(1)
@@ -257,9 +276,17 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         if (!isDue(before, now, everyMs)) return
         const read = yield* readAccount(adapter)
         yield* keep(adapter, read, now)
-        yield* store.put(statusKey(adapter.id), statusAfter(before, read, now))
-        const note = readNote(adapter, before, read)
-        if (note !== undefined) yield* journal.log(note)
+        // Uninterruptible: an iPhone that leaves during its pull doesn't stop what every iPhone is notified of.
+        yield* Effect.uninterruptible(Effect.gen(function*() {
+          // Kept before it's sent: Quai Home stopped in between, a freeleech is missed rather than notified twice.
+          yield* store.put(statusKey(adapter.id), statusAfter(before, read, now))
+          const note = readNote(adapter, before, read)
+          if (note !== undefined) yield* journal.log(note)
+          const freeleech = freeleechStarting(adapter, before, read)
+          if (freeleech === undefined) return
+          yield* journal.log({ level: "info", source: "home", kind: "tracker.freeleech", text: freeleech.title })
+          yield* sendPlain({ apns, devices, journal }, yield* devices.freeleechRecipients, freeleech)
+        }))
       })
 
     const checkEvery = (everyMs: number) =>

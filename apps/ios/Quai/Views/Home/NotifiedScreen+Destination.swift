@@ -6,6 +6,7 @@ import SwiftUI
         switch self {
         case .fixes: FixesView()
         case .upcoming: UpcomingView()
+        case .trackers: TrackersView()
         case .requests: RequestsView()
         case .storage: StorageView()
         case .alerts: AlertsView()

@@ -330,19 +330,19 @@ that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPh
 paired.
 
 **iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: what
-it is notified of (alerts, fixes, gone, today's releases), its Home tiles, the **Seerr lists** of its Search tab, its requester. Its flows are its own, not
+it is notified of (alerts, fixes, gone, today's releases, freeleech, spotted), its Home tiles, the **Seerr lists** of its Search tab, its requester. Its flows are its own, not
 preferences.
 
 **This home / This iPhone**. The app's words for whose a setting is. *This home*: the same for every
 iPhone, set from any of them (which alerts Quai watches and their thresholds). *This iPhone*: its
 own (its notifications, its flows, its Home tiles, its requester).
 
-**Notify me when**. The section of Settings → Alerts, To fix, Upcoming and Spotted where this iPhone chooses,
+**Notify me when**. The section of Settings → Alerts, To fix, Upcoming, Trackers and Spotted where this iPhone chooses,
 kind by kind, what notifies it. Off: no notification on this iPhone; what it is about still shows
 in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
 health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
 *Ratio back*;
-*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone); *Today's releases*, with its time; *Spotted*.
+*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone); *Today's releases*, with its time; *Freeleech*; *Spotted*.
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, *Added to
 library*, Wanted, *Downloaded*, the home's first **Seerr list**, *Spotted*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
@@ -986,7 +986,10 @@ private one with **Tracker downloads** over the period is a line of its own ther
 _Avoid_: public trackers
 
 **Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
-site is freeleech or the account alone. Said by the trackers that tell it.
+site is freeleech or the account alone. Said by the trackers that tell it. One that starts, from one
+of the **Ratio readings** to the next, is notified once, by its tracker's name, to each iPhone that
+didn't turn it off (Settings → Trackers); its end isn't, nor one already there when the tracker is
+first read.
 _Avoid_: free leech, FL
 
 **Ratio readings**. Each **Tracker**'s ratio, with its upload and download when it gives them, read

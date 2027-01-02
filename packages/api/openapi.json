@@ -14082,6 +14082,9 @@
           "spotted": {
             "type": "boolean"
           },
+          "freeleech": {
+            "type": "boolean"
+          },
           "seerrUserId": {
             "type": "integer",
             "minimum": -9007199254740991,

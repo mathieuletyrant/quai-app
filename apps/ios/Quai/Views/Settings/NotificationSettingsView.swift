@@ -7,9 +7,9 @@ typealias GoneKind = Components.Schemas.GoneKind
 
 typealias FixKind = Components.Schemas.FixKind
 
-/// Settings → Alerts, To fix, Upcoming or Spotted. Alerts and To fix: This home (which kinds Quai watches,
+/// Settings → Alerts, To fix, Upcoming, Trackers or Spotted. Alerts and To fix: This home (which kinds Quai watches,
 /// and an alert's threshold, the same for every iPhone), then This iPhone (the kinds it is notified
-/// of). Upcoming and Spotted: This iPhone only. Shown at once from what Connection kept, read again behind;
+/// of). Upcoming, Trackers and Spotted: This iPhone only. Shown at once from what Connection kept, read again behind;
 /// saved as they change.
 struct NotificationSettingsView: View {
     let page: NotificationPage
@@ -29,6 +29,7 @@ struct NotificationSettingsView: View {
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: services) }
     private var releaseServices: [String]? { NotificationRows.todaysReleases(home: services, version: connection.health?.version) }
     private var fixRows: [(kind: FixKind, services: [String])] { NotificationRows.fixes(home: services) }
+    private var freeleechServices: [String]? { NotificationRows.freeleech(home: services, version: connection.health?.version) }
     private var spottedServices: [String]? { NotificationRows.spotted(home: services) }
 
     /// The home's alert settings, saved as they change.
@@ -54,10 +55,12 @@ struct NotificationSettingsView: View {
                         color: Palette.toFix
                     )
                 }
-                Text(page.subtitle)
-                    .font(QuaiFont.subheadline)
-                    .foregroundStyle(Palette.secondaryText)
-                    .padding(.horizontal, 4)
+                if let subtitle = page.subtitle {
+                    Text(subtitle)
+                        .font(QuaiFont.subheadline)
+                        .foregroundStyle(Palette.secondaryText)
+                        .padding(.horizontal, 4)
+                }
                 if page == .alerts, home != nil, !alertRows.isEmpty {
                     GroupedSection(header: String(localized: "This home"), footer: String(localized: "For every iPhone: what Quai watches and when it's an alert.")) {
                         HomeAlertRows(rows: alertRows, settings: homeSettings)
@@ -148,6 +151,15 @@ struct NotificationSettingsView: View {
                     NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
                         get: { (preferences.gone ?? []).contains(row.kind) },
                         set: { on in save(\.gone, NotificationRows.choosing(row.kind, on, in: preferences.gone ?? [])) }
+                    ))
+                }
+            }
+        case .trackers:
+            if let freeleechServices {
+                GroupedSection(header: String(localized: "This iPhone · Notify me when"), footer: page.footer) {
+                    NotificationToggle(label: FreeleechTopic().label, services: freeleechServices, isOn: Binding(
+                        get: { preferences.notifiesFreeleech },
+                        set: { on in save(\.freeleech, on) }
                     ))
                 }
             }

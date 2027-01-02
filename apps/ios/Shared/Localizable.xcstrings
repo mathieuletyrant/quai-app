@@ -2904,6 +2904,16 @@
         }
       }
     },
+    "A notification when a tracker announces freeleech." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une notification quand un tracker annonce un freeleech."
+          }
+        }
+      }
+    },
     "A playback flow" : {
       "localizations" : {
         "fr" : {
@@ -6202,6 +6212,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gratuit"
+          }
+        }
+      }
+    },
+    "Freeleech" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freeleech"
+          }
+        }
+      }
+    },
+    "Freeleech, notified" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le freeleech, notifié"
           }
         }
       }

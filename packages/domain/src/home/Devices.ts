@@ -326,6 +326,8 @@ export class Devices extends Context.Service<Devices, {
   readonly goneWanted: Effect.Effect<ReadonlyArray<GoneKind>, HomeOffline>
   /** The iPhones notified of today's releases: notifications allowed, a time chosen. */
   readonly todaysReleasesRecipients: Effect.Effect<ReadonlyArray<TodaysReleasesRecipient>, HomeOffline>
+  /** The iPhones notified when a tracker's freeleech starts: notifications allowed, not turned off. */
+  readonly freeleechRecipients: Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** The iPhones notified of a new fix of this kind: notifications allowed, the kind wanted. */
   readonly fixRecipients: (kind: FixKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** The kinds of fix at least one iPhone that can be notified wants: what is worth working out. */
@@ -623,6 +625,11 @@ export class Devices extends Context.Service<Devices, {
           })),
 
         notificationRecipient: (id) => Effect.map(storedDevice(id), Option.flatMap(recipientOf)),
+
+        freeleechRecipients: Effect.map(
+          allDevices,
+          (devices) => recipientsWanting(devices, (device) => device.preferences.freeleech !== false)
+        ),
 
         fixRecipients: (kind) =>
           Effect.map(

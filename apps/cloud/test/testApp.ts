@@ -129,7 +129,8 @@ export const testAppWith = <E>(
     Layer.provideMerge(NodeHttpServer.layerTest)
   )
 
-const noPublicAccess = Layer.succeed(PublicAccess, PublicAccess.make(Option.none(), []))
+/** No public address and no access headers. */
+export const noPublicAccess = Layer.succeed(PublicAccess, PublicAccess.make(Option.none(), []))
 
 /** The routes with no public address and no access headers. */
 export const TestApp = testAppWith(noPublicAccess)

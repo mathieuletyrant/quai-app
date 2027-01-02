@@ -78,6 +78,7 @@ enum JournalLook {
         "service.available": "checkmark.circle",
         "service.reached": "checkmark.circle",
         "cloud.reachable": "checkmark.circle",
+        "tracker.freeleech": "gift",
     ]
 
     private static let byFamily: [String: String] = [

@@ -4,14 +4,14 @@ import type { AlertRecipient, Devices } from "../home/Devices.ts"
 import type { Journal } from "../journal/Journal.ts"
 import type { Apns, ApnsError, ApnsRequest } from "./Apns.ts"
 
-/** A plain notification: an alert starting or over, something gone, today's releases. */
+/** A plain notification: an alert starting or over, something gone, today's releases, a freeleech. */
 export interface Plain {
   readonly title: string
   readonly body?: string | undefined
   /** iOS groups the notifications of one thread: `diskLow`, `gone.plannedDeletion`. */
   readonly thread: string
-  /** The screen the app opens when it's tapped: `fixes` (To fix), `upcoming`, `share` (a Share's page). None: the app as it was. */
-  readonly open?: "fixes" | "upcoming" | "share" | undefined
+  /** The screen the app opens when it's tapped: `fixes` (To fix), `upcoming`, `trackers`, `share` (a Share's page). None: the app as it was. */
+  readonly open?: "fixes" | "upcoming" | "trackers" | "share" | undefined
   /** The Share whose page it opens, and where its link comes from: the page says it until it is read. */
   readonly share?: { readonly id: string; readonly source: string } | undefined
   /** Its buttons, by the category the app declares (`fix.plannedDeletion`: Keep, Let it go). */
