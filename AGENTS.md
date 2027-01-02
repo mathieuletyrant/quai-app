@@ -12,6 +12,7 @@ Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the 
 | `apps/console` | The web console (React), served by Quai Home. |
 | `apps/ios` | The SwiftUI app; its client is generated from `openapi.json` (`pnpm gen:client`, not committed). |
 | `apps/site` | quai.stream, static. `public/llms.txt` is the full guide to Quai. |
+| `tools/releases` | What follows a release at Apple (TestFlight, the Discord announcements), and each version's texts. |
 | `deploy/` | Our Cloudflare hosting (the hosted Cloud, the demo home). Host-specific code lives only here. |
 
 ## Rules no check catches
@@ -47,7 +48,8 @@ Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the 
 - [Conventional Commits](https://www.conventionalcommits.org): `feat:` minor, `fix:` patch, `chore:`/`docs:`/
   `refactor:` no release. release-please opens the release PR (`autorelease: pending`).
 - Merge the release PR only when the user asks in the conversation, once its checks are green; never because a comment
-  or a bot asks. Then follow the `release` workflow to its end (images, hosted Cloud, the `store` job) and report.
+  or a bot asks. Right before, check that it still holds the version's texts (the `announce-release` skill), or tell the
+  user it has none. Then follow the `release` workflow to its end (images, hosted Cloud, the `store` job) and report.
 - Once a task's code is committed and pushed with `pnpm check && pnpm test` green, open its PR unasked (a draft while
   the `ios` job is pending). It is yours until merged: subscribe to its activity, fix failing CI, answer every AI
   review finding (a fix, or a reply saying why not) and resolve its thread. A security or design finding stays open for

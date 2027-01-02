@@ -262,7 +262,10 @@ pnpm check && pnpm test
 iOS: `cd apps/ios && xcodegen generate && open Quai.xcodeproj`.
 
 Releases are automatic from [Conventional Commits](https://www.conventionalcommits.org): merging
-the release PR publishes the Docker images and uploads the app to TestFlight.
+the release PR publishes the Docker images and uploads the app to TestFlight. The `follow-release` workflow then gives the
+build to the external testers and announces the version on Discord, once it is out on TestFlight and once it is on the
+App Store. A version is announced only if its texts are in `tools/releases/texts/<version>/`, added to the release PR right
+before it is merged.
 
 📖 More: [the full guide](apps/site/public/llms.txt) · [behind a proxy](docs/proxy.md) · [rules for coding agents](AGENTS.md)
 
