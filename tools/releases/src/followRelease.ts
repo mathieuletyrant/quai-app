@@ -104,7 +104,7 @@ const openToTesters = async (
     await run.write(`send ${version} to the beta review`, () => apple.submitToBetaReview(build))
   }
   for (const groupId of await apple.externalGroupIds()) {
-    if (build.groupIds.includes(groupId)) continue
+    if (await apple.isInGroup(groupId, build)) continue
     await run.write(`give ${version} to the external testers`, () => apple.addToGroup(groupId, build))
   }
 }

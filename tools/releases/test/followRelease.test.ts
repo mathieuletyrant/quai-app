@@ -88,6 +88,11 @@ class FakeServices {
     if (path.endsWith("/appStoreVersions")) {
       return { data: this.onTheAppStore.map((versionString) => ({ attributes: { versionString } })) }
     }
+    if (path.startsWith("betaGroups/")) {
+      const groupId = path.split("/")[1]!
+      const versions = Object.keys(this.builds).filter((version) => this.builds[version]!.groups.includes(groupId))
+      return { data: versions.map((id) => ({ id })) }
+    }
     if (path.endsWith("/betaGroups")) {
       return { data: ["internal", "public"].map((id) => ({ id, attributes: { isInternalGroup: id === "internal" } })) }
     }
@@ -105,8 +110,7 @@ class FakeServices {
     return {
       data: [{ id: version, attributes: { version: build.number, processingState: build.processing } }],
       included: [
-        { type: "buildBetaDetails", id: version, attributes: { externalBuildState: build.external } },
-        ...build.groups.map((id) => ({ type: "betaGroups", id }))
+        { type: "buildBetaDetails", id: version, attributes: { externalBuildState: build.external } }
       ]
     }
   }
@@ -201,6 +205,18 @@ describe("following a release", () => {
     services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
     await follow()
     expect(services.messages).toEqual([])
+  })
+
+  it("writes nothing for a release the testers already have", async () => {
+    rmSync(join(texts, "3.64.0"), { recursive: true })
+    services.builds["3.64.0"] = {
+      number: "64",
+      processing: "VALID",
+      external: "IN_BETA_TESTING",
+      groups: ["internal", "public"]
+    }
+    await follow()
+    expect(services.writes).toEqual([])
   })
 
   it("corrects notes that changed, and leaves the same ones", async () => {
