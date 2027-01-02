@@ -121,10 +121,10 @@ describe("the Quai Cloud channel", () => {
   })
 
   it("never posts a version that isn't a release's", async () => {
-    linkVersions("3.64.0", "dev", "@everyone https://bad.test", "3.64.0\n# Hi")
+    linkVersions("3.64.0", "3.64", "3.64.0-rc1", "3.64.0+1", "dev", "@everyone https://bad.test", "3.64.0\n# Hi")
     await tell()
-    expect(channel()[0]).toContain("📦 Versions: `3.64.0` **1** · others **3**\n")
-    expect(channel()[0]).not.toMatch(/dev|everyone|bad|Hi/)
+    expect(channel()[0]).toContain("📦 Versions: `3.64.0` **1** · others **6**\n")
+    expect(channel()[0]).not.toMatch(/rc1|\+1|dev|everyone|bad|Hi/)
   })
 
   it("posts each new home with the total, once", async () => {
