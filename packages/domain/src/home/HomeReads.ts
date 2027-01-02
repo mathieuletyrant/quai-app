@@ -2,6 +2,7 @@ import { type HomeOffline, inLanguage, type InstanceId, say, type Service, servi
 import { Clock, Context, Deferred, Effect, Exit, Layer, Option, Schema } from "effect"
 import { readBody } from "../integrations/Integration.ts"
 import { Journal } from "../journal/Journal.ts"
+import { withoutAddresses } from "../Logs.ts"
 import { type CallRequest, HomeLink, type LinkedHome, linkedHome, nameOf, toOffline, type WebUrls } from "./HomeLink.ts"
 
 /** One GET to a service through Quai Home, and the schema of its body. */
@@ -64,7 +65,7 @@ const failedTest = (results: ReadonlyArray<unknown>): unknown => {
 /**
  * The error message of a failed call, in the service's words: `[{ errorMessage }]` (an *arr's
  * validation), `[{ isValid, validationFailures }]` (its `testall`), `{ message }`, `{ detail }`
- * (Reclaimerr), or the body itself when it's short.
+ * (Reclaimerr), or the body itself when it's short. Without the addresses it quotes.
  */
 export const serviceError = (status: number, body: string): string => {
   const parsed = decodeJson(body)
@@ -78,10 +79,10 @@ export const serviceError = (status: number, body: string): string => {
       field(value, "error")
     ]
     const found = candidates.find((candidate): candidate is string => typeof candidate === "string" && candidate !== "")
-    if (found !== undefined) return found
+    if (found !== undefined) return withoutAddresses(found)
   }
   const text = body.trim()
-  return text !== "" && text.length <= 200 && !text.startsWith("<") ? text : `HTTP ${status}`
+  return text !== "" && text.length <= 200 && !text.startsWith("<") ? withoutAddresses(text) : `HTTP ${status}`
 }
 
 /** What came back from a call: the service's answer, or why Quai Home couldn't get one (not offline). */

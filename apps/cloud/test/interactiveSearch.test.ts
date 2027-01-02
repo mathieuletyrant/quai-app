@@ -469,6 +469,27 @@ describe("a release whose address carries the tracker's key", () => {
       expect(writes(home).map(({ body }) => body)).toEqual([{ guid: keyed("secret").guid, indexerId: 1 }])
     }).pipe(Effect.provide(TestApp)))
 
+  for (
+    const [quoted, said] of [
+      ["Failed to parse magnetlink: 'magnet:?xt=urn:btih:1&tr=https://t.example/k3y/announce'", "'magnet'"],
+      ["No answer from https://tracker.example/k3y/download?id=7.", "tracker.example."],
+      ["No answer from http://[::1]:9696/1/api?q=[a]&passkey=k3y", "[::1]:9696"]
+    ] as const
+  ) {
+    it.effect(`a refusal that quotes an address says ${said} of it, in the journal too`, () =>
+      Effect.gen(function*() {
+        const { library } = yield* phone({
+          "sonarr POST /api/v3/release": { status: 409, json: { message: quoted } }
+        })
+        const payload = yield* pickE09(library)
+        const { message } = (yield* Effect.flip(
+          library.grab({ params: { id: "series:3:s2:e9" }, payload })
+        )) as { readonly message: string }
+        expect(message.endsWith(said)).toBe(true)
+        expect(JSON.stringify(yield* (yield* Journal).since(undefined))).not.toContain("k3y")
+      }).pipe(Effect.provide(TestApp)))
+  }
+
   it.effect("searched again: the release keeps its id, the one picked before is still grabbed", () =>
     Effect.gen(function*() {
       const { home, library } = yield* phone()

@@ -820,6 +820,15 @@ describe("Prowlarr's indexers on the Trackers screen", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
+  it("Test again: the address its indexer was asked at, with the account's key, is down to its host", () => {
+    const errorMessage =
+      "Unable to connect to indexer. HTTP request failed: [401:Unauthorized] [GET] at [https://tracker.example/api/k3y?t=caps&passkey=k3y]"
+    const refused = JSON.stringify([{ id: 2, isValid: false, validationFailures: [{ errorMessage }] }])
+    expect(testFailure(refused, 2, "refused")).toBe(
+      "Unable to connect to indexer. HTTP request failed: [401:Unauthorized] [GET] at [tracker.example]"
+    )
+  })
+
   it("Test again: a failure Prowlarr gives no words for is said in French too", () => {
     const unexplained = JSON.stringify([{ id: 2, isValid: false, validationFailures: [] }])
     const failure = testFailure(unexplained, 2, "refused") ?? ""
