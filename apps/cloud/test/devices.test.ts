@@ -997,6 +997,13 @@ describe("an iPhone's own flows", () => {
       expect(events(saved)).toEqual(asBefore)
       expect(yield* downloadOf(current)).toMatchObject({ color: "#123456" })
       expect(events(yield* downloadOf(current))).toEqual(asNow)
+      // An iPhone that offers both events chose Imported itself. A later read must keep it.
+      const chosen = yield* current.flows.save({ params: { id: "download" }, payload: yield* downloadOf(before) })
+      expect(events(chosen)).toEqual(asBefore)
+      expect(events(yield* downloadOf(current))).toEqual(asBefore)
+      expect(events(yield* downloadOf(before))).toEqual(asBefore)
+      yield* before.flows.save({ params: { id: "download" }, payload: { ...chosen, color: "#789abc" } })
+      expect(events(yield* downloadOf(current))).toEqual(asBefore)
       expect(events(yield* before.flows.reset({ params: { id: "download" } }))).toEqual(asBefore)
       expect(events(yield* current.flows.reset({ params: { id: "download" } }))).toEqual(asNow)
     }).pipe(Effect.provide(TestApp)))

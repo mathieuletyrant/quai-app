@@ -65,6 +65,7 @@ describe("download flow", () => {
           )
         )
       ).toEqual(["Update:2"])
+      expect([...(yield* engine.snapshot).activities.values()][0]!.imported).toBe(true)
       // What the import says of the title is kept for the media server.
       expect([...(yield* engine.snapshot).activities.values()][0]!.lookup).toEqual(lookup)
       // The torrent taken out of its client after the import ends nothing.
@@ -178,9 +179,33 @@ describe("download flow", () => {
       expect(yield* engine.handle(ev.added())).toEqual([])
       expect(yield* engine.handle(ev.grabbed())).toEqual([])
       expect((yield* engine.snapshot).activities.size).toBe(1)
+      expect([...(yield* engine.snapshot).activities.values()][0]!.imported).toBe(true)
       // Available alone, for an unknown title, starts nothing.
       expect(yield* engine.handle(ev.available({ ...dune, key: "movie:tmdb:2" }))).toEqual([])
     })))
+
+  it("a flow going straight from grab to availability still records the import, until a new download", () => {
+    const flows = [{ ...download, steps: [download.steps[1]!, download.steps[3]!] }]
+    const grabbed = onEvent(emptyState, flows, ev.grabbed(), 0).state
+    const lookup = { _tag: "Movie" as const, tmdbId: 1, title: dune.title }
+    const imported = onEvent(
+      grabbed,
+      flows,
+      ev.imported({ kind: "media", key: dune.key, title: dune.title, mediaType: "movie", lookup }),
+      1000
+    )
+    expect(imported.pushes).toEqual([])
+    expect([...imported.state.activities.values()][0]).toMatchObject({ stepIndex: 0, imported: true, lookup })
+    const replay = onEvent(imported.state, flows, ev.grabbed(), 2000)
+    expect(replay.pushes).toEqual([])
+    expect([...replay.state.activities.values()][0]!.imported).toBe(true)
+    const removed = onEvent(replay.state, flows, { type: "download.removed", downloadId: "abc" }, 62000)
+    expect(removed.pushes).toEqual([])
+    expect(tags(onEvent(removed.state, flows, ev.available(), 63000).pushes)).toEqual(["End:1"])
+    const next = onEvent(replay.state, flows, ev.grabbed("other"), 3000)
+    expect(next.pushes[0]!.activity).toMatchObject({ stepIndex: 0, imported: false, downloadId: "other" })
+    expect(onEvent(emptyState, flows, ev.imported(), 4000).state.activities.size).toBe(0)
+  })
 
   it.effect("a season pack imported one episode at a time keeps its title and waits for every episode", () =>
     run(Effect.gen(function*() {
@@ -489,6 +514,28 @@ describe("a flow edited under a running activity", () => {
   // The download flow with only its first two steps: an activity on "imported" (2) lost its step.
   const shortened: Flow = { ...download, steps: download.steps.slice(0, 2) }
   const onImported = onEvent(emptyState, [download], ev.imported(), 0).state
+
+  it("removing Ready to watch ends a download already at Imported exactly once", () => {
+    const imported = { ...download.steps[2]!, id: "imported", on: "media.imported" as const }
+    const five = { ...download, steps: [...download.steps.slice(0, 3), imported, download.steps[3]!] }
+    const four = { ...five, steps: five.steps.slice(0, 4) }
+    const waiting = onEvent(emptyState, [five], ev.imported(), 0).state
+    expect(onTick(waiting, [five], 1000).pushes).toEqual([])
+    const ended = onTick(waiting, [four], 2000)
+    expect(tags(ended.pushes)).toEqual(["End:3"])
+    expect(ended.pushes[0]?.activity).toMatchObject({ endedAt: 2000, tone: "active" })
+    expect(onTick(ended.state, [four], 3000).pushes).toEqual([])
+    expect(ended.state.activities.size).toBe(0)
+  })
+
+  it("an import after the client reached 100 percent is still recorded for the media server", () => {
+    const grabbed = onEvent(emptyState, [download], ev.grabbed(), 0).state
+    const full = onEvent(grabbed, [download], ev.progress(1), 1000).state
+    expect([...full.activities.values()][0]!.imported).toBe(false)
+    const imported = onEvent(full, [download], ev.imported(), 2000)
+    expect(imported.pushes).toEqual([])
+    expect([...imported.state.activities.values()][0]!.imported).toBe(true)
+  })
 
   it("a tick ends it and forgets it, like a deleted flow", () => {
     const { pushes, state } = onTick(onImported, [shortened], 1_000)

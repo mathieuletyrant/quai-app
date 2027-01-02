@@ -43,6 +43,8 @@ export interface Activity {
   readonly downloadId: string | null
   /** How to find the title in the media server, once a service told. */
   readonly lookup: MediaLookup | null
+  /** An import was reported, even when it shares the Downloaded step. */
+  readonly imported?: boolean
   /** What a playback is: where, whose, of what. Absent: any other activity, or one from before. */
   readonly playback?: PlaybackOf
   /** When the current step began. */
@@ -161,6 +163,10 @@ const followsSubject = (flow: Flow, subject: Subject) => {
 export const endsAtStep = (flow: Flow, index: number) =>
   index === flow.steps.length - 1 && (flow.endOn === undefined || flow.steps.length > 1)
 
+/** A download can wait for the media server either on the way to a step or for its end event. */
+export const awaitsAvailability = (flow: Flow, activity: Activity) =>
+  flow.endOn === "media.available" || flow.steps.findIndex((step) => step.on === "media.available") > activity.stepIndex
+
 const lookupOf = (subject: Subject) => subject.kind === "media" ? subject.lookup ?? null : null
 
 /** A download's progress in whole percent, as the iPhone shows it; -1 before any reading. */
@@ -270,6 +276,8 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: Flow
       continue
     }
     if (!concernsActivity(event, activity, step)) continue
+    // A flow waiting for the media server can still show progress when the client clears the job.
+    if (event.type === "download.removed" && activity.imported) continue
     changes.record(downloadedChange(flow, activity, event, now) ?? dataChange(activity, step, event, now))
   }
   startUnderWay(changes, flows, event, now)
@@ -406,7 +414,12 @@ const onStepEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: Flow
   for (const flow of flows) {
     if (!followsSubject(flow, subject)) continue
     const currentActivity = activityToContinue(flow, changes.activityOf(flow, subject), subjectEvent)
-    changes.record(stepChange(flow, currentActivity, subjectEvent, now))
+    const change = stepChange(flow, currentActivity, subjectEvent, now)
+    // A late grab that didn't move the activity mustn't undo an import.
+    const newDownload = event.type === "media.grabbed" && change?.activity.downloadId !== currentActivity?.downloadId
+    if (change !== null && (event.type === "media.imported" || newDownload)) {
+      changes.record({ ...change, activity: { ...change.activity, imported: event.type === "media.imported" } })
+    } else changes.record(change)
   }
   return changes.result
 }
@@ -426,7 +439,13 @@ const stepChange = (
 ): Change | null => {
   if (flow.endOn === event.type) return endedByEvent(currentActivity, event, now)
   const index = stepOn(flow, event.type)
-  if (index < 0) return null
+  if (index < 0) {
+    // A flow can go straight from the grab to availability. The import still tells us what to look for.
+    return event.type === "media.imported" && currentActivity?.endedAt === null &&
+        awaitsAvailability(flow, currentActivity)
+      ? sameStepChange(currentActivity, index, event, now)
+      : null
+  }
   if (currentActivity === undefined) return startChange(flow, index, event, now)
   if (currentActivity.endedAt !== null) return null
   if (!goesForward(currentActivity, index, event)) return sameStepChange(currentActivity, index, event, now)
@@ -549,7 +568,9 @@ export const onTick = (state: EngineState, flows: ReadonlyArray<Flow>, now: numb
       continue
     }
     const step = flow.steps[activity.stepIndex]
-    if (step === undefined) {
+    // Editing away the following steps can leave the current one last. End it without
+    // announcing a fresh import or a ready notification for a change in Settings.
+    if (step === undefined || endsAtStep(flow, activity.stepIndex)) {
       changes.forget(activity, now)
       continue
     }

@@ -18,6 +18,10 @@ import { ownedFlowId } from "./Owned.ts"
 
 const decode = Schema.decodeUnknownOption(FlowSchema)
 
+// Temporary (docs/temporary-code.md): a recent iPhone can choose Imported on the very step the old app shipped that way.
+// Keep the choice in the home document alone, so the migration can tell the two apart.
+const choseImported = Schema.is(Schema.Struct({ choseImported: Schema.Literal(true) }))
+
 const flowsPrefix = "flows/"
 
 /** `flows/<deviceId>/<flowId>`: one of an iPhone's flows. */
@@ -88,7 +92,11 @@ export class FlowStore extends Context.Service<FlowStore, {
   readonly all: Effect.Effect<ReadonlyArray<Flow>, HomeOffline>
   /** One iPhone's flows, by their own ids. */
   readonly of: (deviceId: DeviceId) => Effect.Effect<ReadonlyArray<Flow>, HomeOffline>
-  readonly save: (deviceId: DeviceId, flow: Flow) => Effect.Effect<Flow, InvalidFlow | HomeOffline>
+  readonly save: (
+    deviceId: DeviceId,
+    flow: Flow,
+    readsDownloaded?: boolean
+  ) => Effect.Effect<Flow, InvalidFlow | HomeOffline>
   /** False when the iPhone has no such flow. */
   readonly remove: (deviceId: DeviceId, id: string) => Effect.Effect<boolean, HomeOffline>
   /** A built-in flow back as shipped, also one the iPhone deleted; `None` for any other id. */
@@ -143,9 +151,10 @@ export class FlowStore extends Context.Service<FlowStore, {
             const parts = keyParts(doc.key)
             const flow = decode(doc.value)
             if (parts === null || !pairedDeviceIds.has(parts.deviceId) || Option.isNone(flow)) continue
+            const saved = { ...flow.value, id: parts.id }
             flows.set(parts.deviceId, [
               ...(flows.get(parts.deviceId) ?? []),
-              inEveryLanguage(onDownloaded({ ...flow.value, id: parts.id }))
+              inEveryLanguage(choseImported(doc.value) ? saved : onDownloaded(saved))
             ])
           }
           return flows
@@ -182,7 +191,7 @@ export class FlowStore extends Context.Service<FlowStore, {
           })
         }),
         of,
-        save: (deviceId, input) =>
+        save: (deviceId, input, readsDownloaded = true) =>
           Effect.gen(function*() {
             const flow: Flow = { ...input, builtIn: isBuiltIn(input.id) }
             if (!isStoreKey(flowKey(deviceId, flow.id))) {
@@ -195,7 +204,10 @@ export class FlowStore extends Context.Service<FlowStore, {
             const problem = flowProblem(flow)
             if (problem !== null) return yield* Effect.fail(new InvalidFlow({ message: problem }))
             yield* preparedIphones
-            yield* put(flowKey(deviceId, flow.id), flow)
+            const key = flowKey(deviceId, flow.id)
+            const keep = onDownloaded(flow) !== flow &&
+              (readsDownloaded || Option.exists(yield* Effect.mapError(store.get(key), toOffline), choseImported))
+            yield* put(key, keep ? { ...flow, choseImported: true } : flow)
             return flow
           }),
         remove: (deviceId, id) =>

@@ -226,7 +226,7 @@ enum FlowEditing {
     /// A step added at the end: the first event of this kind no step uses yet, an id not taken.
     static func newStep(for flow: Flow, events: [Components.Schemas.CatalogEvent]) -> FlowStep? {
         guard flow.steps.count < maxSteps,
-              let event = events.first(where: { event in !flow.steps.contains { $0.on == event._type } }) ?? events.first
+              let event = events.first(where: { event in !flow.steps.contains { $0.on == event._type } })
         else { return nil }
         var number = flow.steps.count + 1
         while flow.steps.contains(where: { $0.id == "step-\(number)" }) {
@@ -256,6 +256,9 @@ enum FlowEditing {
         if flow.name.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "Give the flow a name.") }
         if flow.steps.contains(where: { $0.label.trimmingCharacters(in: .whitespaces).isEmpty }) {
             return String(localized: "Give each step a name.")
+        }
+        if Set(flow.steps.map(\.on)).count != flow.steps.count {
+            return String(localized: "Two steps start on the same event.")
         }
         return nil
     }

@@ -39,7 +39,7 @@ struct FlowEditorView: View {
                 if let notice {
                     Text(notice).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).padding(.horizontal, 8)
                 }
-                if let status = asking.failure ?? status {
+                if let status {
                     Text(status).font(QuaiFont.caption).foregroundStyle(Palette.toFix).padding(.horizontal, 8)
                 }
             }
@@ -65,12 +65,13 @@ struct FlowEditorView: View {
         .confirmationDialog("Delete “\(saved?.name ?? "")” from this iPhone? Its running activities end.", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { delete() }
         }
+        .failureAlert(String(localized: "Flows"), failure: $asking.failure)
         .task { await load() }
     }
 
     private var canSave: Bool {
         guard let draft, !asking.isWaiting else { return false }
-        return FlowEditing.problem(draft) == nil && draft != saved
+        return draft != saved
     }
 
     @ViewBuilder private func form(_ flow: Flow) -> some View {
@@ -191,8 +192,8 @@ struct FlowEditorView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if flow.steps.count < FlowEditing.maxSteps {
-                Button { addStep(catalog) } label: {
+            if let step = FlowEditing.newStep(for: flow, events: catalog.stepEvents(flow.subject)) {
+                Button { addStep(step) } label: {
                     HStack {
                         Text("Add a step").font(QuaiFont.body).foregroundStyle(Palette.accent)
                         Spacer()
@@ -311,8 +312,8 @@ struct FlowEditorView: View {
 
     // MARK: Changes
 
-    private func addStep(_ catalog: FlowCatalog) {
-        guard var flow = draft, let step = FlowEditing.newStep(for: flow, events: catalog.stepEvents(flow.subject)) else { return }
+    private func addStep(_ step: FlowStep) {
+        guard var flow = draft else { return }
         flow.steps.append(step)
         draft = FlowEditing.endingApart(flow)
     }
@@ -369,6 +370,10 @@ struct FlowEditorView: View {
 
     private func save() {
         guard var flow = draft else { return }
+        if let problem = FlowEditing.problem(flow) {
+            asking.failure = problem
+            return
+        }
         if isNew { flow.id = FlowEditing.newId(for: flow.name, taken: takenIds) }
         asking.run(felt: false) { [flow] in try await connection.saveFlow(flow) } then: { result in
             notice = isNew ? String(localized: "Flow created.") : String(localized: "Saved: new Live Activities follow it from now on.")

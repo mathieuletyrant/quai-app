@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 @testable import Quai
 
@@ -22,6 +24,36 @@ struct FlowEditingTests {
         #expect(FlowEditing.followsLabel("series") == "Series only")
         #expect(try FlowEditing.previewStep(of: flow(steps: [step("a", on: "media.added")])) == 0)
         #expect(try FlowEditing.previewStep(of: flow(steps: [step("a", on: "media.added"), step("b", on: "media.grabbed"), step("c", on: "media.imported")])) == 1)
+    }
+
+    private actor Home: ClientTransport {
+        let original: Flow
+        let pending = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
+
+        init(_ original: Flow) { self.original = original }
+
+        func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            guard operationID == "listFlows" else { return (HTTPResponse(status: .notFound), nil) }
+            await withCheckedContinuation { _ = pending.continuation.yield($0) }
+            return try (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(JSONEncoder().encode([original])))
+        }
+    }
+
+    @MainActor @Test func anEarlierReadCannotUndoAnEdit() async throws {
+        let original = try flow(steps: [step("imported", on: "media.imported"), step("ready", on: "media.available")])
+        let home = Home(original)
+        let url = try #require(URL(string: "http://quai"))
+        let connection = Connection(session: ServerSession(token: "iphone", urls: [url]), client: Client(serverURL: url, transport: home), lastReadRoot: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        connection.flows = [original]
+        let loading = Task { await connection.loadPreferences() }
+        var iterator = home.pending.stream.makeAsyncIterator()
+        let pending = try #require(await iterator.next())
+        var edited = original
+        edited.steps.removeLast()
+        connection.flows = [edited]
+        pending.resume()
+        await loading.value
+        #expect(connection.flows == [edited])
     }
 
     @Test func aSavedFlowTakesItsPlaceInTheList() throws {
@@ -90,6 +122,16 @@ struct FlowEditingTests {
         let full = try flow(steps: (1...FlowEditing.maxSteps).map { try step("s\($0)", on: "media.added") })
         #expect(FlowEditing.newStep(for: full, events: events) == nil)
         #expect(FlowEditing.newStep(for: current, events: []) == nil)
+    }
+
+    @Test func importedCanEndTheFlowButCannotStartTwoSteps() throws {
+        let imported = try step("imported", on: "media.imported")
+        var download = try flow(steps: [step("downloading", on: "media.grabbed"), imported, step("ready", on: "media.imported")])
+        #expect(FlowEditing.problem(download) == "Two steps start on the same event.")
+        download.steps.removeLast()
+        #expect(FlowEditing.problem(download) == nil)
+        let events = try [event("media.grabbed", "Release grabbed"), event("media.imported", "Imported")]
+        #expect(FlowEditing.newStep(for: download, events: events) == nil)
     }
 
     @Test func aFlowWithoutANameOrAStepWithoutOneCantBeSaved() throws {

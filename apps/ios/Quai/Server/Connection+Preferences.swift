@@ -26,9 +26,11 @@ extension Connection {
     /// keeps what was shown. Read with the Home, so Settings shows its Flows at once instead of
     /// an empty list that fills a moment later.
     func loadPreferences() async {
+        // A save, reset or deletion may finish while the older list is on its way.
+        let before = flows
         async let listed = try? await listFlows()
         try? await readPreferences()
-        if let read = await listed { flows = read }
+        if let read = await listed, flows == before { flows = read }
     }
 
     /// Reads this iPhone's preferences again, kept in `devicePreferences`; a save made meanwhile

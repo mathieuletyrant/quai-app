@@ -12359,6 +12359,16 @@
         }
       }
     },
+    "Two steps start on the same event." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux étapes commencent sur le même événement."
+          }
+        }
+      }
+    },
     "Two tiles on the Home: the titles you just added, with where each stands, and those whose files just arrived." : {
       "localizations" : {
         "fr" : {

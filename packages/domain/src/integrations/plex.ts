@@ -30,8 +30,11 @@ const container = <Fields extends Schema.Struct.Fields>(item: Schema.Struct<Fiel
 
 const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
 
-/** One page from the start: Plex pages by these, as headers or in the query. */
-const firstPage = (size: number) => ({ "X-Plex-Container-Start": "0", "X-Plex-Container-Size": String(size) })
+/** One page: Plex pages by these, as headers or in the query. */
+const pageOf = (size: number, start = 0) => ({
+  "X-Plex-Container-Start": String(start),
+  "X-Plex-Container-Size": String(size)
+})
 
 const SessionItem = Schema.Struct({
   ratingKey: Schema.optional(Id),
@@ -364,12 +367,14 @@ export const titlesOf = (items: typeof LibraryItems.Type): ReadonlyArray<ServerT
  * The movies (type 1) or the series (type 2) Plex got last, across its libraries, newest first, with
  * their ids. A series' date is that of its last episode added, as in Jellyfin.
  */
-export const latestParams = (lookup: MediaLookup): Record<string, string> => ({
+export const latestParams = (lookup: MediaLookup, start = 0): Record<string, string> => ({
   type: lookup._tag === "Movie" ? "1" : "2",
   sort: lookup._tag === "Movie" ? "addedAt:desc" : "episode.addedAt:desc",
   includeGuids: "1",
-  ...firstPage(100)
+  ...pageOf(pageSize, start)
 })
+
+const pageSize = 100
 
 const Leaf = Schema.Struct({ parentIndex: Schema.optional(Schema.Number), index: Schema.optional(Schema.Number) })
 export const Leaves = container(Leaf)
@@ -399,7 +404,7 @@ export const historyLimit = 1000
 /** What was played on the server, the latest first: anyone's, as its owner's token sees it. */
 export const historyRead: Read<History> = {
   service: "plex",
-  path: query("/status/sessions/history/all", { sort: "viewedAt:desc", ...firstPage(historyLimit) }),
+  path: query("/status/sessions/history/all", { sort: "viewedAt:desc", ...pageOf(historyLimit) }),
   schema: History
 }
 
@@ -474,7 +479,7 @@ const Total = Schema.Struct({ MediaContainer: Schema.Struct({ totalSize: Schema.
 /** How many items of a type every library holds together: 1 a movie, 2 a series, 4 an episode. */
 export const totalRead = (type: "1" | "2" | "4"): Read<number> => ({
   service: "plex",
-  path: query("/library/all", { type, ...firstPage(0) }),
+  path: query("/library/all", { type, ...pageOf(0) }),
   schema: readAs(Total, Schema.Number, (list) => list.MediaContainer.totalSize),
   tolerated: true
 })
@@ -543,9 +548,10 @@ export const plexServer: MediaServer = {
     }
   },
   library: {
-    latestRead: (lookup) => ({
+    pageSize,
+    latestRead: (lookup, _listedAs, start) => ({
       service: "plex",
-      path: query("/library/all", latestParams(lookup)),
+      path: query("/library/all", latestParams(lookup, start)),
       schema: readAs(LibraryItems, ServerTitles, titlesOf)
     }),
     episodesRead: (titleId) => ({

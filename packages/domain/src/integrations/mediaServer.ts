@@ -10,7 +10,7 @@ import {
 } from "@quai/api"
 import type { HomeOffline } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
-import type { Activity } from "../flows/Engine.ts"
+import { type Activity, awaitsAvailability } from "../flows/Engine.ts"
 import { type FlowEvent, lookupIds, type MediaLookup } from "../flows/Events.ts"
 
 /** A lookup of a series' episodes: what a media server is asked which of them it has a file of. */
@@ -168,8 +168,13 @@ export interface MediaServer {
      * hour; null when it has none to list it as. Until it is read, the library is listed without one.
      */
     readonly listedAsRead?: Read<string | null>
-    /** The titles of the lookup's kind it got last, newest first: one just imported is among them. */
-    readonly latestRead: (lookup: MediaLookup, listedAs: string | null) => Read<ReadonlyArray<ServerTitle>>
+    /** Servers with offset paging can look beyond the newest titles after an import. */
+    readonly pageSize?: number
+    readonly latestRead: (
+      lookup: MediaLookup,
+      listedAs: string | null,
+      start?: number
+    ) => Read<ReadonlyArray<ServerTitle>>
     /**
      * The episodes of a series it has a file of: every one, or those of the lookup alone (Silo, which
      * finds an episode by the ids it is named by).
@@ -256,7 +261,8 @@ export const matchTitle = (titles: ReadonlyArray<ServerTitle>, lookup: MediaLook
 /** Whether the server has a file of every episode of the lookup. */
 export const hasEpisodes = (onServer: ReadonlyArray<EpisodeOnServer>, lookup: EpisodesLookup) => {
   const present = new Set(onServer.map((episode) => `${episode.season}:${episode.episode}`))
-  return lookup.episodes.every((episode) => present.has(`${episode.season}:${episode.episode}`))
+  return lookup.episodes.length > 0 &&
+    lookup.episodes.every((episode) => present.has(`${episode.season}:${episode.episode}`))
 }
 
 /** The players the home's media servers know, a name several know once, in the servers' order. */
@@ -276,16 +282,14 @@ export const offeredViewers = (
 export const watchIds = (service: MediaServerService) => ({
   sessions: `${service}:sessions`,
   users: `${service}:users`,
+  older: (kind: MediaLookup["_tag"], start: number) => `${service}:older:${kind}:${start}`,
   find: (subjectKey: string) => `${service}:find:${subjectKey}`,
   episodes: (subjectKey: string) => `${service}:episodes:${subjectKey}`
 })
 
 /** Running activities waiting for "Ready to watch", with a lookup to search the server by. */
 const awaitingAvailability = (context: WatchContext): ReadonlyArray<Activity> =>
-  runningWhere(context, (activity, flow) => {
-    const target = flow.steps.findIndex((step) => step.on === "media.available")
-    return activity.lookup !== null && target > activity.stepIndex
-  })
+  runningWhere(context, (activity, flow) => activity.lookup !== null && awaitsAvailability(flow, activity))
 
 const available = (activity: Activity): ReadonlyArray<FlowEvent> => [{
   type: "media.available",
@@ -356,6 +360,46 @@ export const mediaServerIntegration = (server: MediaServer) =>
       "playback.stop": press("playback.stop")
     }
 
+    // A large import can push a title out of the latest page before the first reading.
+    // Keep that watch running. Share one older page per kind across all waiting downloads.
+    const pages = new Map<MediaLookup["_tag"], { start: number; after: number; previous?: string }>()
+    const olderTitles = (context: WatchContext, awaiting: ReadonlyArray<Activity>) => {
+      const size = server.library.pageSize
+      if (!size) return []
+      const waiting = awaiting.filter((activity) => {
+        if (series.has(activity.subjectKey)) return false
+        // Activities already at Imported before this version have no imported flag.
+        const flow = context.flows.find((flow) => flow.id === activity.flowId)
+        return activity.imported ?? flow?.steps[activity.stepIndex]?.on === "media.imported"
+      })
+      return (["Movie", "Episodes"] as const).flatMap((kind) => {
+        const jobs = waiting.filter((activity) => activity.lookup?._tag === kind)
+        const lookup = jobs[0]?.lookup
+        if (!lookup) {
+          pages.delete(kind)
+          return []
+        }
+        const page = pages.get(kind)
+        if (!page) {
+          pages.set(kind, { start: size, after: context.now + 15_000 })
+          return []
+        }
+        if (page.after > context.now) return []
+        const read = server.library.latestRead(lookup, listedAs, page.start)
+        const watch = watchOf(ids.older(kind, page.start), read, 15)
+        return [{ kind, jobs, read, watch, size, ...page }]
+      })
+    }
+
+    const foundTitle = (activity: Activity, titles: ReadonlyArray<ServerTitle>) => {
+      const id = matchTitle(titles, activity.lookup!)
+      if (id === null) return []
+      if (activity.lookup!._tag === "Movie") return available(activity)
+      // The series is there: its episodes are watched next (the Hub syncs after each read).
+      series.set(activity.subjectKey, id)
+      return []
+    }
+
     /** A title an activity awaits: available once the server lists it (a series, then its episodes). */
     const readAvailability = (
       snapshot: Parameters<NonNullable<Integration["watcher"]>["read"]>[0],
@@ -363,7 +407,26 @@ export const mediaServerIntegration = (server: MediaServer) =>
     ) =>
       Effect.gen(function*() {
         const watchId = snapshot.watch.id
-        const activity = awaitingAvailability(context).find((candidate) =>
+        const awaiting = awaitingAvailability(context)
+        const page = olderTitles(context, awaiting).find(({ watch }) => watch.id === watchId)
+        if (page) {
+          const answer = yield* readSnapshot(page.read, snapshot)
+          if (Option.isNone(answer)) return []
+          // Stop on a short page or if the server ignored the offset. Give a late scan
+          // five minutes before checking older entries again.
+          const first = answer.value[0]?.id
+          const more = answer.value.length === page.size && first !== undefined && first !== page.previous
+          pages.set(
+            page.kind,
+            more
+              ? { start: page.start + page.size, after: context.now + 15_000, previous: first }
+              : { start: page.size, after: context.now + 300_000 }
+          )
+
+          const jobs = new Map(page.jobs.map((job) => [job.subjectKey, job]))
+          return [...jobs.values()].flatMap((job) => foundTitle(job, answer.value))
+        }
+        const activity = awaiting.find((candidate) =>
           watchId === ids.find(candidate.subjectKey) || watchId === ids.episodes(candidate.subjectKey)
         )
         if (activity === undefined) return []
@@ -376,12 +439,7 @@ export const mediaServerIntegration = (server: MediaServer) =>
         }
         const titles = yield* readSnapshot(server.library.latestRead(lookup, listedAs), snapshot)
         if (Option.isNone(titles)) return []
-        const id = matchTitle(titles.value, lookup)
-        if (id === null) return []
-        if (lookup._tag === "Movie") return available(activity)
-        // The series is there: its episodes are watched next (the Hub syncs after each read).
-        series.set(activity.subjectKey, id)
-        return []
+        return foundTitle(activity, titles.value)
       })
 
     const integration: Integration = {
@@ -394,6 +452,7 @@ export const mediaServerIntegration = (server: MediaServer) =>
           const seen = new Set<string>()
           const listedAsRead = server.library.listedAsRead
           const watches = [
+            ...olderTitles(context, awaiting).map(({ watch }) => watch),
             ...(awaiting.length === 0 || listedAsRead === undefined ? [] : [watchOf(ids.users, listedAsRead, 3600)]),
             ...awaiting.flatMap((activity) => {
               if (seen.has(activity.subjectKey)) return []

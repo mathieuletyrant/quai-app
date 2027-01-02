@@ -46,9 +46,9 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
      * A flow as its app saves it. An app from before reads no player nor viewer in a filter
      * (`AppReads.readableFlow`) and sends none back: those the flow follows stay.
      */
-    const withKeptFollows = (deviceId: DeviceId, flow: Flow) =>
+    const withKeptFollows = (deviceId: DeviceId, flow: Flow, app: AppReads) =>
       Effect.gen(function*() {
-        if ((yield* AppReads.ofRequest).has("flowFollows")) return flow
+        if (app.has("flowFollows")) return flow
         const savedFilter = (yield* store.of(deviceId)).find((own) => own.id === flow.id)?.filter
         if (savedFilter === undefined) return flow
         const { players, viewers } = savedFilter
@@ -82,10 +82,11 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
       .handle("save", ({ params, payload }) =>
         Effect.flatMap(askingDevice, (device) =>
           readableFlowOf(Effect.tap(
-            withHubSynced(
-              Effect.flatMap(withKeptFollows(device.id, { ...payload, id: params.id }), (flow) =>
-                store.save(device.id, flow))
-            ),
+            withHubSynced(Effect.gen(function*() {
+              const app = yield* AppReads.ofRequest
+              const flow = yield* withKeptFollows(device.id, { ...payload, id: params.id }, app)
+              return yield* store.save(device.id, flow, app.has("downloaded"))
+            })),
             playbacksAgain
           ))))
       .handle("remove", ({ params }) =>
