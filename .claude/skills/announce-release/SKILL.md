@@ -6,12 +6,15 @@ argument-hint: "[version] [since version]"
 
 # Announce a release
 
-Three texts in English, ready to paste, for a version that Apple hasn't let out yet. Nothing is posted or uploaded:
-the user does it. Talk to the user in their language.
+Three texts in English, in `tools/releases/texts/<version>/`, best merged before the version's release PR. Once they are on
+`main`, the `follow-release` workflow uses them by itself: What's New as the build's notes in TestFlight, the Discord
+message when the version is out on TestFlight and again when it is on the App Store. The App Store's own What's New and
+promotional text are still pasted by the user. Talk to the user in their language.
 
 ## 1. Find what to announce
 
-- **The version**: the one asked for, else the top one in `CHANGELOG.md` on `origin/main` (fetch it first).
+- **The version**: the one asked for, else the open release PR's (`autorelease: pending`, its `CHANGELOG.md` is on its
+  branch), else the top one in `CHANGELOG.md` on `origin/main` (fetch it first).
 - **Since**: the version asked for, else the one on the App Store. Releases go out faster than Apple's reviews, so one
   announcement often covers several.
 
@@ -47,12 +50,13 @@ and "some features" cover them. No `needsHome` at all, no Quai Home line.
 
 The example's layout, 2,000 characters at most:
 
-- `## ` title with 🚢, then one line saying the version is on its way to TestFlight and the App Store. When
-  the App Store's version (step 1) is this one or a later one, it says the version is out instead.
+- `## ` title with 🚢, then an empty line. Never say where the version is out, or that it is coming: the workflow adds
+  "Out now on TestFlight." or "Out now on the App Store." under the title.
 - An item: one emoji that pictures it, its name in bold, then its sentence on the same line. An emoji serves once.
 - 🐛 for the fixes, on one line, when there are any.
 - 🏠 for Quai Home: it is out before the app, so people can update it now.
-- The links last, in `<…>` so that Discord shows no preview.
+- The App Store and TestFlight links last, in `<…>` so that Discord shows no preview. They are optional: left out when the
+  user says so.
 
 ### What's New in This Version
 
@@ -67,8 +71,12 @@ yet: the version's one or two best features, said so that they make sense withou
 
 ## 3. Give them
 
-Each text in its own `text` code block, under its name, with its length. Count with `wc -m`, and cut what is over its
-limit. Then, outside the blocks, one line each:
+Write them in `tools/releases/texts/<version>/`, the full version (`3.64.0`): `discord.md`, `whats-new.txt`,
+`promotional.txt`. `pnpm --filter @quai/releases test` says which one is over its limit. Show each text to the user in its own
+`text` code block, under its name. Once they agree, open a PR with the three files (`docs: 3.64.0's texts`). If the release
+PR's version changes before it is merged, rename the folder.
+
+Then, outside the blocks, one line each:
 
 - the range covered ("3.59 and 3.60, the App Store is on 3.58");
 - what was left out.
@@ -79,7 +87,6 @@ limit. Then, outside the blocks, one line each:
 
 ```text
 ## 🚢 Quai 3.60
-Coming to TestFlight and the App Store once Apple approves it.
 
 🎬 **Collections**: a movie's page shows the other movies of its collection. Add the ones you don't have in one go.
 🧩 **Collections tile**: a new Home tile with the collections you haven't finished.
