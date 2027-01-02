@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { appReads, appReadsHeader, DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { offered } from "@quai/domain/releases/InteractiveSearch.ts"
+import { FoundReleases, offered } from "@quai/domain/releases/InteractiveSearch.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -82,9 +82,17 @@ const notMonitored = {
   json: (fixture("radarr/movies.json") as ReadonlyArray<object>).map((movie) => ({ ...movie, monitored: false }))
 }
 
-const picked = { guid: "https://eztv.example/2", indexerId: 2 }
+/** The ninth episode's release, as Radarr or Sonarr is asked to grab it. */
+const grabbed = { guid: "https://eztv.example/2", indexerId: 2 }
 const e09 = "Severance.S02E09.1080p.ATVP.WEB-DL.DDP5.1.H.264-NTb"
 const e09e10 = "Severance.S02E09E10.720p.ATVP.WEB-DL.DDP5.1.H.264-NTb"
+
+/** That release as the app picks it: found by an interactive search first. */
+const pickE09 = (library: Effect.Success<ReturnType<typeof phone>>["library"]) =>
+  Effect.map(library.releases({ params: { id: "series:3:s2:e9" } }), ({ items }) => {
+    const { guid, indexerId } = items.find(({ title }) => title === e09)!
+    return { guid, indexerId }
+  })
 
 describe("GET /api/library/:id/releases", () => {
   it.effect("a movie's: every release, accepted first, and nothing downloading", () =>
@@ -102,11 +110,27 @@ describe("GET /api/library/:id/releases", () => {
       const { library } = yield* phone({
         "radarr GET /api/v3/release": {
           json: [
-            { ...one, guid: "seeded", releaseWeight: 2, seeders: 900, customFormatScore: -10, customFormats: null },
-            { ...one, guid: "rejected", releaseWeight: 0, rejected: true, rejections: ["Too small"] },
+            {
+              ...one,
+              guid: "seeded",
+              title: "seeded",
+              releaseWeight: 2,
+              seeders: 900,
+              customFormatScore: -10,
+              customFormats: null
+            },
+            {
+              ...one,
+              guid: "rejected",
+              title: "rejected",
+              releaseWeight: 0,
+              rejected: true,
+              rejections: ["Too small"]
+            },
             {
               ...one,
               guid: "preferred",
+              title: "preferred",
               releaseWeight: 1,
               seeders: 3,
               customFormatScore: 1500,
@@ -116,7 +140,7 @@ describe("GET /api/library/:id/releases", () => {
         }
       })
       const { items } = yield* library.releases({ params: { id: "movie:48" } })
-      expect(items.map((release) => release.guid)).toEqual(["preferred", "seeded", "rejected"])
+      expect(items.map((release) => release.title)).toEqual(["preferred", "seeded", "rejected"])
       expect(items[0]).toMatchObject({ customFormatScore: 1500, customFormats: ["MULTi"], qualityWeight: 1401 })
       expect(items[1]).toMatchObject({ customFormatScore: -10, customFormats: [] })
       // Not said: not made up.
@@ -311,11 +335,12 @@ describe("POST /api/library/:id/grab", () => {
   it.effect("a movie's, an episode's: sent to Radarr or Sonarr, in the journal", () =>
     Effect.gen(function*() {
       const { home, library } = yield* phone()
+      const picked = yield* pickE09(library)
       yield* library.grab({ params: { id: "movie:48" }, payload: picked })
       yield* library.grab({ params: { id: "series:3:s2:e9" }, payload: picked })
       expect(writes(home)).toEqual([
-        { service: "radarr", path: "/api/v3/release", body: picked },
-        { service: "sonarr", path: "/api/v3/release", body: picked }
+        { service: "radarr", path: "/api/v3/release", body: grabbed },
+        { service: "sonarr", path: "/api/v3/release", body: grabbed }
       ])
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.filter(({ kind }) => kind === "library.grab")).toMatchObject([
@@ -329,8 +354,9 @@ describe("POST /api/library/:id/grab", () => {
   it.effect("a movie not monitored: grabbed, and left not monitored", () =>
     Effect.gen(function*() {
       const { home, library } = yield* phone({ "radarr GET /api/v3/movie": notMonitored })
+      const picked = yield* pickE09(library)
       yield* library.grab({ params: { id: "movie:48" }, payload: picked })
-      expect(writes(home)).toEqual([{ service: "radarr", path: "/api/v3/release", body: picked }])
+      expect(writes(home)).toEqual([{ service: "radarr", path: "/api/v3/release", body: grabbed }])
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.filter(({ kind }) => kind.startsWith("library."))).toMatchObject([
         { kind: "library.grab", text: "Grabbed a release: Runner" }
@@ -343,6 +369,7 @@ describe("POST /api/library/:id/grab", () => {
         "radarr GET /api/v3/movie": notMonitored,
         "radarr POST /api/v3/release": { status: 404, json: { message: "Couldn't find requested release in cache" } }
       })
+      const picked = yield* pickE09(library)
       expect(yield* Effect.flip(library.grab({ params: { id: "movie:48" }, payload: picked }))).toMatchObject({
         _tag: "LibraryFailed",
         message: "Couldn't find requested release in cache"
@@ -356,7 +383,7 @@ describe("POST /api/library/:id/grab", () => {
       const { home, library } = yield* phone({
         "sonarr GET /api/v3/episode": () => season((number) => ({ hasFile: arrived || number <= 8 }))
       })
-      yield* library.releases({ params: { id: "series:3:s2:e9" } })
+      const picked = yield* pickE09(library)
       arrived = true
       yield* TestClock.adjust("30 seconds")
       const error = yield* Effect.flip(library.grab({ params: { id: "series:3:s2:e9" }, payload: picked }))
@@ -367,6 +394,7 @@ describe("POST /api/library/:id/grab", () => {
   it.effect("over a file: only when asked to replace it, and Radarr or Sonarr isn't told of it", () =>
     Effect.gen(function*() {
       const { home, library } = yield* phone()
+      const picked = yield* pickE09(library)
       for (const id of ["movie:12", "series:3:s2:e1"]) {
         expect((yield* Effect.flip(library.grab({ params: { id }, payload: picked })))._tag).toBe("NothingToSearch")
       }
@@ -374,8 +402,8 @@ describe("POST /api/library/:id/grab", () => {
       yield* library.grab({ params: { id: "movie:12" }, payload: { ...picked, replace: true } })
       yield* library.grab({ params: { id: "series:3:s2:e1" }, payload: { ...picked, replace: true } })
       expect(writes(home)).toEqual([
-        { service: "radarr", path: "/api/v3/release", body: picked },
-        { service: "sonarr", path: "/api/v3/release", body: picked }
+        { service: "radarr", path: "/api/v3/release", body: grabbed },
+        { service: "sonarr", path: "/api/v3/release", body: grabbed }
       ])
       // A whole season is never replaced at once.
       const season = yield* Effect.flip(
@@ -389,6 +417,7 @@ describe("POST /api/library/:id/grab", () => {
       const { library } = yield* phone({
         "radarr POST /api/v3/release": { status: 404, json: { message: "Couldn't find requested release in cache" } }
       })
+      const picked = yield* pickE09(library)
       expect(yield* Effect.flip(library.grab({ params: { id: "movie:48" }, payload: picked }))).toMatchObject({
         _tag: "LibraryFailed",
         message: "Couldn't find requested release in cache"
@@ -405,10 +434,112 @@ describe("POST /api/library/:id/grab", () => {
           return { json: {} }
         }
       })
+      const picked = yield* pickE09(library)
       const ids = Effect.map(fixes.list({ query: {} }), ({ items }) => items.map((fix) => fix.id))
       expect(yield* ids).toContain("missing-movie-48")
       yield* library.grab({ params: { id: "movie:48" }, payload: picked })
       expect(yield* ids).not.toContain("missing-movie-48")
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("a release whose address carries the tracker's key", () => {
+  const keyed = (key: string) => ({
+    guid: `https://tracker.example/download?id=7&apikey=${key}`,
+    indexerId: 1,
+    title: "Runner.2026.1080p"
+  })
+
+  it.effect("the app is never sent the address, and grabs it all the same", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone({ "radarr GET /api/v3/release": { json: [keyed("secret")] } })
+      const found = yield* library.releases({ params: { id: "movie:48" } })
+      expect(JSON.stringify(found)).not.toMatch(/secret|tracker\.example/)
+      const { guid, indexerId } = found.items[0]!
+      yield* library.grab({ params: { id: "movie:48" }, payload: { guid, indexerId } })
+      expect(writes(home).map(({ body }) => body)).toEqual([{ guid: keyed("secret").guid, indexerId: 1 }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("from a fix too", () =>
+    Effect.gen(function*() {
+      const { fixes, home } = yield* phone({ "radarr GET /api/v3/release": { json: [keyed("secret")] } })
+      const found = yield* fixes.releases({ params: { id: "missing-movie-48" } })
+      expect(JSON.stringify(found)).not.toMatch(/secret|tracker\.example/)
+      const { guid, indexerId } = found.items[0]!
+      yield* fixes.grab({ params: { id: "missing-movie-48" }, payload: { guid, indexerId } })
+      expect(writes(home).map(({ body }) => body)).toEqual([{ guid: keyed("secret").guid, indexerId: 1 }])
+    }).pipe(Effect.provide(TestApp)))
+
+  for (
+    const [quoted, said] of [
+      ["Failed to parse magnetlink: 'magnet:?xt=urn:btih:1&tr=https://t.example/k3y/announce'", "'magnet'"],
+      ["No answer from https://tracker.example/k3y/download?id=7.", "tracker.example."],
+      ["No answer from http://[::1]:9696/1/api?q=[a]&passkey=k3y", "[::1]:9696"]
+    ] as const
+  ) {
+    it.effect(`a refusal that quotes an address says ${said} of it, in the journal too`, () =>
+      Effect.gen(function*() {
+        const { library } = yield* phone({
+          "sonarr POST /api/v3/release": { status: 409, json: { message: quoted } }
+        })
+        const payload = yield* pickE09(library)
+        const { message } = (yield* Effect.flip(
+          library.grab({ params: { id: "series:3:s2:e9" }, payload })
+        )) as { readonly message: string }
+        expect(message.endsWith(said)).toBe(true)
+        expect(JSON.stringify(yield* (yield* Journal).since(undefined))).not.toContain("k3y")
+      }).pipe(Effect.provide(TestApp)))
+  }
+
+  it("only the last ones found are kept, however many searches", () => {
+    const found = new FoundReleases()
+    const search = (guids: ReadonlyArray<string>, nowMs: number) =>
+      found.forApp(
+        guids.map((guid) => ({
+          guid,
+          indexerId: 1,
+          indexer: "",
+          title: guid,
+          sizeBytes: 0,
+          protocol: "torrent",
+          quality: "",
+          languages: [],
+          ageHours: 0,
+          rejected: false,
+          rejections: []
+        })),
+        nowMs
+      ).map(({ guid }) => guid)
+    const [first, again] = search(["first", "again"], 0)
+    search(Array.from({ length: 4_998 }, (_, index) => `more ${index}`), 1)
+    expect(found.guidOf(first!, 1)).toBe("first")
+    search(["again", "last"], 2)
+    expect(found.guidOf(first!, 2)).toBeUndefined()
+    expect(found.guidOf(again!, 2)).toBe("again")
+  })
+
+  it.effect("searched again: the release keeps its id, the one picked before is still grabbed", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      const picked = yield* pickE09(library)
+      yield* TestClock.adjust("5 minutes")
+      expect(yield* pickE09(library)).toEqual(picked)
+      yield* library.grab({ params: { id: "series:3:s2:e9" }, payload: picked })
+      expect(writes(home).map(({ body }) => body)).toEqual([grabbed])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("not found by a search, or too long ago: said, nothing asked to Radarr or Sonarr", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      const picked = yield* pickE09(library)
+      yield* TestClock.adjust("31 minutes")
+      for (const payload of [picked, { guid: "https://tracker.example/1", indexerId: 1 }]) {
+        const error = yield* Effect.flip(library.grab({ params: { id: "series:3:s2:e9" }, payload }))
+        expect(error).toMatchObject({
+          _tag: "LibraryFailed",
+          message: "Quai no longer knows this release: search again"
+        })
+      }
+      expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })
 

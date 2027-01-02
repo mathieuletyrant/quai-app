@@ -89,3 +89,13 @@ export const redact = (text: string, secrets: ReadonlyArray<string>): string => 
     .replace(tokenHeader, `$1${redacted}`)
     .replace(keyHeader, `$1${redacted}`)
 }
+
+// An address up to the next space, without the punctuation that closes the sentence around it.
+const address = /\b(?:https?:\/\/|magnet:)\S*[^\s\]).,;:'"]/gi
+
+/**
+ * A service's own words, each address in them down to its host: an indexer's error quotes the address it asked,
+ * with the account's key on the tracker anywhere in it, in its path too.
+ */
+export const withoutAddresses = (text: string): string =>
+  redact(text, []).replace(address, (found) => URL.parse(found)?.host || found.slice(0, found.indexOf(":")))

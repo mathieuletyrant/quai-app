@@ -27,7 +27,7 @@ import { readJson } from "../integrations/Integration.ts"
 import { libraryServiceNamed } from "../integrations/libraryServices.ts"
 import { Journal } from "../journal/Journal.ts"
 import * as LibraryId from "../library/LibraryId.ts"
-import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
+import { FoundReleases, grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
 import { followedAdapters, trackerStatus } from "../trackers/RatioReadings.ts"
 import { disabledByQuai, prowlarrIndexers, setIndexerEnabled } from "../trackers/TrackerIndexers.ts"
 import type { Detected, FixTarget, RemovalTarget } from "./Detected.ts"
@@ -448,7 +448,7 @@ export class Fixes extends Context.Service<Fixes, {
         (target.kind === "movie" || target.kind === "series") && target._tag === "Missing"
           ? Effect.succeed(target)
           : Effect.fail(new InvalidFix({ message: say("fixes.nothingToSearch") }))
-      const searcher = { reads, failed: (message: string) => new FixFailed({ message }) }
+      const searcher = { reads, found: new FoundReleases(), failed: (message: string) => new FixFailed({ message }) }
 
       const notADownload = say("fixes.notADownload")
 

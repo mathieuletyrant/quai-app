@@ -2,6 +2,7 @@ import { Schema } from "effect"
 
 /** One release an indexer offers for a title. */
 export const Release = Schema.Struct({
+  /** Quai Home's own id for it, to grab it by: never the service's, which may hold the account's key on the tracker. */
   guid: Schema.String,
   indexerId: Schema.Int,
   indexer: Schema.String,

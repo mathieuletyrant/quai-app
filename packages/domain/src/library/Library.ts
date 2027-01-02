@@ -59,7 +59,7 @@ import {
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
-import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
+import { FoundReleases, grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
 import { combinedSpace, readMediaDisks } from "../storage/MediaDisks.ts"
 import { AddedToPick } from "./AddedToPick.ts"
 import {
@@ -454,7 +454,7 @@ export class Library extends Context.Service<Library, {
           }
         })
 
-      const searcher = { reads, failed }
+      const searcher = { reads, failed, found: new FoundReleases() }
 
       const releases = (libraryId: LibraryId.LibraryId, { replacing }: { readonly replacing: boolean }) =>
         Effect.gen(function*() {

@@ -355,6 +355,7 @@
   "titleSubtitles.searchedEpisodes_one": "Sous-titres recherchés pour {count} épisode\u00a0: {title}",
   "titleSubtitles.searchedEpisodes_other": "Sous-titres recherchés pour {count} épisodes\u00a0: {title}",
   "interactiveSearch.unreadable": "{service} a répondu quelque chose que Quai ne sait pas lire",
+  "interactiveSearch.noLongerKnown": "Quai ne connaît plus cette release\u00a0: relancez la recherche",
   "releaseDays.unknownSeries": "Série inconnue",
   "todaysReleases.oneOut": "{name} sort aujourd'hui",
   "todaysReleases.severalOut": "{count} titres sortent aujourd'hui",

@@ -20,6 +20,7 @@ import {
   prowlarrIndexerStatusRead
 } from "../integrations/indexerAlert.ts"
 import type { Journal } from "../journal/Journal.ts"
+import { withoutAddresses } from "../Logs.ts"
 import { trackerOfDefinition } from "./All.ts"
 import { siteOfUrl } from "./TrackerDownloads.ts"
 
@@ -250,8 +251,9 @@ export const testFailure = (body: string | undefined, id: number, refusal: strin
   if (result === undefined) {
     return say("trackerIndexers.noResult")
   }
-  return result.isValid ? undefined : result.validationFailures?.[0]?.errorMessage ??
-    say("trackerIndexers.noReason")
+  if (result.isValid) return undefined
+  const reason = result.validationFailures?.[0]?.errorMessage
+  return reason === undefined ? say("trackerIndexers.noReason") : withoutAddresses(reason)
 }
 
 class TestRefused extends Data.TaggedError("TestRefused")<{

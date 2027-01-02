@@ -1,5 +1,6 @@
-import { type GrabRelease, type HomeOffline, type Releases, say } from "@quai/api"
-import { Effect, Option } from "effect"
+import { type GrabRelease, type HomeOffline, type Release, type Releases, say } from "@quai/api"
+import { Clock, Effect, Option } from "effect"
+import { createHash } from "node:crypto"
 import type { HomeReads } from "../home/HomeReads.ts"
 import {
   isStillDownloading,
@@ -32,9 +33,46 @@ export type Wanted =
     readonly replacedIds?: ReadonlyArray<number>
   }
 
-/** How the searcher reaches the home, and says what went wrong. */
+/** How long Radarr and Sonarr keep what a search found: past it, they grab none of it. */
+const foundKeptMs = 30 * 60_000
+
+/** How many are kept, the last found: a dozen large searches. */
+const foundKept = 5_000
+
+/**
+ * The releases found lately. A release's own `guid` is often its download address, with the account's key on the
+ * tracker in it: it stays on Quai Home, and the app gets an id that is good for 30 minutes, or until Quai Home restarts.
+ */
+export class FoundReleases {
+  private readonly found = new Map<string, { readonly guid: string; readonly foundAtMs: number }>()
+
+  /** The same release always gets the same id. */
+  forApp(releases: ReadonlyArray<Release>, nowMs: number): ReadonlyArray<Release> {
+    const named = releases.map((release) => {
+      const id = createHash("sha256").update(release.guid).digest("hex")
+      // Taken out first: the map's order is then when each was last found.
+      this.found.delete(id)
+      this.found.set(id, { guid: release.guid, foundAtMs: nowMs })
+      return { ...release, guid: id }
+    })
+    for (const [id, { foundAtMs }] of this.found) {
+      if (this.found.size <= foundKept && nowMs - foundAtMs < foundKeptMs) break
+      this.found.delete(id)
+    }
+    return named
+  }
+
+  /** What Radarr or Sonarr calls the release the app picked; none when it was found too long ago, or before Quai Home restarted. */
+  guidOf(id: string, nowMs: number): string | undefined {
+    const release = this.found.get(id)
+    return release === undefined || nowMs - release.foundAtMs >= foundKeptMs ? undefined : release.guid
+  }
+}
+
+/** How the searcher reaches the home, what it found lately, and how it says what went wrong. */
 interface Searcher<E> {
   readonly reads: HomeReads["Service"]
+  readonly found: FoundReleases
   readonly failed: (message: string) => E
 }
 
@@ -80,7 +118,7 @@ export const offered = (
 
 /** The releases the indexers have now, accepted ones first, then as Radarr or Sonarr ranks them. */
 export const searchReleases = <E>(
-  { failed, reads }: Searcher<E>,
+  { failed, found, reads }: Searcher<E>,
   wanted: Wanted
 ): Effect.Effect<Releases, HomeOffline | E> =>
   Effect.gen(function*() {
@@ -96,7 +134,7 @@ export const searchReleases = <E>(
     }
     const { items, packsLeftOut } = offered(wanted, records.value)
     return {
-      items: toReleases(items),
+      items: found.forApp(toReleases(items), yield* Clock.currentTimeMillis),
       packsLeftOut,
       ...(Option.isSome(queue)
         ? { downloading: queue.value.records.some((record) => isFor(wanted, record) && isStillDownloading(record)) }
@@ -106,8 +144,12 @@ export const searchReleases = <E>(
 
 /** Grabs the release picked: Radarr or Sonarr sends it to the download client. */
 export const grabRelease = <E>(
-  { failed, reads }: Searcher<E>,
+  { failed, found, reads }: Searcher<E>,
   wanted: Wanted,
-  { guid, indexerId }: GrabRelease
+  release: GrabRelease
 ): Effect.Effect<void, HomeOffline | E> =>
-  Effect.asVoid(reads.write(libraryServiceOf(wanted.kind).grab({ guid, indexerId }), failed))
+  Effect.gen(function*() {
+    const guid = found.guidOf(release.guid, yield* Clock.currentTimeMillis)
+    if (guid === undefined) return yield* Effect.fail(failed(say("interactiveSearch.noLongerKnown")))
+    yield* reads.write(libraryServiceOf(wanted.kind).grab({ guid, indexerId: release.indexerId }), failed)
+  })
