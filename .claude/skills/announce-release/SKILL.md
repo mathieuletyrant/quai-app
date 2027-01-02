@@ -51,13 +51,11 @@ and "some features" cover them. No `needsHome` at all, no Quai Home line.
 
 The example's layout, 2,000 characters at most:
 
-- `## ` title with 🚢, then an empty line. Never say where the version is out, or that it is coming: the workflow adds
-  "Out now on TestFlight." or "Out now on the App Store." under the title.
+- `## ` title with 🚢, then an empty line. Never say where the version is out, or that it is coming, and put no link: the
+  workflow adds "Out now on TestFlight." or "Out now on the App Store." under the title, and that place's link at the end.
 - An item: one emoji that pictures it, its name in bold, then its sentence on the same line. An emoji serves once.
 - 🐛 for the fixes, on one line, when there are any.
 - 🏠 for Quai Home: it is out before the app, so people can update it now.
-- The App Store and TestFlight links last, in `<…>` so that Discord shows no preview. They are optional: left out when the
-  user says so.
 
 ### What's New in This Version
 
@@ -101,9 +99,6 @@ Then, outside the blocks, one line each:
 🧹 **Free up space**: you can now select everything at once.
 
 🏠 Update Quai Home to 3.60 to get all of this. It's already out. Everything but Free up space needs Seerr.
-
-📱 App Store: <https://apps.apple.com/app/id6836390669>
-🧪 TestFlight: <https://testflight.apple.com/join/RpYX68mQ>
 ```
 
 **What's New in This Version**

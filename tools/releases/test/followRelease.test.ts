@@ -178,7 +178,8 @@ describe("following a release", () => {
     await follow()
     await follow()
     expect(services.messages).toEqual([{
-      content: "## 🚢 Quai 3.64.0\nOut now on TestFlight.\n\n🎬 **Collections**: a sentence.",
+      content: "## 🚢 Quai 3.64.0\nOut now on TestFlight.\n\n🎬 **Collections**: a sentence.\n\n" +
+        "🧪 TestFlight: <https://testflight.apple.com/join/RpYX68mQ>",
       allowed_mentions: { parse: [] }
     }])
     expect(services.bodies["3.64.0"]).toMatch(/^changelog\n/)
@@ -198,7 +199,7 @@ describe("following a release", () => {
     await follow()
     expect(services.messages).toHaveLength(2)
     expect(services.messages[1].content).toBe(
-      "## 🚢 Quai 3.64.0\nOut now on the App Store.\n\n📱 <https://apps.apple.com/app/id6836390669>"
+      "## 🚢 Quai 3.64.0\nOut now on the App Store.\n\n📱 App Store: <https://apps.apple.com/app/id6836390669>"
     )
   })
 
