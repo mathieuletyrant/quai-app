@@ -4,7 +4,7 @@ What is set on the zone itself, by hand or through the API: nothing here is in a
 nothing deploys it. Change a setting, change its line here. The Workers and their containers are in
 [`cloudflare-cloud`](cloudflare-cloud) and [`cloudflare-demo`](cloudflare-demo). A third Worker,
 [`cloudflare-community`](cloudflare-community), has no address: every 30 minutes it reads the hosted Cloud's `/status`
-and tells our Discord (one message kept up to date, a post for each new home and each outage).
+and tells our Discord (one message kept up to date, a post for each new home).
 
 Free plan. The domain is registered at Cloudflare.
 

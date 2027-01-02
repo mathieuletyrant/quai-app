@@ -1,15 +1,13 @@
-import type { CloudStatus, StatusReader } from "./CloudStatus.ts"
+import type { CloudStatus } from "./CloudStatus.ts"
 import { type DiscordChannel, DiscordRefusal } from "./DiscordChannel.ts"
-import { backPost, downMessage, newHomesPost, outagePost, upMessage } from "./texts.ts"
+import { newHomePost, statusMessage } from "./texts.ts"
 
 /** What is kept from one run to the next. */
 export interface NewsMemory {
   /** The message kept up to date. */
-  readonly messageId?: string | undefined
+  readonly messageId?: string
   /** When each home was last seen linked, by the hash of its id. Absent before the first run. */
   readonly homesSeen?: Readonly<Record<string, number>>
-  readonly downSince?: number | undefined
-  readonly lastOutageAt?: number
 }
 
 export interface NewsStore {
@@ -20,86 +18,70 @@ export interface NewsStore {
 /** A home not seen for this long is forgotten, as the privacy policy says. */
 export const homeForgottenAfterMs = 365 * 24 * 60 * 60_000
 
+/** Just started, the Cloud has its homes still linking again: their number means nothing yet. */
+const homesLinkAgainSeconds = 5 * 60
+
 /** Tells a home already seen without keeping its id. */
 export const homeIdHash = async (homeId: string): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(homeId))
   return [...new Uint8Array(digest).slice(0, 16)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-export interface CloudNewsSettings {
-  readonly statusReader: Pick<StatusReader, "read">
-  readonly channel: DiscordChannel
-  readonly store: NewsStore
-  /** Under this many homes, the message shows their number only. */
-  readonly minimumHomes: number
-}
-
 /** What the Discord channel is told of the hosted Quai Cloud: totals, never anything of one home. */
 export class CloudNews {
-  readonly #settings: CloudNewsSettings
+  readonly #channel: DiscordChannel
+  readonly #store: NewsStore
 
-  constructor(settings: CloudNewsSettings) {
-    this.#settings = settings
+  constructor(channel: DiscordChannel, store: NewsStore) {
+    this.#channel = channel
+    this.#store = store
   }
 
-  async tell(now: number): Promise<void> {
-    const status = await this.#settings.statusReader.read()
-    const { downSince } = await this.#settings.store.read()
-    if (status === undefined) {
-      if (downSince === undefined) await this.#post(outagePost, { downSince: now })
-      await this.#updateMessage(downMessage(downSince ?? now, now))
-      return
-    }
-    if (downSince !== undefined) await this.#post(backPost(downSince), { downSince: undefined, lastOutageAt: now })
-    if (!status.homesStillLinking) await this.#tellNewHomes(status, now)
-    const { lastOutageAt } = await this.#settings.store.read()
-    await this.#updateMessage(upMessage(status, { lastOutageAt, minimumHomes: this.#settings.minimumHomes, now }))
+  async tell(status: CloudStatus, now: number): Promise<void> {
+    if (status.uptimeSeconds < homesLinkAgainSeconds) return
+    await this.#tellNewHomes(status, now)
+    await this.#updateMessage(statusMessage(status, now))
   }
 
   /** The first run only learns the homes already there. */
-  async #tellNewHomes(status: CloudStatus, now: number): Promise<void> {
-    const { homesSeen } = await this.#settings.store.read()
-    const linked = await Promise.all(status.homeIds.map(homeIdHash))
-    const remembered = Object.entries(homesSeen ?? {}).filter(([, seenAt]) => now - seenAt < homeForgottenAfterMs)
-    const known = new Set(remembered.map(([home]) => home))
-    const newHomes = linked.filter((home) => !known.has(home)).length
-    const change = { homesSeen: Object.fromEntries([...remembered, ...linked.map((home) => [home, now] as const)]) }
-    if (homesSeen === undefined || newHomes === 0) await this.#remember(change)
-    else await this.#post(newHomesPost(newHomes, linked.length), change)
-  }
+  async #tellNewHomes({ linked }: CloudStatus, now: number): Promise<void> {
+    const { homesSeen } = await this.#store.read()
+    const homes = await Promise.all(linked.map(({ homeId }) => homeIdHash(homeId)))
+    const remembered = Object.fromEntries(
+      Object.entries(homesSeen ?? {}).filter(([, seenAt]) => now - seenAt < homeForgottenAfterMs)
+    )
+    const newHomes = homesSeen === undefined ? [] : homes.filter((home) => !(home in remembered))
+    for (const home of homes) if (!newHomes.includes(home)) remembered[home] = now
+    await this.#remember({ homesSeen: remembered })
 
-  async #remember(change: NewsMemory): Promise<void> {
-    const { read, write } = this.#settings.store
-    await write({ ...await read(), ...change })
-  }
-
-  /**
-   * Remembered before it is posted: an answer lost on the way leaves a post out rather than posts it twice. What
-   * Discord refused is told again on the next run.
-   */
-  async #post(content: string, change: NewsMemory): Promise<void> {
-    const { channel, store } = this.#settings
-    const before = await store.read()
-    await store.write({ ...before, ...change })
-    try {
-      await channel.post(content)
-    } catch (error) {
-      if (error instanceof DiscordRefusal) await store.write(before)
-      throw error
+    for (const [index, home] of newHomes.entries()) {
+      // Remembered before it is posted: an answer lost on the way leaves a post out rather than posts it twice.
+      await this.#remember({ homesSeen: { ...remembered, [home]: now } })
+      try {
+        await this.#channel.post(newHomePost(homes.length - newHomes.length + index + 1))
+      } catch (error) {
+        // Discord refused it: told on the next run.
+        if (error instanceof DiscordRefusal) await this.#remember({ homesSeen: remembered })
+        throw error
+      }
+      remembered[home] = now
     }
   }
 
   /** Posted again when someone deleted it on Discord. */
   async #updateMessage(content: string): Promise<void> {
-    const { channel, store } = this.#settings
-    const { messageId } = await store.read()
+    const { messageId } = await this.#store.read()
     if (messageId !== undefined) {
       try {
-        return await channel.edit(messageId, content)
+        return await this.#channel.edit(messageId, content)
       } catch (error) {
         if (!(error instanceof DiscordRefusal) || error.status !== 404) throw error
       }
     }
-    await this.#remember({ messageId: await channel.post(content) })
+    await this.#remember({ messageId: await this.#channel.post(content) })
+  }
+
+  async #remember(change: NewsMemory): Promise<void> {
+    await this.#store.write({ ...await this.#store.read(), ...change })
   }
 }

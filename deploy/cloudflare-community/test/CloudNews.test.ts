@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CloudNews, homeForgottenAfterMs, homeIdHash, type NewsMemory } from "../src/CloudNews.ts"
-import { StatusReader } from "../src/CloudStatus.ts"
+import { readCloudStatus } from "../src/CloudStatus.ts"
 import { DiscordChannel } from "../src/DiscordChannel.ts"
 
 const statusUrl = "https://cloud.test/status"
@@ -10,18 +10,17 @@ const halfHour = 30 * 60_000
 
 /** The hosted Cloud and Discord, as the Worker sees them: each answers from this state. */
 class FakeServices {
-  homes: Array<{ homeId: string; homeVersion: string; channels: number }> = []
+  homes: Array<{ homeId: string; homeVersion: string }> = []
   uptimeSeconds = 86_400
-  /** What the Cloud answers to the next tries, before 200. */
-  cloudFailures: Array<number | "unreachable"> = []
+  cloudStatus = 200
   discordStatus = 200
   discordLosesTheAnswer = false
   /** Every message in the channel, by its id. */
   messages = new Map<string, string>()
   #lastId = 0
 
-  link(...names: ReadonlyArray<string>) {
-    this.homes.push(...names.map((homeId) => ({ homeId, homeVersion: "3.64.0", channels: 1 })))
+  link(...homeIds: ReadonlyArray<string>) {
+    this.homes.push(...homeIds.map((homeId) => ({ homeId, homeVersion: "3.64.0" })))
   }
 
   readonly fetch = async (address: string, init: RequestInit): Promise<Response> =>
@@ -29,9 +28,7 @@ class FakeServices {
 
   #cloud(init: RequestInit): Response {
     expect(init.headers).toEqual({ authorization: "Bearer token" })
-    const failure = this.cloudFailures.shift()
-    if (failure === "unreachable") throw new TypeError("fetch failed")
-    if (failure !== undefined) return new Response("no", { status: failure })
+    if (this.cloudStatus !== 200) return new Response("no", { status: this.cloudStatus })
     return Response.json({ version: "3.64.0", uptimeSeconds: this.uptimeSeconds, linked: this.homes, refused: [] })
   }
 
@@ -52,22 +49,17 @@ class FakeServices {
 describe("the Quai Cloud channel", () => {
   let services: FakeServices
   let memory: NewsMemory
-  let waits: number
 
-  const tell = (at = start, minimumHomes = 3) =>
-    new CloudNews({
-      statusReader: new StatusReader({ url: statusUrl, token: "token", wait: async () => void waits++ }),
-      channel: new DiscordChannel(webhook),
-      store: { read: async () => memory, write: async (changed) => void (memory = changed) },
-      minimumHomes
-    }).tell(at)
+  const tell = async (now = start) => {
+    const store = { read: async () => memory, write: async (changed: NewsMemory) => void (memory = changed) }
+    await new CloudNews(new DiscordChannel(webhook), store).tell(await readCloudStatus(statusUrl, "token"), now)
+  }
   const channel = () => [...services.messages.values()]
-  const down = () => services.cloudFailures.push(503, "unreachable", 502, 429, 503, 503)
+  const newHome = (homes: string) => `🏠 **A new home just joined Quai Cloud!** We're now ${homes}.`
 
   beforeEach(() => {
     services = new FakeServices()
     memory = {}
-    waits = 0
     vi.stubGlobal("fetch", services.fetch)
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -79,58 +71,37 @@ describe("the Quai Cloud channel", () => {
     expect(channel()).toEqual([
       [
         "## ☁️ Quai Cloud",
-        "🟢 Online · version 3.64.0",
-        "🏠 **3** homes linked",
-        "📲 **3** Live Activities running",
-        "✨ **67%** of homes on the latest version",
+        "🚢 Version **3.64.0**",
+        "🏠 **3 homes** linked",
+        "✨ **67%** on the latest version",
         `-# Updated <t:${start / 1000}:R>`
       ].join("\n")
     ])
   })
 
   it("updates the same message, and posts nothing when nothing is new", async () => {
-    services.link("a", "b", "c")
+    services.link("a")
     await tell()
     await tell(start + halfHour)
     expect(channel()).toHaveLength(1)
+    expect(channel()[0]).toContain("**1 home** linked")
     expect(channel()[0]).toContain(`<t:${(start + halfHour) / 1000}:R>`)
   })
 
-  it("shows only how many homes there are when they are few", async () => {
-    services.link("a")
+  it("gives no share of homes up to date when none is linked", async () => {
     await tell()
-    expect(channel()[0]).toContain("**1** home linked")
-    expect(channel()[0]).not.toMatch(/Live Activit|%/)
+    expect(channel()[0]).toContain("**0 homes** linked")
+    expect(channel()[0]).not.toContain("%")
   })
 
-  it("shows no home linked as zero", async () => {
-    await tell(start, 0)
-    expect(channel()[0]).toContain("**0** homes linked")
-    expect(channel()[0]).toContain("**0%**")
-  })
-
-  it("tells of a new home with the total, once", async () => {
-    services.link("a", "b")
+  it("posts each new home with the total, once", async () => {
     await tell()
-    services.link("c")
-    await tell()
-    await tell()
-    expect(channel().slice(1)).toEqual(["🏠 **A new home just joined Quai Cloud!** We're now 3 homes."])
-  })
-
-  it("tells of several new homes in one post", async () => {
     services.link("a")
     await tell()
     services.link("b", "c")
     await tell()
-    expect(channel().slice(1)).toEqual(["🏠 **2 new homes just joined Quai Cloud!** We're now 3 homes."])
-  })
-
-  it("tells of the very first home", async () => {
     await tell()
-    services.link("a")
-    await tell()
-    expect(channel()[1]).toBe("🏠 **A new home just joined Quai Cloud!** We're now 1 home.")
+    expect(channel().slice(1)).toEqual([newHome("1 home"), newHome("2 homes"), newHome("3 homes")])
   })
 
   it("doesn't take a home that links again for a new one, until it is forgotten", async () => {
@@ -155,45 +126,22 @@ describe("the Quai Cloud channel", () => {
     expect(channel().join()).not.toContain(homeId)
   })
 
-  it("waits for the homes to link again after the Cloud started", async () => {
+  it("leaves the channel as it is while the homes link again after a restart", async () => {
     services.link("a")
+    await tell()
+    const before = channel()
+    services.homes = []
     services.uptimeSeconds = 60
-    await tell()
-    expect(memory.homesSeen).toBeUndefined()
-    expect(channel()[0]).toContain("🟢 Online")
-    expect(channel()[0]).not.toContain("linked")
-  })
-
-  it("takes a restart for no outage", async () => {
-    services.cloudFailures.push(503, "unreachable", 429, 503, 503)
-    await tell()
-    expect(waits).toBe(5)
-    expect(channel()).toHaveLength(1)
-    expect(channel()[0]).toContain("🟢 Online")
-  })
-
-  it("tells of an outage once, then of its end", async () => {
-    await tell()
-    down()
     await tell(start + halfHour)
-    down()
-    await tell(start + 2 * halfHour)
-    const downSince = `<t:${(start + halfHour) / 1000}:f>`
-    expect(channel()).toHaveLength(2)
-    expect(channel()[0]).toContain(`🔴 Down since ${downSince}`)
-    expect(channel()[1]).toContain("Quai Cloud is down")
-
-    await tell(start + 3 * halfHour)
-    expect(channel()[2]).toBe(`🟢 **Quai Cloud is back.** It was down since ${downSince}.`)
-    expect(channel()[0]).toContain(`Last outage <t:${(start + 3 * halfHour) / 1000}:R>`)
-    await tell(start + 4 * halfHour)
-    expect(channel()).toHaveLength(3)
+    expect(channel()).toEqual(before)
   })
 
-  it.each([401, 403, 404])("doesn't call a refused status an outage (%i)", async (refusal) => {
-    services.cloudFailures.push(refusal)
-    await expect(tell()).rejects.toThrow(`Quai Cloud refused its status: ${refusal}`)
-    expect(channel()).toEqual([])
+  it.each([401, 503])("leaves the channel as it is when the Cloud gives no status (%i)", async (refusal) => {
+    await tell()
+    const before = channel()
+    services.cloudStatus = refusal
+    await expect(tell(start + halfHour)).rejects.toThrow(`Quai Cloud didn't give its status: ${refusal}`)
+    expect(channel()).toEqual(before)
   })
 
   it("posts its message again when it was deleted", async () => {
@@ -204,23 +152,23 @@ describe("the Quai Cloud channel", () => {
     expect(channel()).toHaveLength(1)
   })
 
-  it("tells later what Discord refused, without naming the webhook", async () => {
+  it("posts later what Discord refused, without naming the webhook", async () => {
     await tell()
     services.link("a", "b")
     services.discordStatus = 500
     await expect(tell()).rejects.toThrow(/^Discord answered 500: no$/)
     services.discordStatus = 200
     await tell()
-    expect(channel()[1]).toContain("2 new homes")
+    expect(channel().slice(1)).toEqual([newHome("1 home"), newHome("2 homes")])
   })
 
-  it("posts once when Discord's answer is lost", async () => {
+  it("posts a home once when Discord's answer is lost", async () => {
     await tell()
-    services.link("a", "b")
+    services.link("a")
     services.discordLosesTheAnswer = true
     await expect(tell()).rejects.toThrow("fetch failed")
     services.discordLosesTheAnswer = false
     await tell()
-    expect(channel()).toHaveLength(2)
+    expect(channel().slice(1)).toEqual([newHome("1 home")])
   })
 })

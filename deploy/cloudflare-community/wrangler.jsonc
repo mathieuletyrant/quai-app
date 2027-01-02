@@ -13,8 +13,6 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuaiCommunity"] }],
   "vars": {
-    "QUAI_STATUS_URL": "https://cloud.quai.stream/status",
-    // Under this many homes linked, their Live Activities and versions would say too much of each.
-    "QUAI_MINIMUM_HOMES": "10"
+    "QUAI_STATUS_URL": "https://cloud.quai.stream/status"
   }
 }
