@@ -1,7 +1,7 @@
 ---
 name: announce-release
 description: Write a Quai version's announcement in English - the Discord message, the App Store's "What's New in This Version" and its promotional text. Use when the user wants to announce a version, or asks for its Discord message or App Store texts.
-argument-hint: "[version] [since version]"
+argument-hint: "[version]"
 ---
 
 # Announce a release
@@ -16,17 +16,10 @@ What's New and the promotional text. Talk to the user in their language.
 
 - **The version**: the one asked for, else the open release PR's (`autorelease: pending`, its `CHANGELOG.md` is on its
   branch), else the top one in `CHANGELOG.md` on `origin/main` (fetch it first).
-- **Since**: the version asked for, else the one on the App Store. Releases go out faster than Apple's reviews, so one
-  announcement often covers several.
 
-  ```bash
-  curl -sS "https://itunes.apple.com/lookup?id=6836390669&country=us" | jq '.results[0] | {version, currentVersionReleaseDate, releaseNotes}'
-  ```
-
-  The App Store already on the version to announce: ask the user since which version to write. No answer from Apple:
-  ask which version is out.
-
-Take every `CHANGELOG.md` entry after *since*, up to the version. For each feature, read its pull request
+Take that version's `CHANGELOG.md` entries, those its release PR lists, and no other. A version
+the App Store skips is told on TestFlight and Discord only: the next one's What's New doesn't make up for it. For each
+feature, read its pull request
 (`gh api repos/mathieuletyrant/quai-app/pulls/<n>`) and its item in `apps/ios/Quai/App/WhatsNew.swift`, if it has one.
 The texts say only what these say.
 
@@ -60,8 +53,8 @@ The example's layout, 2,000 characters at most:
 ### What's New in This Version
 
 Simple: `• Name: one sentence.` per item, in the same order, no emoji, no Markdown, no link. The fixes are one last
-`•`. Then a blank line and the Quai Home line. The notes on the store now (`releaseNotes`, step 1) are the reference
-for the tone.
+`•`. Then a blank line and the Quai Home line. The last versions' texts (`tools/releases/texts/`) are the
+reference for the tone.
 
 ### Promotional text
 
@@ -80,12 +73,9 @@ release-please rewrites that branch when something is merged into `main`, and th
 right before the release PR is merged, check that `gh pr diff <n> --name-only` still lists the three files, in the folder
 of the version the PR releases. Gone: push the commit again.
 
-Then, outside the blocks, one line each:
+Then, outside the blocks, one line: what was left out.
 
-- the range covered ("3.59 and 3.60, the App Store is on 3.58");
-- what was left out.
-
-## Example: 3.60, with 3.58 on the App Store
+## Example
 
 **Discord**
 
