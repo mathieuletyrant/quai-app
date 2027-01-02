@@ -10,7 +10,7 @@ const halfHour = 30 * 60_000
 
 /** The hosted Cloud and Discord, as the Worker sees them: each answers from this state. */
 class FakeServices {
-  homes: Array<{ homeId: string; homeVersion: string }> = []
+  homes: Array<{ homeId: string; homeVersion: string; protocol: number }> = []
   uptimeSeconds = 86_400
   cloudStatus = 200
   discordStatus = 200
@@ -20,7 +20,7 @@ class FakeServices {
   #lastId = 0
 
   link(...homeIds: ReadonlyArray<string>) {
-    this.homes.push(...homeIds.map((homeId) => ({ homeId, homeVersion: "3.64.0" })))
+    this.homes.push(...homeIds.map((homeId) => ({ homeId, homeVersion: "3.64.0", protocol: 20 })))
   }
 
   readonly fetch = async (address: string, init: RequestInit): Promise<Response> =>
@@ -74,6 +74,8 @@ describe("the Quai Cloud channel", () => {
         "🚢 Version **3.64.0**",
         "🏠 **3 homes** linked",
         "✨ **67%** on the latest version",
+        "📦 Versions: `3.64.0` **2** · `3.60.0` **1**",
+        "🔌 Protocols: `20` **3**",
         `-# Updated <t:${start / 1000}:R>`
       ].join("\n")
     ])
@@ -91,7 +93,38 @@ describe("the Quai Cloud channel", () => {
   it("gives no share of homes up to date when none is linked", async () => {
     await tell()
     expect(channel()[0]).toContain("**0 homes** linked")
-    expect(channel()[0]).not.toContain("%")
+    expect(channel()[0]).not.toMatch(/%|📦|🔌/)
+  })
+
+  const linkVersions = (...versions: ReadonlyArray<string>) => {
+    services.homes = versions.map((homeVersion, index) => ({ homeId: String(index), homeVersion, protocol: 20 }))
+  }
+
+  it("names the five newest versions and counts the other homes together", async () => {
+    linkVersions("3.9.0", "3.64.0", "3.10.0", "2.4.0", "3.62.1", "3.63.0", "2.5.0", "3.64.0")
+    await tell()
+    expect(channel()[0]).toContain(
+      "📦 Versions: `3.64.0` **2** · `3.63.0` **1** · `3.62.1` **1** · `3.10.0` **1** · `3.9.0` **1** · others **2**\n"
+    )
+  })
+
+  it("counts the homes on every protocol, the oldest too", async () => {
+    services.homes = [13, 20, 9, 14, 20, 15, 16, 17].map((protocol, index) => ({
+      homeId: String(index),
+      homeVersion: "3.64.0",
+      protocol
+    }))
+    await tell()
+    expect(channel()[0]).toContain(
+      "🔌 Protocols: `20` **2** · `17` **1** · `16` **1** · `15` **1** · `14` **1** · `13` **1** · `9` **1**\n"
+    )
+  })
+
+  it("never posts a version that isn't a release's", async () => {
+    linkVersions("3.64.0", "dev", "@everyone https://bad.test", "3.64.0\n# Hi")
+    await tell()
+    expect(channel()[0]).toContain("📦 Versions: `3.64.0` **1** · others **3**\n")
+    expect(channel()[0]).not.toMatch(/dev|everyone|bad|Hi/)
   })
 
   it("posts each new home with the total, once", async () => {

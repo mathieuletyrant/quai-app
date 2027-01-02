@@ -2,7 +2,11 @@
 export interface CloudStatus {
   readonly version: string
   readonly uptimeSeconds: number
-  readonly linked: ReadonlyArray<{ readonly homeId: string; readonly homeVersion: string }>
+  readonly linked: ReadonlyArray<{
+    readonly homeId: string
+    readonly homeVersion: string
+    readonly protocol: number
+  }>
 }
 
 export const readCloudStatus = async (url: string, token: string): Promise<CloudStatus> => {
