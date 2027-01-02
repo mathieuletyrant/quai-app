@@ -118,6 +118,9 @@ const announce = async (
 ): Promise<void> => {
   const mark = place === "TestFlight" ? "announced-testflight" : "announced-app-store"
   if (releases.has(release, mark)) return
+  const content = place === "the App Store" && releases.has(release, "announced-testflight")
+    ? announcement.shortAppStoreMessage()
+    : announcement.discordMessage(place)
   await run.write(`announce ${release.version} on Discord, out on ${place}`, async () => {
     // Marked before it is posted: a connection lost in between leaves a message out rather than posts it twice.
     await releases.mark(release, mark)
@@ -125,7 +128,7 @@ const announce = async (
       const response = await fetch(`${discordWebhook}?wait=true`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: announcement.discordMessage(place), allowed_mentions: { parse: [] } })
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } })
       })
       await readJson("Discord", response)
     } catch (error) {

@@ -191,6 +191,17 @@ describe("following a release", () => {
     expect(services.messages.map(({ content }) => content.split("\n")[1])).toEqual(["Out now on the App Store."])
   })
 
+  it("doesn't repeat on the App Store the list TestFlight's message had", async () => {
+    services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
+    await follow()
+    services.onTheAppStore = ["3.64.0"]
+    await follow()
+    expect(services.messages).toHaveLength(2)
+    expect(services.messages[1].content).toBe(
+      "## 🚢 Quai 3.64.0\nOut now on the App Store.\n\n📱 <https://apps.apple.com/app/id6836390669>"
+    )
+  })
+
   it("announces on the App Store a version that isn't the latest release", async () => {
     writeTexts("3.62.1")
     services.bodies["3.62.1"] += "\n<!-- quai:announced-testflight -->"

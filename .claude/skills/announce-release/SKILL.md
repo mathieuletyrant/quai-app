@@ -8,8 +8,9 @@ argument-hint: "[version] [since version]"
 
 Three texts in English, in `tools/releases/texts/<version>/`, committed on the version's release PR. Once they are on
 `main`, the `follow-release` workflow uses them by itself: What's New as the build's notes in TestFlight, the Discord
-message when the version is out on TestFlight and again when it is on the App Store. The `app-store` workflow, run by hand,
-sends the version to the App Store review with What's New and the promotional text. Talk to the user in their language.
+message when the version is out on TestFlight, then a short one, without the list, when it is on the App Store (the whole
+message if TestFlight had none). The `app-store` workflow, run by hand, sends the version to the App Store review with
+What's New and the promotional text. Talk to the user in their language.
 
 ## 1. Find what to announce
 

@@ -29,4 +29,10 @@ export class Announcement {
     const [title, ...rest] = this.#discord.split("\n")
     return [title, `Out now on ${place}.`, ...rest].join("\n")
   }
+
+  /** For a version whose whole message went out with TestFlight: the same list isn't posted twice. */
+  shortAppStoreMessage(): string {
+    const title = this.#discord.split("\n")[0]
+    return `${title}\nOut now on the App Store.\n\n📱 <https://apps.apple.com/app/id6836390669>`
+  }
 }
