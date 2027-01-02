@@ -459,6 +459,23 @@ describe("a release whose address carries the tracker's key", () => {
       expect(writes(home).map(({ body }) => body)).toEqual([{ guid: keyed("secret").guid, indexerId: 1 }])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("its page on the site is linked without the key, from Radarr and from Sonarr", () =>
+    Effect.gen(function*() {
+      const infoUrl = "https://tracker.example/details.php?id=7&passkey=secret7secret7"
+      const { library } = yield* phone({
+        "radarr GET /api/v3/release": { json: [{ ...keyed("secret"), infoUrl, indexerFlags: ["G_Halfleech"] }] },
+        "sonarr GET /api/v3/release": {
+          json: [{ ...keyed("secret"), infoUrl, indexerFlags: 9, mappedEpisodeInfo: [{ id: 309 }] }]
+        }
+      })
+      const pageUrl = "https://tracker.example/details.php?id=7"
+      const movie = yield* library.releases({ params: { id: "movie:48" } })
+      const episode = yield* library.releases({ params: { id: "series:3:s2:e9" } })
+      expect(movie.items).toMatchObject([{ pageUrl, freeleechPercent: 50 }])
+      expect(episode.items).toMatchObject([{ pageUrl, freeleechPercent: 100, internal: true }])
+      expect(JSON.stringify([movie, episode])).not.toContain("secret")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("from a fix too", () =>
     Effect.gen(function*() {
       const { fixes, home } = yield* phone({ "radarr GET /api/v3/release": { json: [keyed("secret")] } })

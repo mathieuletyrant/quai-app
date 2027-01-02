@@ -961,7 +961,10 @@ queue until it is imported. Its download id is the torrent's hash (or the Usenet
 _Avoid_: torrent (when it isn't the download client's side), queue item
 
 **Release**. What an indexer offers for a title, to grab: one torrent or NZB with its quality,
-size, seeders and *score*. An *interactive search* lists them.
+size, seeders and *score*. An *interactive search* lists them, and each opens on a page of its own: its leechers,
+custom formats, *release group* (*internal* when it is the tracker's own) and *edition* (Radarr's word: "Director's
+Cut") too, and a link to its page on the indexer's site, from which Quai Home takes out the account's key. One may be
+**freeleech**, all of it or a share.
 _Avoid_: result, torrent. Not a release day.
 
 **Score** (`customFormatScore`). What the custom formats a *release* matches add up to in Radarr's or
@@ -986,7 +989,8 @@ private one with **Tracker downloads** over the period is a line of its own ther
 _Avoid_: public trackers
 
 **Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
-site is freeleech or the account alone. Said by the trackers that tell it.
+site is freeleech or the account alone. Said by the trackers that tell it. A *release* is freeleech too
+(`freeleechPercent`) when its tracker doesn't count it, or counts only a part: "Freeleech 50%".
 _Avoid_: free leech, FL
 
 **Ratio readings**. Each **Tracker**'s ratio, with its upload and download when it gives them, read
@@ -1366,6 +1370,7 @@ seed, freeleech, release, pack, tag, strike, webhook).
 | What's new / Journal / Report | Nouveautés / Journal / Rapport |
 | Quality profile / Folder / Series type / Next seasons | Profil de qualité / Dossier / Type de série / Prochaines saisons |
 | Download client / indexer / custom format | Client de téléchargement / indexeur / format personnalisé |
+| Release group / internal / edition | Groupe / interne / édition |
 | Instance / Files on another server | Instance / Fichiers sur un autre serveur |
 | Flow / Step / Event / Action | Flux / Étape / Événement / Action |
 | Notify me when / Quiet | Me prévenir quand / Silencieux |

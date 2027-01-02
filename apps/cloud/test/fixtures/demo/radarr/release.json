@@ -118,7 +118,10 @@
     "publishDate": "2026-11-18T08:00:00Z",
     "downloadAllowed": true,
     "releaseWeight": 0,
-    "indexerFlags": [],
+    "indexerFlags": [
+      "G_Freeleech",
+      "G_Internal"
+    ],
     "magnetUrl": "magnet:?xt=urn:btih:masked",
     "infoHash": "masked",
     "seeders": 57,
@@ -126,7 +129,8 @@
     "protocol": "torrent",
     "movieRequested": false,
     "downloadClientId": null,
-    "shouldOverride": null
+    "shouldOverride": null,
+    "infoUrl": "https://tracker.example/torrent/1002?apikey=demo0demo0demo0demo0"
   },
   {
     "guid": "https://tracker.example/torrent/1003",
@@ -177,7 +181,9 @@
     "publishDate": "2026-11-18T08:00:00Z",
     "downloadAllowed": true,
     "releaseWeight": 2,
-    "indexerFlags": [],
+    "indexerFlags": [
+      "G_Halfleech"
+    ],
     "magnetUrl": "magnet:?xt=urn:btih:masked",
     "infoHash": "masked",
     "seeders": 212,
@@ -185,7 +191,8 @@
     "protocol": "torrent",
     "movieRequested": false,
     "downloadClientId": null,
-    "shouldOverride": null
+    "shouldOverride": null,
+    "infoUrl": "https://tracker.example/torrent/1003"
   },
   {
     "guid": "https://tracker.example/torrent/1004",
@@ -367,6 +374,8 @@
     "protocol": "torrent",
     "movieRequested": false,
     "downloadClientId": null,
-    "shouldOverride": null
+    "shouldOverride": null,
+    "infoUrl": "https://tracker.example/torrent/1006",
+    "edition": "Director's Cut"
   }
 ]
