@@ -65,11 +65,11 @@ export class AppStoreConnect {
     return readJson("App Store Connect", await this.#send(path, method, data))
   }
 
-  /** The version's last build, none while Apple hasn't received one. */
-  async newestBuild(version: string): Promise<TestFlightBuild | undefined> {
+  /** A version's build, none while Apple hasn't received it. */
+  async build(version: string, number: string): Promise<TestFlightBuild | undefined> {
     const answer = await this.#request<{ readonly version: string; readonly processingState: string }>(
-      `builds?filter[app]=${quaiAppId}&filter[preReleaseVersion.version]=${version}` +
-        "&sort=-uploadedDate&limit=1&include=buildBetaDetail"
+      `builds?filter[app]=${quaiAppId}&filter[preReleaseVersion.version]=${version}&filter[version]=${number}` +
+        "&limit=1&include=buildBetaDetail"
     )
     const build = answer.data[0]
     if (build === undefined) return undefined
@@ -89,8 +89,8 @@ export class AppStoreConnect {
 
   /** Asked from the group: a build read with its groups leaves the external one out. */
   async isInGroup(groupId: string, build: TestFlightBuild): Promise<boolean> {
-    const answer = await this.#request<unknown>(`betaGroups/${groupId}/builds?limit=200&fields[builds]=version`)
-    return answer.data.some(({ id }) => id === build.id)
+    const answer = await this.#request<unknown>(`builds?filter[id]=${build.id}&filter[betaGroups]=${groupId}&limit=1`)
+    return answer.data.length > 0
   }
 
   async addToGroup(groupId: string, build: TestFlightBuild): Promise<void> {
@@ -184,8 +184,8 @@ export class AppStoreConnect {
     await this.#request(`appStoreVersions/${versionId}/relationships/build`, "PATCH", { type: "builds", id: build.id })
   }
 
-  /** Sends the version to the App Store review, through the submission an interrupted run left open, if any. */
-  async submitToReview(versionId: string): Promise<void> {
+  /** Puts the version in a submission to the App Store review: the one an interrupted run left open, if any. */
+  async prepareSubmission(versionId: string): Promise<string> {
     const type = "reviewSubmissions"
     const open = await this.#request<unknown>(
       `${type}?filter[app]=${quaiAppId}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW` +
@@ -205,6 +205,11 @@ export class AppStoreConnect {
         }
       })
     }
+    return submissionId
+  }
+
+  async submitToReview(submissionId: string): Promise<void> {
+    const type = "reviewSubmissions"
     await this.#request(`${type}/${submissionId}`, "PATCH", { type, id: submissionId, attributes: { submitted: true } })
   }
 

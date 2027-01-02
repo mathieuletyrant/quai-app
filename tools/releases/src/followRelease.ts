@@ -32,8 +32,9 @@ export const followRelease = async (services: ReleaseServices): Promise<void> =>
 const followTestFlight = async (services: ReleaseServices): Promise<void> => {
   const { apple, releases, run, texts } = services
   for (const release of await releases.recent()) {
-    const build = await apple.newestBuild(release.version)
-    if (build === undefined || build.processing === "PROCESSING") {
+    const number = releases.buildNumber(release)
+    const build = number && await apple.build(release.version, number)
+    if (!build || build.processing === "PROCESSING") {
       run.say(`${release.version}: Apple has no build ready yet.`)
       continue
     }

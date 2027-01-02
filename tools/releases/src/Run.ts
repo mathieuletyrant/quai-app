@@ -12,6 +12,10 @@ export class Run {
     console.log(line)
   }
 
+  async wait(seconds: number): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+  }
+
   async write(step: string, action: () => Promise<unknown>): Promise<void> {
     this.say(this.preview ? `Would ${step}` : `Now: ${step}`)
     if (!this.preview) await action()
