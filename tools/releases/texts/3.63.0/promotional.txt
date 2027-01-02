@@ -1,0 +1,1 @@
+Follow your Usenet downloads to the end: see when SABnzbd or NZBGet is checking, repairing or unpacking a file.
