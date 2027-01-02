@@ -1,5 +1,5 @@
 import { type JobStage, say } from "@quai/api"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
@@ -12,7 +12,7 @@ import {
   TorrentProgress,
   Transfer
 } from "./downloadClient.ts"
-import { readAs } from "./Integration.ts"
+import { readAs, readJson } from "./Integration.ts"
 import { jsonRpcBody, jsonRpcRead } from "./jsonRpc.ts"
 
 const service = "nzbget"
@@ -50,6 +50,8 @@ const Group = Schema.Struct({
   NZBName: Schema.String,
   /** `PAUSED`, `QUEUED`, `DOWNLOADING`; then `PP_QUEUED`, `UNPACKING`… once it has all of it. */
   Status: Schema.String,
+  MaxPriority: Schema.optional(Schema.Unknown),
+  MinPriority: Schema.optional(Schema.Unknown),
   /** Per thousand, only meaningful during post-processing. */
   PostStageProgress: Schema.optional(Schema.Unknown),
   FileSizeLo: Schema.Number,
@@ -111,6 +113,15 @@ const stages: Readonly<Record<string, JobStage>> = {
   EXECUTING_SCRIPT: "runningScript"
 }
 
+// NZBGet accepts arbitrary numbers. Offer only the regular presets from its own queue menu.
+const levels = [
+  { name: "veryHigh", value: 100 },
+  { name: "high", value: 50 },
+  { name: "normal", value: 0 },
+  { name: "low", value: -50 },
+  { name: "veryLow", value: -100 }
+] as const
+
 const listedGroup = (job: Group) => {
   const jobStage = Object.hasOwn(stages, job.Status) ? stages[job.Status] : undefined
   const progress = job.PostStageProgress
@@ -118,6 +129,10 @@ const listedGroup = (job: Group) => {
     && typeof progress === "number" && progress > 0 && progress <= 1000
   return listedJob({
     hash: String(job.NZBID),
+    jobPriority: ["DOWNLOADING", "QUEUED", "PAUSED"].includes(job.Status) &&
+        Number.isSafeInteger(job.NZBID) && job.NZBID > 0 && job.MinPriority === job.MaxPriority
+      ? levels.find((level) => level.value === job.MaxPriority)?.name
+      : undefined,
     name: job.NZBName,
     paused: job.Status === "PAUSED",
     ...going(job),
@@ -163,11 +178,11 @@ const TransferOfStatus = readAs(Status, Transfer, ({ result }) => ({
 const VersionOfAnswer = readAs(answer(Schema.String), Schema.String, ({ result }) => result)
 
 /** A command on these jobs of the queue, by NZBGet's own ids. */
-const queueCall = (command: string, ids: ReadonlyArray<string>): CallRequest => ({
+const queueCall = (command: string, ids: ReadonlyArray<string>, parameter = ""): CallRequest => ({
   service,
   method: "POST",
   path: rpcPath,
-  body: jsonRpcBody("editqueue", [command, "", ids.map(Number)])
+  body: jsonRpcBody("editqueue", [command, parameter, ids.map(Number)])
 })
 
 /** What it didn't do, it answers 200 to all the same: a `result` of false, or an `error`. */
@@ -191,6 +206,11 @@ export const nzbgetClient = {
   versionRead: read("version", [], VersionOfAnswer),
   torrentsRead: { ...read("listgroups", [0], ListedOfGroups), keptMs: movingAnswerKeptMs },
   notConnectable: {},
+  priority: {
+    levels,
+    call: (hash, value) => queueCall("GroupSetPriority", [hash], String(value)),
+    accepted: (body) => Option.isSome(readJson(answer(Schema.Literal(true)), body))
+  },
   pausing: {
     pause: (ids) => [queueCall("GroupPause", ids)],
     resume: (ids) => [queueCall("GroupResume", ids)],

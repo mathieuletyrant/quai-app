@@ -113,6 +113,7 @@ const readsOfApp = {
   beforeSubtitles: `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`,
   beforeMaintainerr: allButOne(appReads.maintainerr),
   beforeSpotarr: allButOne(appReads.spotarr),
+  beforeJobPriority: allButOne(appReads.jobPriority),
   beforeJobStages: allButOne(appReads.jobStages),
   beforeUsenet: allButOne(appReads.usenetClients)
 } as const
@@ -1250,6 +1251,196 @@ describe("GET /api/transfers/torrents", () => {
       const { home, transfers } = yield* phoneOn({ answer: recordedHome(listed) })
       yield* home.disconnect
       expect(Exit.isFailure(yield* Effect.exit(transfers.torrents()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/transfers/priority", () => {
+  const sab = { client: "sabnzbd", instance: "sabnzbd", hash: "sabnzbd_nzo_upeyb_xo" } as const
+  const change = { job: sab, from: "normal", to: "high" } as const
+  const empty = { history: { slots: [] } }
+  const queue = (priority: string) => ({
+    queue: {
+      version: "4.5.5",
+      kbpersec: "0",
+      slots: [{ nzo_id: "SABnzbd_nzo_upeyb_xo", filename: "One", status: "Queued", mb: "1", mbleft: "1", priority }]
+    }
+  })
+
+  it.effect("reads a priority only on the queue and keeps the previous iPhone's answer unchanged", () =>
+    Effect.gen(function*() {
+      const options = {
+        services: ["sabnzbd" as const],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => ({
+            json: path.includes("mode=history") ? empty : fixture("sabnzbd/queue.json")
+          })
+        })
+      }
+      const { transfers } = yield* phoneOn(options, "beforeJobPriority")
+      const { torrents } = yield* transfers.torrents()
+      expect(torrents[1]?.jobStage).toBe("queued")
+      expect(torrents.every((job) => !("priority" in job))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("one SABnzbd instance changes, then the next reader sees it before the queue expires", () =>
+    Effect.gen(function*() {
+      let priority = "Normal"
+      const { transfers, home } = yield* phoneOn({
+        services: ["sabnzbd", "sabnzbd-2"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => ({ json: path.includes("mode=history") ? empty : queue("Normal") }),
+          "sabnzbd-2 GET /api": ({ path }) => ({ json: path.includes("mode=history") ? empty : queue(priority) }),
+          "sabnzbd-2 POST /api": () => {
+            priority = "High"
+            return { json: { position: 0 } }
+          }
+        })
+      })
+      const priorities = () =>
+        Effect.map(transfers.torrents(), ({ torrents }) => torrents.map((job) => job.priority?.current))
+      expect(yield* priorities()).toEqual(["normal", "normal"])
+      yield* TestClock.adjust("1 second")
+      const payload = { ...change, job: { ...sab, instance: "sabnzbd-2" } }
+      yield* transfers.setJobPriority({ payload })
+      expect(yield* priorities()).toEqual(["normal", "high"])
+      expect(Exit.isFailure(yield* Effect.exit(transfers.setJobPriority({ payload })))).toBe(true)
+      expect(home.calls.filter((call) => call.method === "POST")).toMatchObject([{
+        service: "sabnzbd-2",
+        path: "/api?mode=queue&name=priority&value=SABnzbd_nzo_upeyb_xo&value2=1&output=json"
+      }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("priority cannot reappear from a cached queue after a job leaves processing", () =>
+    Effect.gen(function*() {
+      let stage = "queue"
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (path.includes("mode=history")) {
+              const slots = stage === "processing" ? [{ nzo_id: sab.hash, name: "One", status: "Moving" }] : []
+              return { json: { history: { slots } } }
+            }
+            return { json: stage === "queue" ? queue("Normal") : { queue: { ...queue("Normal").queue, slots: [] } } }
+          }
+        })
+      })
+      expect((yield* transfers.torrents()).torrents[0]?.priority?.current).toBe("normal")
+      stage = "processing"
+      yield* TestClock.adjust("1 second")
+      const processing = (yield* transfers.torrents()).torrents
+      expect(processing).toMatchObject([{ jobStage: "moving" }])
+      expect(processing[0]?.priority).toBeUndefined()
+      stage = "finished"
+      yield* TestClock.adjust("1 second")
+      expect((yield* transfers.torrents()).torrents).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a second reader changed the priority or the job moved to processing since the list was read", () =>
+    Effect.gen(function*() {
+      let priority = "Normal"
+      let processing = false
+      const { transfers, home } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (!path.includes("mode=history")) return { json: queue(priority) }
+            const slots = processing ? [{ nzo_id: sab.hash, status: "Moving", name: "One" }] : []
+            return { json: { history: { slots } } }
+          }
+        })
+      })
+      expect((yield* transfers.torrents()).torrents[0]?.priority?.current).toBe("normal")
+      yield* TestClock.adjust("1 second")
+      priority = "Low"
+      expect(Exit.isFailure(yield* Effect.exit(transfers.setJobPriority({ payload: change })))).toBe(true)
+      priority = "Normal"
+      processing = true
+      expect(Exit.isFailure(yield* Effect.exit(transfers.setJobPriority({ payload: change })))).toBe(true)
+      expect((yield* transfers.torrents()).torrents[0]?.priority).toBeUndefined()
+      expect(home.calls.some((call) => call.method === "POST")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("rejects an unsupported level, absent job, wrong instance, paused job or torrent without writing", () =>
+    Effect.gen(function*() {
+      const { transfers, home } = yield* phoneOn({
+        services: ["sabnzbd", "qbittorrent"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => ({
+            json: path.includes("mode=history") ? empty : fixture("sabnzbd/queue.json")
+          }),
+          "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json"
+        })
+      })
+      for (
+        const payload of [
+          { ...change, to: "veryHigh" as const },
+          { ...change, to: "normal" as const },
+          { ...change, job: { ...sab, hash: "gone" } },
+          { ...change, job: { ...sab, hash: "sabnzbd_nzo_md8nbcvw" } },
+          { ...change, job: { ...sab, instance: "qbittorrent" } },
+          { ...change, job: { client: "sabnzbd" as const, hash: sab.hash } },
+          {
+            ...change,
+            job: {
+              client: "qbittorrent" as const,
+              instance: "qbittorrent",
+              hash: "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
+            }
+          }
+        ]
+      ) {
+        expect(Exit.isFailure(yield* Effect.exit(transfers.setJobPriority({ payload })))).toBe(true)
+      }
+      expect(home.calls.some((call) => call.method === "POST")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("NZBGet uses its own job number and refuses a change with a false result", () =>
+    Effect.gen(function*() {
+      let accepted = true
+      const { transfers, home } = yield* phoneOn({
+        services: ["nzbget-2"],
+        answer: recordedHome({
+          "nzbget-2 POST /jsonrpc": ({ body }) =>
+            (body as { method: string }).method === "listgroups"
+              ? { json: fixture("nzbget/listgroups.json") }
+              : { json: { result: accepted } }
+        })
+      })
+      const payload = { ...change, job: { client: "nzbget", instance: "nzbget-2", hash: "2" }, to: "veryLow" } as const
+      yield* transfers.setJobPriority({ payload })
+      expect(home.calls.at(-1)).toMatchObject({
+        service: "nzbget-2",
+        body: { method: "editqueue", params: ["GroupSetPriority", "-100", [2]], id: 1 }
+      })
+      accepted = false
+      expect(Exit.isFailure(yield* Effect.exit(transfers.setJobPriority({ payload })))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an unavailable processing list, a refused write and an offline Home cannot report success", () =>
+    Effect.gen(function*() {
+      let unavailable = true
+      const { transfers, home } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (!path.includes("mode=history")) return { json: queue("Normal") }
+            return unavailable ? { status: 503 } : { json: empty }
+          },
+          "sabnzbd POST /api": { json: { position: -1 } }
+        })
+      })
+      const read = yield* transfers.torrents()
+      expect(read.torrents[0]?.priority).toBeUndefined()
+      expect(read.processingUnavailable).toHaveLength(1)
+      const attempt = () => Effect.exit(transfers.setJobPriority({ payload: change }))
+      expect(Exit.isFailure(yield* attempt())).toBe(true)
+      expect(home.calls.some((call) => call.method === "POST")).toBe(false)
+      unavailable = false
+      expect(Exit.isFailure(yield* attempt())).toBe(true)
+      yield* home.disconnect
+      expect(Exit.isFailure(yield* attempt())).toBe(true)
+      expect(home.calls.filter((call) => call.method === "POST")).toHaveLength(1)
     }).pipe(Effect.provide(TestApp)))
 })
 

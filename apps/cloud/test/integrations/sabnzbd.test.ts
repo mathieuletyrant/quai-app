@@ -140,6 +140,43 @@ describe("SABnzbd's downloads", () => {
 })
 
 describe("SABnzbd in Transfers and its service tile", () => {
+  it("only ordinary priorities on active or queued jobs can be changed without resuming a job", () => {
+    const slots = ["High", "Normal", "Low", "Force", "Repair", "Unknown", null, undefined].map((priority, index) => ({
+      nzo_id: `SABnzbd_nzo_${index}`,
+      filename: "One",
+      mb: "1",
+      mbleft: "1",
+      priority,
+      status: index === 0 ? "Downloading" : "Queued"
+    }))
+    const first = slots[0]!
+    slots.push(
+      { ...first, status: "Paused" },
+      { ...first, status: "Fetching" },
+      { ...first, status: "Unknown" },
+      { ...first, nzo_id: "SABnzbd_nzo_1,SABnzbd_nzo_2" }
+    )
+    const priorities = (paused: boolean) => {
+      const queue = { slots, version: "4.5.5", paused, kbpersec: "0" }
+      return Option.getOrThrow(readBody(sabnzbdClient.torrentsRead, JSON.stringify({ queue })))
+        .map((job) => job.jobPriority)
+    }
+    expect(priorities(false)).toEqual(["high", "normal", "low", ...Array(9).fill(undefined)])
+    expect(priorities(true)).toEqual(Array(slots.length).fill(undefined))
+  })
+
+  it("sets one SABnzbd priority and requires a nonnegative queue position", () => {
+    const { accepted, call, levels } = sabnzbdClient.priority
+    expect(levels.map(({ value }) => call(bunny, value).path)).toEqual(
+      [1, 0, -1].map((value) => `/api?mode=queue&name=priority&value=SABnzbd_nzo_qxuqmlqz&value2=${value}&output=json`)
+    )
+    expect(accepted("{\"position\":0}")).toBe(true)
+    expect(accepted("{\"position\":4}")).toBe(true)
+    for (const response of ["{\"position\":-1}", "{\"status\":false}", "{\"position\":null}", "bad"]) {
+      expect(accepted(response)).toBe(false)
+    }
+  })
+
   const read = <A>(from: { readonly schema: unknown; readonly path: string }, name: string) =>
     Option.getOrThrow(readBody(from as never, body(name))) as A
   const listed = read<ReadonlyArray<Parameters<typeof torrentOf>[1]>>(sabnzbdClient.torrentsRead, "queue")
@@ -177,6 +214,7 @@ describe("SABnzbd in Transfers and its service tile", () => {
       remainingSeconds: 27,
       ratio: 0,
       addedAt: 1798439615,
+      priority: { current: "normal", choices: ["high", "normal", "low"] },
       removable: true
     })
   })

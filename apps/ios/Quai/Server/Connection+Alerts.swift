@@ -72,6 +72,17 @@ extension Connection {
         await loadTorrents()
     }
 
+    /// A refusal can mean the job has already moved on. Read the queue again either way.
+    func setJobPriority(_ change: Components.Schemas.JobPriorityChange) async throws {
+        do {
+            _ = try await requiredClient().setJobPriority(body: .json(change)).noContent
+        } catch {
+            await loadTorrents()
+            throw error
+        }
+        await loadTorrents()
+    }
+
     /// Read with the Home's other tiles; a failure keeps what was shown.
     func loadAlerts() async {
         if let read = try? await requiredClient().listAlerts().ok.body.json { alerts = read }

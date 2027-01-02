@@ -1,4 +1,4 @@
-import { type DownloadClientService, JobStage, type TorrentState } from "@quai/api"
+import { type DownloadClientService, JobPriority, JobStage, type TorrentState } from "@quai/api"
 import { Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
@@ -98,6 +98,7 @@ export const ListedTorrent = Schema.Struct({
   added_on: Schema.optional(Schema.Number),
   /** The first tracker that works for it (its announce URL); empty when none does. */
   tracker: Schema.optional(Schema.String),
+  jobPriority: Schema.optional(JobPriority),
   jobStage: Schema.optional(JobStage),
   stageProgress: Schema.optional(Schema.Finite)
 })
@@ -124,6 +125,7 @@ export const torrentStateOf = (torrent: Pick<ListedTorrent, "state" | "progress"
 export const listedJob = (
   job: Pick<ListedTorrent, "hash" | "name" | "progress" | "size" | "dlspeed" | "eta" | "added_on"> & {
     readonly paused: boolean
+    readonly jobPriority?: JobPriority | undefined
     readonly jobStage?: JobStage | undefined
     readonly stageProgress?: number | undefined
   }
@@ -236,6 +238,12 @@ export interface DownloadClient {
   readonly listenPortRead?: Read<ListenPort>
   /** The statuses that aren't `connected`, in words; another one is said as the client says it. */
   readonly notConnectable: Readonly<Record<string, NotConnectableWords>>
+  /** Only a Usenet client with queue priorities. Its own numbers never come from the app. */
+  readonly priority?: {
+    readonly levels: ReadonlyArray<{ readonly name: JobPriority; readonly value: number }>
+    readonly call: (hash: string, value: number) => CallRequest
+    readonly accepted: (body: string) => boolean
+  }
   /** Pausing torrents and resuming them, from Transfers; their hashes as the client listed them. */
   readonly pausing: {
     /** The calls that pause, tried in order until the client takes one: a client may have renamed its route. */

@@ -3,6 +3,30 @@ import Foundation
 typealias Torrent = Components.Schemas.Torrent
 typealias Torrents = Components.Schemas.Torrents
 typealias TorrentAction = Components.Schemas.TorrentAction
+typealias JobPriority = Components.Schemas.JobPriority
+
+extension JobPriority {
+    var title: String {
+        switch self {
+        case .veryHigh: String(localized: "Very high")
+        case .high: String(localized: "High.priority", defaultValue: "High")
+        case .normal: String(localized: "Normal")
+        case .low: String(localized: "Low.priority", defaultValue: "Low")
+        case .veryLow: String(localized: "Very low")
+        }
+    }
+
+    /// Normal is the usual case. Only a different priority takes space on the row.
+    var caption: String? {
+        switch self {
+        case .veryHigh: String(localized: "Very high priority")
+        case .high: String(localized: "High priority")
+        case .normal: nil
+        case .low: String(localized: "Low priority")
+        case .veryLow: String(localized: "Very low priority")
+        }
+    }
+}
 
 extension Components.Schemas.Service {
     var isUsenet: Bool { self == .sabnzbd || self == .nzbget }
@@ -214,6 +238,18 @@ extension Torrent: Identifiable {
 
     var isProcessing: Bool { jobStage != nil && jobStage != .queued }
 
+    var jobPriority: PriorityPayload? {
+        guard isJob, !isProcessing, instance != nil, let priority, priority.choices.contains(priority.current) else { return nil }
+        return priority
+    }
+
+    func changingPriority(to level: JobPriority) -> Components.Schemas.JobPriorityChange? {
+        guard let priority = jobPriority, level != priority.current, priority.choices.contains(level),
+              let instance, let service = Components.Schemas.TorrentRef.ClientPayload(rawValue: client.rawValue) else { return nil }
+        let job = Components.Schemas.TorrentRef(client: service, instance: instance.id, hash: hash)
+        return .init(job: job, from: priority.current, to: level)
+    }
+
     fileprivate var activityRank: Int {
         if isProcessing { return 1 }
         if down > 0 { return 0 }
@@ -251,6 +287,7 @@ extension Torrent: Identifiable {
     func detail(namesClient: Bool, locale: Locale = .current) -> String {
         let parts = [
             Format.bytes(sizeBytes),
+            jobPriority?.current.caption,
             isJob ? nil : String(localized: "ratio \(Format.ratio(ratio, locale: locale))"),
             tracker,
             namesClient ? clientName : nil,

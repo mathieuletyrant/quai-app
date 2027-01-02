@@ -58,7 +58,7 @@ export interface ClientInstance extends DownloadClient {
 const askedOf = <C extends DownloadClient>(client: C, id: InstanceId): C => {
   if (id === client.service) return client
   const to = <A extends { readonly service: InstanceId }>(asked: A): A => ({ ...asked, service: id })
-  const { connection, listenPortRead, pausing, progressAfterRead, removal, seeding } = client
+  const { connection, listenPortRead, pausing, priority, progressAfterRead, removal, seeding } = client
   return {
     ...client,
     progressRead: (ids) => to(client.progressRead(ids)),
@@ -74,6 +74,9 @@ const askedOf = <C extends DownloadClient>(client: C, id: InstanceId): C => {
     }),
     ...(connection === undefined ? {} : { connection: { ...connection, read: to(connection.read) } }),
     ...(listenPortRead === undefined ? {} : { listenPortRead: to(listenPortRead) }),
+    ...(priority === undefined ? {} : {
+      priority: { ...priority, call: (hash, value) => to(priority.call(hash, value)) }
+    }),
     pausing: {
       ...pausing,
       pause: (hashes) => pausing.pause(hashes).map(to),

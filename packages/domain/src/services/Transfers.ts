@@ -3,6 +3,7 @@ import {
   type InstanceId,
   instanceName,
   isInstanceId,
+  type JobPriorityChange,
   say,
   type Torrent,
   type TorrentAction,
@@ -29,6 +30,10 @@ import { Journal } from "../journal/Journal.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
 import { removeWithFiles } from "../storage/TorrentRemoval.ts"
 import { TransferReadings } from "./TransferReadings.ts"
+
+type TransferAction =
+  | { readonly action: TorrentAction; readonly job: TorrentRef }
+  | (JobPriorityChange & { readonly action: "priority" })
 
 /** Temporary (docs/temporary-code.md): the ids of the instances that didn't answer, for an app that knows the first alone. */
 interface SilentInstances {
@@ -98,6 +103,9 @@ export const torrentOf = (client: ClientInstance, torrent: ListedTorrent): Torre
     ...(tracker === undefined ? {} : { tracker }),
     ...(torrent.added_on === undefined ? {} : { addedAt: torrent.added_on }),
     removable: !processing(torrent) && canRemove(client),
+    ...(torrent.jobPriority === undefined || !client.priority ? {} : {
+      priority: { current: torrent.jobPriority, choices: client.priority.levels.map((level) => level.name) }
+    }),
     ...(torrent.jobStage === undefined ? {} : { jobStage: torrent.jobStage }),
     ...(torrent.stageProgress === undefined ? {} : { stageProgress: torrent.stageProgress })
   }
@@ -122,13 +130,12 @@ export class Transfers extends Context.Service<Transfers, {
   readonly read: Effect.Effect<TransfersRead & SilentInstances, HomeOffline>
   readonly torrents: (jobStages: boolean) => Effect.Effect<Torrents & SilentInstances, HomeOffline>
   /**
-   * Pauses a torrent, resumes it, or removes it from its client with its files. Not found: a
+   * Changes a job's priority, pauses a torrent, resumes it, or removes it with its files. Not found: a
    * torrent its client no longer has; failed: a client that isn't reached, that refused, or that
    * can't remove with the files.
    */
   readonly act: (
-    action: TorrentAction,
-    torrent: TorrentRef
+    change: TransferAction
   ) => Effect.Effect<void, HomeOffline | TorrentActionFailed | HttpApiError.NotFound>
 }>()("quai/Transfers") {
   static readonly layer = Layer.effect(
@@ -155,8 +162,14 @@ export class Transfers extends Context.Service<Transfers, {
           const answer = yield* reads.read(client.torrentsRead)
           if (!jobStages || !client.processingRead || Option.isNone(answer)) return { client, answer }
           const after = yield* reads.read(client.processingRead)
-          if (Option.isNone(after)) return { client, answer, missing: { id: client.id, name: client.name } }
+          if (Option.isNone(after)) {
+            // The queue alone cannot rule out a job having moved on to processing.
+            const jobs: ReadonlyArray<ListedTorrent> = answer.value.map(({ jobPriority: _priority, ...job }) => job)
+            return { client, answer: Option.some(jobs), missing: { id: client.id, name: client.name } }
+          }
           const jobs = new Map(answer.value.map((job) => [job.hash.toLowerCase(), job]))
+          // Once processing ends, a kept queue mustn't offer actions on the same job again.
+          if (after.value.some((job) => jobs.has(job.hash.toLowerCase()))) yield* reads.forget(client.id)
           for (const job of after.value) jobs.set(job.hash.toLowerCase(), job)
           return { client, answer: Option.some([...jobs.values()]) }
         })
@@ -194,8 +207,24 @@ export class Transfers extends Context.Service<Transfers, {
           : Effect.catchTag(asked, "TorrentActionFailed", () => firstTaken(client, others))
       }
 
-      const act = (action: TorrentAction, ref: TorrentRef) =>
+      const changePriority = (client: ClientInstance, job: ListedTorrent, change: JobPriorityChange) =>
         Effect.gen(function*() {
+          const priority = client.priority
+          const level = priority?.levels.find(({ name }) => name === change.to)
+          const refused = () => failed(say("transfers.cannotChangePriority"))
+          if (
+            !priority || !level || change.job.instance !== client.id || job.jobPriority !== change.from ||
+            change.from === change.to
+          ) {
+            return yield* Effect.fail(refused())
+          }
+          const answer = yield* reads.write(priority.call(job.hash, level.value), refused)
+          if (!priority.accepted(answer)) return yield* Effect.fail(refused())
+        })
+
+      const act = (change: TransferAction) =>
+        Effect.gen(function*() {
+          const ref = change.job
           const id = ref.instance ?? ref.client
           const client = downloadClientsOf(yield* linkedHome(link)).find((each) =>
             each.id === id && each.service === ref.client
@@ -209,7 +238,9 @@ export class Transfers extends Context.Service<Transfers, {
           const hash = ref.hash.toLowerCase()
           const torrent = torrents.value.find((candidate) => candidate.hash.toLowerCase() === hash)
           if (torrent === undefined || processing(torrent)) return yield* Effect.fail(new HttpApiError.NotFound())
-          if (action === "remove") {
+          if (change.action === "priority") {
+            yield* changePriority(client, torrent, change)
+          } else if (change.action === "remove") {
             if (!canRemove(client)) {
               return yield* Effect.fail(failed(say("transfers.cannotRemoveWithFiles", { name })))
             }
@@ -223,7 +254,7 @@ export class Transfers extends Context.Service<Transfers, {
               removeWithFiles(reads, client, [torrent.hash], failed)
             )
           } else {
-            yield* firstTaken(client, client.pausing[action]([torrent.hash]))
+            yield* firstTaken(client, client.pausing[change.action]([torrent.hash]))
           }
           // What it does now is read anew: the list the app asks next says it.
           yield* reads.forget(client.id)

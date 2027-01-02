@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "jobPriority",
+            systemImage: "arrow.up.arrow.down",
+            title: String(localized: "Usenet job priority"),
+            line: String(localized: "Press and hold a job in Transfers to change its priority in SABnzbd or NZBGet."),
+            needsHome: "3.64.0"
+        ),
+        Novelty(
             id: "jobStages",
             systemImage: "shippingbox",
             title: String(localized: "Usenet processing"),

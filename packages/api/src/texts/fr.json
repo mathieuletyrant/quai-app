@@ -496,6 +496,7 @@
   "mediaDisks.shows": "Séries",
   "transfers.nothingToAsk": "rien à demander",
   "transfers.notReached": "{name} n'est pas joignable",
+  "transfers.cannotChangePriority": "Impossible de modifier la priorité de la tâche. Actualisez la file et réessayez.",
   "transfers.didNotAnswer": "{name} n'a pas répondu",
   "transfers.cannotRemoveWithFiles": "{name} ne peut pas retirer un torrent avec ses fichiers",
   "transfers.removedWithFiles": "Torrent retiré avec ses fichiers\u00a0: {name}",

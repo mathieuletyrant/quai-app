@@ -496,6 +496,7 @@
   "mediaDisks.shows": "Shows",
   "transfers.nothingToAsk": "nothing to ask",
   "transfers.notReached": "{name} isn't reached",
+  "transfers.cannotChangePriority": "The job’s priority can’t be changed. Refresh the queue and try again.",
   "transfers.didNotAnswer": "{name} didn't answer",
   "transfers.cannotRemoveWithFiles": "{name} can't remove a torrent with its files",
   "transfers.removedWithFiles": "Removed a torrent with its files: {name}",

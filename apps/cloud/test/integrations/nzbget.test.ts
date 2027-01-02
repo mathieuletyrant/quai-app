@@ -171,6 +171,50 @@ describe("NZBGet's downloads", () => {
 })
 
 describe("NZBGet in Transfers", () => {
+  it("NZBGet priorities are presets on queue jobs only, never a guess for a custom value", () => {
+    const first = JSON.parse(fixtureText("nzbget/listgroups.json")).result[0]
+    const result = [100, 50, 0, -50, -100, 900, 12, null, undefined].map((value) => ({
+      ...first,
+      MinPriority: value,
+      MaxPriority: value
+    }))
+    result.push(
+      { ...first, Status: "PAUSED" },
+      { ...first, Status: "QUEUED" },
+      { ...first, Status: "MOVING" },
+      { ...first, Status: "FUTURE_STAGE" },
+      { ...first, NZBID: 0 },
+      { ...first, MinPriority: -50 }
+    )
+    const jobs = Option.getOrThrow(readBody(nzbgetClient.torrentsRead, JSON.stringify({ result })))
+    expect(jobs.map((job) => job.jobPriority)).toEqual([
+      "veryHigh",
+      "high",
+      "normal",
+      "low",
+      "veryLow",
+      ...Array(4).fill(undefined),
+      "normal",
+      "normal",
+      ...Array(4).fill(undefined)
+    ])
+  })
+
+  it("sets the priority of one group and accepts only a true result", () => {
+    const { accepted, call, levels } = nzbgetClient.priority
+    expect(levels.map(({ value }) => call("8", value).body)).toEqual(
+      ["100", "50", "0", "-50", "-100"].map((value) => ({
+        id: 1,
+        method: "editqueue",
+        params: ["GroupSetPriority", value, [8]]
+      }))
+    )
+    expect(accepted("{\"result\":true}")).toBe(true)
+    for (const response of ["{\"result\":false}", "{\"error\":{}}", "{\"result\":1}", "bad"]) {
+      expect(accepted(response)).toBe(false)
+    }
+  })
+
   it("its speed and what it took since it started, for the Transfer readings; nothing sent", () => {
     expect(Option.getOrThrow(readBody(nzbgetClient.transferRead, body("status")))).toEqual({
       dl_info_speed: 4_532_729,

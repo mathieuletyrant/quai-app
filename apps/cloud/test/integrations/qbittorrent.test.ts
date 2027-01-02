@@ -259,6 +259,12 @@ describe("qBittorrent's finished torrents", () => {
 describe("qBittorrent's torrents, for Transfers", () => {
   const read = qbittorrentClient.torrentsRead
 
+  it("a torrent's numeric priority does not turn it into a Usenet job or lose the queue", () => {
+    const torrents = Schema.decodeUnknownSync(read.schema)(fixture("qbittorrent/torrents-all.json"))
+    const queued = torrents.map((torrent) => ({ ...torrent, priority: 1 }))
+    expect(Schema.decodeUnknownSync(read.schema)(queued)).toEqual(torrents)
+  })
+
   it("every torrent, in one call, read as qBittorrent says them", () => {
     expect(read.path).toBe("/api/v2/torrents/info")
     const torrents = Schema.decodeUnknownSync(read.schema)(fixture("qbittorrent/torrents-all.json"))

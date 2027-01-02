@@ -3914,6 +3914,16 @@
         }
       }
     },
+    "Usenet job priority" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité des tâches Usenet"
+          }
+        }
+      }
+    },
     "Usenet processing" : {
       "localizations" : {
         "fr" : {
@@ -4326,6 +4336,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calendrier"
+          }
+        }
+      }
+    },
+    "Can't change the priority" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de modifier la priorité"
           }
         }
       }
@@ -6436,6 +6456,32 @@
         }
       }
     },
+    "High priority" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité haute"
+          }
+        }
+      }
+    },
+    "High.priority" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haute"
+          }
+        }
+      }
+    },
     "Hint" : {
       "localizations" : {
         "fr" : {
@@ -7122,12 +7168,38 @@
         }
       }
     },
+    "Low priority" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité basse"
+          }
+        }
+      }
+    },
     "Low ratio" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ratio bas"
+          }
+        }
+      }
+    },
+    "Low.priority" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basse"
           }
         }
       }
@@ -8236,6 +8308,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune"
+          }
+        }
+      }
+    },
+    "Normal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normale"
           }
         }
       }
@@ -9446,6 +9528,16 @@
         }
       }
     },
+    "Press and hold a job in Transfers to change its priority in SABnzbd or NZBGet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez longuement sur une tâche dans Transferts pour modifier sa priorité dans SABnzbd ou NZBGet."
+          }
+        }
+      }
+    },
     "Preview of the Live Activity" : {
       "localizations" : {
         "fr" : {
@@ -9462,6 +9554,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semaine précédente"
+          }
+        }
+      }
+    },
+    "Priority" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité"
           }
         }
       }
@@ -12568,6 +12670,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valeur"
+          }
+        }
+      }
+    },
+    "Very high" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très haute"
+          }
+        }
+      }
+    },
+    "Very high priority" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité très haute"
+          }
+        }
+      }
+    },
+    "Very low" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très basse"
+          }
+        }
+      }
+    },
+    "Very low priority" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité très basse"
           }
         }
       }

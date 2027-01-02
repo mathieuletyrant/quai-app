@@ -7594,6 +7594,92 @@
         }
       }
     },
+    "/api/transfers/priority": {
+      "post": {
+        "tags": [
+          "transfers"
+        ],
+        "operationId": "setJobPriority",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "TorrentActionFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorrentActionFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobPriorityChange"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/machine": {
       "get": {
         "tags": [
@@ -9614,12 +9700,34 @@
         ],
         "additionalProperties": false
       },
-      "TorrentAction": {
+      "JobPriorityChange": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/TorrentRef"
+          },
+          "from": {
+            "$ref": "#/components/schemas/JobPriority"
+          },
+          "to": {
+            "$ref": "#/components/schemas/JobPriority"
+          }
+        },
+        "required": [
+          "job",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "JobPriority": {
         "type": "string",
         "enum": [
-          "pause",
-          "resume",
-          "remove"
+          "veryHigh",
+          "high",
+          "normal",
+          "low",
+          "veryLow"
         ]
       },
       "TorrentRef": {
@@ -9648,6 +9756,14 @@
           "hash"
         ],
         "additionalProperties": false
+      },
+      "TorrentAction": {
+        "type": "string",
+        "enum": [
+          "pause",
+          "resume",
+          "remove"
+        ]
       },
       "Torrents": {
         "type": "object",
@@ -9765,6 +9881,25 @@
           },
           "stageProgress": {
             "type": "number"
+          },
+          "priority": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "$ref": "#/components/schemas/JobPriority"
+              },
+              "choices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JobPriority"
+                }
+              }
+            },
+            "required": [
+              "current",
+              "choices"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

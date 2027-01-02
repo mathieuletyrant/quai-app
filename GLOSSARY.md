@@ -75,6 +75,10 @@ does without (rTorrent deletes no file and doesn't tell whether peers reach it: 
 no *Not connectable*). A Usenet client's downloads are its jobs: one is in its queue, then in its
 history once the client is done with it (SABnzbd's as soon as it has all of it, while it repairs and
 unpacks; NZBGet's after that); Quai reads both, and a job is *removed* once it is in neither.
+A job's **Priority** (**Priorité**) is how its client chooses which job to take first. From highest
+to lowest: High, Normal, Low (Haute, Normale, Basse); NZBGet also offers Very high and Very low
+(Très haute, Très basse). Changing it can move the job in the client's queue. Force, which can
+bypass a pause, is never offered.
 SABnzbd takes its jobs one at a time, so its speed is one job's; NZBGet tells no job's speed: a
 job's is what it took over the time it spent downloading. Their jobs are listed in **Transfers** as
 torrents are, queued, downloading, paused or processing, never seeding, with no ratio and no tracker. They send nothing,

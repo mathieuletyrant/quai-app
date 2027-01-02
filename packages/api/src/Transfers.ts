@@ -71,6 +71,11 @@ export const JobStage = Schema.Literals([
 ]).annotate({ identifier: "JobStage" })
 export type JobStage = typeof JobStage.Type
 
+/** The priorities offered for a job in its download queue. */
+export const JobPriority = Schema.Literals(["veryHigh", "high", "normal", "low", "veryLow"])
+  .annotate({ identifier: "JobPriority" })
+export type JobPriority = typeof JobPriority.Type
+
 /** A torrent of a download client, finished or not, as Transfers lists it. */
 export const Torrent = Schema.Struct({
   /** Lowercase: the download id of a **Download**, the hash of a title's torrent. */
@@ -101,7 +106,12 @@ export const Torrent = Schema.Struct({
   /** A job waiting to download or being processed. Absent on torrents. */
   jobStage: Schema.optionalKey(JobStage),
   /** Fraction of this stage alone, only when the client reports it. */
-  stageProgress: Schema.optionalKey(Schema.Finite)
+  stageProgress: Schema.optionalKey(Schema.Finite),
+  /** Only while this job can change priority. The levels are the client's own, highest first. */
+  priority: Schema.optionalKey(Schema.Struct({
+    current: JobPriority,
+    choices: Schema.Array(JobPriority)
+  }))
 }).annotate({ identifier: "Torrent" })
 export type Torrent = typeof Torrent.Type
 
@@ -126,6 +136,11 @@ export const TorrentRef = Schema.Struct({
   hash: Schema.String
 }).annotate({ identifier: "TorrentRef" })
 export type TorrentRef = typeof TorrentRef.Type
+
+/** The priority the iPhone saw, and the one it asks for. */
+export const JobPriorityChange = Schema.Struct({ job: TorrentRef, from: JobPriority, to: JobPriority })
+  .annotate({ identifier: "JobPriorityChange" })
+export type JobPriorityChange = typeof JobPriorityChange.Type
 
 /** What Transfers asks of a torrent: pause it, resume it, or remove it from its client with its files. */
 export const TorrentAction = Schema.Literals(["pause", "resume", "remove"]).annotate({ identifier: "TorrentAction" })
@@ -157,6 +172,12 @@ export class TransfersGroup extends HttpApiGroup.make("transfers")
       error: [TorrentActionFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "actOnTorrent")
+  )
+  .add(
+    HttpApiEndpoint.post("setJobPriority", "/transfers/priority", {
+      payload: JobPriorityChange,
+      error: [TorrentActionFailed, HttpApiError.NotFound]
+    }).annotate(OpenApi.Identifier, "setJobPriority")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)

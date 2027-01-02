@@ -74,7 +74,12 @@ struct TransfersView: View {
                         .opacity(asking.isWaiting(for: torrent.id) ? 0.4 : 1)
                         .swipeActions(edge: .leading) { buttons(torrent.actions(swiped: .leading), on: torrent, swiped: true) }
                         .swipeActions(edge: .trailing) { buttons(torrent.actions(swiped: .trailing), on: torrent, swiped: true) }
-                        .contextMenu { buttons(torrent.actions, on: torrent) }
+                        .contextMenu {
+                            if let priority = torrent.jobPriority {
+                                priorityMenu(priority, on: torrent)
+                            }
+                            buttons(torrent.actions, on: torrent)
+                        }
                         .disabled(asking.isWaiting)
                 }
             }
@@ -123,6 +128,21 @@ struct TransfersView: View {
                 if action == .remove { removing = torrent } else { act(action, on: torrent) }
             }
             .tint(action == .remove ? Palette.alert : Palette.transfers)
+        }
+    }
+
+    private func priorityMenu(_ priority: Torrent.PriorityPayload, on job: Torrent) -> some View {
+        let selection = Binding(get: { priority.current }, set: { level in
+            guard let change = job.changingPriority(to: level) else { return }
+            asking.run(job.id, failing: String(localized: "Can't change the priority")) {
+                try await connection.setJobPriority(change)
+            }
+        })
+        return Menu("Priority", systemImage: "arrow.up.arrow.down") {
+            Picker("Priority", selection: selection) {
+                ForEach(priority.choices, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
         }
     }
 

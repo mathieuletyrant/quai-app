@@ -1,5 +1,5 @@
 import { type JobStage, say } from "@quai/api"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
@@ -12,7 +12,7 @@ import {
   Transfer,
   unknownEta
 } from "./downloadClient.ts"
-import { readAs } from "./Integration.ts"
+import { readAs, readJson } from "./Integration.ts"
 
 const service = "sabnzbd"
 
@@ -23,6 +23,7 @@ const api = (query: string) => `/api?${query}&output=json`
 const Slot = Schema.Struct({
   nzo_id: Schema.String,
   filename: Schema.String,
+  priority: Schema.optional(Schema.Unknown),
   /** `Paused`; otherwise it downloads or waits its turn (`Downloading`, `Queued`, `Fetching`…). */
   status: Schema.String,
   /** Megabytes, all of it and what is left. */
@@ -95,15 +96,28 @@ const ProgressOfQueue = readAs(
   ({ queue }) => queue.slots.map(going(queue)).map(({ paused: _paused, ...progress }) => progress)
 )
 
+// Force bypasses a paused queue. Repair belongs to SABnzbd.
+const levels = [
+  { name: "high", value: 1 },
+  { name: "normal", value: 0 },
+  { name: "low", value: -1 }
+] as const
+
 const ListedOfQueue = readAs(Queue, Schema.Array(ListedTorrent), ({ queue }) => {
   const progress = going(queue)
   const active = takingSpeed(queue)
   return queue.slots.map((slot) => {
     const job = progress(slot)
+    const priority = typeof slot.priority === "string" ? slot.priority.toLowerCase() : undefined
     // SABnzbd also calls jobs waiting behind the first one "Downloading".
     const queued = !job.paused && (slot.status === "Queued" || (slot !== active && active !== undefined))
     return listedJob({
       ...job,
+      // Changing a paused job's priority can resume it. A comma would name more than one job.
+      jobPriority: !job.paused && (slot.status === "Downloading" || slot.status === "Queued") &&
+          /^SABnzbd_nzo_\w+$/.test(slot.nzo_id)
+        ? levels.find((level) => level.name === priority)?.name
+        : undefined,
       ...(queued ? { jobStage: "queued" as const } : {}),
       name: slot.filename,
       size: Math.round(Number(slot.mb) * megabyte) || 0,
@@ -225,6 +239,13 @@ export const sabnzbdClient = {
     keptMs: 0
   },
   notConnectable: {},
+  priority: {
+    levels,
+    call: (hash, value) => queueCall("priority", [hash], `&value2=${value}`),
+    // Position 0 is the front of the queue. A missing job returns -1, even on HTTP 200.
+    accepted: (body) =>
+      Option.exists(readJson(Schema.Struct({ position: Schema.Int }), body), ({ position }) => position >= 0)
+  },
   pausing: {
     pause: (ids) => [queueCall("pause", ids)],
     resume: (ids) => [queueCall("resume", ids)],

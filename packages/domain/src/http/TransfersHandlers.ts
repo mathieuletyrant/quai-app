@@ -24,12 +24,16 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
           const stages = appReads.has("jobStages") && appReads.has("usenetClients")
           const { silent, ...torrentsRead } = appReads.readableUnavailableNames(yield* transfers.torrents(stages))
           const visible = torrentsRead.torrents.filter((torrent) => appReads.readsService(torrent.client))
+          const jobs = stages && appReads.has("instances") && appReads.has("jobPriority")
+            ? visible
+            : visible.map(({ priority: _priority, ...torrent }) => torrent)
           return {
             ...torrentsRead,
             torrents: appReads.readableInstances(
-              stages ? visible : visible.map(({ jobStage: _stage, stageProgress: _progress, ...torrent }) => torrent)
+              stages ? jobs : jobs.map(({ jobStage: _stage, stageProgress: _progress, ...torrent }) => torrent)
             ),
             unavailable: appReads.readableSilentServices(torrentsRead.unavailable, silent)
           }
-        })).handle("act", ({ params, payload }) => transfers.act(params.action, payload))
+        })).handle("act", ({ params, payload }) => transfers.act({ action: params.action, job: payload }))
+      .handle("setJobPriority", ({ payload }) => transfers.act({ ...payload, action: "priority" }))
   }))

@@ -365,6 +365,29 @@ struct AppScreenshots {
         Self.screenshot(window, "06-service-tiles-large-home")
     }
 
+    @Test(.enabled(if: everyScreen, "not a main screen")) func jobPriority() async throws {
+        let connection = Connection()
+        let sab = ServiceState(service: .sabnzbd, answers: true)
+        let nzb = ServiceState(service: .nzbget, answers: true)
+        let seed = ServiceState(service: .qbittorrent, answers: true)
+        connection.services = .init(items: [sab, nzb, seed])
+        let standard: [JobPriority] = [.high, .normal, .low]
+        let extended: [JobPriority] = [.veryHigh, .high, .normal, .low, .veryLow]
+        connection.torrents = .init(torrents: [
+            .init(hash: "one", name: "Northern Lights", client: .sabnzbd, instance: .init(id: sab.id, name: sab.name), state: .downloading, progress: 0.62, sizeBytes: 4_000_000_000, down: 12_000_000, up: 0, remainingSeconds: 127, ratio: 0, removable: true, priority: .init(current: .normal, choices: standard)),
+            .init(hash: "two", name: "The Glass Coast", client: .sabnzbd, instance: .init(id: sab.id, name: sab.name), state: .downloading, progress: 0, sizeBytes: 2_000_000_000, down: 0, up: 0, ratio: 0, removable: true, jobStage: .queued, priority: .init(current: .high, choices: standard)),
+            .init(hash: "3", name: "Winter Sun", client: .nzbget, instance: .init(id: nzb.id, name: nzb.name), state: .paused, progress: 0.3, sizeBytes: 800_000_000, down: 0, up: 0, ratio: 0, removable: true, priority: .init(current: .veryLow, choices: extended)),
+            .init(hash: "4", name: "Open Skies", client: .nzbget, instance: .init(id: nzb.id, name: nzb.name), state: .downloading, progress: 1, sizeBytes: 900_000_000, down: 0, up: 0, ratio: 0, removable: false, jobStage: .unpacking, stageProgress: 0.78),
+            .init(hash: "five", name: "Silver Valley", client: .qbittorrent, state: .seeding, progress: 1, sizeBytes: 750_000_000, down: 0, up: 200_000, ratio: 1.5, removable: true),
+        ], unavailable: [])
+        for (name, client) in [("sabnzbd", sab), ("nzbget", nzb), ("mixed", nil)] {
+            let screen = NavigationStack { TransfersView(client: client) }.tint(.quaiAccent).environment(\.scenePhase, .inactive)
+            let window = try Self.show(screen, connection)
+            try await Self.settle()
+            Self.screenshot(window, "priority-\(name)")
+        }
+    }
+
     /// Processing can be all that remains once the queue is empty.
     @Test(.enabled(if: everyScreen, "not a main screen")) func usenetProcessing() async throws {
         let connection = Connection()
