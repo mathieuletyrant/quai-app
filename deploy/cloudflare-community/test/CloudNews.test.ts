@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { CloudNews, fingerprint, homeForgottenAfterMs, type NewsMemory } from "../src/CloudNews.ts"
+import { CloudNews, homeForgottenAfterMs, homeIdHash, type NewsMemory } from "../src/CloudNews.ts"
 import { StatusReader } from "../src/CloudStatus.ts"
 import { DiscordChannel } from "../src/DiscordChannel.ts"
 
@@ -62,7 +62,7 @@ describe("the Quai Cloud channel", () => {
       minimumHomes
     }).tell(at)
   const channel = () => [...services.messages.values()]
-  const down = () => services.cloudFailures.push(503, "unreachable", 502)
+  const down = () => services.cloudFailures.push(503, "unreachable", 502, 429, 503, 503)
 
   beforeEach(() => {
     services = new FakeServices()
@@ -143,7 +143,7 @@ describe("the Quai Cloud channel", () => {
     expect(channel()).toHaveLength(1)
     services.homes = services.homes.filter((home) => home !== away)
     await tell(start + 3 * homeForgottenAfterMs)
-    expect(Object.keys(memory.homesSeen!)).toEqual([await fingerprint("b")])
+    expect(Object.keys(memory.homesSeen!)).toEqual([await homeIdHash("b")])
   })
 
   it("keeps and posts no home's id", async () => {
@@ -165,9 +165,9 @@ describe("the Quai Cloud channel", () => {
   })
 
   it("takes a restart for no outage", async () => {
-    services.cloudFailures.push(503, "unreachable")
+    services.cloudFailures.push(503, "unreachable", 429, 503, 503)
     await tell()
-    expect(waits).toBe(2)
+    expect(waits).toBe(5)
     expect(channel()).toHaveLength(1)
     expect(channel()[0]).toContain("🟢 Online")
   })

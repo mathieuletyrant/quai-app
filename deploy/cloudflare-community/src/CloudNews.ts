@@ -6,7 +6,7 @@ import { backPost, downMessage, newHomesPost, outagePost, upMessage } from "./te
 export interface NewsMemory {
   /** The message kept up to date. */
   readonly messageId?: string | undefined
-  /** When each home was last seen linked, by its id's fingerprint. Absent before the first run. */
+  /** When each home was last seen linked, by the hash of its id. Absent before the first run. */
   readonly homesSeen?: Readonly<Record<string, number>>
   readonly downSince?: number | undefined
   readonly lastOutageAt?: number
@@ -21,7 +21,7 @@ export interface NewsStore {
 export const homeForgottenAfterMs = 365 * 24 * 60 * 60_000
 
 /** Tells a home already seen without keeping its id. */
-export const fingerprint = async (homeId: string): Promise<string> => {
+export const homeIdHash = async (homeId: string): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(homeId))
   return [...new Uint8Array(digest).slice(0, 16)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
 }
@@ -44,13 +44,12 @@ export class CloudNews {
 
   async tell(now: number): Promise<void> {
     const status = await this.#settings.statusReader.read()
+    const { downSince } = await this.#settings.store.read()
     if (status === undefined) {
-      const { downSince } = await this.#settings.store.read()
       if (downSince === undefined) await this.#post(outagePost, { downSince: now })
       await this.#updateMessage(downMessage(downSince ?? now, now))
       return
     }
-    const { downSince } = await this.#settings.store.read()
     if (downSince !== undefined) await this.#post(backPost(downSince), { downSince: undefined, lastOutageAt: now })
     if (!status.homesStillLinking) await this.#tellNewHomes(status, now)
     const { lastOutageAt } = await this.#settings.store.read()
@@ -60,7 +59,7 @@ export class CloudNews {
   /** The first run only learns the homes already there. */
   async #tellNewHomes(status: CloudStatus, now: number): Promise<void> {
     const { homesSeen } = await this.#settings.store.read()
-    const linked = await Promise.all(status.homeIds.map(fingerprint))
+    const linked = await Promise.all(status.homeIds.map(homeIdHash))
     const remembered = Object.entries(homesSeen ?? {}).filter(([, seenAt]) => now - seenAt < homeForgottenAfterMs)
     const known = new Set(remembered.map(([home]) => home))
     const newHomes = linked.filter((home) => !known.has(home)).length

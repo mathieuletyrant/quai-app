@@ -286,8 +286,8 @@ its token: the Quai Homes linked (id, version, protocol, since when) and those r
 Only what it holds in memory; without the token, no such page.
 
 **Community Worker** (`deploy/cloudflare-community`). Ours alone, apart from Quai Cloud: every 30 minutes it reads the
-hosted Cloud's status and tells our Discord its totals, its *new homes* (linked for the first time, known by their id's
-fingerprint) and its outages. Never anything of one home.
+hosted Cloud's status and tells our Discord its totals, its *new homes* (linked for the first time, known by a hash of
+their id) and its outages. Never anything of one home.
 
 **Unavailable** (`unavailable: [...]`, a 200). Quai Home is linked, reaches the service, but the
 service didn't answer as expected this time (timeout, refused call, non-2xx, unreadable body). The

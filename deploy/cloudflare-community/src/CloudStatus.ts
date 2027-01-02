@@ -37,8 +37,8 @@ export interface StatusReaderSettings {
   readonly wait: (milliseconds: number) => Promise<void>
 }
 
-/** A new version restarts the Cloud: it is down only once it missed every try, a minute apart. */
-const tries = 3
+/** A new version restarts the Cloud, for a few minutes at most: it is down once it missed every try, a minute apart. */
+const tries = 6
 
 export class StatusReader {
   readonly #settings: StatusReaderSettings
@@ -57,7 +57,8 @@ export class StatusReader {
       }).catch(() => undefined)
       if (response?.ok) return new CloudStatus(await response.json())
       await response?.body?.cancel()
-      if (response !== undefined && response.status < 500) {
+      // 429 is Cloudflare's, when it can't start the container again yet.
+      if (response !== undefined && response.status < 500 && response.status !== 429) {
         throw new Error(`Quai Cloud refused its status: ${response.status}`)
       }
     }
