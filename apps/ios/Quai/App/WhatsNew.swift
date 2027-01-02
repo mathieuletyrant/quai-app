@@ -22,7 +22,7 @@ struct WhatsNew {
             id: "freeleech",
             systemImage: "gift.fill",
             title: String(localized: "Freeleech, notified"),
-            line: String(localized: "A notification when V3X or C411 goes into freeleech; a tap opens Trackers. To turn it off: Settings, Trackers."),
+            line: String(localized: "A notification when a tracker announces freeleech."),
             needsHome: freeleechHome
         ),
         Novelty(

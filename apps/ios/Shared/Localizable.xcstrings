@@ -2904,12 +2904,12 @@
         }
       }
     },
-    "A notification when V3X or C411 goes into freeleech; a tap opens Trackers. To turn it off: Settings, Trackers." : {
+    "A notification when a tracker announces freeleech." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une notification quand V3X ou C411 passe en freeleech ; un toucher ouvre Trackers. Pour la couper : Réglages, Trackers."
+            "value" : "Une notification quand un tracker annonce un freeleech."
           }
         }
       }
