@@ -21,7 +21,8 @@ permissions:
 
 jobs:
   follow:
-    if: github.ref == 'refs/heads/main'
+    # Not in a fork: it has neither the secrets nor the app.
+    if: github.repository == 'mathieuletyrant/quai-app' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

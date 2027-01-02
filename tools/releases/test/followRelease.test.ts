@@ -287,10 +287,12 @@ describe("following a release", () => {
     await expect(follow()).rejects.toThrow("(65)")
   })
 
-  it("leaves a build that expired alone", async () => {
+  it("leaves a build that expired alone, and follows the one before", async () => {
     services.builds["3.64.0"]!.external = "EXPIRED"
+    services.builds["3.62.1"]!.external = "READY_FOR_BETA_SUBMISSION"
     await follow()
-    expect(services.writes).toEqual([])
+    expect(services.writes).toEqual(["POST /v1/betaAppReviewSubmissions"])
+    expect(services.builds["3.62.1"]!.external).toBe("WAITING_FOR_BETA_REVIEW")
   })
 
   it("tells once what Apple refuses to do, and still announces the App Store's version", async () => {
