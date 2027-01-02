@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.63.1](https://github.com/mathieuletyrant/quai-app/compare/v3.63.0...v3.63.1) (2027-01-02)
+
+
+### 🐛 Fixes
+
+* keep a release's address, and the tracker key in it, on Quai Home ([#641](https://github.com/mathieuletyrant/quai-app/issues/641)) ([8982bd0](https://github.com/mathieuletyrant/quai-app/commit/8982bd0ffbb6b8330cb0da251acd8d38e83c034e))
+
 ## [3.63.0](https://github.com/mathieuletyrant/quai-app/compare/v3.62.1...v3.63.0) (2027-01-01)
 
 
