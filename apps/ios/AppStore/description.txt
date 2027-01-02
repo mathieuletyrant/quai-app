@@ -1,0 +1,35 @@
+Quai is an iPhone app for your home media server. It shows what Radarr, Sonarr and your other services are doing, and lets you act on it from your phone.
+
+WHAT YOU CAN DO
+• Follow a download on the Lock Screen: progress, speed, time left, then ready to watch.
+• Search for a movie or a series and add it.
+• Approve or decline Seerr requests from the app, the Lock Screen or a widget.
+• Browse your library, see what is missing, and delete what you no longer want.
+• See what comes out this week and what is about to be deleted.
+• Fix blocked imports, or pick a release yourself.
+• See what is playing on your TV, pause it or stop it.
+• Check your disk space, your services and your VPN.
+• Get a notification when a service stops answering or a disk fills up, and another when it is back to normal.
+
+WORKS WITH
+Movies and series: Radarr, Sonarr, Bazarr, Prowlarr
+Requests: Seerr
+Media servers: Jellyfin, Plex, Silo
+Downloads: qBittorrent, Transmission, Deluge, rTorrent, SABnzbd, NZBGet
+Cleanup: Cleanuparr, Reclaimerr, Maintainerr
+Also: Gluetun, Spotarr
+
+WHAT YOU NEED
+• An iPhone with iOS 26 or later.
+• A server running Docker or Umbrel, with Radarr or Sonarr.
+• Quai Home, a free program you install on that server. It shows a QR code: scan it with the app to pair your iPhone.
+
+No server yet? Tap "Try the demo home" on the first screen.
+
+PRIVACY
+Your services' addresses and API keys stay on your server. Away from home, the app reaches it through Quai Cloud, which passes messages along and stores nothing. No account, no ads, no tracking. Quai is open source, and you can host every part of it yourself.
+
+Setup guide: https://quai.stream
+Help: https://quai.stream/support
+
+Quai is independent and not affiliated with the services it works with.
