@@ -365,9 +365,43 @@ struct AppScreenshots {
         Self.screenshot(window, "06-service-tiles-large-home")
     }
 
+    @Test(.enabled(if: everyScreen, "not a main screen")) func usenetHistory() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadHealth()
+        #expect(connection.listsJobHistory)
+        let sab = ServiceState(service: .sabnzbd, answers: true)
+        connection.services = .init(items: [sab, ServiceState(service: .nzbget, answers: true)])
+        connection.torrents = .init(torrents: [], unavailable: [])
+        let now = Date.now.timeIntervalSince1970
+        connection.jobHistory = .init(clients: [
+            .init(instance: .init(id: "sabnzbd", name: "SABnzbd"), jobs: [
+                .init(id: "1", name: "Northern Lights", sizeBytes: 4_200_000_000, finishedAt: now - 720),
+                .init(id: "2", name: "Open Skies", sizeBytes: 800_000_000, finishedAt: now - 7200),
+            ]),
+            .init(instance: .init(id: "nzbget", name: "NZBGet"), jobs: [
+                .init(id: "1", name: "Silver Valley", sizeBytes: 7_800_000_000, finishedAt: now - 3600, failure: .repair),
+            ]),
+        ])
+        let both = try #require(connection.jobHistory)
+        for (name, client) in [("job-history", nil), ("history-client", sab), ("history-silent", nil), ("history-unavailable", nil), ("history-empty", nil)] {
+            if name == "history-silent" { connection.jobHistory?.clients[0].jobs = nil }
+            if name == "history-unavailable" { connection.jobHistory?.clients[1].jobs = nil }
+            if name == "history-empty" {
+                connection.jobHistory = .init(clients: [.init(instance: both.clients[0].instance, jobs: [])])
+            }
+            let screen = NavigationStack { TransfersView(client: client, opensHistory: true) }
+                .tint(.quaiAccent).environment(\.scenePhase, .inactive)
+            let window = try Self.show(screen, connection)
+            try await Self.settle()
+            Self.screenshot(window, name)
+        }
+    }
+
     /// Processing can be all that remains once the queue is empty.
     @Test(.enabled(if: everyScreen, "not a main screen")) func usenetProcessing() async throws {
-        let connection = Connection()
+        let connection = try await Self.pairedConnection()
+        await connection.loadHealth()
+        #expect(connection.listsJobHistory)
         let sab = ServiceState(service: .sabnzbd, answers: true)
         let nzb = ServiceState(service: .nzbget, answers: true)
         let active = Torrent(hash: "one", name: "Northern Lights", client: .sabnzbd, state: .downloading, progress: 0.62, sizeBytes: 4_000_000_000, down: 12_000_000, up: 0, remainingSeconds: 127, ratio: 0, removable: true)
@@ -834,7 +868,9 @@ struct AppScreenshots {
 
     /// One home with both kinds of client. Keep its list still while each tile's destination is shown.
     @Test(.enabled(if: everyScreen, "not a main screen")) func usenetTransfers() async throws {
-        let connection = Connection()
+        let connection = try await Self.pairedConnection()
+        await connection.loadHealth()
+        #expect(connection.listsJobHistory)
         let sab = ServiceState(service: .sabnzbd, answers: true, version: "5.2.1", figures: [
             .init(what: "torrents", count: 2), .init(what: "size", bytes: 6_000_000_000),
         ])

@@ -171,6 +171,45 @@ describe("NZBGet's downloads", () => {
 })
 
 describe("NZBGet in Transfers", () => {
+  it("the same 250 jobs stay in History when NZBGet changes the order of tied timestamps", () => {
+    const jobs = Array.from({ length: 251 }, (_, NZBID) => ({
+      NZBID,
+      NZBName: "Job",
+      Status: "SUCCESS/ALL",
+      HistoryTime: 100
+    }))
+    const ids = (result: typeof jobs) =>
+      Option.getOrThrow(readBody(nzbgetClient.historyRead, JSON.stringify({ result }))).map(({ id }) => id)
+    const first = ids(jobs)
+    expect(first).toHaveLength(250)
+    expect(ids(jobs.reverse())).toEqual(first)
+  })
+
+  it("history names failed moves and scans, omitting warnings, deleted jobs and private URLs", () => {
+    const result = [
+      { NZBID: 1, NZBName: "One", Status: "FAILURE/MOVE" },
+      { NZBID: 2, NZBName: "Two", Status: "FAILURE/SCAN" },
+      { NZBID: 3, NZBName: "Three", Status: "WARNING/SPACE" },
+      { NZBID: 4, NZBName: "Four", Status: "DELETED/MANUAL" },
+      { NZBID: 5, NZBName: "Five", Status: "FAILURE/BAD", FileSizeLo: 4, FileSizeHi: 2 ** 31 },
+      { NZBID: 6, NZBName: "Six", Status: "UNKNOWN" },
+      { NZBID: 7, NZBName: "https://example.org/nzb?key=private", Status: "FAILURE/FETCH" },
+      { NZBID: 8, NZBName: "Eight", Status: "FAILURE/UNPACK" },
+      { NZBID: 9, NZBName: "Nine", Status: "FAILURE/FETCH" },
+      { NZBID: 10, NZBName: "Ten", Status: "FAILURE/HEALTH" },
+      { NZBID: 11, NZBName: "Eleven", Status: "FAILURE/NEW" }
+    ]
+    expect(Option.getOrThrow(readBody(nzbgetClient.historyRead, JSON.stringify({ result })))).toEqual([
+      { id: "1", name: "One", failure: "move" },
+      { id: "2", name: "Two", failure: "download" },
+      { id: "5", name: "Five", failure: "unknown" },
+      { id: "8", name: "Eight", failure: "unpack" },
+      { id: "9", name: "Nine", failure: "download" },
+      { id: "10", name: "Ten", failure: "download" },
+      { id: "11", name: "Eleven", failure: "unknown" }
+    ])
+  })
+
   it("its speed and what it took since it started, for the Transfer readings; nothing sent", () => {
     expect(Option.getOrThrow(readBody(nzbgetClient.transferRead, body("status")))).toEqual({
       dl_info_speed: 4_532_729,

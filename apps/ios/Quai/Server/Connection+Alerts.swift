@@ -50,6 +50,13 @@ extension Connection {
     /// Whether this Quai Home lists its download clients' torrents: the Transfers tile opens them.
     var listsTorrents: Bool { WhatsNew.home(health?.version, has: WhatsNew.torrentsHome) }
 
+    /// Temporary (docs/temporary-code.md): an older Quai Home has only the queue.
+    var listsJobHistory: Bool { WhatsNew.home(health?.version, has: WhatsNew.jobHistoryHome) }
+
+    func loadJobHistory() async {
+        await read(\.jobHistory) { try await $0.getJobHistory().ok.body.json }
+    }
+
     /// Transfers' torrents, every few seconds while its screen follows them: a failure keeps what
     /// was shown, and is said only while there is nothing to show.
     func loadTorrents() async {

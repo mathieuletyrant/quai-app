@@ -117,6 +117,7 @@ final class Connection {
     var machine: Components.Schemas.Machine?
     /// The last read of the machine answered.
     var machineAnswered = true
+    var jobHistory: Components.Schemas.JobHistory?
     /// Transfers' torrents (GLOSSARY: Transfers), as last read.
     var torrents: Components.Schemas.Torrents?
     /// The alerts going on, and the kinds turned on.
@@ -377,6 +378,7 @@ final class Connection {
         transfersAnswered = true
         machine = nil
         machineAnswered = true
+        jobHistory = nil
         torrents = nil
         alerts = nil
         homeLayout = .standard
@@ -475,11 +477,13 @@ final class Connection {
         let home = lastRead
         do {
             let read = try await reading(call)
+            // A read may finish after leaving this home. Neither show nor keep it for the next one.
+            guard home == lastRead else { return }
             self[keyPath: value] = read
             didRead(value)
-            // Still the home that was asked: an answer that comes after leaving it isn't written for the next one.
-            if home == lastRead, let answer = read as? any Hashable & Encodable { remember(answer, of: value) }
+            if let answer = read as? any Hashable & Encodable { remember(answer, of: value) }
         } catch {
+            guard home == lastRead else { return }
             didFail(error, value)
         }
     }

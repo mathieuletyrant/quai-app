@@ -1,4 +1,4 @@
-import { type JobStage, say } from "@quai/api"
+import { type JobStage, PastJob, say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
@@ -6,8 +6,10 @@ import {
   type DownloadClient,
   etaAt,
   finishedJob,
+  jobHistoryLimit,
   listedJob,
   ListedTorrent,
+  pastJob,
   progressOfSizes,
   TorrentProgress,
   Transfer
@@ -145,6 +147,51 @@ const finishedOf = (ids: ReadonlyArray<string>) =>
         : [finishedJob(hash)]
     }))
 
+const HistoryEntry = Schema.Struct({
+  NZBID: Schema.Number,
+  NZBName: Schema.optional(Schema.NullOr(Schema.String)),
+  Status: Schema.String,
+  HistoryTime: Schema.optional(Schema.NullOr(Schema.Number)),
+  FileSizeLo: Schema.optional(Schema.NullOr(Schema.Number)),
+  FileSizeHi: Schema.optional(Schema.NullOr(Schema.Number))
+})
+
+const failureOf = (status: string): NonNullable<PastJob["failure"]> => {
+  switch (status) {
+    case "FAILURE/PAR":
+      return "repair"
+    case "FAILURE/UNPACK":
+      return "unpack"
+    case "FAILURE/MOVE":
+      return "move"
+    case "FAILURE/SCAN":
+    case "FAILURE/HEALTH":
+    case "FAILURE/FETCH":
+      return "download"
+    default:
+      return "unknown"
+  }
+}
+
+const PastJobs = readAs(
+  answer(Schema.Array(HistoryEntry)),
+  Schema.Array(PastJob),
+  ({ result }) =>
+    result.flatMap((job) => {
+      const failed = job.Status.startsWith("FAILURE/")
+      if (!failed && !job.Status.startsWith("SUCCESS/")) return []
+      return pastJob({
+        id: String(job.NZBID),
+        name: job.NZBName,
+        sizeBytes: job.FileSizeLo == null ? undefined : bytes(job.FileSizeLo, job.FileSizeHi ?? 0),
+        finishedAt: job.HistoryTime,
+        failure: failed ? failureOf(job.Status) : undefined
+      })
+    }).sort((first, second) =>
+      (second.finishedAt ?? 0) - (first.finishedAt ?? 0) || Number(first.id) - Number(second.id)
+    ).slice(0, jobHistoryLimit)
+)
+
 const Status = answer(Schema.Struct({
   /** Bytes per second, every job's. */
   DownloadRate: Schema.Number,
@@ -189,6 +236,7 @@ export const nzbgetClient = {
   progressAfterRead: (ids) => readFor(ids, "history", [false], finishedOf(ids)),
   transferRead: { ...read("status", [], TransferOfStatus), keptMs: movingAnswerKeptMs },
   versionRead: read("version", [], VersionOfAnswer),
+  historyRead: { ...read("history", [false], PastJobs), keptMs: 0 },
   torrentsRead: { ...read("listgroups", [0], ListedOfGroups), keptMs: movingAnswerKeptMs },
   notConnectable: {},
   pausing: {

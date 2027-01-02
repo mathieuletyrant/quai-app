@@ -31,5 +31,6 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
             ),
             unavailable: appReads.readableSilentServices(torrentsRead.unavailable, silent)
           }
-        })).handle("act", ({ params, payload }) => transfers.act(params.action, payload))
+        })).handle("jobHistory", () => transfers.jobHistory).handle("act", ({ params, payload }) =>
+        transfers.act(params.action, payload))
   }))

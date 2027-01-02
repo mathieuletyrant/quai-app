@@ -3684,6 +3684,16 @@
         }
       }
     },
+    "Can't read job history" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l’historique des tâches"
+          }
+        }
+      }
+    },
     "Can't read the transfers" : {
       "localizations" : {
         "fr" : {
@@ -3714,12 +3724,96 @@
         }
       }
     },
+    "Completed.job" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminée"
+          }
+        }
+      }
+    },
+    "Completed.jobs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminées"
+          }
+        }
+      }
+    },
+    "Download failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec du téléchargement"
+          }
+        }
+      }
+    },
+    "Failed.jobs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En échec"
+          }
+        }
+      }
+    },
+    "Silent.clients" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ didn't answer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’ont pas répondu."
+          }
+        }
+      }
+    },
     "Follow jobs in Transfers while SABnzbd or NZBGet verifies, repairs, unpacks and moves their files." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suivez les tâches dans Transferts pendant que SABnzbd ou NZBGet vérifie, répare, extrait et déplace les fichiers."
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historique"
           }
         }
       }
@@ -3764,6 +3858,16 @@
         }
       }
     },
+    "No jobs match these filters." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune tâche ne correspond à ces filtres."
+          }
+        }
+      }
+    },
     "No transfer matches “%@”." : {
       "localizations" : {
         "fr" : {
@@ -3780,6 +3884,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun transfert"
+          }
+        }
+      }
+    },
+    "Not enough disk space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace disque insuffisant"
           }
         }
       }
@@ -3834,6 +3948,26 @@
         }
       }
     },
+    "Move failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec du déplacement"
+          }
+        }
+      }
+    },
+    "Repair failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la réparation"
+          }
+        }
+      }
+    },
     "Repairing" : {
       "localizations" : {
         "fr" : {
@@ -3854,6 +3988,36 @@
         }
       }
     },
+    "Script failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec du script"
+          }
+        }
+      }
+    },
+    "Search completed and failed jobs in Transfers and see why a job failed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Transferts, recherchez les tâches terminées ou en échec et consultez la cause des échecs."
+          }
+        }
+      }
+    },
+    "Search history" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher dans l’historique"
+          }
+        }
+      }
+    },
     "Search jobs" : {
       "localizations" : {
         "fr" : {
@@ -3870,6 +4034,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechercher des transferts"
+          }
+        }
+      }
+    },
+    "Show more" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher plus"
+          }
+        }
+      }
+    },
+    "The history is empty." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’historique est vide."
           }
         }
       }
@@ -3910,6 +4094,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extraction"
+          }
+        }
+      }
+    },
+    "Unpacking failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de l’extraction"
+          }
+        }
+      }
+    },
+    "Usenet job history" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historique des tâches Usenet"
           }
         }
       }

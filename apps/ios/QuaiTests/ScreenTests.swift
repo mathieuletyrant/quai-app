@@ -42,6 +42,29 @@ struct ScreenTests {
         #expect(Self.scrollViews(in: pushed).contains { $0 is UICollectionView })
     }
 
+    @Test func historyOpensOverTransfersAndBackReturnsToTheQueue() async throws {
+        let connection = Connection()
+        let sab = ServiceState(service: .sabnzbd, answers: true)
+        connection.jobHistory = .init(clients: [])
+        connection.torrents = .init(torrents: [], unavailable: [])
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let screen = NavigationStack { TransfersView(client: sab, opensHistory: true) }
+            .environment(connection).environment(\.scenePhase, .inactive)
+        window.rootViewController = UIHostingController(rootView: screen)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let stack = try await Self.stack(in: window)
+        try await Task.sleep(for: .seconds(1))
+        #expect(stack.viewControllers.count == 2)
+        #expect(!stack.isNavigationBarHidden)
+        stack.popViewController(animated: false)
+        try await Task.sleep(for: .milliseconds(300))
+        let queue = try #require(stack.topViewController?.view)
+        #expect(stack.viewControllers.count == 1)
+        #expect(Self.scrollViews(in: queue).contains { $0 is UICollectionView })
+    }
+
     /// A sheet's own stack (Storage's All marks) has nothing to go back to: no bar there either.
     @Test func aSheetsRootHidesTheNavigationBar() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

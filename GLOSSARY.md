@@ -423,7 +423,9 @@ that instance alone, its chip taken off to see them all. A list of Usenet jobs a
 A **job stage** says what a Usenet client does now. *Queued* waits to download. *Processing*
 starts once the client has the files, including the wait to process them, and ends when it
 finishes or fails. A processing job has no actions. Its percentage, when known, is the current
-stage's alone. SABnzbd lists these jobs in history, NZBGet in the queue. Jobs and torrents together
+stage's alone. SABnzbd lists these jobs in history, NZBGet in the queue. A Usenet client's
+**History** lists up to 250 completed or failed jobs, separate from the **Queue**.
+A failure says why when known. There are no actions on those jobs. Jobs and torrents together
 are counted as transfers. In that mixed list, *Downloading* includes queued and processing jobs. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic

@@ -95,6 +95,16 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: file.path()))
     }
 
+    @Test func historyThatArrivesAfterLeavingTheHomeIsNotShown() async {
+        let connection = launch()
+        await connection.read(\.jobHistory) { _ in
+            connection.disconnect()
+            return .init(clients: [.init(instance: .init(id: "sabnzbd", name: "News"), jobs: [])])
+        }
+        #expect(connection.jobHistory == nil)
+        #expect(!connection.isRead(\.jobHistory))
+    }
+
     @Test func leavingTheHomeRemovesWhatWasKept() async {
         let first = launch()
         await first.loadLibrary()

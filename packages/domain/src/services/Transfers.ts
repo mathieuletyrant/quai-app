@@ -3,6 +3,7 @@ import {
   type InstanceId,
   instanceName,
   isInstanceId,
+  type JobHistory,
   say,
   type Torrent,
   type TorrentAction,
@@ -120,6 +121,7 @@ export const torrentsOf = (
  */
 export class Transfers extends Context.Service<Transfers, {
   readonly read: Effect.Effect<TransfersRead & SilentInstances, HomeOffline>
+  readonly jobHistory: Effect.Effect<JobHistory, HomeOffline>
   readonly torrents: (jobStages: boolean) => Effect.Effect<Torrents & SilentInstances, HomeOffline>
   /**
    * Pauses a torrent, resumes it, or removes it from its client with its files. Not found: a
@@ -242,6 +244,23 @@ export class Transfers extends Context.Service<Transfers, {
             ...Option.match(lastDay, { onNone: () => ({}), onSome: (hours) => ({ hours }) })
           })
         ),
+        jobHistory: Effect.gen(function*() {
+          const clients = downloadClientsOf(yield* linkedHome(link)).filter(
+            (client): client is ClientInstance & Required<Pick<DownloadClient, "historyRead">> =>
+              client.historyRead !== undefined
+          )
+          const answers = yield* ClientAnswers.ask(clients, (client) => reads.read(client.historyRead))
+          // Back from History, an earlier queue can still show a job the client just finished.
+          for (const { client, answer } of answers) {
+            if (Option.isSome(answer) && answer.value.length > 0) yield* reads.forget(client.id)
+          }
+          return {
+            clients: answers.map(({ client, answer }) => ({
+              instance: { id: client.id, name: client.name },
+              ...(Option.isSome(answer) ? { jobs: answer.value } : {})
+            }))
+          }
+        }),
         torrents,
         act
       }

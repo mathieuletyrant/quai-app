@@ -1,8 +1,29 @@
-import { type DownloadClientService, JobStage, type TorrentState } from "@quai/api"
+import { type DownloadClientService, JobStage, type PastJob, type TorrentState } from "@quai/api"
 import { Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
+
+/** Maximum finished jobs per client in Transfers. */
+export const jobHistoryLimit = 250
+
+/** A job for History. A failed fetch can have a URL for a name, with the indexer's key in it. */
+export const pastJob = ({ id, name, sizeBytes, finishedAt, failure }: {
+  readonly id: string
+  readonly name: string | null | undefined
+  readonly sizeBytes: number | null | undefined
+  readonly finishedAt: number | null | undefined
+  readonly failure: PastJob["failure"]
+}): ReadonlyArray<PastJob> => {
+  if (!name?.trim() || /https?:\/\//i.test(name)) return []
+  return [{
+    id,
+    name,
+    ...(sizeBytes != null && Number.isSafeInteger(sizeBytes) && sizeBytes >= 0 ? { sizeBytes } : {}),
+    ...(finishedAt != null && finishedAt > 0 && Number.isSafeInteger(finishedAt * 1000) ? { finishedAt } : {}),
+    ...(failure === undefined ? {} : { failure })
+  }]
+}
 
 /** A download's progress, as the Download flow shows it. */
 export const TorrentProgress = Schema.Struct({
@@ -216,6 +237,8 @@ export interface DownloadClient {
   readonly torrentsRead: Read<ReadonlyArray<ListedTorrent>>
   /** For a client that moves jobs out of its queue to process them. */
   readonly processingRead?: Read<ReadonlyArray<ListedTorrent>>
+  /** Read anew on opening History: a job may have left the queue since the last read. */
+  readonly historyRead?: Read<ReadonlyArray<PastJob>>
   /** What it says of the torrents it finished, which it seeds; without it (Usenet), none is read of it. */
   readonly seeding?: {
     /** Every finished torrent. */

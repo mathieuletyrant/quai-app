@@ -118,6 +118,26 @@ export const Torrents = Schema.Struct({
 }).annotate({ identifier: "Torrents" })
 export type Torrents = typeof Torrents.Type
 
+/** A finished Usenet job. The app gets a failure category without the client's log. */
+export const PastJob = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  sizeBytes: Schema.optionalKey(Schema.Finite),
+  /** Epoch seconds, when the client recorded them. */
+  finishedAt: Schema.optionalKey(Schema.Finite),
+  failure: Schema.optionalKey(Schema.Literals(["repair", "unpack", "move", "script", "space", "download", "unknown"]))
+}).annotate({ identifier: "PastJob" })
+export type PastJob = typeof PastJob.Type
+
+/** Job history by instance. An empty list and a silent client are different answers. */
+export const JobHistory = Schema.Struct({
+  clients: Schema.Array(Schema.Struct({
+    instance: ServiceInstance,
+    jobs: Schema.optionalKey(Schema.Array(PastJob))
+  }))
+}).annotate({ identifier: "JobHistory" })
+export type JobHistory = typeof JobHistory.Type
+
 /** One torrent, in the download client that has it: what Pause, Resume and Remove are asked of. */
 export const TorrentRef = Schema.Struct({
   client: DownloadClientService,
@@ -148,6 +168,10 @@ export class TransfersGroup extends HttpApiGroup.make("transfers")
   .add(
     HttpApiEndpoint.get("torrents", "/transfers/torrents", { success: Torrents })
       .annotate(OpenApi.Identifier, "listTorrents")
+  )
+  .add(
+    HttpApiEndpoint.get("jobHistory", "/transfers/history", { success: JobHistory })
+      .annotate(OpenApi.Identifier, "getJobHistory")
   )
   .add(
     HttpApiEndpoint.post("act", "/transfers/torrents/:action", {

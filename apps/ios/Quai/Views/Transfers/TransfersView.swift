@@ -8,6 +8,7 @@ struct TransfersView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(TorrentSort.storageKey) private var sort = TorrentSort.activity
+    @State private var opensHistory = false
     @State private var filter = TorrentFilter.all
     @State private var client: ServiceState?
     @State private var focus: TorrentFocus?
@@ -18,7 +19,9 @@ struct TransfersView: View {
     @State private var asking = Asking()
 
     /// `focus`: the title whose torrents are shown alone, until its chip is taken off.
-    init(focus: TorrentFocus? = nil, client: ServiceState? = nil) {
+    /// `opensHistory`: open the page straight away for the screenshots.
+    init(focus: TorrentFocus? = nil, client: ServiceState? = nil, opensHistory: Bool = false) {
+        _opensHistory = State(initialValue: opensHistory)
         _focus = State(initialValue: focus)
         _client = State(initialValue: client)
     }
@@ -44,9 +47,17 @@ struct TransfersView: View {
         let unavailable = read?.unavailableLine(for: client)
         let processingNote = read?.processingNote(for: client)
         let failure = kind == .torrents ? String(localized: "Can't read the torrents") : String(localized: "Can't read the transfers")
-        Screen(swipeableRows: true) {
+        return Screen(swipeableRows: true) {
             ScreenHeader(title: String(localized: "Transfers"), subtitle: read == nil ? nil : torrents.summary(for: kind)) {
-                MenuCapsule { sortMenu(for: kind) }
+                HStack(spacing: 8) {
+                    if kind == .jobs, focus == nil, connection.listsJobHistory {
+                        Button("History") { opensHistory = true }
+                            .buttonStyle(FixButtonStyle(prominent: false))
+                            .fixedSize()
+                            .accessibilityIdentifier("job-history")
+                    }
+                    MenuCapsule { sortMenu(for: kind) }
+                }
             }
         } content: {
             if let client {
@@ -82,6 +93,7 @@ struct TransfersView: View {
         .onChange(of: kind) { _, kind in
             if !kind.filters.contains(filter) { filter = .all }
         }
+        .navigationDestination(isPresented: $opensHistory) { JobHistoryView(client: client) }
         .animation(.smooth(duration: 0.3), value: shown.map(\.id))
         .safeAreaInset(edge: .bottom) {
             SearchField(prompt: searchPrompt(for: kind), text: $search, focused: $searching)
@@ -154,11 +166,7 @@ private struct TorrentRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(torrent.wrappingName)
-                .font(QuaiFont.bodyEmphasized)
-                .foregroundStyle(Palette.primaryText)
-                .lineLimit(2)
+        TransferRow(name: torrent.wrappingName) {
             if let progress = torrent.displayProgress {
                 ProgressBar(value: progress, color: color)
                     .padding(.vertical, 4)
@@ -177,6 +185,21 @@ private struct TorrentRow: View {
                 .font(QuaiFont.caption)
                 .monospacedDigit()
                 .foregroundStyle(Palette.tertiaryText)
+        }
+    }
+}
+
+struct TransferRow<Content: View>: View {
+    let name: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(name)
+                .font(QuaiFont.bodyEmphasized)
+                .foregroundStyle(Palette.primaryText)
+                .lineLimit(2)
+            content
         }
         .padding(Metrics.tilePadding)
         .frame(maxWidth: .infinity, alignment: .leading)

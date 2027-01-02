@@ -140,6 +140,71 @@ describe("SABnzbd's downloads", () => {
 })
 
 describe("SABnzbd in Transfers and its service tile", () => {
+  it("history leaves out processing jobs and keeps a failure without a message", () => {
+    const slots = [
+      { nzo_id: "1", name: "One", status: "Failed", fail_message: null },
+      { nzo_id: "2", name: "Two", status: "Moving" },
+      { nzo_id: "3", name: "Three", status: "Completed", completed: null, bytes: null }
+    ]
+    const read = sabnzbdClient.historyRead
+    expect(read.path).toBe("/api?mode=history&status=Completed,Failed&limit=250&output=json")
+    expect(Option.getOrThrow(readBody(read, JSON.stringify({ history: { slots } })))).toEqual([
+      { id: "1", name: "One", failure: "unknown" },
+      { id: "3", name: "Three" }
+    ])
+  })
+
+  it("invalid history details cannot hide a processing job or the other finished jobs", () => {
+    const slots = [
+      { nzo_id: "1", name: "One", status: "Moving", completed: "" },
+      { nzo_id: "2", name: "Two", status: "Failed", completed: "", fail_message: false },
+      { nzo_id: "3", name: "Three", status: "Completed", completed: 100 }
+    ]
+    const answer = JSON.stringify({ history: { slots } })
+    expect(Option.getOrThrow(readBody(sabnzbdClient.processingRead, answer))).toMatchObject([
+      { hash: "1", jobStage: "moving" }
+    ])
+    expect(Option.getOrThrow(readBody(sabnzbdClient.historyRead, answer))).toEqual([
+      { id: "2", name: "Two", failure: "unknown" },
+      { id: "3", name: "Three", finishedAt: 100 }
+    ])
+  })
+
+  it("History gives a cause only when the failure says what went wrong", () => {
+    const messages = [
+      "Repair failed",
+      "Unpacking failed",
+      "Script failed",
+      "No space left on disk",
+      "Subscription expired"
+    ]
+    const slots = messages.map((fail_message, index) => ({
+      nzo_id: String(index),
+      name: "Job",
+      status: "Failed",
+      fail_message
+    }))
+    const jobs = Option.getOrThrow(readBody(sabnzbdClient.historyRead, JSON.stringify({ history: { slots } })))
+    expect(jobs.map(({ failure }) => failure)).toEqual(["repair", "unpack", "script", "space", "unknown"])
+  })
+
+  it("a failed fetch can be named after a private URL, and its message can contain another", () => {
+    const slots = [
+      { nzo_id: "1", name: "https://example.org/nzb?key=private", status: "Failed" },
+      {
+        nzo_id: "2",
+        name: "Two",
+        status: "Failed",
+        fail_message: "Aborted, cannot be completed - https://example.org"
+      },
+      { nzo_id: "3", name: "Three", status: "Completed", bytes: 1e20 }
+    ]
+    expect(Option.getOrThrow(readBody(sabnzbdClient.historyRead, JSON.stringify({ history: { slots } })))).toEqual([
+      { id: "2", name: "Two", failure: "download" },
+      { id: "3", name: "Three" }
+    ])
+  })
+
   const read = <A>(from: { readonly schema: unknown; readonly path: string }, name: string) =>
     Option.getOrThrow(readBody(from as never, body(name))) as A
   const listed = read<ReadonlyArray<Parameters<typeof torrentOf>[1]>>(sabnzbdClient.torrentsRead, "queue")

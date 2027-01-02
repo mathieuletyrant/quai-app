@@ -708,6 +708,159 @@ describe("GET /api/services", () => {
     }).pipe(Effect.provide(TestApp)))
 })
 
+describe("GET /api/transfers/history", () => {
+  it.effect("only finished Usenet jobs, without raw messages, across clients", () =>
+    Effect.gen(function*() {
+      const { transfers, home } = yield* phoneOn({
+        services: ["sabnzbd", "nzbget", "qbittorrent"],
+        answer: recordedHome({
+          "sabnzbd GET /api": {
+            json: {
+              history: {
+                slots: [
+                  { nzo_id: "1", name: "One", status: "Failed", fail_message: "Unpack failed at /private/example" },
+                  { nzo_id: "2", name: "Two", status: "Completed", bytes: 45, completed: 123 },
+                  { nzo_id: "3", name: "Three", status: "Moving" }
+                ]
+              }
+            }
+          },
+          "nzbget POST /jsonrpc": {
+            json: {
+              result: [
+                { NZBID: 1, NZBName: "Four", Status: "FAILURE/PAR", HistoryTime: 456 },
+                { NZBID: 2, NZBName: "Five", Status: "SUCCESS/ALL", FileSizeHi: 1, FileSizeLo: 1 },
+                { NZBID: 3, NZBName: "Six", Status: "DELETED/MANUAL" }
+              ]
+            }
+          }
+        })
+      })
+      const { clients } = yield* transfers.jobHistory()
+      expect(clients).toHaveLength(2)
+      expect(clients.find(({ instance }) => instance.id === "sabnzbd")?.jobs).toEqual([
+        { id: "1", name: "One", failure: "unpack" },
+        { id: "2", name: "Two", sizeBytes: 45, finishedAt: 123 }
+      ])
+      expect(clients.find(({ instance }) => instance.id === "nzbget")?.jobs).toEqual([
+        { id: "1", name: "Four", failure: "repair", finishedAt: 456 },
+        { id: "2", name: "Five", sizeBytes: 4294967297 }
+      ])
+      expect(home.calls.some(({ service }) => service === "qbittorrent")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("reopening history sees jobs finished since the last read, even before the queue expires", () =>
+    Effect.gen(function*() {
+      let done = false
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd", "nzbget"],
+        answer: recordedHome({
+          "sabnzbd GET /api": () => ({ json: done ? fixture("sabnzbd/history.json") : { history: { slots: [] } } }),
+          "nzbget POST /jsonrpc": () => ({ json: done ? fixture("nzbget/history.json") : { result: [] } })
+        })
+      })
+      expect((yield* transfers.jobHistory()).clients.map(({ jobs }) => jobs?.length)).toEqual([0, 0])
+      done = true
+      yield* TestClock.adjust(1000)
+      expect((yield* transfers.jobHistory()).clients.map(({ jobs }) => jobs?.length)).toEqual([1, 1])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("returning from History never puts a just finished job back in a cached queue", () =>
+    Effect.gen(function*() {
+      let done = false
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd", "sabnzbd-2"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (path.includes("mode=history")) {
+              const slots = done && path.includes("Completed")
+                ? [{ nzo_id: "1", name: "One", status: "Completed" }]
+                : []
+              return { json: { history: { slots } } }
+            }
+            const slots = done ? [] : [{ nzo_id: "1", filename: "One", status: "Downloading", mb: "1", mbleft: "1" }]
+            return { json: { queue: { version: "4.5.5", kbpersec: "0", slots } } }
+          },
+          "sabnzbd-2 GET /api": { status: 503 }
+        })
+      })
+      expect((yield* transfers.torrents()).torrents).toMatchObject([{ hash: "1" }])
+      done = true
+      yield* TestClock.adjust("1 second")
+      expect((yield* transfers.jobHistory()).clients[0]?.jobs).toMatchObject([{ id: "1" }])
+      expect((yield* transfers.torrents()).torrents).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a job leaves processing for History on its own instance while another is silent", () =>
+    Effect.gen(function*() {
+      let done = false
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd", "sabnzbd-2", "sabnzbd-3"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (path.includes("mode=queue")) return { json: { queue: { version: "4.5.5", kbpersec: "0", slots: [] } } }
+            const status = done ? "Completed" : "Moving"
+            const slots = path.includes(status) ? [{ nzo_id: "1", name: "One", status }] : []
+            return { json: { history: { slots } } }
+          },
+          "sabnzbd-2 GET /api": ({ path }) =>
+            path.includes("mode=history")
+              ? { json: { history: { slots: [{ nzo_id: "1", name: "Two", status: "Failed" }] } } }
+              : { status: 503 },
+          "sabnzbd-3 GET /api": { status: 503 }
+        })
+      })
+      expect((yield* transfers.torrents()).torrents).toMatchObject([{ hash: "1", jobStage: "moving" }])
+      expect((yield* transfers.jobHistory()).clients.map(({ jobs }) => jobs)).toEqual([
+        [],
+        [{ id: "1", name: "Two", failure: "unknown" }],
+        undefined
+      ])
+      done = true
+      yield* TestClock.adjust(1000)
+      expect((yield* transfers.torrents()).torrents).toEqual([])
+      expect((yield* transfers.jobHistory()).clients).toMatchObject([
+        { instance: { id: "sabnzbd" }, jobs: [{ id: "1", name: "One" }] },
+        { instance: { id: "sabnzbd-2" }, jobs: [{ id: "1", name: "Two", failure: "unknown" }] },
+        { instance: { id: "sabnzbd-3" } }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("NZBGet keeps the newest 250 results, omitting deleted jobs before the limit", () =>
+    Effect.gen(function*() {
+      const result = Array.from({ length: 252 }, (_, index) => ({
+        NZBID: index,
+        NZBName: "Job",
+        Status: index === 251 ? "DELETED/MANUAL" : "SUCCESS/ALL",
+        HistoryTime: index
+      }))
+      const { transfers } = yield* phoneOn({
+        services: ["nzbget"],
+        answer: recordedHome({ "nzbget POST /jsonrpc": { json: { result } } })
+      })
+      const jobs = (yield* transfers.jobHistory()).clients[0]?.jobs
+      expect(jobs).toHaveLength(250)
+      expect(jobs?.[0]?.id).toBe("250")
+      expect(jobs?.at(-1)?.id).toBe("1")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an empty history, a silent client and an offline home are distinct", () =>
+    Effect.gen(function*() {
+      const { transfers, home } = yield* phoneOn({
+        services: ["sabnzbd", "nzbget"],
+        answer: recordedHome({
+          "sabnzbd GET /api": { json: { history: { slots: [] } } },
+          "nzbget POST /jsonrpc": { status: 503 }
+        })
+      })
+      const { clients } = yield* transfers.jobHistory()
+      expect(clients.find(({ instance }) => instance.id === "sabnzbd")?.jobs).toEqual([])
+      expect(clients.find(({ instance }) => instance.id === "nzbget")).not.toHaveProperty("jobs")
+      yield* home.disconnect
+      expect(Exit.isFailure(yield* Effect.exit(transfers.jobHistory()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+})
+
 describe("a home that downloads with SABnzbd", () => {
   // Recorded: one job downloading, one waiting behind it, one paused.
   const sabnzbd = { "sabnzbd GET /api": "sabnzbd/queue.json" }

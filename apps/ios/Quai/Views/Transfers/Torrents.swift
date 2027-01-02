@@ -201,13 +201,33 @@ extension Components.Schemas.JobStage {
     }
 }
 
-extension Torrent: Identifiable {
+protocol TransferItem: Identifiable {
+    var clientId: String { get }
+    var name: String { get }
+}
+
+extension TransferItem {
+    /// Its name, cut at its dots when it takes two lines: a release's name has no space, and would be hyphenated
+    /// mid-word ("MUL-Ti").
+    var wrappingName: String { name.replacingOccurrences(of: ".", with: ".\u{200B}") }
+}
+
+extension Array where Element: TransferItem {
+    /// Several download clients have them: each row says which.
+    var namesClient: Bool { Set(map(\.clientId)).count > 1 }
+
+    func showsEmptyMessage(for shown: [Element], unavailable: String?) -> Bool {
+        shown.isEmpty && (!isEmpty || unavailable == nil)
+    }
+}
+
+extension Torrent: TransferItem {
     /// A hash may be in two download clients, or in two instances (GLOSSARY) of one.
     var id: String { "\(clientId):\(hash)" }
 
     var isJob: Bool { isUsenet(client.rawValue) }
 
-    fileprivate var clientId: String { instance?.id ?? client.rawValue }
+    var clientId: String { instance?.id ?? client.rawValue }
     /// The download client that has it, as Quai Home names it. Its service's name is temporary (docs/temporary-code.md):
     /// a Quai Home from before several instances says none.
     var clientName: String { instance?.name ?? ServiceLook.name(client.rawValue) }
@@ -278,10 +298,6 @@ extension Torrent: Identifiable {
         actions.filter { ($0 == .remove) == (edge == .trailing) }
     }
 
-    /// Its name, cut at its dots when it takes two lines: a release's name has no space, and would be hyphenated
-    /// mid-word ("MUL-Ti").
-    var wrappingName: String { name.replacingOccurrences(of: ".", with: ".\u{200B}") }
-
     /// Downloaded bytes say nothing about how far a repair or an unpack has got.
     var displayProgress: Double? {
         if isProcessing { return stageProgress }
@@ -293,10 +309,6 @@ extension Torrent: Identifiable {
 }
 
 extension [Torrent] {
-    func showsEmptyMessage(for shown: [Torrent], unavailable: String?) -> Bool {
-        shown.isEmpty && (!isEmpty || unavailable == nil)
-    }
-
     /// A service tile opens one instance, even when another has the same job id.
     func of(_ client: ServiceState?) -> [Torrent] {
         guard let client else { return self }
@@ -327,9 +339,6 @@ extension [Torrent] {
         let speeds = kind == .jobs ? "↓ \(Format.speed(down))" : "↓ \(Format.speed(down)) · ↑ \(Format.speed(up))"
         return "\(number) · \(speeds)"
     }
-
-    /// Several download clients have them: each row says which.
-    var namesClient: Bool { Set(map(\.clientId)).count > 1 }
 }
 
 extension Torrents {
