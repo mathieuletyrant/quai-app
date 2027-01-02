@@ -5,299 +5,199 @@
 <title>Quai App Store screenshots</title>
 <!--
   The App Store screenshots, one <section class="shot"> each, 1320 × 2868 (iPhone 6.9"), and
-  <section class="shot duo">, 2853 × 2007 (iPhone Duo open, its inner display).
-  Edit the headline, the screen (an app capture in screens/, or a Lock Screen drawn here), then:
-  node apps/ios/AppStore/render.mjs   →  apps/ios/AppStore/out/01-….png
-  README.md says how to refresh the captures.
+  <section class="shot duo">, 2853 × 2007 (iPhone Duo open, its inner display); then the product page's header.
+  On the color the app gives its subject (Shared/Palette.swift, its light values, white over them).
+  Each says in one plain sentence what its screen does: no slogan.
+  The screens are the ios job's own (branch ios-screenshots, runs/<run>/01-home-store.png…), kept in
+  screens/; the Lock Screen is drawn here after QuaiLiveActivity.swift; iPhone Duo's come from its simulator.
+  node apps/ios/AppStore/render.mjs   →  apps/ios/AppStore/out/6.9/01-….png
 -->
 <style>
 @font-face { font-family: Inter; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
-:root {
-  --bg: #0B0B0E; --ink: #F5F5F7; --muted: #A1A1A6; --card: #1C1C21;
-  --teal: #6FD3C2; --yellow: #FFC230; --purple: #8B8CF8; --red: #FF6B5B; --green: #6FD3C2;
-  --radarr: #FFC230; --sonarr: #00CCFF; --prowlarr: #E0592A; --seerr: #C395FC; --reclaimerr: #6366F1; --cleanuparr: #9B4DDB;
-}
+:root { --ink: #FFFFFF; --yellow: #FFC230; --purple: #8B8CF8; --playback: #B57EDC; }
 * { box-sizing: border-box; margin: 0; }
-body { background: #000; font-family: Inter, -apple-system, system-ui, sans-serif; color: var(--ink); }
-.shot {
-  width: 1320px; height: 2868px; position: relative; overflow: hidden; margin: 0 auto 40px;
-  background: radial-gradient(1100px 900px at 85% 8%, var(--glow, rgba(255, 194, 48, .18)), transparent 70%),
-    radial-gradient(900px 900px at 0% 100%, rgba(111, 211, 194, .08), transparent 70%), var(--bg);
+body { background: #333; font-family: Inter, -apple-system, system-ui, sans-serif; color: var(--ink); }
+.shot { width: 1320px; height: 2868px; position: relative; overflow: hidden; margin: 0 auto 40px; background: var(--page); }
+.shot h1 {
+  position: absolute; top: 90px; left: 70px; right: 70px; height: 290px; display: grid; place-items: center;
+  text-align: center; text-wrap: balance; font-size: 98px; line-height: 1.12; font-weight: 700; letter-spacing: -2.5px;
 }
-.headline { position: absolute; top: 190px; left: 0; right: 0; text-align: center; padding: 0 80px; }
-.headline h1 { font-size: 104px; line-height: 1.06; font-weight: 800; letter-spacing: -3px; }
-.headline h1 em { font-style: normal; color: var(--accent, var(--teal)); }
 
 /* The phone: an app capture (1206 × 2622) or a Lock Screen drawn in points (402 × 874). */
-.phone {
-  position: absolute; left: 50%; top: 600px; width: 980px; height: 2084px; transform: translateX(-50%);
-  border-radius: 150px; background: #2A2A30; padding: 20px;
-  box-shadow: 0 0 0 4px #3A3A42, 0 60px 160px rgba(0, 0, 0, .7);
-}
-.screen { width: 940px; height: 2044px; border-radius: 132px; overflow: hidden; position: relative; background: #000; }
+.phone { position: absolute; left: 50%; top: 440px; transform: translateX(-50%); border-radius: 166px; background: #000; padding: 22px; box-shadow: 0 0 0 6px #3A3A42; }
+.screen { width: 1060px; height: 2304px; border-radius: 144px; overflow: hidden; position: relative; background: #0A0A0D; }
 .screen > img { width: 100%; height: 100%; display: block; }
-.points { position: absolute; top: 0; left: 0; width: 402px; height: 874px; transform: scale(2.3383); transform-origin: 0 0; }
-.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; z-index: 3; }
-.status { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 46px; font-size: 17px; font-weight: 600; z-index: 2; }
+.points { position: absolute; top: 0; left: 0; width: 402px; height: 874px; transform: scale(2.6368); transform-origin: 0 0; color: #FFF; }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 46px; font-size: 17px; font-weight: 600; }
 .status .icons { display: flex; gap: 6px; align-items: center; }
-.home-bar { position: absolute; bottom: 8px; left: 50%; width: 140px; height: 5px; margin-left: -70px; border-radius: 3px; background: rgba(255, 255, 255, .85); }
 
 /* iPhone Duo open, on its side: an app capture of the inner display (2853 × 2007). */
 .duo { width: 2853px; height: 2007px; }
-.duo .headline { top: 150px; }
-.duo .headline h1 { font-size: 124px; }
-.duo .phone { top: 420px; width: 2060px; height: 1460px; border-radius: 96px; }
-.duo .screen { width: 2020px; height: 1420px; border-radius: 78px; }
+.duo h1 { top: 70px; height: 170px; font-size: 104px; }
+.duo .phone { top: 290px; border-radius: 100px; }
+.duo .screen { width: 2310px; height: 1625px; border-radius: 78px; }
+
+/* The product page's header (3840 × 1646): on an iPhone the store shows its middle, 2545 wide, with the clock and its
+   buttons over the top 500. Apple's safe area: 1646 × 661 from (1097, 493). */
+.header { width: 3840px; height: 1646px; }
+.header h1 { top: 500px; height: 130px; font-size: 100px; white-space: nowrap; }
+.header .phone { top: 690px; left: calc(1920px + var(--at) * 620px); transform: translateX(-50%) scale(.52); transform-origin: top center; }
 
 /* The Lock Screen */
-.lock { position: absolute; inset: 0; background: radial-gradient(420px 380px at 80% 0%, #4A3412, transparent 70%), radial-gradient(420px 420px at 0% 70%, #10302B, transparent 70%), #0C0B10; }
-.lock .date { position: absolute; top: 74px; width: 100%; text-align: center; font-size: 21px; font-weight: 600; color: rgba(255, 255, 255, .85); }
-.lock .time { position: absolute; top: 92px; width: 100%; text-align: center; font-size: 100px; font-weight: 700; letter-spacing: -2px; color: rgba(255, 255, 255, .92); }
+.lock { background: #1E3A5F; }
+.lock .date { position: absolute; top: 74px; width: 100%; text-align: center; font-size: 21px; font-weight: 600; }
+.lock .time { position: absolute; top: 92px; width: 100%; text-align: center; font-size: 100px; font-weight: 600; letter-spacing: -2px; }
 .lock .stack { position: absolute; left: 12px; right: 12px; bottom: 112px; display: flex; flex-direction: column; gap: 8px; }
 .lock .corner { position: absolute; bottom: 44px; width: 50px; height: 50px; border-radius: 25px; background: rgba(255, 255, 255, .14); display: grid; place-items: center; }
-.glass { background: rgba(28, 28, 33, .82); border-radius: 24px; padding: 14px 16px; }
+.home-bar { position: absolute; bottom: 8px; left: 50%; width: 140px; height: 5px; margin-left: -70px; border-radius: 3px; background: #FFF; }
 
-/* A Live Activity */
-.la-top { display: flex; align-items: center; gap: 10px; }
-.la-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
-.la-title { font-size: 16px; font-weight: 700; }
-.la-sub { font-size: 13px; color: var(--muted); margin-top: 1px; }
-.la-big { margin-left: auto; font-size: 28px; font-weight: 800; }
-.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 14px; }
-.steps i { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .16); }
-.steps i.done { background: var(--yellow); }
-.steps i.now { background: linear-gradient(90deg, var(--yellow) 42%, rgba(255, 255, 255, .16) 42%); }
-.labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; font-size: 11px; color: var(--muted); }
-.labels b { color: var(--ink); font-weight: 600; }
-.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
-.track { height: 5px; border-radius: 3px; margin-top: 14px; background: linear-gradient(90deg, #AA5CC3 31%, rgba(255, 255, 255, .16) 31%); }
-.times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.buttons span { height: 42px; border-radius: 21px; display: grid; place-items: center; font-size: 15px; font-weight: 700; }
-
-/* A notification */
-.note { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 24px;
-  background: rgba(72, 72, 80, .52); backdrop-filter: blur(24px) saturate(1.5); }
-.note .app { width: 40px; height: 40px; border-radius: 10px; background: #000; display: grid; place-items: center; flex: none; }
-.note .body { flex: 1; min-width: 0; }
-.note .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.note .head b { font-size: 15px; font-weight: 600; }
-.note .head span { font-size: 13px; color: rgba(255, 255, 255, .55); flex: none; }
-.note p { font-size: 15px; line-height: 1.3; color: rgba(255, 255, 255, .88); margin-top: 2px; }
-.peek { height: 12px; margin: -8px 14px 0; border-radius: 0 0 18px 18px; background: rgba(72, 72, 80, .38); }
-.peek + .peek { margin: 0 26px; height: 10px; background: rgba(72, 72, 80, .24); }
-
-/* Your keys stay home */
-.keys { position: absolute; top: 520px; bottom: 120px; left: 100px; right: 100px; display: flex; flex-direction: column; justify-content: center; gap: 90px; }
-.card { background: #141418; border: 2px solid #2E2E35; border-radius: 56px; padding: 56px 60px; }
-.card h2 { font-size: 52px; font-weight: 700; display: flex; align-items: center; gap: 24px; }
-.card .label { font-size: 30px; font-weight: 700; letter-spacing: 2px; margin: 44px 0 6px; }
-.card li { list-style: none; display: flex; align-items: center; gap: 26px; padding: 30px 0; border-top: 2px solid #24242A; font-size: 46px; color: #D1D1D6; }
-.card ul { padding: 0; }
-.points-list { display: flex; flex-direction: column; gap: 60px; padding: 0 20px; }
-.points-list div { display: flex; gap: 28px; align-items: flex-start; font-size: 52px; line-height: 1.3; color: var(--muted); }
-.points-list b { color: var(--ink); }
+/* A Live Activity: LockScreenBanner's sizes and colors. */
+.activity { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 24px; background: rgba(10, 10, 15, .92); }
+.activity .top { display: flex; align-items: center; gap: 10px; }
+.activity .glyph { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: #000; border: 1px solid rgba(255, 255, 255, .08); }
+.activity b { display: block; font-size: 17px; font-weight: 600; }
+.activity small { display: block; font-size: 14px; color: rgba(255, 255, 255, .65); margin-top: 2px; white-space: nowrap; letter-spacing: -.4px; /* Inter is wider than iOS’s font */ }
+.activity .value { white-space: nowrap; margin-left: auto; font-size: 22px; font-weight: 700; color: var(--tint); font-variant-numeric: tabular-nums; }
+.activity .bar { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--tint) var(--at), rgba(255, 255, 255, .14) var(--at)); }
+.activity .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 11px; color: rgba(255, 255, 255, .5); white-space: nowrap; }
+.activity .steps span::before { content: ""; display: block; height: 3px; border-radius: 2px; margin-bottom: 4px; background: rgba(255, 255, 255, .14); }
+.activity .steps .done::before { background: var(--tint); }
+.activity .steps .now { color: rgba(255, 255, 255, .95); font-weight: 600; }
+.activity .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.activity .buttons span { height: 36px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, .1); }
 </style>
 </head>
 <body>
 
-<!-- Shared bits: the Lock Screen's top, its corner buttons and Quai's logo. -->
-<template id="lock-top">
+<template id="status">
   <div class="island"></div>
   <div class="status"><span></span><span class="icons">
     <svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
     <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2" fill="#fff"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="#fff" fill-opacity=".5"/></svg>
   </span></div>
-  <div class="date">Thursday 26 November</div>
-  <div class="time">9:41</div>
-  <div class="corner" style="left: 46px;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l-1 6h-4zM10 8h4v13h-4z"/></svg></div>
-  <div class="corner" style="right: 46px;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
-  <div class="home-bar"></div>
-</template>
-<template id="app-top">
-  <div class="island"></div>
-  <div class="status"><span>9:41</span><span class="icons">
-    <svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
-    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2" fill="#fff"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="#fff" fill-opacity=".5"/></svg>
-  </span></div>
-</template>
-<template id="logo">
-  <svg width="32" height="32" viewBox="0 0 100 100" fill="none" stroke-width="11" stroke-linecap="round"><path d="M81.99 50.56A32 32 0 1 1 49.44 18.01" stroke="#6FD3C2"/><path d="M66.48 22.57A32 32 0 0 1 77.43 33.52" stroke="#FFC230"/></svg>
 </template>
 
-<!-- 1 · A download on the Lock Screen -->
-<section class="shot" id="01-download" style="--accent: var(--yellow);">
-  <div class="headline"><h1>Every download,<br><em>live</em> on the Lock Screen.</h1></div>
-  <div class="phone"><div class="screen"><div class="points">
-    <div class="lock" data-use="lock-top"></div>
-    <div class="lock-content" style="position: absolute; inset: 0;">
-      <div class="stack" style="position: absolute; left: 12px; right: 12px; bottom: 112px;">
-        <div class="glass">
-          <div class="la-top">
-            <span class="la-icon" style="background: rgba(255, 194, 48, .18);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFC230" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14M6 12l6 6 6-6"/></svg></span>
-            <div><div class="la-title">Dune: Part Two</div><div class="la-sub">≈ 11 min left · 8.4 MB/s</div></div>
-            <span class="la-big" style="color: var(--yellow);">42%</span>
-          </div>
-          <div class="steps"><i class="done"></i><i class="now"></i><i></i><i></i></div>
-          <div class="labels"><span>Search</span><b>Download</b><span>Import</span><span>Ready</span></div>
+<section class="shot" id="01-home" style="--page: #1F4FBF;">
+  <h1>Your media server on your iPhone</h1>
+  <div class="phone"><div class="screen"><img src="screens/home.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+</section>
+
+<section class="shot" id="02-live" style="--page: #C97700;">
+  <h1>Follow your downloads on the Lock Screen</h1>
+  <div class="phone"><div class="screen lock"><div class="points" data-time="">
+    <div class="date">Tuesday, December 29</div>
+    <div class="time">9:41</div>
+    <div class="stack">
+      <div class="activity" style="--tint: var(--playback); --at: 34%;">
+        <div class="top">
+          <span class="glyph"><svg width="17" height="17" viewBox="0 0 24 24" fill="#B57EDC"><path d="M6 3l15 9-15 9z"/></svg></span>
+          <div><b>Sintel</b><small>Playing · Living room TV</small></div>
+          <span class="value">09:52</span>
+        </div>
+        <div class="bar"></div>
+        <div class="buttons">
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="#B57EDC"><rect x="5" y="4" width="5" height="16" rx="1.2"/><rect x="14" y="4" width="5" height="16" rx="1.2"/></svg></span>
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="#B57EDC"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/></svg></span>
         </div>
       </div>
+      <div class="activity" style="--tint: var(--purple);">
+        <div class="top">
+          <span class="glyph"><svg width="21" height="21" viewBox="0 0 24 24" fill="#8B8CF8"><circle cx="9" cy="8.5" r="4.3"/><path d="M1 21c.4-4.600 3.600-7 8-7s7.600 2.400 8 7z"/><path d="M17.500 6.200a2.500 2.500 0 1 1 3.400 2.300c-.7.300-1 .8-1 1.600" fill="none" stroke="#8B8CF8" stroke-width="1.900" stroke-linecap="round"/><circle cx="19.900" cy="13" r="1.200"/></svg></span>
+          <div><b>Sprite Fright</b><small>To approve · Alex · Movie</small></div>
+        </div>
+        <div class="buttons">
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8B8CF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5.500 6L20 5"/></svg></span>
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8B8CF8" stroke-width="3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></span>
+        </div>
+      </div>
+      <div class="activity" style="--tint: var(--yellow); --at: 42%;">
+        <div class="top">
+          <span class="glyph"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#FFC230" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v17M5 13l7 7 7-7"/></svg></span>
+          <div><b>Big Buck Bunny</b><small>Downloading · ≈ 11 min · 8.4 MB/s</small></div>
+          <span class="value">42%</span>
+        </div>
+        <div class="bar"></div>
+        <div class="steps"><span class="done">Searching</span><span class="done now">Downloading</span><span>Importing</span><span>Ready to watch</span></div>
+      </div>
     </div>
+    <div class="corner" style="left: 46px;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l-1 6h-4zM10 8h4v13h-4z"/></svg></div>
+    <div class="corner" style="right: 46px;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+    <div class="home-bar"></div>
   </div></div></div>
 </section>
 
-<!-- 2 · A request to approve on the Lock Screen -->
-<section class="shot" id="02-request" style="--accent: var(--purple); --glow: rgba(139, 140, 248, .2);">
-  <div class="headline"><h1>Approve requests<br><em>without unlocking.</em></h1></div>
-  <div class="phone"><div class="screen"><div class="points">
-    <div class="lock" data-use="lock-top"></div>
-    <div class="stack" style="position: absolute; left: 12px; right: 12px; bottom: 112px;">
-      <div class="glass">
-        <div class="la-top">
-          <span class="la-icon" style="background: rgba(139, 140, 248, .2);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B8CF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 20c.8-3.5 3.6-5.5 7-5.5M16 15l2.5 2.5L23 13"/></svg></span>
-          <div><div class="la-title">Paddington in Peru</div><div class="la-sub">Julie asked for it · Movie · 2024</div></div>
-        </div>
-        <div class="buttons"><span style="background: rgba(255, 255, 255, .12);">Decline</span><span style="background: var(--green); color: #04201B;">Approve</span></div>
-      </div>
-    </div>
-  </div></div></div>
+<section class="shot" id="03-library" style="--page: #C73B74;">
+  <h1>Browse your movies and&nbsp;series</h1>
+  <div class="phone"><div class="screen"><img src="screens/library.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<!-- 3 · What plays on Jellyfin, on the Lock Screen -->
-<section class="shot" id="03-playback" style="--accent: #C68AE0; --glow: rgba(170, 92, 195, .22);">
-  <div class="headline"><h1>See what’s playing<br><em>on the TV.</em></h1></div>
-  <div class="phone"><div class="screen"><div class="points">
-    <div class="lock" data-use="lock-top" style="background: radial-gradient(420px 380px at 80% 0%, #3A1F4A, transparent 70%), radial-gradient(420px 420px at 0% 70%, #10302B, transparent 70%), #0C0B10;"></div>
-    <div style="position: absolute; left: 14px; right: 14px; bottom: 124px;">
-      <div class="glass" style="padding: 16px 18px;">
-        <div class="la-top">
-          <span class="la-icon" style="background: rgba(170, 92, 195, .22);"><svg width="16" height="16" viewBox="0 0 24 24" fill="#C68AE0"><path d="M7 4l13 8-13 8z"/></svg></span>
-          <div><div class="la-title">Dune: Part Two</div><div class="la-sub">Playing · Living room TV</div></div>
-          <span style="margin-left: auto; width: 40px; height: 40px; border-radius: 20px; background: rgba(255, 255, 255, .14); display: grid; place-items: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></span>
-        </div>
-        <div class="track"></div>
-        <div class="times"><span>51:34</span><span>−1:54:38</span></div>
-      </div>
-    </div>
-  </div></div></div>
+<section class="shot" id="04-search" style="--page: #8A45BC;">
+  <h1>Find something to&nbsp;watch and&nbsp;add&nbsp;it</h1>
+  <div class="phone"><div class="screen"><img src="screens/search.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<!-- 4 · Upcoming -->
-<section class="shot" id="04-upcoming" style="--glow: rgba(111, 211, 194, .16);">
-  <div class="headline"><h1>Know what’s coming,<br><em>and what’s going.</em></h1></div>
-  <div class="phone"><div class="screen"><img src="screens/upcoming.png" alt=""><div class="points" data-use="app-top"></div></div></div>
+<section class="shot" id="05-widgets" style="--page: #5251D6;">
+  <h1>Approve requests from a&nbsp;widget</h1>
+  <div class="phone"><div class="screen"><img src="screens/widgets.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<!-- 5 · Home -->
-<section class="shot" id="05-home">
-  <div class="headline"><h1>What to fix, approve<br><em>and watch today.</em></h1></div>
-  <div class="phone"><div class="screen"><img src="screens/home.png" alt=""><div class="points" data-use="app-top"></div></div></div>
+<section class="shot" id="06-upcoming" style="--page: #0A72B0;">
+  <h1>See what comes out this&nbsp;week</h1>
+  <div class="phone"><div class="screen"><img src="screens/upcoming.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<!-- 6 · Library -->
-<section class="shot" id="06-library" style="--accent: var(--purple); --glow: rgba(139, 140, 248, .2);">
-  <div class="headline"><h1>Your whole library,<br><em>in your pocket.</em></h1></div>
-  <div class="phone"><div class="screen"><img src="screens/library.png" alt=""><div class="points" data-use="app-top"></div></div></div>
+<section class="shot" id="07-to-fix" style="--page: #C2500A;">
+  <h1>Keep a title before it’s&nbsp;deleted</h1>
+  <div class="phone"><div class="screen"><img src="screens/to-fix.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<!-- 7 · Delete -->
-<section class="shot" id="07-delete" style="--accent: var(--red); --glow: rgba(255, 107, 91, .16);">
-  <div class="headline"><h1>Delete a title,<br><em>get the space back.</em></h1></div>
-  <div class="phone"><div class="screen"><img src="screens/delete.png" alt=""><div class="points" data-use="app-top"></div></div></div>
+<section class="shot" id="08-services" style="--page: #1F4E96;">
+  <h1>Check that your services are&nbsp;running</h1>
+  <div class="phone"><div class="screen"><img src="screens/services.png" alt=""><div class="points" data-time="9:41"></div></div></div>
 </section>
 
-<!-- 8 · Search and add -->
-<section class="shot" id="08-search" style="--glow: rgba(111, 211, 194, .16);">
-  <div class="headline"><h1>Search it.<br><em>Add it.</em></h1></div>
-  <div class="phone"><div class="screen"><img src="screens/search.png" alt=""><div class="points" data-use="app-top"></div></div></div>
-</section>
-
-<!-- 9 · Alerts and Gone on the Lock Screen: what Quai's pushes say, nothing more (iOS shows no service line). -->
-<section class="shot" id="09-alerts" style="--accent: var(--green); --glow: rgba(255, 107, 91, .16);">
-  <div class="headline"><h1>Know when it breaks,<br><em>and when it’s fixed.</em></h1></div>
-  <div class="phone"><div class="screen"><div class="points">
-    <div class="lock" data-use="lock-top" style="background: radial-gradient(360px 340px at 85% 62%, #5A2A1C, transparent 70%), radial-gradient(420px 380px at 80% 0%, #4A3412, transparent 70%), radial-gradient(420px 420px at 0% 80%, #10302B, transparent 70%), #0C0B10;"></div>
-    <div style="position: absolute; left: 14px; right: 14px; bottom: 124px; display: flex; flex-direction: column; gap: 10px;">
-      <div class="note">
-        <span class="app" data-use="logo"></span>
-        <div class="body"><div class="head"><b>Prowlarr answers again</b><span>now</span></div></div>
-      </div>
-      <div>
-        <div class="note">
-          <span class="app" data-use="logo"></span>
-          <div class="body"><div class="head"><b>Prowlarr isn’t answering</b><span>12m ago</span></div>
-            <p>No answer for 5 minutes</p></div>
-        </div>
-      </div>
-      <div>
-        <div class="note">
-          <span class="app" data-use="logo"></span>
-          <div class="body"><div class="head"><b>Cars 2 is gone</b><span>1h ago</span></div>
-            <p>Deleted by Reclaimerr · 4.2 GB back</p></div>
-        </div>
-        <div class="peek"></div><div class="peek"></div>
-      </div>
-    </div>
-  </div></div></div>
-</section>
-
-<!-- 10 · Your keys stay home -->
-<section class="shot" id="10-keys" style="--glow: rgba(111, 211, 194, .18);">
-  <div class="headline"><h1>Your keys<br><em>stay home.</em></h1></div>
-  <div class="keys">
-    <div class="card">
-      <h2><span style="width: 84px; height: 84px; border-radius: 24px; background: var(--teal); display: grid; place-items: center;"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#0B0B0E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>Quai Home decides</h2>
-      <div class="label" style="color: var(--teal);">LET THROUGH</div>
-      <ul>
-        <li><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#6FD3C2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Read the queues</li>
-        <li><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#6FD3C2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Approve a request</li>
-      </ul>
-      <div class="label" style="color: var(--red);">REFUSED</div>
-      <ul>
-        <li><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FF6B5B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Change a service’s settings</li>
-        <li><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FF6B5B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Read an API key or a password</li>
-      </ul>
-    </div>
-    <div class="points-list">
-      <div><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#6FD3C2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 4px;"><path d="M5 12l5 5 9-10"/></svg><span><b>No account.</b><br>Pair your iPhone with a QR code.</span></div>
-      <div><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#6FD3C2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 4px;"><path d="M5 12l5 5 9-10"/></svg><span><b>Keys never leave home.</b><br>Your services’ keys stay on your server.</span></div>
-      <div><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#6FD3C2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 4px;"><path d="M5 12l5 5 9-10"/></svg><span><b>Open source.</b><br>Host every part of it yourself if you like.</span></div>
-    </div>
-  </div>
-</section>
-
-<!-- iPhone Duo 1 · Home -->
-<section class="shot duo" id="duo-01-home">
-  <div class="headline"><h1>What to fix, approve <em>and watch today.</em></h1></div>
+<section class="shot duo" id="duo-01-home" style="--page: #1F4FBF;">
+  <h1>Your media server on your iPhone</h1>
   <div class="phone"><div class="screen"><img src="screens/duo-home.png" alt=""></div></div>
 </section>
 
-<!-- iPhone Duo 2 · Library -->
-<section class="shot duo" id="duo-02-library" style="--glow: rgba(139, 140, 248, .2);">
-  <div class="headline"><h1>Your whole library, <em>opened up.</em></h1></div>
+<section class="shot duo" id="duo-02-library" style="--page: #C73B74;">
+  <h1>Browse your movies and series</h1>
   <div class="phone"><div class="screen"><img src="screens/duo-library.png" alt=""></div></div>
 </section>
 
-<!-- iPhone Duo 3 · Delete -->
-<section class="shot duo" id="duo-03-delete" style="--accent: var(--red); --glow: rgba(255, 107, 91, .16);">
-  <div class="headline"><h1>Delete a title, <em>get the space back.</em></h1></div>
-  <div class="phone"><div class="screen"><img src="screens/duo-delete.png" alt=""></div></div>
-</section>
-
-<!-- iPhone Duo 4 · Upcoming -->
-<section class="shot duo" id="duo-04-upcoming" style="--glow: rgba(111, 211, 194, .16);">
-  <div class="headline"><h1>Know what’s coming, <em>and what’s going.</em></h1></div>
-  <div class="phone"><div class="screen"><img src="screens/duo-upcoming.png" alt=""></div></div>
-</section>
-
-<!-- iPhone Duo 5 · Search and add -->
-<section class="shot duo" id="duo-05-search" style="--glow: rgba(111, 211, 194, .16);">
-  <div class="headline"><h1>Search it. <em>Add it.</em></h1></div>
+<section class="shot duo" id="duo-03-search" style="--page: #8A45BC;">
+  <h1>Search for a title and add it</h1>
   <div class="phone"><div class="screen"><img src="screens/duo-search.png" alt=""></div></div>
 </section>
 
+<section class="shot duo" id="duo-04-upcoming" style="--page: #0A72B0;">
+  <h1>See what comes out this week</h1>
+  <div class="phone"><div class="screen"><img src="screens/duo-upcoming.png" alt=""></div></div>
+</section>
+
+<section class="shot duo" id="duo-05-delete" style="--page: #C2500A;">
+  <h1>Delete a movie and its torrents</h1>
+  <div class="phone"><div class="screen"><img src="screens/duo-delete.png" alt=""></div></div>
+</section>
+
+<!-- The product page's header -->
+<section class="shot header" id="header" style="--page: #1F4FBF;">
+  <h1>Your media server on your iPhone</h1>
+  <div class="phone" style="--at: -3;"><div class="screen"><img src="screens/to-fix.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: -2;"><div class="screen"><img src="screens/services.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: -1;"><div class="screen"><img src="screens/library.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 0;"><div class="screen"><img src="screens/home.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 1;"><div class="screen"><img src="screens/search.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 2;"><div class="screen"><img src="screens/upcoming.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+  <div class="phone" style="--at: 3;"><div class="screen"><img src="screens/widgets.png" alt=""><div class="points" data-time="9:41"></div></div></div>
+</section>
+
 <script>
-  for (const target of document.querySelectorAll("[data-use]")) {
-    target.append(document.getElementById(target.dataset.use).content.cloneNode(true))
+  for (const points of document.querySelectorAll("[data-time]")) {
+    points.prepend(document.getElementById("status").content.cloneNode(true))
+    points.querySelector(".status span").textContent = points.dataset.time
   }
 </script>
 </body>
