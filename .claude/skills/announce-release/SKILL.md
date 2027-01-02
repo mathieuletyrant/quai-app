@@ -17,8 +17,9 @@ What's New and the promotional text. Talk to the user in their language.
 - **The version**: the one asked for, else the open release PR's (`autorelease: pending`, its `CHANGELOG.md` is on its
   branch), else the top one in `CHANGELOG.md` on `origin/main` (fetch it first).
 
-Take that version's `CHANGELOG.md` entries, those its release PR lists, and no other: each version has its own texts, even
-when the App Store skips one. For each feature, read its pull request
+Take that version's `CHANGELOG.md` entries, those its release PR lists, and no other. A version
+the App Store skips is told on TestFlight and Discord only: the next one's What's New doesn't make up for it. For each
+feature, read its pull request
 (`gh api repos/mathieuletyrant/quai-app/pulls/<n>`) and its item in `apps/ios/Quai/App/WhatsNew.swift`, if it has one.
 The texts say only what these say.
 
