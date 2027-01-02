@@ -6,7 +6,7 @@ argument-hint: "[version] [since version]"
 
 # Announce a release
 
-Three texts in English, in `tools/releases/texts/<version>/`, best merged before the version's release PR. Once they are on
+Three texts in English, in `tools/releases/texts/<version>/`, committed on the version's release PR. Once they are on
 `main`, the `follow-release` workflow uses them by itself: What's New as the build's notes in TestFlight, the Discord
 message when the version is out on TestFlight and again when it is on the App Store. The App Store's own What's New and
 promotional text are still pasted by the user. Talk to the user in their language.
@@ -73,8 +73,12 @@ yet: the version's one or two best features, said so that they make sense withou
 
 Write them in `tools/releases/texts/<version>/`, the full version (`3.64.0`): `discord.md`, `whats-new.txt`,
 `promotional.txt`. `pnpm --filter @quai/releases test` says which one is over its limit. Show each text to the user in its own
-`text` code block, under its name. Once they agree, open a PR with the three files (`docs: 3.64.0's texts`). If the release
-PR's version changes before it is merged, rename the folder.
+`text` code block, under its name. Once they agree, commit the three files on the release PR's branch
+(`docs: 3.64.0's texts`) and push it. A release already merged gets them in a PR of their own: the workflow picks them up.
+
+release-please rewrites that branch when something is merged into `main`, and the texts go with it. So add them last, and
+right before the release PR is merged, check that `gh pr diff <n> --name-only` still lists the three files, in the folder
+of the version the PR releases. Gone: push the commit again.
 
 Then, outside the blocks, one line each:
 
