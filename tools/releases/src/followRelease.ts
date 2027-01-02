@@ -38,7 +38,7 @@ const followTestFlight = async (services: ReleaseServices): Promise<void> => {
       continue
     }
     run.say(`${release.version} (${build.number}) is ${build.processing}, ${build.external} for the external testers.`)
-    if (build.external === "EXPIRED") return
+    if (build.external === "EXPIRED") continue
     const announcement = Announcement.of(release.version, texts)
     if (announcement === undefined) run.say(`${release.version} has no texts: it won't be announced.`)
     await bringToTesters(services, release, build, announcement)
