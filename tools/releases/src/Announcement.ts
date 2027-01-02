@@ -8,6 +8,7 @@ export class Announcement {
   readonly #discord: string
   /** What's New on the App Store, and the build's notes in TestFlight. */
   readonly whatsNew: string
+  /** The App Store's promotional text. */
   readonly promotional: string
 
   constructor(folder: string) {
