@@ -46,7 +46,9 @@ export const appReads = {
   /** A service's instances after its first, and their names. */
   instances: "instances",
   /** Usenet job stages and the clients whose processing jobs could not be read. */
-  jobStages: "jobStages"
+  jobStages: "jobStages",
+  /** What a release's page shows: its link, freeleech, its group, internal, its edition. */
+  releasePage: "releasePage"
 } as const
 export type AppRead = keyof typeof appReads
 

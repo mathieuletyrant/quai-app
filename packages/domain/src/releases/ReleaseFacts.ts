@@ -30,25 +30,45 @@ const meaningsOf = (flags: ReleaseRecord["indexerFlags"]): ReadonlyArray<FlagMea
     ? sonarrFlags.flatMap(([bit, meaning]) => (flags & bit) === 0 ? [] : [meaning])
     : (flags ?? []).flatMap((name) => radarrFlags[name] ?? [])
 
-/** An account's key is a long run of letters and digits mixed; an id, a slug or a UUID has none that long. */
-const keyLike = /(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{16,}/i
-/** What a page is asked by: a number ("id=42") or a plain word ("page=details"). Anything else may be a key. */
-const plainValue = /^(?:\d{1,12}|[a-z][a-z_-]{0,19})$/i
+/** The parameters that name a release: an id, whatever it looks like (Usenet's are hashes). */
+const idParameter = /^(?:id|tid|torrent_?id|guid|hash|info_?hash)$/i
+const idValue = /^[\w-]{1,64}$/
+/** Those that name a kind of page, by a plain word: "page=torrent-details". */
+const pageParameter = /^(?:page|p|action|do|view|mode)$/i
+const pageValue = /^[a-z][a-z_-]{0,19}$/i
+
+/** A key is a long run of letters and digits mixed. A slug has none that long, and a UUID names a release. */
+const keyLike = /(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{12,}/i
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+/** What answers a path's every page ("details.php"), and a version ("v2"): their digits name no release. */
+const namesNoRelease = /\.(?:php|aspx?|cgi)$|^v\d+$/i
+
+/** Whether a part of the path may be the account's key; not the hash right after "details", a Usenet release's id. */
+const mayBeKey = (segment: string, before: string | undefined) =>
+  !uuid.test(segment) && !(before === "details" && /^[0-9a-f]{32,40}$/i.test(segment)) && keyLike.test(segment)
 
 /**
- * The address of a release's page on its indexer's site, without what could be the account's key: what follows the
- * `?` keeps only plain values. None when a key may be in its path, or when nothing is left of what names the page.
+ * The address of a release's page on its indexer's site, with nothing that could be the account's key: after the
+ * `?`, only the parameters known to name a page are kept. None when a key may be elsewhere in it, or when what is
+ * left doesn't name the release: no link rather than one to another page.
  */
 export const releasePageUrl = (infoUrl: string | null | undefined): string | undefined => {
   const page = URL.parse(infoUrl ?? "")
-  if (page === null || !/^https?:$/.test(page.protocol) || keyLike.test(page.pathname)) return undefined
+  // A route after the `#` is a page of its own, and is left out like all that follows it.
+  if (page === null || !/^https?:$/.test(page.protocol) || page.hash.includes("/")) return undefined
+  const segments = page.pathname.split("/").filter((segment) => segment !== "")
+  if (keyLike.test(page.hostname) || segments.some((segment, index) => mayBeKey(segment, segments[index - 1]))) {
+    return undefined
+  }
   const asked = [...page.searchParams]
-  const plain = asked.filter(([name, value]) => plainValue.test(name) && plainValue.test(value))
-  // An id that looks like a key ("?page=details&id=6f1e…") is left out with them: no link rather than to another page.
-  const namesPage = plain.length === asked.length || /\d/.test(page.pathname) ||
-    plain.some(([, value]) => /^\d+$/.test(value))
-  if (!namesPage) return undefined
-  const query = new URLSearchParams(plain).toString()
+  const ids = asked.filter(([name]) => idParameter.test(name))
+  if (ids.some(([, value]) => !idValue.test(value))) return undefined
+  const namesRelease = ids.length > 0 || segments.some((segment) => /\d/.test(segment) && !namesNoRelease.test(segment))
+  if (!namesRelease) return undefined
+  const kept = asked.filter(([name, value]) =>
+    idParameter.test(name) || (pageParameter.test(name) && pageValue.test(value))
+  )
+  const query = new URLSearchParams(kept).toString()
   return `${page.origin}${page.pathname}${query === "" ? "" : `?${query}`}`
 }
 

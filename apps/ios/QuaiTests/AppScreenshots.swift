@@ -820,7 +820,6 @@ struct AppScreenshots {
         Self.screenshot(notOutYet, "02-library-not-out-yet")
     }
 
-    /// Where the Downloaded tile leads: what came and when, under each title.
     /// An interactive search's releases, one of them opened, and the page once every release is rejected and hidden.
     @Test func releases() async throws {
         let connection = try await Self.pairedConnection()
@@ -857,6 +856,7 @@ struct AppScreenshots {
         Self.screenshot(hidden, "02-library-releases-hidden")
     }
 
+    /// Where the Downloaded tile leads: what came and when, under each title.
     @Test(.enabled(if: everyScreen, "not a main screen")) func downloaded() async throws {
         let connection = try await Self.pairedConnection()
         await connection.loadLibrary()

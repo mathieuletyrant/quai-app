@@ -166,6 +166,10 @@ struct InteractiveSearchTests {
         ("Runner (2026) 1080p BluRay x264", "1080p BluRay x264"),
         ("Severance.S02E09E10.720p.ATVP-NTb", "S02E09E10 720p ATVP-NTb"),
         ("Severance.2022.S02.1080p.WEB-NTb", "S02 1080p WEB-NTb"),
+        ("Runner (2026) [1080p] [BluRay] [5.1] [YTS.MX]", "[1080p] [BluRay] [5.1] [YTS MX]"),
+        ("Runner.2024.1080p.WEB-DL (MULTI)", "1080p WEB-DL (MULTI)"),
+        // A year after its quality isn't where its own begins.
+        ("Runner.1080p.MULTi.BluRay.2019-GRP", "Runner 1080p MULTi BluRay 2019-GRP"),
         // Nothing to cut at, or nothing left after it.
         ("Runner.MULTi.1080p", "Runner MULTi 1080p"),
         ("Runner.2026", "Runner.2026"),

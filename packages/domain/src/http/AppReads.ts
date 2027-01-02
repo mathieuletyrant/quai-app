@@ -12,6 +12,8 @@ import {
   type MediaFile,
   readsOfAlertKind,
   readsOfService,
+  type Release,
+  type Releases,
   type ServiceInstance,
   type TitleDetail
 } from "@quai/api"
@@ -202,6 +204,25 @@ export class AppReads {
     if (this.has("collections")) return title
     const { collection: _, ...titleWithoutCollection } = title
     return titleWithoutCollection as A
+  }
+
+  /**
+   * Temporary (docs/temporary-code.md): an interactive search's releases as the app can read them. An app from
+   * before a release's page refuses the whole list for a field it doesn't know.
+   */
+  readableReleases(releases: Releases): Releases {
+    if (this.has("releasePage")) return releases
+    const withoutPage = (
+      {
+        edition: _edition,
+        freeleechPercent: _free,
+        internal: _internal,
+        pageUrl: _url,
+        releaseGroup: _group,
+        ...release
+      }: Release
+    ): Release => release
+    return { ...releases, items: releases.items.map(withoutPage) }
   }
 
   /**

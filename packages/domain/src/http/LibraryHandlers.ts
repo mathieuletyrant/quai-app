@@ -37,7 +37,11 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
         // An app from before can't say that a grab replaces a file: it is offered none that would.
         Effect.flatMap(
           AppReads.ofRequest,
-          (appReads) => library.releases(params.id, { replacing: appReads.has("titleFiles") })
+          (appReads) =>
+            Effect.map(
+              library.releases(params.id, { replacing: appReads.has("titleFiles") }),
+              (releases) => appReads.readableReleases(releases)
+            )
         ))
       .handle("grab", ({ params, payload }) => library.grab(params.id, payload))
       .handle("addChoices", ({ query }) => library.choices(query))

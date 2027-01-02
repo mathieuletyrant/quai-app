@@ -80,14 +80,18 @@ extension Release {
         // Simple word boundaries: Unicode's see none at the dot of "E10.720p".
         let whole = title[...]
         let episodes = title.firstMatch(of: /\bS\d{1,4}(?:E\d+|\b)/.ignoresCase().wordBoundaryKind(.simple)).map { title[$0.range.lowerBound...] }
-        let afterYear = title.matches(of: /\b(?:19|20)\d\d\b/.wordBoundaryKind(.simple)).last.map { title[$0.range.upperBound...] }
+        // The last year before its quality: one at the end of the name has nothing of its own after it.
+        let quality = title.firstMatch(of: /\b(?:\d{3,4}[pi]|BluRay|BDRip|DVDRip|HDTV|WEB-?(?:DL|Rip))\b/.ignoresCase().wordBoundaryKind(.simple))
+        let beforeQuality = title[..<(quality?.range.lowerBound ?? title.endIndex)]
+        let afterYear = beforeQuality.matches(of: /\b(?:19|20)\d\d\b/.wordBoundaryKind(.simple)).last.map { title[$0.range.upperBound...] }
         let own = String(episodes ?? afterYear ?? whole)
             // The dots of "5.1" and "H.264" are not spaces.
             .replacing(/([12567])\.([01])\b/.wordBoundaryKind(.simple)) { "\($0.1)\u{0}\($0.2)" }
             .replacing(/\b([HhXx])\.(26\d)/.wordBoundaryKind(.simple)) { "\($0.1)\u{0}\($0.2)" }
             .replacing(/[.\s_]+/, with: " ")
             .replacing("\u{0}", with: ".")
-            .trimmingCharacters(in: CharacterSet(charactersIn: " -)]"))
+            .trimmingPrefix(/[\s\-)\]]+/)
+            .trimmingCharacters(in: .whitespaces)
         return own.isEmpty ? title : own
     }
 

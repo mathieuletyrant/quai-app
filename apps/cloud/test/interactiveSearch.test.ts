@@ -467,13 +467,41 @@ describe("a release whose address carries the tracker's key", () => {
         "sonarr GET /api/v3/release": {
           json: [{ ...keyed("secret"), infoUrl, indexerFlags: 9, mappedEpisodeInfo: [{ id: 309 }] }]
         }
-      })
+      }, `${appReads.titleFiles},${appReads.releasePage}`)
       const pageUrl = "https://tracker.example/details.php?id=7"
       const movie = yield* library.releases({ params: { id: "movie:48" } })
       const episode = yield* library.releases({ params: { id: "series:3:s2:e9" } })
       expect(movie.items).toMatchObject([{ pageUrl, freeleechPercent: 50 }])
       expect(episode.items).toMatchObject([{ pageUrl, freeleechPercent: 100, internal: true }])
       expect(JSON.stringify([movie, episode])).not.toContain("secret")
+    }).pipe(Effect.provide(TestApp)))
+
+  // Temporary (docs/temporary-code.md): `releasePage`.
+  it.effect("an app from before a release's page gets none of its fields, from a title's page and from a fix", () =>
+    Effect.gen(function*() {
+      const release = {
+        ...keyed("secret"),
+        infoUrl: "https://tracker.example/torrents/7",
+        indexerFlags: ["G_Freeleech", "G_Internal"],
+        releaseGroup: "NTb",
+        edition: "Director's Cut"
+      }
+      const routes = { "radarr GET /api/v3/release": { json: [release] } }
+      const added = ["edition", "freeleechPercent", "internal", "pageUrl", "releaseGroup"]
+      const addedTo = ({ items }: { readonly items: ReadonlyArray<object> }) =>
+        added.filter((name) => name in items[0]!)
+      const fields = (reads: string) =>
+        Effect.gen(function*() {
+          const { fixes, library } = yield* phone(routes, reads)
+          const answers = [
+            yield* library.releases({ params: { id: "movie:48" } }),
+            yield* fixes.releases({ params: { id: "missing-movie-48" } })
+          ]
+          return answers.map(addedTo)
+        })
+      expect(yield* fields(Object.values(appReads).filter((name) => name !== appReads.releasePage).join(",")))
+        .toEqual([[], []])
+      expect(yield* fields(Object.values(appReads).join(","))).toEqual([added, added])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("from a fix too", () =>

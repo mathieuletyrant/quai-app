@@ -7,29 +7,40 @@ const release = (fields: Partial<ReleaseRecord>): ReleaseRecord => ({ guid: "one
 
 describe("a release's page on its indexer's site", () => {
   it.each([
-    ["https://tracker.example/torrents/42", "https://tracker.example/torrents/42"],
-    ["https://tracker.example/details.php?id=42&hit=1", "https://tracker.example/details.php?id=42&hit=1"],
-    [
-      "https://tracker.example/t/The.Movie.2026.1080p.x264-GRP",
-      "https://tracker.example/t/The.Movie.2026.1080p.x264-GRP"
-    ],
-    [
-      "https://tracker.example/t/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
-      "https://tracker.example/t/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
-    ]
-  ])("%s is opened as it is", (infoUrl, page) => expect(releasePageUrl(infoUrl)).toBe(page))
+    "https://tracker.example/torrents/42",
+    "https://tracker.example/details.php?id=42",
+    "https://tracker.example/index.php?page=torrent-details&id=6f1e2d3c4b5a69788796",
+    "https://tracker.example/t/The.Movie.2026.1080p.x264-GRP",
+    "https://tracker.example/t/the-movie-2026-1080p-web-h264-grp",
+    "https://tracker.example/t/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+    "https://usenet.example/geekseek.php?guid=0123456789abcdef0123456789abcdef",
+    "https://usenet.example/details/0123456789abcdef0123456789abcdef"
+  ])("%s is opened as it is", (infoUrl) => expect(releasePageUrl(infoUrl)).toBe(infoUrl))
+
+  const page = "https://tracker.example/torrents/42"
+  it.each([
+    [`https://tracker.example/details.php?id=42&passkey=${key}&hit=1`, "https://tracker.example/details.php?id=42"],
+    [`${page}?apikey=${key}#comments`, page],
+    [`${page}?${key}`, page],
+    [`${page}?passkey=123456789012`, page],
+    [`${page}?token=abcdefghijklmnopqrst`, page],
+    [`${page}?uid=7&pin=ab12`, page],
+    [`${page}?page=${key}`, page],
+    [`https://me:${key}@tracker.example/torrents/42`, page]
+  ])("%s loses the account's key", (infoUrl, link) => expect(releasePageUrl(infoUrl)).toBe(link))
 
   it.each([
-    [`https://tracker.example/details.php?id=42&passkey=${key}`, "https://tracker.example/details.php?id=42"],
-    [`https://tracker.example/torrents/42?apikey=${key}#comments`, "https://tracker.example/torrents/42"],
-    [`https://tracker.example/torrents/42?${key}`, "https://tracker.example/torrents/42"],
-    [`https://tracker.example/torrents/42?pin=ab12`, "https://tracker.example/torrents/42"],
-    [`https://me:${key}@tracker.example/torrents/42`, "https://tracker.example/torrents/42"]
-  ])("%s loses the account's key", (infoUrl, page) => expect(releasePageUrl(infoUrl)).toBe(page))
-
-  it.each([
+    // A key may be in it.
     `https://tracker.example/${key}/torrents/42`,
-    `https://tracker.example/index.php?page=details&id=${key}`,
+    "https://tracker.example/rss/aB3dE5fG7hJ9kL_mN1pQ3rS5/42",
+    `https://${key}.tracker.example/torrents/42`,
+    // What is left would open another page.
+    "https://tracker.example/#/torrents/1234",
+    "https://tracker.example/",
+    `https://tracker.example/v2/details.php?release=${key}`,
+    "https://tracker.example/details.php?page=details&cat=2",
+    "https://tracker.example/details.php?id=",
+    // No page.
     `magnet:?xt=urn:btih:${key}`,
     "javascript:alert(1)",
     "not an address",
