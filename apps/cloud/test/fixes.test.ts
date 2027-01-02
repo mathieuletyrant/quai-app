@@ -1229,10 +1229,9 @@ describe("fixes", () => {
   it.effect("grab: sends the release's guid and indexer, only while the title still has no file", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
-      yield* api.grab({
-        params: { id: "missing-movie-48" },
-        payload: { guid: "https://tracker.example/torrent/1003", indexerId: 5 }
-      })
+      const { items } = yield* api.releases({ params: { id: "missing-movie-48" } })
+      const { guid, indexerId } = items.find((release) => release.indexerId === 5)!
+      yield* api.grab({ params: { id: "missing-movie-48" }, payload: { guid, indexerId } })
       expect(writes(home)).toEqual([{
         service: "radarr",
         method: "POST",
