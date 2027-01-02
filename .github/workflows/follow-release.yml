@@ -32,7 +32,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       # No install: the tool has no dependency, and Node runs its TypeScript as it is.
-      - run: node tools/releases/src/main.ts
+      - run: node tools/releases/src/main.ts follow
         env:
           PREVIEW: ${{ inputs.preview }}
           GITHUB_TOKEN: ${{ github.token }}

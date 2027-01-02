@@ -86,7 +86,8 @@ class FakeServices {
 
   #appleRead(path: string, asked: URLSearchParams): unknown {
     if (path.endsWith("/appStoreVersions")) {
-      return { data: this.onTheAppStore.map((versionString) => ({ attributes: { versionString } })) }
+      const appVersionState = "READY_FOR_DISTRIBUTION"
+      return { data: this.onTheAppStore.map((versionString) => ({ attributes: { versionString, appVersionState } })) }
     }
     if (path.endsWith("/betaGroups")) {
       return { data: ["internal", "public"].map((id) => ({ id, attributes: { isInternalGroup: id === "internal" } })) }
