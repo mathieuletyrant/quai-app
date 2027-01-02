@@ -12,19 +12,26 @@ const webhook = "https://discord.com/api/webhooks/1/secret"
 const p8 = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" })
 const key = { id: "K", issuer: "I", p8: p8.toString() }
 
+interface FakeBuild {
+  number: string
+  processing: string
+  external: string
+  groups: Array<string>
+  notes?: string
+}
+
 /** Apple, GitHub and Discord, as the run sees them: each answers from this state, and its writes change it. */
 class FakeServices {
-  build: { processing: string; external: string; groups: Array<string> } | undefined = {
-    processing: "VALID",
-    external: "READY_FOR_BETA_SUBMISSION",
-    groups: ["internal"]
+  builds: Record<string, FakeBuild> = {
+    "3.64.0": { number: "64", processing: "VALID", external: "READY_FOR_BETA_SUBMISSION", groups: ["internal"] },
+    "3.62.1": { number: "62", processing: "VALID", external: "IN_BETA_TESTING", groups: ["internal", "public"] }
   }
-  notes: string | undefined
   reviewingAnother = false
+  appleRefusesGroups = false
   onTheAppStore = ["3.62.1", "3.9.0"]
   bodies: Record<string, string> = { "3.64.0": "changelog", "3.62.1": "changelog" }
-  latest = "3.64.0"
   discordStatus = 200
+  discordLosesTheAnswer = false
   messages: Array<any> = []
   writes: Array<string> = []
 
@@ -35,6 +42,9 @@ class FakeServices {
     if (method !== "GET") this.writes.push(`${method} ${url.hostname === "discord.com" ? "discord" : url.pathname}`)
     if (url.hostname === "discord.com") return this.#discord(sent)
     if (url.hostname === "api.github.com") return Response.json(this.#gitHub(url.pathname, sent))
+    if (this.appleRefusesGroups && method === "POST" && url.pathname.startsWith("/v1/betaGroups/")) {
+      return new Response("not allowed", { status: 409 })
+    }
     const answer = this.#apple(url, method, sent)
     return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer)
   }
@@ -42,6 +52,7 @@ class FakeServices {
   #discord(sent: any): Response {
     if (this.discordStatus !== 200) return new Response("down", { status: this.discordStatus })
     this.messages.push(sent)
+    if (this.discordLosesTheAnswer) throw new TypeError("fetch failed")
     return Response.json({ id: "1" })
   }
 
@@ -49,11 +60,12 @@ class FakeServices {
     const versions = Object.keys(this.bodies)
     const last = path.split("/").at(-1)!
     if (sent) {
+      expect(sent.make_latest).toBe("legacy")
       this.bodies[versions[Number(last)]!] = sent.body
       return {}
     }
-    const version = last === "latest" ? this.latest : last.replace("v", "")
-    return { id: versions.indexOf(version), tag_name: `v${version}`, body: this.bodies[version] }
+    const releases = versions.map((version, id) => ({ id, tag_name: `v${version}`, body: this.bodies[version] }))
+    return last === "releases" ? releases : releases.find((release) => release.tag_name === last)
   }
 
   #apple(url: URL, method: string, sent: any): unknown {
@@ -63,11 +75,12 @@ class FakeServices {
 
   #appleWrite(path: string, sent: any): unknown {
     if (path.startsWith("betaGroups/")) {
-      this.build!.groups.push(path.split("/")[1]!)
+      this.builds[sent.data[0].id]!.groups.push(path.split("/")[1]!)
       return undefined
     }
-    if (path.startsWith("betaBuildLocalizations")) this.notes = sent.data.attributes.whatsNew
-    if (path === "betaAppReviewSubmissions") this.build!.external = "WAITING_FOR_BETA_REVIEW"
+    const build = this.builds[sent.data.relationships?.build.data.id ?? sent.data.id.replace("notes-", "")]!
+    if (path.startsWith("betaBuildLocalizations")) build.notes = sent.data.attributes.whatsNew
+    if (path === "betaAppReviewSubmissions") build.external = "WAITING_FOR_BETA_REVIEW"
     return { data: {} }
   }
 
@@ -79,18 +92,21 @@ class FakeServices {
       return { data: ["internal", "public"].map((id) => ({ id, attributes: { isInternalGroup: id === "internal" } })) }
     }
     if (path.endsWith("/betaBuildLocalizations")) {
-      const english = { id: "notes", attributes: { locale: "en-US", whatsNew: this.notes } }
-      return { data: this.notes === undefined ? [] : [english] }
+      const version = path.split("/")[1]!
+      const whatsNew = this.builds[version]!.notes
+      return { data: whatsNew ? [{ id: `notes-${version}`, attributes: { locale: "en-US", whatsNew } }] : [] }
     }
     if (asked.has("filter[betaAppReviewSubmission.betaReviewState]")) {
       return { data: this.reviewingAnother ? [{}] : [] }
     }
-    if (this.build === undefined) return { data: [] }
+    const version = asked.get("filter[preReleaseVersion.version]")!
+    const build = this.builds[version]
+    if (build === undefined) return { data: [] }
     return {
-      data: [{ id: "build", attributes: { version: "202701030900", processingState: this.build.processing } }],
+      data: [{ id: version, attributes: { version: build.number, processingState: build.processing } }],
       included: [
-        { type: "buildBetaDetails", id: "build", attributes: { externalBuildState: this.build.external } },
-        ...this.build.groups.map((id) => ({ type: "betaGroups", id }))
+        { type: "buildBetaDetails", id: version, attributes: { externalBuildState: build.external } },
+        ...build.groups.map((id) => ({ type: "betaGroups", id }))
       ]
     }
   }
@@ -135,8 +151,11 @@ describe("following a release", () => {
 
   it("gives a processed build its notes, the external testers and the beta review", async () => {
     await follow()
-    expect(services.notes).toBe("• Collections: a sentence.")
-    expect(services.build).toMatchObject({ groups: ["internal", "public"], external: "WAITING_FOR_BETA_REVIEW" })
+    expect(services.builds["3.64.0"]).toMatchObject({
+      notes: "• Collections: a sentence.",
+      groups: ["internal", "public"],
+      external: "WAITING_FOR_BETA_REVIEW"
+    })
     expect(services.messages).toEqual([])
   })
 
@@ -148,7 +167,7 @@ describe("following a release", () => {
   })
 
   it("announces it once it is out on TestFlight, and never twice", async () => {
-    services.build!.external = "IN_BETA_TESTING"
+    services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
     await follow()
     await follow()
     expect(services.messages).toEqual([{
@@ -167,6 +186,7 @@ describe("following a release", () => {
 
   it("announces on the App Store a version that isn't the latest release", async () => {
     writeTexts("3.62.1")
+    services.bodies["3.62.1"] = "changelog\n<!-- quai:announced-testflight -->"
     await follow()
     expect(services.messages).toHaveLength(1)
     expect(services.bodies["3.62.1"]).toContain("announced-app-store")
@@ -176,26 +196,26 @@ describe("following a release", () => {
   it("brings a version without texts to the testers, and announces nothing", async () => {
     rmSync(join(texts, "3.64.0"), { recursive: true })
     expect(await follow()).toContain("3.64.0 has no texts")
-    expect(services.notes).toBeUndefined()
-    expect(services.build!.external).toBe("WAITING_FOR_BETA_REVIEW")
-    services.build!.external = "IN_BETA_TESTING"
+    expect(services.builds["3.64.0"]!.notes).toBeUndefined()
+    expect(services.builds["3.64.0"]!.external).toBe("WAITING_FOR_BETA_REVIEW")
+    services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
     await follow()
     expect(services.messages).toEqual([])
   })
 
   it("corrects notes that changed, and leaves the same ones", async () => {
-    services.notes = "Old notes"
+    services.builds["3.64.0"]!.notes = "Old notes"
     await follow()
-    expect(services.writes).toContain("PATCH /v1/betaBuildLocalizations/notes")
+    expect(services.writes).toContain("PATCH /v1/betaBuildLocalizations/notes-3.64.0")
     services.writes = []
     await follow()
     expect(services.writes).toEqual([])
   })
 
   it("waits for a build Apple hasn't received or processed", async () => {
-    services.build!.processing = "PROCESSING"
+    services.builds["3.64.0"]!.processing = "PROCESSING"
     await follow()
-    services.build = undefined
+    delete services.builds["3.64.0"]
     await follow()
     expect(services.writes).toEqual([])
   })
@@ -207,13 +227,13 @@ describe("following a release", () => {
   })
 
   it("fails once for a build Apple refused, then only says it", async () => {
-    services.build!.external = "BETA_REJECTED"
-    await expect(follow()).rejects.toThrow("3.64.0 (202701030900) can't be tested")
+    services.builds["3.64.0"]!.external = "BETA_REJECTED"
+    await expect(follow()).rejects.toThrow("3.64.0 (64): Apple refused it")
     expect(await follow()).toContain("BETA_REJECTED")
   })
 
   it("announces at the next run when Discord didn't answer, and keeps its address out of the error", async () => {
-    services.build!.external = "IN_BETA_TESTING"
+    services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
     services.discordStatus = 503
     const failure = await follow().catch((error: Error) => error.message)
     expect(failure).toBe("Discord answered 503: down")
@@ -223,11 +243,68 @@ describe("following a release", () => {
     expect(services.messages).toHaveLength(1)
   })
 
+  it("never posts again a message whose answer was lost", async () => {
+    services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
+    services.discordLosesTheAnswer = true
+    await expect(follow()).rejects.toThrow("fetch failed")
+    await follow()
+    expect(services.messages).toHaveLength(1)
+  })
+
+  describe("when a newer release came out meanwhile", () => {
+    beforeEach(() => {
+      writeTexts("3.65.0")
+      services.bodies = { "3.65.0": "changelog", ...services.bodies }
+      services.builds["3.65.0"] = {
+        number: "65",
+        processing: "VALID",
+        external: "WAITING_FOR_BETA_REVIEW",
+        groups: ["internal", "public"]
+      }
+    })
+
+    it("still sends the one before to the beta review, then announces it", async () => {
+      await follow()
+      expect(services.builds["3.64.0"]!.external).toBe("WAITING_FOR_BETA_REVIEW")
+      services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
+      await follow()
+      expect(services.messages.map(({ content }) => content.split("\n")[0])).toEqual(["## 🚢 Quai 3.64.0"])
+    })
+
+    it("leaves the one before alone once the testers have the newer", async () => {
+      services.builds["3.65.0"]!.external = "IN_BETA_TESTING"
+      await follow()
+      expect(services.messages.map(({ content }) => content.split("\n")[0])).toEqual(["## 🚢 Quai 3.65.0"])
+      expect(services.builds["3.64.0"]!.external).toBe("READY_FOR_BETA_SUBMISSION")
+    })
+  })
+
+  it("fails again for a new build Apple refuses too", async () => {
+    services.builds["3.64.0"]!.external = "BETA_REJECTED"
+    await expect(follow()).rejects.toThrow("(64)")
+    services.builds["3.64.0"]!.number = "65"
+    await expect(follow()).rejects.toThrow("(65)")
+  })
+
+  it("leaves a build that expired alone", async () => {
+    services.builds["3.64.0"]!.external = "EXPIRED"
+    await follow()
+    expect(services.writes).toEqual([])
+  })
+
+  it("tells once what Apple refuses to do, and still announces the App Store's version", async () => {
+    services.appleRefusesGroups = true
+    services.onTheAppStore = ["3.64.0"]
+    await expect(follow()).rejects.toThrow("App Store Connect answered 409")
+    expect(services.messages).toHaveLength(1)
+    expect(await follow()).toContain("App Store Connect answered 409")
+  })
+
   it("writes nothing in a preview", async () => {
     expect(await follow(true)).toContain("Would send 3.64.0 to the beta review")
-    services.build!.external = "IN_BETA_TESTING"
+    services.builds["3.64.0"]!.external = "IN_BETA_TESTING"
     expect(await follow(true)).toContain("Would announce 3.64.0")
-    services.build!.external = "BETA_REJECTED"
+    services.builds["3.64.0"]!.external = "BETA_REJECTED"
     await follow(true)
     expect(services.writes).toEqual([])
   })

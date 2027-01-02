@@ -105,10 +105,10 @@ export class AppStoreConnect {
     })
   }
 
-  /** Apple reviews one build at a time for the external testers. */
-  async isReviewingABuild(): Promise<boolean> {
+  /** Apple reviews one build of each version at a time for the external testers. */
+  async isReviewing(version: string): Promise<boolean> {
     const answer = await this.#request(
-      `builds?filter[app]=${quaiAppId}&filter[expired]=false` +
+      `builds?filter[app]=${quaiAppId}&filter[preReleaseVersion.version]=${version}&filter[expired]=false` +
         "&filter[betaAppReviewSubmission.betaReviewState]=WAITING_FOR_REVIEW,IN_REVIEW&limit=1"
     )
     return answer.data.length > 0

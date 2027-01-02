@@ -18,9 +18,21 @@ export class Run {
   }
 }
 
+/** A service that answered no. */
+export class ServiceRefusal extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 /** A JSON API's answer. A refusal names the service and its reason, never the address: Discord's is a secret. */
 export const readJson = async <Answer>(service: string, response: Response): Promise<Answer> => {
   const text = await response.text()
-  if (!response.ok) throw new Error(`${service} answered ${response.status}: ${text.slice(0, 500)}`)
+  if (!response.ok) {
+    throw new ServiceRefusal(`${service} answered ${response.status}: ${text.slice(0, 500)}`, response.status)
+  }
   return JSON.parse(text || "null")
 }

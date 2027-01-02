@@ -1,4 +1,4 @@
-# Follows the latest release at Apple: its build to TestFlight's external testers, then a Discord message when it is
+# Follows the releases at Apple: each build to TestFlight's external testers, then a Discord message when a version is
 # out on TestFlight and another when it is on the App Store. Apple tells nobody here when a build is processed or
 # approved: App Store Connect is asked every 15 minutes. The texts are in tools/releases/texts/<version>/.
 name: follow-release

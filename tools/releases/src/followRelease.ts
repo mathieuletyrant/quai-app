@@ -1,7 +1,7 @@
 import { Announcement, type Place } from "./Announcement.ts"
 import type { AppStoreConnect, TestFlightBuild } from "./AppStoreConnect.ts"
-import type { GitHubReleases, Mark } from "./GitHubReleases.ts"
-import { readJson, type Run } from "./Run.ts"
+import type { GitHubReleases, QuaiRelease } from "./GitHubReleases.ts"
+import { readJson, type Run, ServiceRefusal } from "./Run.ts"
 
 export interface ReleaseServices {
   readonly run: Run
@@ -12,43 +12,81 @@ export interface ReleaseServices {
   readonly texts: string
 }
 
-type Release = Awaited<ReturnType<GitHubReleases["latest"]>>
+const refusedStates = ["PROCESSING_EXCEPTION", "MISSING_EXPORT_COMPLIANCE", "BETA_REJECTED"]
 
-const refusedStates = ["PROCESSING_EXCEPTION", "MISSING_EXPORT_COMPLIANCE", "BETA_REJECTED", "EXPIRED"]
-
-/** Brings the latest release to TestFlight's external testers, and announces what Apple let out. */
+/** Brings the releases to TestFlight's external testers, and announces what Apple let out. */
 export const followRelease = async (services: ReleaseServices): Promise<void> => {
-  const { apple, releases, run, texts } = services
-  const latest = await releases.latest()
-  const announcement = Announcement.of(latest.version, texts)
-  if (announcement === undefined) run.say(`${latest.version} has no texts: it won't be announced.`)
-  const build = await apple.newestBuild(latest.version)
-  if (build === undefined || build.processing === "PROCESSING") {
-    run.say(`${latest.version}: Apple has no build ready yet.`)
-  } else if (build.processing !== "VALID" || refusedStates.includes(build.external)) {
-    await tellRefusal(services, latest, build)
-  } else {
-    await bringToTesters(services, latest.version, build, announcement)
-    if (build.external === "IN_BETA_TESTING" && announcement !== undefined) {
-      await announce(services, latest, announcement, "TestFlight")
-    }
+  // Each on its own: what Apple refuses for the testers doesn't keep the App Store's version from being announced.
+  const failures: Array<Error> = []
+  for (const follow of [followTestFlight, followAppStore]) {
+    await follow(services).catch((error: Error) => failures.push(error))
   }
+  if (failures.length === 1) throw failures[0]
+  if (failures.length > 1) throw new AggregateError(failures, failures.map(({ message }) => message).join("\n"))
+}
 
-  const onTheAppStore = await apple.versionOnTheAppStore()
-  const itsAnnouncement = onTheAppStore && Announcement.of(onTheAppStore, texts)
-  if (onTheAppStore && itsAnnouncement) {
-    const release = onTheAppStore === latest.version ? latest : await releases.of(onTheAppStore)
-    await announce(services, release, itsAnnouncement, "the App Store")
+/**
+ * From the newest release down to the one the testers have. Quai releases faster than Apple reviews: a release often
+ * comes out while the one before it still waits.
+ */
+const followTestFlight = async (services: ReleaseServices): Promise<void> => {
+  const { apple, releases, run, texts } = services
+  for (const release of await releases.recent()) {
+    const build = await apple.newestBuild(release.version)
+    if (build === undefined || build.processing === "PROCESSING") {
+      run.say(`${release.version}: Apple has no build ready yet.`)
+      continue
+    }
+    run.say(`${release.version} (${build.number}) is ${build.processing}, ${build.external} for the external testers.`)
+    if (build.external === "EXPIRED") return
+    const announcement = Announcement.of(release.version, texts)
+    if (announcement === undefined) run.say(`${release.version} has no texts: it won't be announced.`)
+    await bringToTesters(services, release, build, announcement)
+    if (build.external !== "IN_BETA_TESTING") continue
+    if (announcement !== undefined) await announce(services, release, announcement, "TestFlight")
+    return
   }
 }
 
+const followAppStore = async (services: ReleaseServices): Promise<void> => {
+  const version = await services.apple.versionOnTheAppStore()
+  const announcement = version && Announcement.of(version, services.texts)
+  if (version && announcement) {
+    await announce(services, await services.releases.of(version), announcement, "the App Store")
+  }
+}
+
+/** What Apple refuses fails the run, so that GitHub tells the maintainer, once per build: the next runs only say it. */
 const bringToTesters = async (
+  services: ReleaseServices,
+  release: QuaiRelease,
+  build: TestFlightBuild,
+  announcement: Announcement | undefined
+): Promise<void> => {
+  const { releases, run } = services
+  try {
+    if (build.processing !== "VALID" || refusedStates.includes(build.external)) {
+      throw new ServiceRefusal(`Apple refused it: ${build.processing}, ${build.external}`, 422)
+    }
+    await openToTesters(services, release.version, build, announcement)
+  } catch (error) {
+    // Apple being down isn't a refusal.
+    if (!(error instanceof ServiceRefusal) || error.status >= 500) throw error
+    const refusal = `${release.version} (${build.number}): ${error.message}`
+    const mark = `refusal-told-${build.number}` as const
+    run.say(refusal)
+    if (run.preview || releases.has(release, mark)) return
+    await releases.mark(release, mark)
+    throw new Error(refusal, { cause: error })
+  }
+}
+
+const openToTesters = async (
   { apple, run }: ReleaseServices,
   version: string,
   build: TestFlightBuild,
   announcement: Announcement | undefined
 ): Promise<void> => {
-  run.say(`${version} (${build.number}) is ${build.external} for the external testers.`)
   if (announcement !== undefined) {
     const notes = await apple.notes(build)
     if (notes?.text.trim() !== announcement.whatsNew) {
@@ -58,41 +96,29 @@ const bringToTesters = async (
       )
     }
   }
+  if (build.external === "READY_FOR_BETA_SUBMISSION") {
+    if (await apple.isReviewing(version)) {
+      run.say(`Apple is reviewing another build of ${version}: this one goes after it.`)
+      return
+    }
+    await run.write(`send ${version} to the beta review`, () => apple.submitToBetaReview(build))
+  }
   for (const groupId of await apple.externalGroupIds()) {
     if (build.groupIds.includes(groupId)) continue
     await run.write(`give ${version} to the external testers`, () => apple.addToGroup(groupId, build))
   }
-  if (build.external !== "READY_FOR_BETA_SUBMISSION") return
-  if (await apple.isReviewingABuild()) {
-    run.say("Apple is reviewing another build: this one goes after it.")
-    return
-  }
-  await run.write(`send ${version} to the beta review`, () => apple.submitToBetaReview(build))
-}
-
-/** Fails the run, so that GitHub tells the maintainer, once: the next runs only say it. */
-const tellRefusal = async (
-  { releases, run }: ReleaseServices,
-  release: Release,
-  build: TestFlightBuild
-): Promise<void> => {
-  const refusal = `${release.version} (${build.number}) can't be tested: ${build.processing}, ${build.external}.`
-  run.say(refusal)
-  if (run.preview || releases.has(release, "testflight-refusal-told")) return
-  await releases.mark(release, "testflight-refusal-told")
-  throw new Error(refusal)
 }
 
 const announce = async (
   { discordWebhook, releases, run }: ReleaseServices,
-  release: Release,
+  release: QuaiRelease,
   announcement: Announcement,
   place: Place
 ): Promise<void> => {
-  const mark: Mark = place === "TestFlight" ? "announced-testflight" : "announced-app-store"
+  const mark = place === "TestFlight" ? "announced-testflight" : "announced-app-store"
   if (releases.has(release, mark)) return
   await run.write(`announce ${release.version} on Discord, out on ${place}`, async () => {
-    // Marked before it is posted: a run that stops in between leaves a message out rather than posts it twice.
+    // Marked before it is posted: a connection lost in between leaves a message out rather than posts it twice.
     await releases.mark(release, mark)
     try {
       const response = await fetch(`${discordWebhook}?wait=true`, {
@@ -102,7 +128,7 @@ const announce = async (
       })
       await readJson("Discord", response)
     } catch (error) {
-      await releases.unmark(release, mark)
+      if (error instanceof ServiceRefusal) await releases.unmark(release, mark)
       throw error
     }
   })
