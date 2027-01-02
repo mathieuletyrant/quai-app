@@ -190,6 +190,9 @@ final class WhatsNewOpeningTests {
         #expect(taps.opened == .fixes)
         taps.didTap(open: "upcoming")
         #expect(taps.opened == .upcoming)
+        taps.didTap(open: "trackers")
+        #expect(taps.opened == .trackers)
+        taps.didTap(open: "upcoming")
         taps.didTap(open: "somewhere")
         #expect(taps.opened == .upcoming)
     }

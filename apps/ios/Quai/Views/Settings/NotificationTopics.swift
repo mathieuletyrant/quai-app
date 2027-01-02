@@ -84,6 +84,9 @@ extension Components.Schemas.DevicePreferences {
 
     /// Whether this iPhone is notified of what Spotarr spotted in the links it shared: its choice, else it is.
     var notifiesSpotted: Bool { spotted ?? true }
+
+    /// Whether this iPhone is notified when a tracker's freeleech starts: its choice, else it is.
+    var notifiesFreeleech: Bool { freeleech ?? true }
 }
 
 extension GoneKind: NotificationTopic {
@@ -137,6 +140,12 @@ struct SpottedTopic: NotificationTopic {
     let label = String(localized: "Spotted")
 }
 
+/// Freeleech (GLOSSARY): one notification when a tracker's starts.
+struct FreeleechTopic: NotificationTopic {
+    let services = ["prowlarr"]
+    let label = String(localized: "Freeleech")
+}
+
 /// The settings that can fire: those whose services Quai Home reaches, each with the services it
 /// shows.
 enum NotificationRows {
@@ -165,15 +174,30 @@ enum NotificationRows {
             let releases = todaysReleases(home: services, version: homeVersion) != nil
             let notified = releases && preferences.todaysReleasesAt != nil
             return (offered.filter(wanted.contains).count + (notified ? 1 : 0), offered.count + (releases ? 1 : 0))
+        case .trackers:
+            let offered = freeleech(home: services, version: homeVersion) != nil
+            return (offered && preferences.notifiesFreeleech ? 1 : 0, offered ? 1 : 0)
         case .spotted:
             let offered = spotted(home: services) != nil
             return (offered && preferences.notifiesSpotted ? 1 : 0, offered ? 1 : 0)
         }
     }
 
-    /// The pages Settings lists: Spotted only in a home with Spotarr.
-    static func pages(home: [String]?) -> [NotificationPage] {
-        NotificationPage.allCases.filter { $0 != .spotted || spotted(home: home) != nil }
+    /// The pages Settings lists: Trackers only when a freeleech can be notified, Spotted only in a home with Spotarr.
+    static func pages(home: [String]?, version: String?) -> [NotificationPage] {
+        NotificationPage.allCases.filter { page in
+            switch page {
+            case .alerts, .toFix, .upcoming: true
+            case .trackers: freeleech(home: home, version: version) != nil
+            case .spotted: spotted(home: home) != nil
+            }
+        }
+    }
+
+    /// The service the trackers come from; nil when a freeleech isn't on offer: a home without Prowlarr, or a
+    /// Quai Home from before it.
+    static func freeleech(home: [String]?, version: String?) -> [String]? {
+        WhatsNew.home(version, has: WhatsNew.freeleechHome) ? FreeleechTopic().reached(by: home) : nil
     }
 
     /// The service Spotted comes from; nil when it isn't on offer: a home without Spotarr.
@@ -228,15 +252,16 @@ enum NotificationRows {
 
 /// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), the
 /// fixes it hears of (a decision waits), or Upcoming's: today's releases, and what it showed as going
-/// once it's gone (the stack did it on its own); or Spotted: what Spotarr found in a link it shared.
+/// once it's gone (the stack did it on its own); Trackers': a freeleech that starts; or Spotted: what Spotarr found in a link it shared.
 enum NotificationPage: CaseIterable {
-    case alerts, toFix, upcoming, spotted
+    case alerts, toFix, upcoming, trackers, spotted
 
     var title: String {
         switch self {
         case .alerts: String(localized: "Alerts")
         case .toFix: String(localized: "To fix")
         case .upcoming: String(localized: "Upcoming")
+        case .trackers: String(localized: "Trackers")
         case .spotted: String(localized: "Spotted")
         }
     }
@@ -246,6 +271,7 @@ enum NotificationPage: CaseIterable {
         case .alerts: "exclamationmark.triangle.fill"
         case .toFix: "wrench.and.screwdriver.fill"
         case .upcoming: "calendar"
+        case .trackers: "antenna.radiowaves.left.and.right"
         case .spotted: "sparkle.magnifyingglass"
         }
     }
@@ -255,25 +281,29 @@ enum NotificationPage: CaseIterable {
         case .alerts: Palette.alert
         case .toFix: Palette.toFix
         case .upcoming: Palette.releases
+        case .trackers: Palette.trackers
         case .spotted: Palette.services["spotarr"] ?? Palette.accent
         }
     }
 
-    var subtitle: String {
+    /// What its notifications are; nil when its rows are enough.
+    var subtitle: String? {
         switch self {
         case .alerts: String(localized: "Something wrong that lasts: a notification when it starts, another when it's over.")
         case .toFix: String(localized: "Waiting for your decision: a notification when a new one appears. A planned deletion again the day before.")
         case .upcoming: String(localized: "What's out today, and what Upcoming showed as going, once it's gone.")
+        case .trackers: nil
         case .spotted: String(localized: "A link shared from this iPhone: a notification when its identification ends, unless you were still looking at it.")
         }
     }
 
-    /// This iPhone's section: what its switches don't change.
-    var footer: String {
+    /// This iPhone's section: what its switches don't change; nil when its rows are enough.
+    var footer: String? {
         switch self {
         case .alerts: String(localized: "Off: no notification on this iPhone. The alert still shows on the Home.")
         case .toFix: String(localized: "Off: no notification on this iPhone. It still shows on the To fix list.")
         case .upcoming: String(localized: "Off: no notification on this iPhone. It still shows in Upcoming.")
+        case .trackers: nil
         case .spotted: String(localized: "Off: no notification on this iPhone. What was spotted still shows in the app.")
         }
     }

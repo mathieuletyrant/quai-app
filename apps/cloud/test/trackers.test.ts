@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
+import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
+import type { ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { inPriorityOrder, trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
 import { c411 } from "@quai/domain/trackers/c411.ts"
 import {
@@ -23,7 +25,7 @@ import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { type FakeHomeOptions, makeFakeHome, recordedHome } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
-import { TestApp } from "./testApp.ts"
+import { TestApp, testAppPushingTo } from "./testApp.ts"
 
 const hour = 3600_000
 const day = 24 * hour
@@ -533,6 +535,88 @@ describe("GET /api/trackers", () => {
       expect(Exit.isFailure(exit)).toBe(true)
       expect(home.received.filter((use) => use._tag === "TrackerRead")).toHaveLength(0)
     }).pipe(Effect.provide(TestApp)))
+})
+
+describe("a freeleech starting, notified", () => {
+  /** What V3X answers at each read, in order: in freeleech or not, not saying, or refusing the key. */
+  const v3xAnswering = (says: Array<boolean | "nothing" | "refused">) => () => {
+    const next = says.shift() ?? "refused"
+    if (next === "refused") return { status: 403, json: {} }
+    return { json: { ratio: 3, ...(next === "nothing" ? {} : { freeleech: false, globalFreeleech: next }) } }
+  }
+
+  /** An iPhone paired with the home; no token: it doesn't allow notifications. */
+  const iPhone = (name: string, options: { readonly freeleech?: boolean; readonly token?: null } = {}) =>
+    Effect.gen(function*() {
+      const devices = yield* Devices
+      const { code } = yield* devices.createPairingCode
+      const { deviceId } = Option.getOrThrow(
+        yield* devices.pair({ code, name, apnsEnvironment: "development", timeZone: "Europe/Paris", language: "fr" })
+      )
+      if (options.token !== null) yield* devices.update(deviceId, { notificationToken: `token-${name}` })
+      if (options.freeleech !== undefined) yield* devices.setPreferences(deviceId, { freeleech: options.freeleech })
+    })
+
+  /** Reads V3X once an hour for each of its answers; how many pushes were sent after each. */
+  const pushesPerReading = (says: Array<boolean | "nothing" | "refused">) => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const answers = says.length
+      const home = yield* makeFakeHome({ trackers: ["v3x"], answerTracker: v3xAnswering(says) })
+      yield* home.connect
+      yield* iPhone("Mathieu")
+      const counts: Array<number> = []
+      for (let reading = 0; reading < answers; reading++) {
+        yield* (yield* RatioReadings).check
+        counts.push(sent.length)
+        yield* TestClock.adjust("1 hour")
+      }
+      return counts
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  }
+
+  it.effect("once when it starts, nothing while it lasts nor when it ends, and again for the next one", () =>
+    Effect.gen(function*() {
+      expect(yield* pushesPerReading([false, true, true, false, true])).toEqual([0, 1, 1, 1, 2])
+    }))
+
+  it.effect("a tracker already in freeleech when it is followed: nothing", () =>
+    Effect.gen(function*() {
+      expect(yield* pushesPerReading([true, true])).toEqual([0, 0])
+    }))
+
+  it.effect("a read that failed, or didn't say, during a freeleech: not notified again", () =>
+    Effect.gen(function*() {
+      expect(yield* pushesPerReading([false, true, "refused", true, "nothing", true])).toEqual([0, 1, 1, 1, 1, 1])
+      // Started while the reads failed: notified at the first one that succeeds.
+      expect(yield* pushesPerReading([false, "refused", true])).toEqual([0, 0, 1])
+    }))
+
+  it.effect("to each iPhone that allows notifications and didn't turn it off, in its language; its tap opens Trackers", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({ trackers: ["v3x"], answerTracker: v3xAnswering([false, true]) })
+      yield* home.connect
+      yield* iPhone("Mathieu")
+      yield* iPhone("Julie", { freeleech: true })
+      yield* iPhone("Off", { freeleech: false })
+      yield* iPhone("Refused", { token: null })
+      yield* (yield* RatioReadings).check
+      yield* TestClock.adjust("1 hour")
+      yield* (yield* RatioReadings).check
+      expect(sent.map((push) => push.deviceToken).sort()).toEqual(["token-Julie", "token-Mathieu"])
+      expect(sent[0]!.body).toMatchObject({
+        aps: { alert: { title: "V3X est en freeleech" }, "thread-id": "trackers.freeleech" },
+        open: "trackers"
+      })
+      const { entries } = yield* (yield* Journal).history({ limit: 20 })
+      expect(entries.filter((entry) => entry.kind === "tracker.freeleech").map((entry) => entry.text)).toEqual([
+        "V3X is in freeleech"
+      ])
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  })
 })
 
 describe("Prowlarr's indexers on the Trackers screen", () => {

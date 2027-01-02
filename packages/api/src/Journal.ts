@@ -258,7 +258,8 @@ export const appJournalKinds: ReadonlyArray<string> = [
   "request.pending",
   "request.approved",
   "request.declined",
-  "releases.today"
+  "releases.today",
+  "tracker.freeleech"
 ]
 
 /** The app's journal: the Home's recent entries and the Activity tab's history, a page at a time. */

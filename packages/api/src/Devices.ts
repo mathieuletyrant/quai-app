@@ -224,6 +224,8 @@ export const DevicePreferences = Schema.Struct({
    * its Identification ended. Absent: it is.
    */
   spotted: Schema.optionalKey(Schema.Boolean),
+  /** Whether this iPhone is notified when a tracker's freeleech starts. Absent: it is. */
+  freeleech: Schema.optionalKey(Schema.Boolean),
   /** The Seerr user this iPhone requests as, through Seerr. Absent: it adds titles straight to Radarr and Sonarr. */
   seerrUserId: Schema.optionalKey(Schema.Int),
   /**

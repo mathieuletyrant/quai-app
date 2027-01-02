@@ -238,10 +238,10 @@ struct NotificationRowsTests {
 
     /// Spotted: its page only in a home with Spotarr, on until this iPhone turns it off.
     @Test func spottedIsOnAtFirstInAHomeWithSpotarr() {
-        #expect(NotificationRows.pages(home: ["radarr", "sonarr"]) == [.alerts, .toFix, .upcoming])
-        #expect(NotificationRows.pages(home: ["radarr", "spotarr"]) == [.alerts, .toFix, .upcoming, .spotted])
+        #expect(NotificationRows.pages(home: ["radarr", "sonarr"], version: "3.64.0") == [.alerts, .toFix, .upcoming])
+        #expect(NotificationRows.pages(home: ["radarr", "spotarr"], version: "3.64.0") == [.alerts, .toFix, .upcoming, .spotted])
         // The services not read yet: every page.
-        #expect(NotificationRows.pages(home: nil) == NotificationPage.allCases)
+        #expect(NotificationRows.pages(home: nil, version: "3.64.0") == NotificationPage.allCases)
         #expect(NotificationRows.spotted(home: ["spotarr"]) == ["spotarr"])
         #expect(NotificationRows.spotted(home: ["radarr"]) == nil)
         let count = { (preferences: Components.Schemas.DevicePreferences, services: [String]) -> [Int] in
@@ -254,6 +254,23 @@ struct NotificationRowsTests {
         #expect(count(.init(), ["radarr"]) == [0, 0])
         #expect(Components.Schemas.DevicePreferences().notifiesSpotted)
         #expect(!Components.Schemas.DevicePreferences(spotted: false).notifiesSpotted)
+    }
+
+    /// Freeleech: its page only with Prowlarr and a Quai Home that notifies it, on until this iPhone turns it off.
+    @Test func freeleechIsOnAtFirstInAHomeWithProwlarr() {
+        #expect(NotificationRows.pages(home: ["prowlarr"], version: "3.64.0") == [.alerts, .toFix, .upcoming, .trackers])
+        #expect(NotificationRows.pages(home: ["prowlarr"], version: "3.63.0") == [.alerts, .toFix, .upcoming])
+        #expect(NotificationRows.pages(home: ["prowlarr"], version: nil) == [.alerts, .toFix, .upcoming])
+        #expect(NotificationRows.freeleech(home: ["radarr", "prowlarr"], version: "3.64.0") == ["prowlarr"])
+        #expect(NotificationRows.freeleech(home: ["radarr"], version: "3.64.0") == nil)
+        let count = { (preferences: Components.Schemas.DevicePreferences, services: [String]) -> [Int] in
+            let counted = NotificationRows.count(.trackers, preferences: preferences, services: services, homeVersion: "3.64.0")
+            return [counted.on, counted.of]
+        }
+        #expect(count(.init(), ["prowlarr"]) == [1, 1])
+        #expect(count(.init(freeleech: true), ["prowlarr"]) == [1, 1])
+        #expect(count(.init(freeleech: false), ["prowlarr"]) == [0, 1])
+        #expect(count(.init(), ["radarr"]) == [0, 0])
     }
 
     /// This iPhone's alert switch: greyed and off while the home doesn't watch the kind, its

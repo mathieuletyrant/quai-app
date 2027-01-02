@@ -986,7 +986,10 @@ private one with **Tracker downloads** over the period is a line of its own ther
 _Avoid_: public trackers
 
 **Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
-site is freeleech or the account alone. Said by the trackers that tell it.
+site is freeleech or the account alone. Said by the trackers that tell it. One that starts, from one
+of the **Ratio readings** to the next, is notified once, by its tracker's name, to each iPhone that
+didn't turn it off (Settings → Trackers); its end isn't, nor one already there when the tracker is
+first read.
 _Avoid_: free leech, FL
 
 **Ratio readings**. Each **Tracker**'s ratio, with its upload and download when it gives them, read

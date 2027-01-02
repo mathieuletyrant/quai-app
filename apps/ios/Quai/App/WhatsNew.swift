@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "freeleech",
+            systemImage: "gift.fill",
+            title: String(localized: "Freeleech, notified"),
+            line: String(localized: "A notification when V3X or C411 goes into freeleech; a tap opens Trackers. To turn it off: Settings, Trackers."),
+            needsHome: freeleechHome
+        ),
+        Novelty(
             id: "jobStages",
             systemImage: "shippingbox",
             title: String(localized: "Usenet processing"),
@@ -426,6 +433,8 @@ struct WhatsNew {
     static let keepInSeerrHome = "3.62.0"
     /// The first Quai Home that lists Usenet jobs being processed.
     static let jobStagesHome = "3.63.0"
+    /// The first Quai Home that notifies a tracker's freeleech.
+    static let freeleechHome = "3.64.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
     static func home(_ version: String?, has needed: String?) -> Bool {

@@ -123,6 +123,7 @@
   "trackerAdapter.unreadable": "{name} a répondu quelque chose que Quai ne sait pas lire",
   "ratioReadings.unread": "Le ratio de {name} ne peut pas être lu\u00a0: {reason}",
   "ratioReadings.readAgain": "Le ratio de {name} est de nouveau lu",
+  "ratioReadings.freeleech": "{name} est en freeleech",
   "ratioReadings.unreachable": "Injoignable\u00a0: {message}",
   "trackerIndexers.noAnswer": "Prowlarr n'a pas répondu",
   "trackerIndexers.unreadable": "Prowlarr a répondu quelque chose que Quai ne sait pas lire",
