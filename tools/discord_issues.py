@@ -6,8 +6,6 @@ import re
 import urllib.request
 import urllib.parse
 import urllib.error
-from discord_match import choose, labels
-from discord_delivery import availability
 
 DISCORD = "https://discord.com/api/v10"
 GUILD = "1574734111665422406"
@@ -109,22 +107,19 @@ def quote(text):
 
 
 def status(issue, kind):
-    tags = labels(issue)
-    if "duplicate" in tags or issue.get("state_reason") == "duplicate":
-        return "duplicate"
+    tags = {label["name"].lower() for label in issue.get("labels", [])}
+    reason = issue.get("state_reason")
+    if "duplicate" in tags or reason == "duplicate":
+        return "🟣 duplicate"
     if issue["state"] == "open":
-        if issue.get("state_reason") == "reopened":
-            return "reopened"
-        if tags & {"in progress", "roadmap: in progress"}:
-            return "in progress"
-        if tags & {"planned", "roadmap: planned"}:
-            return "planned"
-        return "open"
-    if issue.get("state_reason") == "not_planned":
-        return "not planned"
-    if issue.get("state_reason") == "completed":
-        return "fixed" if kind == "bug" else "implemented"
-    return "closed"
+        if "in progress" in tags:
+            return "🟡 in progress"
+        return "🔵 reopened" if reason == "reopened" else "🟢 open"
+    if reason == "not_planned":
+        return "🔴 not planned"
+    if reason == "completed":
+        return "✅ fixed" if kind == "bug" else "✅ implemented"
+    return "⚪ closed"
 
 
 def voters(path, first, forum):
@@ -181,21 +176,14 @@ def comment(number, records, kind, mid, content):
                                {"body": region(kind, mid, content)})
 
 
-def tracking(thread, messages, bot, issue, kind, existing, delivered):
+def tracking(thread, messages, bot, issue, kind):
     number = issue["number"]
     prefix = f"GitHub #{number} · "
     text = prefix + status(issue, kind) + f" · <https://github.com/{REPO}/issues/{number}>"
-    if existing:
-        text += "\nLinked to an existing issue."
-    if delivered:
-        text += "\nVerified availability: " + delivered
-    mine = [m for m in messages if m["author"]["id"] == bot]
-    old = next((m for m in mine if m["content"].startswith(prefix)), None)
-    notice = f"Available now · {delivered} · GitHub #{number}"
-    announce = delivered and all(m["content"] != notice for m in mine)
-    changed = not old or old["content"] != text
+    old = next((m for m in messages if m["author"]["id"] == bot
+                and m["content"].startswith(prefix)), None)
     meta = thread.get("thread_metadata", {})
-    if meta.get("locked") or not (changed or announce):
+    if meta.get("locked") or (old and old["content"] == text):
         return
     channel = DISCORD + "/channels/" + thread["id"]
     path = channel + "/messages"
@@ -203,14 +191,11 @@ def tracking(thread, messages, bot, issue, kind, existing, delivered):
     if archived:
         request(channel, {"archived": False}, "PATCH")
     try:
-        if changed:
-            data = {"content": text, "allowed_mentions": {"parse": []}}
-            if old:
-                request(path + "/" + old["id"], data, "PATCH")
-            else:
-                request(path, data)
-        if announce:
-            request(path, {"content": notice, "allowed_mentions": {"parse": []}})
+        data = {"content": text, "allowed_mentions": {"parse": []}}
+        if old:
+            request(path + "/" + old["id"], data, "PATCH")
+        else:
+            request(path, data)
     finally:
         if archived:
             request(channel, {"archived": True}, "PATCH")
@@ -219,46 +204,9 @@ def tracking(thread, messages, bot, issue, kind, existing, delivered):
 class Sync:
     def __init__(self, issues, comments, bot, live):
         self.bot, self.live = bot, live
-        self.issues = {i["number"]: i for i in issues if "pull_request" not in i}
-        self.direct = index(issues, "thread")
-        self.links = index(comments, "source")
+        self.issues = index(issues, "thread")
         self.replies = index(comments, "reply")
         self.tallies = index(comments, "votes")
-        self.mapping = {tid: i["number"] for tid, i in self.direct.items()}
-        for tid, row in self.links.items():
-            number = int(row["issue_url"].rsplit("/", 1)[1])
-            if number not in self.issues or tid in self.mapping:
-                raise ValueError("Ambiguous Discord source")
-            self.mapping[tid] = number
-        self.votes = {}
-
-    def route(self, tid, report, content):
-        kind = report["kind"]
-        if tid in self.mapping:
-            number = self.mapping[tid]
-            issue = self.issues[number]
-            if self.live:
-                if tid in self.direct:
-                    update(f"{GITHUB}/issues/{number}", issue, "thread", tid, content)
-                else:
-                    comment(number, self.links, "source", tid, content)
-            return issue
-        number, note = choose(report, self.issues.values(), kind)
-        if not self.live:
-            print("Preview", tid, number or "new", note)
-            return None
-        if number:
-            comment(number, self.links, "source", tid, content)
-            issue = self.issues[number]
-        else:
-            body = region("thread", tid, content)
-            issue = request(GITHUB + "/issues", {
-                "title": report["title"], "body": body + ("\n\n" + note if note else ""),
-                "labels": [kind]})
-            number = issue["number"]
-            self.direct[tid] = self.issues[number] = issue
-        self.mapping[tid] = number
-        return issue
 
     def mirror(self, thread, forum):
         tid = thread["id"]
@@ -278,50 +226,25 @@ class Sync:
         content = f"[Discord discussion]({link})\n\nTags: {', '.join(tags)}\n\n" + quote(text)
         replies = [(m["id"], clean(m["content"])) for m in reversed(messages)
                    if m["id"] != tid and human(m)]
-        report = dict(title=title, body=text, kind=kind, tags=tags,
-                      created=starter["timestamp"], context=[r[1][:500] for r in replies[-5:]])
-        issue = self.route(tid, report, content)
-        if not issue:
+        # Only the Discord thread ID identifies a report, even after manual closure.
+        issue = self.issues.get(tid)
+        if not self.live:
+            print("Preview", tid, issue["number"] if issue else "new")
             return
+        if issue:
+            update(f"{GITHUB}/issues/{issue['number']}", issue, "thread", tid, content)
+        else:
+            issue = request(GITHUB + "/issues", {
+                "title": title, "body": region("thread", tid, content), "labels": [kind]})
+            self.issues[tid] = issue
         for mid, body in replies:
             if body:
                 comment(issue["number"], self.replies, "reply", mid,
                         f"[Discord reply]({link}/{mid})\n\n" + quote(body))
-        self.votes[tid] = voters(path, starter, forum)
-        if self.live:
-            tracking(thread, messages, self.bot, issue, kind, tid in self.links, availability(issue))
-
-    def tally(self):
-        for number in set(self.mapping.values()):
-            sources = [tid for tid, n in self.mapping.items() if n == number]
-            if not all(tid in self.votes for tid in sources):
-                continue
-            count = len(set().union(*(self.votes[tid] for tid in sources)))
-            if self.live and (count or str(number) in self.tallies):
-                comment(number, self.tallies, "votes", str(number),
-                        f"Discord votes: **{count}** across {len(sources)} linked post(s).")
-
-
-def roadmap(issues):
-    # The configured message must already be owned by this Discord bot.
-    mid = os.environ["QUAI_DISCORD_ROADMAP_MESSAGE"]
-    if not mid.isdecimal():
-        raise ValueError("Invalid roadmap message")
-    path = f"{DISCORD}/channels/1587833697619542157/messages/{mid}"
-    old = request(path)
-    lines = ["**Quai roadmap**"]
-    for phase in ("in progress", "planned"):
-        lines.append(f"\n**{phase.title()}**")
-        rows = [i for i in issues if i["state"] == "open"
-                and "roadmap: " + phase in labels(i)]
-        for issue in rows[:6]:
-            title = clean(issue["title"]).replace("`", "'").replace("\n", " ")[:48]
-            lines.append(f"[`{title}`](https://github.com/{REPO}/issues/{issue['number']})")
-        if not rows:
-            lines.append("—")
-    text = "\n".join(lines)
-    if old["content"] != text:
-        request(path, {"content": text, "allowed_mentions": {"parse": []}}, "PATCH")
+        count = len(voters(path, starter, forum))
+        if count or tid in self.tallies:
+            comment(issue["number"], self.tallies, "votes", tid, f"Discord votes: **{count}**")
+        tracking(thread, messages, self.bot, issue, kind)
 
 
 def main():
@@ -341,11 +264,7 @@ def main():
         forums[cid] = channel
         request(GITHUB + "/labels/" + label)
     if os.getenv("QUAI_DISCORD_MODE") == "preflight":
-        from discord_match import classify
-        result = classify({"title": "Widget freezes"}, [{"number": 1, "title": "Widget freezes"}])
-        if not isinstance(result, list):
-            raise ValueError("Unexpected Copilot response")
-        print("Read-only forum, label and model checks passed")
+        print("Read-only forum and label checks passed")
         return
     sync = Sync(list(pages(GITHUB + "/issues?state=all")),
                 list(pages(GITHUB + "/issues/comments?sort=created")), bot, live)
@@ -358,11 +277,8 @@ def main():
                 raise
             print("Inaccessible resource for thread", thread["id"], error.code)
             failures += 1
-    sync.tally()
     if failures:
         raise RuntimeError("Review inaccessible discussions or API permissions")
-    if os.getenv("QUAI_DISCORD_ROADMAP") == "yes" and live:
-        roadmap(sync.issues.values())
 
 
 if __name__ == "__main__":

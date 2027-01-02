@@ -34,7 +34,9 @@ class BridgeTest(unittest.TestCase):
             if method == "PATCH":
                 items[0].update(data)
                 return
-            item = dict(data, id=1, number=7, state="open", user={"login": bridge.BOT})
+            item = dict(data, id=1, number=7 + len(items), state="open", user={"login": bridge.BOT})
+            if "labels" in item:
+                item["labels"] = [{"name": label} for label in data["labels"]]
             items.append(item)
             return item
         if "/archived/" in path:
@@ -54,7 +56,7 @@ class BridgeTest(unittest.TestCase):
         bridge.main()
         bridge.main()
         self.assertEqual(len(self.writes), 3)
-        self.assertEqual(self.issues[0]["labels"], ["bug"])
+        self.assertEqual(self.issues[0]["labels"], [{"name": "bug"}])
         self.assertIn("Widgets", self.issues[0]["body"])
         self.assertNotIn("sensitive", str(self.writes))
         self.assertNotIn("private.zip", str(self.writes))
@@ -74,7 +76,7 @@ class BridgeTest(unittest.TestCase):
     def test_feature(self):
         self.thread["parent_id"] = list(bridge.FORUMS)[1]
         bridge.main()
-        self.assertEqual(self.issues[0]["labels"], ["enhancement"])
+        self.assertEqual(self.issues[0]["labels"], [{"name": "enhancement"}])
 
     def test_scope(self):
         for changes in (dict(flags=2), dict(type=12), dict(parent_id="other"), dict(id="1")):
@@ -109,75 +111,54 @@ class BridgeTest(unittest.TestCase):
         self.assertFalse(self.writes)
 
 
-    @patch("discord_match.classify", return_value=[{"number": 7, "result": "same"}])
-    def test_existing_manual_issue_and_replay(self, model):
-        original = dict(number=7, state="open", user={"login": "maintainer"},
-                        title="iOS tile disappears", body="Keep this", labels=[{"name": "bug"}])
-        self.issues.append(original)
+    def test_identical_posts_get_separate_issues_even_with_manual_match(self):
+        manual = dict(number=1, title=self.thread["name"], body=self.post["content"],
+                      user={"login": "maintainer"}, state="open")
+        self.issues.append(manual)
+        self.messages = [self.post]
         bridge.main()
-        self.assertEqual(len(self.issues), 1)
-        self.assertEqual(original["body"], "Keep this")
-        self.assertIn("quai-source:", self.comments[0]["body"])
-        self.assertIn("existing issue", self.messages[0]["content"])
-        self.comments[0]["issue_url"] = bridge.GITHUB + "/issues/7"
-        bridge.main()
-        model.assert_called_once()
-        self.assertEqual(len(self.comments), 2)
-
-    @patch("discord_match.classify", return_value=[{"number": 7, "result": "same"}])
-    def test_second_discord_thread_links_to_first(self, model):
-        bridge.main()
+        first = self.issues[-1]
         self.thread["id"] = self.post["id"] = "1587900000000000001"
         self.messages = [self.post]
-        self.thread["name"] = "One of my tiles disappeared"
+        bridge.main()
+        bridge.main()
+        self.assertEqual(len(self.issues), 3)
+        self.assertEqual(first["title"], self.issues[-1]["title"])
+        self.assertNotEqual(first["number"], self.issues[-1]["number"])
+        self.assertEqual(manual["body"], self.post["content"])
+        self.assertIn(self.thread["id"], self.issues[-1]["body"])
+        self.assertFalse(self.comments)
+
+    def test_preview_of_existing_issue_is_read_only(self):
+        bridge.main()
+        self.writes.clear()
+        self.post["content"] = "Edited during preview"
+        self.messages[1]["content"] = "Updated reply"
+        os.environ["QUAI_DISCORD_MODE"] = "preview"
+        bridge.main()
+        self.assertFalse(self.writes)
+
+    def test_manual_duplicate_stays_closed(self):
+        bridge.main()
+        self.issues[0].update(state="closed", state_reason="duplicate")
         bridge.main()
         self.assertEqual(len(self.issues), 1)
-        self.assertIn("quai-source:1587900000000000001", self.comments[-1]["body"])
-
-    @patch("discord_match.classify", return_value=[{"number": 8, "result": "possible"}])
-    def test_uncertain(self, model):
-        self.issues.append(dict(number=8, state="open", user=dict(login="owner")))
-        bridge.main()
-        self.assertIn("Possible duplicate of #8", self.issues[-1]["body"])
-
-    def test_closed_and_regression(self):
-        issue = dict(number=3, state="closed", closed_at="2026-03-01T00:00:00Z")
-        for date, result, expected in [("2026-01-01", "historical", 3),
-                                       ("2026-04-01", "historical", None),
-                                       ("2026-04-01", "regression", None),
-                                       ("2026-04-01", "same", None)]:
-            with patch("discord_match.classify", return_value=[dict(number=3, result=result)]):
-                number, _ = bridge.choose(dict(created=date+"T00:00:00Z"), [issue], "bug")
-                self.assertEqual(number, expected)
-
-    def test_multiple_candidates_and_unknown_id(self):
-        pool = [dict(number=n, state="open") for n in (1, 2)]
-        answers = [dict(number=n, result="same") for n in (1, 2)]
-        with patch("discord_match.classify", return_value=answers):
-            self.assertIsNone(bridge.choose({}, pool, "bug")[0])
-            answers.append(dict(number=99, result="same"))
-            with self.assertRaises(ValueError):
-                bridge.choose({}, pool, "bug")
-
-    def test_exclude_other_types(self):
-        pool = [dict(number=1, labels=[tag]) for tag in ("duplicate", "bug")]
-        with patch("discord_match.classify") as model:
-            self.assertEqual(bridge.choose({}, pool, "enhancement"), (None, ""))
-            model.assert_not_called()
+        self.assertIn("duplicate", self.messages[0]["content"])
+        self.assertEqual(self.issues[0]["state"], "closed")
 
     def test_votes(self):
         first = dict(id="1", reactions=[dict(emoji=dict(name="👍"))])
         with patch.object(bridge, "request", side_effect=[
                 [dict(id="1"), dict(id="2", bot=True)], [dict(id="1"), dict(id="3")]]):
             self.assertEqual(bridge.voters("url", first, {}), {"1", "3"})
-        sync = bridge.Sync([], [], "bot", True)
-        sync.mapping = {"a": 7, "b": 7}
-        sync.votes["a"] = {"1", "2"}
-        sync.tally()
-        self.assertFalse(self.writes)
-        sync.votes["b"] = {"2", "3"}
-        sync.tally()
-        self.assertIn("**3**", self.writes[0]["body"])
+        self.messages = [self.post]
+        with patch.object(bridge, "voters", side_effect=[{"1", "3"}, {"1", "3"}, set()]):
+            bridge.main()
+            bridge.main()
+            self.assertEqual(len(self.comments), 1)
+            self.assertIn("**2**", self.comments[0]["body"])
+            bridge.main()
+            self.assertIn("**0**", self.comments[0]["body"])
 
     def test_archive_pages(self):
         batch = dict(threads=[self.thread], has_more=False)
@@ -186,7 +167,7 @@ class BridgeTest(unittest.TestCase):
 
     def test_archive_restored_and_lock_respected(self):
         self.thread["thread_metadata"] = dict(archived=True, locked=True)
-        args = (self.thread, [], "bot", dict(number=7, state="open"), "bug", False, "")
+        args = (self.thread, [], "bot", dict(number=7, state="open"), "bug")
         with patch.object(bridge, "request") as api:
             bridge.tracking(*args)
             api.assert_not_called()
@@ -197,52 +178,17 @@ class BridgeTest(unittest.TestCase):
             self.assertEqual(api.call_args.args[1], {"archived": True})
 
     def test_status(self):
-        for state, reason, expected in [("open", "reopened", "reopened"),
+        for state, reason, expected in [("open", None, "open"),
+                                        ("open", "reopened", "reopened"),
                                         ("closed", "not_planned", "not planned"),
+                                        ("closed", None, "closed"),
                                         ("closed", "completed", "implemented")]:
-            self.assertEqual(bridge.status(dict(state=state, state_reason=reason),
-                                           "enhancement"), expected)
-        self.assertEqual(bridge.status(dict(state="open", labels=["roadmap: in progress"]),
-                                       "bug"), "in progress")
-
-    def test_verified_build_only(self):
-        import discord_delivery as delivery
-        issue = dict(state="closed", state_reason="completed", labels=[])
-        os.environ["QUAI_DISCORD_DELIVERY"] = "yes"
-        self.assertEqual(delivery.availability(issue), "")
-        issue["labels"] = ["quai: 4.0 (123)"]
-        row = dict(id="v", attributes=dict(versionString="4.0", appStoreState="READY_FOR_SALE"))
-        with patch.object(delivery, "apple", side_effect=[[row], dict(attributes=dict(version="123"))]):
-            self.assertIn("App Store", delivery.availability(issue))
-        with patch.object(delivery, "apple", side_effect=[[row], dict(attributes=dict(version="122")), []]):
-            self.assertEqual(delivery.availability(issue), "")
-        issue["state"] = "open"
-        self.assertEqual(delivery.availability(issue), "")
-
-    def test_external_testflight(self):
-        import discord_delivery as delivery
-        group = dict(id="g", attributes=dict(isInternalGroup=False, publicLinkEnabled=True,
-                                             publicLinkId="RpYX68mQ"))
-        build = dict(id="b", attributes=dict(version="123", processingState="VALID",
-                                             expired=False, expirationDate="2099-01-01T00:00:00Z"))
-        for state in ("IN_BETA_TESTING", "WAITING_FOR_BETA_REVIEW"):
-            with patch.object(delivery, "apple", side_effect=[
-                    [], [group], [build], dict(attributes=dict(externalBuildState=state)),
-                    dict(attributes=dict(version="4.0", platform="IOS"))]):
-                self.assertEqual(delivery.verified("4.0", "123"),
-                                 "TestFlight" if state == "IN_BETA_TESTING" else None)
-
-    def test_announcement_only_once(self):
-        content = "TestFlight · Quai 4.0 (123)"
-        issue = dict(number=7, state="closed", state_reason="completed")
-        with patch.object(bridge, "request") as api:
-            bridge.tracking(self.thread, [], "bot", issue, "bug", False, content)
-            messages = [dict(call.args[1], author=dict(id="bot"), id="5")
-                        for call in api.call_args_list]
-            self.assertEqual(len(messages), 2)
-            api.reset_mock()
-            bridge.tracking(self.thread, messages, "bot", issue, "bug", False, content)
-            api.assert_not_called()
+            self.assertTrue(bridge.status(dict(state=state, state_reason=reason),
+                                          "enhancement").endswith(expected))
+        self.assertIn("in progress", bridge.status(
+            dict(state="open", labels=[{"name": "In progress"}]), "bug"))
+        self.assertIn("duplicate", bridge.status(
+            dict(state="closed", labels=[{"name": "duplicate"}]), "bug"))
 
 
 if __name__ == "__main__":
