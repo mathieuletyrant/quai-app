@@ -108,6 +108,16 @@ describe("the Quai Cloud channel", () => {
     )
   })
 
+  it("gives no oldest version when each is named, whatever the other homes run", async () => {
+    const releases = ["3.64.0", "3.63.0", "3.62.1", "3.61.0", "3.60.0"]
+    linkVersions(...releases)
+    await tell()
+    expect(channel()[0]).toContain("· `3.60.0` **1**\n")
+    linkVersions(...releases, "dev", "3.59.0-rc1")
+    await tell()
+    expect(channel()[0]).toContain("· `3.60.0` **1** · others **2**\n")
+  })
+
   it("counts the homes on every protocol, the oldest too", async () => {
     services.homes = [13, 20, 9, 14, 20, 15, 16, 17].map((protocol, index) => ({
       homeId: String(index),
