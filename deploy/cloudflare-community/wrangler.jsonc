@@ -1,0 +1,20 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "quai-community",
+  "account_id": "8edebadfefbc90337426af94551173ec",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-24",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "durable_objects": {
+    "bindings": [{ "name": "QUAI_COMMUNITY", "class_name": "QuaiCommunity" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuaiCommunity"] }],
+  "vars": {
+    "QUAI_STATUS_URL": "https://cloud.quai.stream/status",
+    // Under this many homes linked, their Live Activities and versions would say too much of each.
+    "QUAI_MINIMUM_HOMES": "10"
+  }
+}

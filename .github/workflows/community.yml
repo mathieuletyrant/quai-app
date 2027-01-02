@@ -1,0 +1,52 @@
+# What our Discord's Quai Cloud channel shows (deploy/cloudflare-community): deployed when main changes it, checked on
+# pull requests that touch it. Without the webhook's secret, it is deployed and tells nothing.
+name: community
+
+on:
+  push:
+    branches: [main]
+    paths: ["deploy/cloudflare-community/**", ".github/workflows/community.yml"]
+  workflow_dispatch:
+  pull_request:
+    paths: ["deploy/cloudflare-community/**", ".github/workflows/community.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: community-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/cloudflare-community
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: pnpm run test
+      - if: github.event_name == 'pull_request'
+        run: pnpm exec wrangler deploy --dry-run
+      - if: github.event_name != 'pull_request'
+        name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          QUAI_STATUS_TOKEN: ${{ secrets.QUAI_STATUS_TOKEN }}
+          QUAI_DISCORD_CLOUD_WEBHOOK: ${{ secrets.QUAI_DISCORD_CLOUD_WEBHOOK }}
+        run: |
+          if [ -z "$QUAI_DISCORD_CLOUD_WEBHOOK" ]; then
+            echo "::warning::The QUAI_DISCORD_CLOUD_WEBHOOK secret isn't set: the channel is told nothing."
+          fi
+          secrets="$RUNNER_TEMP/quai-community-secrets.json"
+          jq -n '{QUAI_STATUS_TOKEN: env.QUAI_STATUS_TOKEN, QUAI_DISCORD_CLOUD_WEBHOOK: env.QUAI_DISCORD_CLOUD_WEBHOOK}
+            | with_entries(select(.value != null and .value != ""))' > "$secrets"
+          pnpm exec wrangler deploy --secrets-file "$secrets"
+          rm "$secrets"

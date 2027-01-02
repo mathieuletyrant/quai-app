@@ -285,6 +285,10 @@ lines kept in memory since it started. Not the *journal*, which tells the home w
 its token: the Quai Homes linked (id, version, protocol, since when) and those refused lately.
 Only what it holds in memory; without the token, no such page.
 
+**Community Worker** (`deploy/cloudflare-community`). Ours alone, apart from Quai Cloud: every 30 minutes it reads the
+hosted Cloud's status and tells our Discord its totals, its *new homes* (linked for the first time, known by their id's
+fingerprint) and its outages. Never anything of one home.
+
 **Unavailable** (`unavailable: [...]`, a 200). Quai Home is linked, reaches the service, but the
 service didn't answer as expected this time (timeout, refused call, non-2xx, unreadable body). The
 other services still show. A service Quai Home doesn't reach at all is neither: it is skipped.
