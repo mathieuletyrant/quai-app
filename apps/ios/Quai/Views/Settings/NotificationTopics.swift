@@ -195,7 +195,7 @@ enum NotificationRows {
     }
 
     /// The service the trackers come from; nil when a freeleech isn't on offer: a home without Prowlarr, or a
-    /// Quai Home from before it.
+    /// Quai Home from before it (Temporary, docs/temporary-code.md: its `version`, here and in `pages`).
     static func freeleech(home: [String]?, version: String?) -> [String]? {
         WhatsNew.home(version, has: WhatsNew.freeleechHome) ? FreeleechTopic().reached(by: home) : nil
     }
@@ -252,7 +252,8 @@ enum NotificationRows {
 
 /// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), the
 /// fixes it hears of (a decision waits), or Upcoming's: today's releases, and what it showed as going
-/// once it's gone (the stack did it on its own); Trackers': a freeleech that starts; or Spotted: what Spotarr found in a link it shared.
+/// once it's gone (the stack did it on its own); Trackers': a freeleech that starts; or Spotted: what
+/// Spotarr found in a link it shared.
 enum NotificationPage: CaseIterable {
     case alerts, toFix, upcoming, trackers, spotted
 

@@ -276,14 +276,17 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         if (!isDue(before, now, everyMs)) return
         const read = yield* readAccount(adapter)
         yield* keep(adapter, read, now)
-        yield* store.put(statusKey(adapter.id), statusAfter(before, read, now))
-        const note = readNote(adapter, before, read)
-        if (note !== undefined) yield* journal.log(note)
-        // After the status is kept: stopped in between, a freeleech is missed rather than notified twice.
-        const freeleech = freeleechStarting(adapter, before, read)
-        if (freeleech === undefined) return
-        yield* journal.log({ level: "info", source: "home", kind: "tracker.freeleech", text: freeleech.title })
-        yield* sendPlain({ apns, devices, journal }, yield* devices.freeleechRecipients, freeleech)
+        // Uninterruptible: an iPhone that leaves during its pull doesn't stop what every iPhone is notified of.
+        yield* Effect.uninterruptible(Effect.gen(function*() {
+          // Kept before it's sent: Quai Home stopped in between, a freeleech is missed rather than notified twice.
+          yield* store.put(statusKey(adapter.id), statusAfter(before, read, now))
+          const note = readNote(adapter, before, read)
+          if (note !== undefined) yield* journal.log(note)
+          const freeleech = freeleechStarting(adapter, before, read)
+          if (freeleech === undefined) return
+          yield* journal.log({ level: "info", source: "home", kind: "tracker.freeleech", text: freeleech.title })
+          yield* sendPlain({ apns, devices, journal }, yield* devices.freeleechRecipients, freeleech)
+        }))
       })
 
     const checkEvery = (everyMs: number) =>

@@ -3,7 +3,7 @@ import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import type { ApnsRequest } from "@quai/domain/push/Apns.ts"
+import { Apns, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { inPriorityOrder, trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
 import { c411 } from "@quai/domain/trackers/c411.ts"
 import {
@@ -19,13 +19,14 @@ import {
 import { bytesOf, numberOf, ratioOf, shownRatio, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
 import { testFailure } from "@quai/domain/trackers/TrackerIndexers.ts"
 import { v3x } from "@quai/domain/trackers/v3x.ts"
-import { Effect, Exit, Fiber, Option } from "effect"
+import { Deferred, Effect, Exit, Fiber, Layer, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type FakeHomeOptions, makeFakeHome, recordedHome } from "./fakeHome.ts"
+import { type FakeHomeOptions, makeFakeHome, recordedHome, testLink } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
-import { TestApp, testAppPushingTo } from "./testApp.ts"
+import { memoryApns } from "./push/fakeApns.ts"
+import { noPublicAccess, TestApp, testAppPushingTo, testAppWith } from "./testApp.ts"
 
 const hour = 3600_000
 const day = 24 * hour
@@ -592,6 +593,40 @@ describe("a freeleech starting, notified", () => {
       // Started while the reads failed: notified at the first one that succeeds.
       expect(yield* pushesPerReading([false, "refused", true])).toEqual([0, 0, 1])
     }))
+
+  it.effect("an iPhone that leaves while its pull notifies: every iPhone is still notified", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      const sending = yield* Deferred.make<void>()
+      const apple = yield* Deferred.make<void>()
+      const pushes = memoryApns(sent)
+      const slowApns = Layer.succeed(Apns, {
+        ...pushes,
+        send: (request) =>
+          Deferred.succeed(sending, undefined).pipe(
+            Effect.andThen(Deferred.await(apple)),
+            Effect.andThen(pushes.send(request))
+          )
+      })
+      yield* Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        const home = yield* makeFakeHome({ trackers: ["v3x"], answerTracker: v3xAnswering([false, true]) })
+        yield* home.connect
+        yield* iPhone("Mathieu")
+        yield* iPhone("Julie")
+        const readings = yield* RatioReadings
+        yield* readings.check
+        yield* TestClock.adjust("10 minutes")
+        const pull = yield* Effect.forkChild(readings.read("30d", { now: true }))
+        yield* Deferred.await(sending)
+        const leaving = yield* Effect.forkChild(Fiber.interrupt(pull))
+        yield* Effect.yieldNow
+        yield* Deferred.succeed(apple, undefined)
+        yield* Fiber.join(leaving)
+        expect(sent).toHaveLength(2)
+      }).pipe(Effect.provide(testAppWith(noPublicAccess, testLink, slowApns)))
+    })
+  })
 
   it.effect("to each iPhone that allows notifications and didn't turn it off, in its language; its tap opens Trackers", () => {
     const sent: Array<ApnsRequest> = []
